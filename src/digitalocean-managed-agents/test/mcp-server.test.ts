@@ -226,3 +226,19 @@ test("a key changed while a lost registration is pending is said to need a new r
     expect(m.output.join("\n")).toContain("still uses the old one");
     expectNoSecrets([...m.output, JSON.stringify(m.state)]);
 }, { explore: false }); // injects its own faults
+
+test("an adopted MCP server deleted outside Monk, its registration's answer lost, is the entity's own and deleted", (t) => {
+    const api = fake(t);
+    addServer(api.state, "docs", "https://mcp.example.com/mcp", "2026-01-01T00:00:00Z");
+    const m = server(t);
+    m.create();
+    expect(m.state.existing).toBe(true);
+    api.state.mcp.delete("docs");
+    api.fault("POST /action-gateway/mcp-servers", "lost", { times: 1 });
+    api.fault("GET /action-gateway/mcp-servers/:ref", 400, { times: 3, after: 2 });
+    m.update();
+    expect(m.state.create_sent ?? undefined).toBeDefined();
+    expectUnset(m.state.existing);
+    m.waitDeleted();
+    expect(api.state.mcp.size).toBe(0);
+}, { explore: false }); // injects its own faults

@@ -21,6 +21,8 @@ export interface InferenceState {
     readyReads: number;
     /** Instances being deleted: how many more reads find them. */
     deleting: Map<string, number>;
+    /** Whether the list shows instances being deleted (as deleting), as a list read during the delete may. */
+    listDeleting: boolean;
     /** The requests' bodies, by "METHOD path". */
     bodies: Array<{ route: string; body: any }>;
     next: number;
@@ -122,14 +124,14 @@ function page(items: any[], key: string): Response {
 
 export const inference = fakeApi<InferenceState>(DO, () => {
     const s: InferenceState = {
-        instances: new Map(), tokens: new Map(), reads: new Map(), readyReads: 3, deleting: new Map(), bodies: [], next: 1,
+        instances: new Map(), tokens: new Map(), reads: new Map(), readyReads: 3, deleting: new Map(), listDeleting: false, bodies: [], next: 1,
     };
     return { state: s, routes: {
         "GET /vpcs": () => page(VPCS, "vpcs"),
         "GET /dedicated-inferences": (req) => {
             const region = req.query.region;
-            const found = [...s.instances.values()].filter((i) => !s.deleting.has(i.id) && (!region || i.region === region));
-            return page(found.map(listed), "dedicated_inferences");
+            const found = [...s.instances.values()].filter((i) => (s.listDeleting || !s.deleting.has(i.id)) && (!region || i.region === region));
+            return page(found.map((i) => (s.deleting.has(i.id) ? { ...listed(i), status: "deleting" } : listed(i))), "dedicated_inferences");
         },
         "POST /dedicated-inferences": (req) => {
             const b = req.json();

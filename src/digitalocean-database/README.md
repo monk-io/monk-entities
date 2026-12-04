@@ -53,9 +53,20 @@ the admin password goes to those secrets; `state.connection_password` and
 `state.uri_secret` name the secrets. Apps read it with
 `<- secret("shop-db-password")`.
 
-Without them, the password and the URI are kept in state as before, so
-templates that read `connection_password` keep working. That is deprecated:
-state is readable by anyone who can describe the instance.
+**Without `password_secret_ref` or `uri_secret_ref`, the admin password and
+the connection URI (which carries the password) are kept in plain text in the
+entity's state** (`connection_password`, `connection_uri`,
+`private_connection_uri`). Anyone who can describe the instance can read them.
+This is the old behaviour, kept so templates that read `connection_password`
+keep working; it is deprecated. Set `password_secret_ref` (and
+`uri_secret_ref`) on every cluster: on its next update or readiness check the
+password moves to the secrets and leaves state.
+
+DigitalOcean sends the password only to a token with the
+`database:view_credentials` scope. Without it (and with no password kept in
+state from before), nothing is written: `state.password_secret` /
+`state.uri_secret` stay empty, and `get-connection-info` says the password is
+not known. They name a secret only once it has been written.
 
 The secrets are removed when the entity deletes the cluster. A cluster that
 existed before (same name) is left in place on delete, secrets and all; a
@@ -69,7 +80,14 @@ tests use with `403 You are not authorized to perform this operation`.) It
 writes the token to the secret `do-api-token` only
 (`state.token` is no longer used, and is cleared), and nothing in this
 repository reads that secret (the entities authenticate through the
-DigitalOcean provider).
+DigitalOcean provider). On delete it removes that secret, if it wrote it and it still holds this
+instance's token (another instance writes the same secret; state written by
+older versions doesn't say so, and the secret is then left);
+the token itself stays valid until it is revoked in the control panel, as
+there is no public endpoint to revoke it. A create whose answer is lost can't
+be recovered (a token's value is shown only in the create's answer, and
+tokens can't be listed through the public API): the create fails with a
+warning naming the token to revoke.
 
 ### Database Size Families
 
@@ -176,6 +194,9 @@ its password.
 ```bash
 monk do my-app/my-postgres/resize-cluster --size=db-s-2vcpu-4gb --num_nodes=3 --storage_size_mib=61440
 ```
+
+`resize-cluster`, `create-database` and `delete-database` change the cluster,
+so they refuse a cluster that existed before the entity (`state.existing`).
 
 ### Cost Estimate
 
@@ -303,7 +324,9 @@ The entity maintains the following state:
 | `connection_host` | Public hostname |
 | `connection_port` | Public port |
 | `connection_user` | Database user |
-| `connection_password` | Database password |
+| `connection_password` | Database password, in plain text; only without `password_secret_ref` / `uri_secret_ref` (deprecated) |
+| `password_secret` | Secret holding the password, once written |
+| `uri_secret` | Secret holding the connection URI, once written |
 | `connection_database` | Default database name |
 | `connection_ssl` | Whether SSL is enabled |
 | `private_connection_uri` | Private connection URI |
@@ -325,6 +348,13 @@ and the check tries again on its next attempt.
 
 A resize (changing `size`, `num_nodes` or `storage_size_mib`) starts the
 resize and returns; readiness then waits for the cluster to be online again.
+
+`name`, `engine` and `region` can't change: an update that changes one of
+them fails, naming the field (a cluster that existed before is never changed,
+so it isn't checked). A change to `version`, `private_network_uuid`,
+`project_id` or `tags` is ignored: version because DigitalOcean answers it in
+two forms ("18.0", then "18"), the others because state doesn't keep them or
+the API can't change them.
 
 ## Requests and failures
 

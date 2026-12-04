@@ -51,12 +51,16 @@ Create returns at once; the readiness check waits until the database is
 A create can't carry the Weaviate settings (`default_quantization`,
 `enable_auto_schema`, `weaviate_version`), so the readiness check that finds
 the database active sends the defined ones (`PUT /v2/vector-databases/{id}`)
-when they differ, and waits again. Then it writes the admin API token
+when they differ, and waits again. A `weaviate_version` matches when it is a
+prefix of the running version by dotted parts: `1.39` matches the `1.39.2`
+DigitalOcean reports, so it isn't sent again. Then it writes the admin API token
 (`GET .../credentials`) to the secret. The token is never in state or output.
 
 An update changes in place what DigitalOcean lets change: tags
 (`PUT .../tags`), project and Weaviate settings (`PUT .../{id}`), and size
-(`POST .../resize`; the readiness check waits until it is active again). Only
+(`POST .../resize`; the readiness check waits until it is active again and
+DigitalOcean reports the size it was sent, kept in `resizing_to` until then;
+a resize DigitalOcean refused fails the update and isn't waited for). Only
 the settings the definition sets are compared and sent. A change of `name`
 or `region` fails with an error that says so: delete and create the database
 again.

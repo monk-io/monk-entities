@@ -169,14 +169,38 @@ export class ModelRouter extends MonkEntity<ModelRouterDefinition, ModelRouterSt
         const d = this.definition;
         if (this.state.existing) {
             // It is its owner's (or DigitalOcean's): its configuration is theirs.
+            if (!this.read(this.state.id)) throw this.adoptedGone();
             cli.output(`Model router ${this.state.name} existed before; it is not changed`);
             return;
         }
         const body = { uuid: this.state.id, ...this.body() };
         const path = `${ROUTERS}/${this.state.id}`;
-        const r = field(request("PUT", path, body), "model_router", "PUT", path);
+        let r: any;
+        try {
+            r = field(request("PUT", path, body), "model_router", "PUT", path);
+        } catch (e) {
+            if (httpFailure(e)?.status !== 404) throw e;
+            this.recreate();
+            return;
+        }
         this.state.name = r.name || d.name;
         cli.output(`Updated model router ${this.state.name}`);
+    }
+
+    /** The entity's router was deleted outside Monk: it is made again. */
+    private recreate(): void {
+        cli.output(`Model router ${this.state.name ?? this.state.id} is gone; creating it again`);
+        this.state.id = undefined;
+        this.state.name = undefined;
+        this.state.existing = undefined;
+        clearPending(this.state);
+        this.create();
+    }
+
+    /** A router that existed before is gone: it was someone else's, so it isn't made again. */
+    private adoptedGone(): Error {
+        return new Error(`model router ${this.state.name ?? this.state.id} existed before Monk and is gone; ` +
+            "it isn't made again, since it wasn't the entity's: delete the entity, or make the router again outside Monk");
     }
 
     override delete(): void {
@@ -225,7 +249,7 @@ export class ModelRouter extends MonkEntity<ModelRouterDefinition, ModelRouterSt
         }
         if (!this.state.id) return false;
         const r = this.read(this.state.id);
-        if (!r) throw new Error(`model router ${this.state.id} not found`);
+        if (!r) throw this.state.existing ? this.adoptedGone() : new Error(`model router ${this.state.id} not found`);
         if (r.name) this.state.name = r.name;
         return true;
     }

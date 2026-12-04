@@ -224,13 +224,14 @@ export class Toolbelt extends MonkEntity<ToolbeltDefinition, ToolbeltState> {
             `(${plainVersion(latest.version)})${held ? `; the toolbelt keeps ${slug}@${held}` : ""}`);
     }
 
-    /** Resets every state field but existing. */
+    /** Resets every state field, existing too: what the next create finds or makes decides it. */
     private clear(): void {
         this.state.name = undefined;
         this.state.version = undefined;
         this.state.reference = undefined;
         this.state.tools = undefined;
         clearPending(this.state);
+        this.state.existing = undefined;
     }
 
     override delete(): void {
@@ -249,7 +250,6 @@ export class Toolbelt extends MonkEntity<ToolbeltDefinition, ToolbeltState> {
             cli.output(gone ? `Toolbelt ${this.state.name} not found (already deleted)` : `Deleted toolbelt ${this.state.name}`);
         }
         this.clear();
-        this.state.existing = undefined;
     }
 
     override checkReadiness(): boolean {

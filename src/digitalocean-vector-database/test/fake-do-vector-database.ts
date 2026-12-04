@@ -22,6 +22,12 @@ export interface VectorState {
     reads: Map<string, number>;
     /** Reads before a new or resized database is active. */
     readyReads: number;
+    /**
+     * Whether a resize leaves the database active at its old size for
+     * readyReads reads before the new size shows (default: the new size
+     * shows at once, with status resizing).
+     */
+    resizeLag: boolean;
     /** Databases being deleted: how many more reads find them. */
     deleting: Map<string, number>;
     /** The requests' bodies, by "METHOD route". */
@@ -69,11 +75,20 @@ export function addDb(s: VectorState, b: any): any {
 
 /** A database as the API shows it (without the fake's own fields). */
 function shown(v: any): any {
-    const { host: _host, ...rest } = v;
+    const { host: _host, resizing_to: _to, ...rest } = v;
     return rest;
 }
 
 function advance(s: VectorState, v: any): void {
+    if (v.resizing_to) {
+        const n = (s.reads.get(v.id) ?? 0) + 1;
+        s.reads.set(v.id, n);
+        if (n >= s.readyReads) {
+            v.size = v.resizing_to;
+            delete v.resizing_to;
+        }
+        return;
+    }
     if (v.status === "active" || v.status === "errored") return;
     const n = (s.reads.get(v.id) ?? 0) + 1;
     s.reads.set(v.id, n);
@@ -101,7 +116,7 @@ function check(b: any): string | undefined {
 export const vectorDbs = fakeApi<VectorState>(DO, () => {
     const s: VectorState = {
         dbs: new Map(), tokens: new Map(), backups: new Map(), restores: new Map(), reads: new Map(),
-        readyReads: 3, deleting: new Map(), bodies: [], next: 1,
+        readyReads: 3, resizeLag: false, deleting: new Map(), bodies: [], next: 1,
     };
     return { state: s, routes: {
         "GET /projects/default": () => json(200, { project: { id: PROJECT, name: "Default", is_default: true } }),
@@ -174,9 +189,13 @@ export const vectorDbs = fakeApi<VectorState>(DO, () => {
             const b = req.json();
             s.bodies.push({ route: "POST /vector-databases/:id/resize", body: b });
             if (!SIZES.includes(b.size)) return invalid(`size ${b.size} is not supported`);
+            s.reads.set(v.id, 0);
+            if (s.resizeLag) {
+                v.resizing_to = b.size;
+                return json(200, { vector_db: shown(v) });
+            }
             v.size = b.size;
             v.status = "resizing";
-            s.reads.set(v.id, 0);
             return json(200, { vector_db: shown(v) });
         },
         "GET /vector-databases/:id/credentials": (req) => {

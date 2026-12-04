@@ -127,3 +127,21 @@ test("an image changed while a lost create is pending is built once the create i
     tp.waitDeleted();
     expect(api.state.templates.size).toBe(0);
 }, { explore: false }); // injects its own faults
+
+test("a template whose last build failed is built again by an update of the same definition", (t) => {
+    const api = fake(t);
+    api.state.failingBuilds.set("agent-base", "registry unavailable");
+    const tp = template(t);
+    tp.create();
+    expect(() => tp.waitReady()).toThrow(/failed to build: registry unavailable/);
+    // The registry is back: the same definition builds again.
+    api.state.failingBuilds.delete("agent-base");
+    tp.update();
+    expect(api.state.bodies.filter((b: any) => b.route === "PUT /harness-runtime/templates/:id")).toHaveLength(1);
+    expect(tp.output.join("\n")).toContain("last build failed; building it again");
+    tp.waitReady();
+    expect(tp.state.status).toBe("TEMPLATE_STATUS_READY");
+    // Ready, it is up to date again: no other build.
+    tp.update();
+    expect(api.state.bodies.filter((b: any) => b.route === "PUT /harness-runtime/templates/:id")).toHaveLength(1);
+}, { explore: false }); // expects the readiness check to throw

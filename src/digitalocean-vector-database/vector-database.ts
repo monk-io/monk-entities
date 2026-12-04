@@ -55,6 +55,8 @@ export interface VectorDatabaseState extends PendingCreate {
     last_restore_id?: string;
     /** @description Whether it existed before the entity; then it is not changed, and left in place on delete */
     existing?: boolean;
+    /** @description The size a resize the entity sent goes to; the readiness check waits for it */
+    resizing_to?: string;
     /** @description When a create whose answer was lost was sent (ms), until the database is found */
     create_sent?: number;
     /** @description Unused here: the definition is compared on update (part of the shared lost-create state) */
@@ -72,6 +74,15 @@ const RUNNING = ["STARTED", "TRANSFERRING", "TRANSFERRED", "FINALIZING", "CANCEL
  */
 function statusOf(v: any): string {
     return String(v?.status ?? "").toLowerCase().replace(/^status_/, "");
+}
+
+/**
+ * Whether the version running matches the definition's: the same, or the
+ * definition's is a prefix of it by dotted parts (1.39 matches 1.39.2, not
+ * 1.3). DigitalOcean reports the full version, e.g. 1.39.2.
+ */
+function versionMatches(have: string, want: string): boolean {
+    return have === want || have.startsWith(`${want}.`);
 }
 
 /** Tags as a sorted list, for comparing. */
@@ -250,6 +261,7 @@ export class VectorDatabase extends MonkEntity<VectorDatabaseDefinition, VectorD
         if (current.size && current.size !== this.size()) {
             const path = `${BASE}/${this.state.id}/resize`;
             this.record(field(request("POST", path, { id: this.state.id, size: this.size() }), "vector_db", "POST", path));
+            this.state.resizing_to = this.size();
             cli.output(`Resizing vector database ${d.name} from ${current.size} to ${this.size()}`);
             changed = true;
         }
@@ -270,7 +282,7 @@ export class VectorDatabase extends MonkEntity<VectorDatabaseDefinition, VectorD
         if (d.enable_auto_schema !== undefined && !!have.enable_auto_schema !== d.enable_auto_schema) {
             out.enable_auto_schema = d.enable_auto_schema;
         }
-        if (d.weaviate_version !== undefined && (have.weaviate_version || "") !== d.weaviate_version) {
+        if (d.weaviate_version !== undefined && !versionMatches(have.weaviate_version || "", d.weaviate_version)) {
             out.weaviate_version = d.weaviate_version;
         }
         return Object.keys(out).length > 0 ? out : undefined;
@@ -315,6 +327,17 @@ export class VectorDatabase extends MonkEntity<VectorDatabaseDefinition, VectorD
         if (status !== "active") {
             cli.output(`Vector database ${this.state.name} is ${status || "not reported yet"}`);
             return false;
+        }
+        // A resize may still be running while the database reads active:
+        // ready only once DigitalOcean reports the size it was sent.
+        // Only a resize the entity sent is waited for: one DigitalOcean
+        // refused leaves the database ready at its size, as before.
+        if (this.state.resizing_to) {
+            if (v.size && v.size !== this.state.resizing_to) {
+                cli.output(`Vector database ${this.state.name} is ${v.size}, resizing to ${this.state.resizing_to}`);
+                return false;
+            }
+            this.state.resizing_to = undefined;
         }
         // Settings a create can't carry are sent once it is active (PUT:
         // sending them again changes nothing).

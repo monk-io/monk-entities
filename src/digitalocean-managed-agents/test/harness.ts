@@ -2,6 +2,7 @@
 // trigger, template): the fake, secrets, and expectations.
 import { expect, Test } from "monk/test";
 import { EnvironmentConfig, EnvironmentConfigDefinition } from "../environment-config.ts";
+import { ProviderCredential } from "../provider-credential.ts";
 import { managedAgents, ManagedAgentsState } from "./fake-do-managed-agents.ts";
 
 /** Expects a state field (or any value) to be unset: undefined, or null as a state that dropped it reads. */
@@ -59,4 +60,23 @@ export function secretsOf(s: ManagedAgentsState): string[] {
 
 export function expectNoSecrets(s: ManagedAgentsState, texts: string[]) {
     for (const v of secretsOf(s)) for (const text of texts) expect(text.includes(v)).toBe(false);
+}
+
+/** The secret tests name in digest_key_secret_ref. */
+export const DIGEST_KEY = "digest-key";
+
+/**
+ * Whether secret name has a value, as an entity sees it: a credential
+ * whose key is in it fails as missing only when it hasn't one.
+ */
+export function secretThere(t: Test, name: string): boolean {
+    const probe = t.entity(ProviderCredential, {
+        provider: "exa", display_name: "probe", kind: "api_key", api_key_secret_ref: name, "permitted-secrets": { [name]: true },
+    } as any);
+    try {
+        probe.create();
+    } catch (e) {
+        return !/is missing or empty/.test(String(e));
+    }
+    return true;
 }

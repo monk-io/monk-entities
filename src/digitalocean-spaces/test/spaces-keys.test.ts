@@ -3,6 +3,7 @@
 import { test, expect, Test } from "monk/test";
 import { SpacesKeys, DOSpacesKeysDefinition } from "../spaces-keys.ts";
 import { spacesKeys, KeysState } from "./fake-do-spaces-keys.ts";
+import { SpacesBucket } from "../bucket.ts";
 
 const PERMITTED = {
     "do-spaces-access-key": true, "do-spaces-secret-key": true,
@@ -181,3 +182,82 @@ test("default key names carry a random part, so instances never take each other'
     expect(api.state.keys.has(a.state.access_key!)).toBe(true);
     expect(api.state.keys.size).toBe(2);
 }, { explore: false }); // injects its own faults
+
+/**
+ * The access key ID in the secrets accessRef and secretRef, as a bucket
+ * reading them signs with it; nothing if they can't be read.
+ */
+function keyInSecrets(t: Test, accessRef: string, secretRef: string): string | undefined {
+    const host = "https://probe-space.nyc3.digitaloceanspaces.com";
+    let seen: string | undefined;
+    t.http.handle(`HEAD ${host}/`, (req: any) => {
+        const auth = String(req.headers?.Authorization ?? req.headers?.authorization ?? "");
+        seen = /Credential=([^/]+)\//.exec(auth)?.[1];
+        return { status: 200, headers: {}, body: "" };
+    });
+    const b = t.entity(SpacesBucket, {
+        region: "nyc3", bucket_name: "probe-space",
+        access_key_secret_ref: accessRef, secret_key_secret_ref: secretRef,
+        "permitted-secrets": PERMITTED,
+    } as any);
+    try {
+        b.checkReadiness();
+    } catch (_e) {
+        // not ready: the secrets are missing
+    }
+    return seen;
+}
+
+test("secrets written halfway are repaired by the next update", (t) => {
+    const api = fake(t);
+    const k = keys(t, { name: "shop", access_key_secret_ref: "shop-spaces-id", secret_key_secret_ref: "shop-spaces-secret" });
+    k.create();
+    const old = k.state.access_key!;
+    // What a write that failed midway leaves (tests can't fail a secret
+    // write): the access key ID of a key made and deleted again.
+    t.secret("shop-spaces-id", "DOFAKEGONE");
+    k.update();
+    expect(k.output.join("\n")).toContain("doesn't hold a live Spaces key");
+    expect(k.state.access_key === old).toBe(false);
+    expect([...api.state.keys.keys()]).toEqual([k.state.access_key]);
+    expect(keyInSecrets(t, "shop-spaces-id", "shop-spaces-secret")).toBe(k.state.access_key);
+    // Repaired: the next update changes nothing.
+    k.update();
+    expect(k.output.join("\n")).not.toContain("doesn't hold");
+}, { explore: false }); // key replacement makes the requests the lifecycle test explores
+
+test("deleting one instance leaves secrets another wrote on the same names", (t) => {
+    const api = fake(t);
+    const a = keys(t, { name: "a" });
+    const b = keys(t, { name: "b" });
+    a.create();
+    b.create();
+    // The first update of a finds b's key in the secrets and remembers it;
+    // the next one is skipped, as an update with nothing to do is.
+    a.update();
+    const sent = t.http.requests().length;
+    a.update();
+    expect(t.http.requests().slice(sent)).toEqual([]);
+    expect([...api.state.keys.keys()].sort()).toEqual([a.state.access_key, b.state.access_key].sort());
+    a.delete();
+    expect(a.output.join("\n")).toContain("hold another Spaces key");
+    expect([...api.state.keys.keys()]).toEqual([b.state.access_key]);
+    expect(keyInSecrets(t, "do-spaces-access-key", "do-spaces-secret-key")).toBe(b.state.access_key);
+    // Their own secrets go with the last one.
+    b.delete();
+    expect(keyInSecrets(t, "do-spaces-access-key", "do-spaces-secret-key")).toBe(undefined);
+}, { explore: false }); // the lifecycle test explores the same requests
+
+test("without permitted-secrets for its own secrets, update and delete work as before", (t) => {
+    const api = fake(t);
+    // Older templates don't list the keys' secrets on spaces-keys itself;
+    // the entity can write them but not read them back.
+    const k = t.entity(SpacesKeys, { grants: [{ bucket: "shop-assets", permission: "readwrite" }] } as any);
+    k.create();
+    k.waitReady();
+    k.redefine({ ...k.definition, grants: [{ bucket: "shop-assets", permission: "read" }] } as any);
+    k.update();
+    expect(api.state.keys.size).toBe(1);
+    k.delete();
+    expect(api.state.keys.size).toBe(0);
+});

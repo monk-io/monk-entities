@@ -140,7 +140,7 @@
               "metric": {
                 "cloud": "custom-digitalocean-do-fra1",
                 "dbaas_uuid": "b7145d2c-211e-47f8-bf28-e5f4b94c2a98",
-                "project": "do-user-8816887-0",
+                "project": "do-user-0-0",
                 "service": "monk-qa-mysql-1796320207",
                 "service_type": "mysql"
               },
@@ -188,7 +188,7 @@
               "metric": {
                 "cloud": "custom-digitalocean-do-fra1",
                 "dbaas_uuid": "b7145d2c-211e-47f8-bf28-e5f4b94c2a98",
-                "project": "do-user-8816887-0",
+                "project": "do-user-0-0",
                 "service": "monk-qa-mysql-1796320207",
                 "service_type": "mysql"
               },

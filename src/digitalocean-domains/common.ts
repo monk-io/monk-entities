@@ -49,6 +49,26 @@ function sameData(type: string, a: string, b: string): boolean {
     return a === b;
 }
 
+/** The fields besides data that tell records of a type and name apart. */
+type ExtraField = "priority" | "port" | "weight" | "flags" | "tag";
+const EXTRA_FIELDS: Record<string, ExtraField[]> = {
+    MX: ["priority"] as ExtraField[],
+    SRV: ["priority", "port", "weight"] as ExtraField[],
+    CAA: ["flags", "tag"] as ExtraField[],
+};
+
+/**
+ * Whether record r has the fields besides data that spec sets, for the
+ * types that have them (MX priority; SRV priority, port and weight; CAA
+ * flags and tag). A field spec leaves out matches any value.
+ */
+function sameExtras(type: string, r: DomainRecord, spec: RecordSpec): boolean {
+    for (const f of EXTRA_FIELDS[type] || []) {
+        if (spec[f] !== undefined && r[f] !== spec[f]) return false;
+    }
+    return true;
+}
+
 /** The records of domain with type and name, all pages of them. */
 export function listRecords(domain: string, type: string, name: string): DomainRecord[] {
     const q = `type=${encodeURIComponent(type)}&name=${encodeURIComponent(fqdn(domain, name))}`;
@@ -59,7 +79,7 @@ export function listRecords(domain: string, type: string, name: string): DomainR
 export function findRecord(domain: string, spec: RecordSpec): DomainRecord | undefined {
     const type = spec.type.toUpperCase();
     return listRecords(domain, type, spec.name).find((r) =>
-        r.type === type && (ONE_PER_NAME.indexOf(type) >= 0 || sameData(type, r.data, spec.data)));
+        r.type === type && (ONE_PER_NAME.indexOf(type) >= 0 || (sameData(type, r.data, spec.data) && sameExtras(type, r, spec))));
 }
 
 /** The body a create of the record spec describes sends. */
@@ -75,7 +95,8 @@ export function postRecord(domain: string, spec: RecordSpec): DomainRecord {
 
 /**
  * How createOnce and findPending find the record spec describes. A record
- * has no creation time, so one with the record's type, name and data found
+ * has no creation time, so one with the record's type, name and data (and
+ * the priority, port, weight, flags and tag spec sets) found
  * while a create of it is pending is taken to be what that create made: the
  * look before any create found none (or it was adopted), so another one
  * would have to be added outside Monk in between.
@@ -84,7 +105,7 @@ export function recordLookup(domain: string, spec: RecordSpec): FindCreated<Doma
     const type = spec.type.toUpperCase();
     return {
         find: () => findRecord(domain, spec),
-        owned: (r) => sameData(type, r.data, spec.data),
+        owned: (r) => sameData(type, r.data, spec.data) && sameExtras(type, r, spec),
     };
 }
 

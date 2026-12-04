@@ -2,7 +2,10 @@
 // against the fake in fake-do-managed-agents.ts.
 import { test, expect, Test } from "monk/test";
 import { addConfig, ManagedAgentsState } from "./fake-do-managed-agents.ts";
-import { OPENAI, SLACK, MANIFEST, PERMITTED, fake, config, active, posts, expectNoSecrets, expectUnset } from "./harness.ts";
+import { OPENAI, SLACK, MANIFEST, PERMITTED, DIGEST_KEY, fake, config, active, posts, secretThere, expectNoSecrets, expectUnset } from "./harness.ts";
+import { MCP_KEY, PERMITTED as GATEWAY_PERMITTED } from "./gateway.ts";
+import { EnvironmentConfig } from "../environment-config.ts";
+import { McpServer } from "../mcp-server.ts";
 
 // ------------------------------------------------------------ environment-config
 
@@ -416,3 +419,57 @@ test("a 403 that stays fails the create, after the retries", (t) => {
     expect(api.state.configs.size).toBe(0);
     expect(t.http.requests().filter((r) => /^POST \S*\/harness-runtime\/configs /.test(r))).toHaveLength(6);
 }, { explore: false }); // expects the create to fail
+
+test("an adopted config deleted outside Monk, its re-create's answer lost, is the entity's own and deleted", (t) => {
+    const api = fake(t);
+    const other = addConfig(api.state, "support-agent", "runtime: {adapter: opencode}\n", "2026-01-01T00:00:00Z");
+    const c = config(t);
+    c.create();
+    expect(c.state.existing).toBe(true);
+    api.state.configs.get(other.id).deleted = true;
+    api.fault("POST /harness-runtime/configs", "lost", { times: 1 });
+    api.fault("GET /harness-runtime/configs", 400, { times: 3, after: 1 });
+    c.update();
+    expect(c.state.create_sent ?? undefined).toBeDefined();
+    expectUnset(c.state.existing);
+    c.waitDeleted();
+    expect(active(api.state)).toHaveLength(0);
+}, { explore: false }); // injects its own faults
+
+test("digest_key_secret_ref keeps the digest key out of state for configs and MCP servers, and changes are still found", (t) => {
+    const api = fake(t);
+    const permitted = { ...PERMITTED, ...GATEWAY_PERMITTED, [DIGEST_KEY]: true };
+    const c = t.entity(EnvironmentConfig, { name: "support-agent", manifest_yaml: MANIFEST, digest_key_secret_ref: DIGEST_KEY, "permitted-secrets": permitted } as any);
+    c.create();
+    c.waitReady();
+    const first = c.state.config_id!;
+    expectUnset(c.state.digest_key);
+    expect(c.state.digest_key_secret).toBe(DIGEST_KEY);
+    c.update();
+    expect(c.state.config_id).toBe(first);
+    // A changed secret value alone is still found: a new config replaces it.
+    t.secret("openai-key", "sk-test-openai-value-rotated");
+    c.update();
+    expect(c.state.config_id === first).toBe(false);
+    expectUnset(c.state.digest_key);
+
+    // An MCP server with its own key secret: nothing in state, nothing sent again.
+    t.secret("docs-mcp-key", MCP_KEY);
+    const m = t.entity(McpServer, {
+        server_ref: "docs", endpoint: "https://mcp.example.com/mcp", api_key_secret_ref: "docs-mcp-key",
+        server_description: "Internal docs", enabled_tools: ["search"],
+        digest_key_secret_ref: "mcp-digest-key", "permitted-secrets": { ...permitted, "mcp-digest-key": true },
+    } as any);
+    m.create();
+    m.waitReady();
+    expectUnset(m.state.digest_key);
+    expect(m.state.digest_key_secret).toBe("mcp-digest-key");
+    const sent = api.state.bodies.length;
+    m.update();
+    if (!t.exploring) expect(api.state.bodies.length).toBe(sent);
+
+    m.waitDeleted();
+    c.waitDeleted();
+    expect(secretThere(t, "mcp-digest-key")).toBe(false);
+    expect(secretThere(t, DIGEST_KEY)).toBe(false);
+});

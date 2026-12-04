@@ -394,3 +394,45 @@ test("delete waits for the agent to undeploy", (t) => {
     a.checkDeleted();
     expect(api.state.agents.size).toBe(0);
 }, { explore: false }); // counts deletion checks, which faults change
+
+test("an API key is never written over a secret the entity didn't write", (t) => {
+    const api = fake(t);
+    const a = agent(t, { api_key_secret_ref: "their-key" });
+    a.secret("their-key", "their-value");
+    a.create();
+    expect(a.output.join("\n")).toContain("Secret their-key exists already, and the entity didn't write it");
+    expect(a.state.api_key_secret).toBe(undefined);
+    expect(api.state.keys.get(a.state.id!)).toHaveLength(0);
+    a.redefine({ ...a.definition, instruction: "be brief" });
+    expect(() => a.update()).toThrow(/Secret their-key exists already/);
+    // Nor when the secret is renamed to one that is there.
+    const b = agent(t, { name: "other-agent", api_key_secret_ref: "mine" });
+    b.secret("taken", "their-value");
+    b.create();
+    b.redefine({ ...b.definition, api_key_secret_ref: "taken" });
+    expect(() => b.update()).toThrow(/Secret taken exists already/);
+    expect(b.state.api_key_secret).toBe("mine");
+    expect(t.http.requests().some((r) => r.includes("/regenerate"))).toBe(false);
+}, { explore: false }); // checks an error message, which faults change
+
+test("a secret an earlier try wrote is written again", (t) => {
+    const api = fake(t);
+    // Create leaves the API key to the readiness check.
+    api.fault("POST /gen-ai/agents/:uuid/api_keys", 500, { times: 1 });
+    const a = agent(t);
+    a.create();
+    expect(a.state.setup_pending).toBe(true);
+    // A check that writes the key's secret but isn't ready (no endpoint
+    // yet) keeps no state: the next check finds the secret there.
+    const made = live(api.state)[0];
+    made.deployment.status = "STATUS_RUNNING";
+    made.deployment.url = "";
+    expect(() => a.checkReadiness()).toThrow(/not ready/);
+    expect(api.state.keys.get(made.uuid)).toHaveLength(1);
+    expect(a.state.api_key_secret ?? undefined).toBe(undefined);
+    made.deployment.url = "https://agent.agents.do-ai.run";
+    a.checkReadiness();
+    expect(a.state.api_key_secret).toBe("weather-agent-agent-api-key");
+    expect(api.state.keys.get(made.uuid)).toHaveLength(1);
+    expect(a.state.api_key_uuid).toBe(api.state.keys.get(made.uuid)![0].uuid);
+}, { explore: false }); // the test makes its own fault

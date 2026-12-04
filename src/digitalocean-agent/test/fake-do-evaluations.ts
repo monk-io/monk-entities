@@ -86,7 +86,7 @@ export function addKey(s: EvalState, provider: "openai" | "anthropic", name: str
 }
 
 /** Adds a test case, as if made outside the entity. */
-export function addCase(s: EvalState, name: string, workspace_uuid = "ws-other"): any {
+export function addCase(s: EvalState, name: string, workspace_uuid = "ws-other", withDataset = true): any {
     const c = {
         test_case_uuid: uuid(s), name, description: "theirs", version: 1, workspace_uuid,
         dataset_uuid: "ds-theirs", dataset_name: "theirs", metrics: [METRICS[0]],
@@ -94,6 +94,12 @@ export function addCase(s: EvalState, name: string, workspace_uuid = "ws-other")
         created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
     };
     s.cases.set(c.test_case_uuid, c);
+    if (withDataset) {
+        s.datasets.set(c.dataset_uuid, {
+            dataset_uuid: c.dataset_uuid, dataset_name: c.dataset_name, row_count: 1, has_ground_truth: false,
+            file_size: "6", dataset_type: "EVALUATION_DATASET_TYPE_NON_ADK", created_at: c.created_at,
+        });
+    }
     return c;
 }
 

@@ -23,11 +23,17 @@ domain:
 
 | Property | Required | Description |
 |---|---|---|
-| `name` | yes | Domain name |
-| `ip_address` | no | IP address of an A record for the domain itself, made with the domain |
+| `name` | yes | Domain name; can't change |
+| `ip_address` | no | IP address of an A record for the domain itself, used only when the domain is made; a later change is reported, not applied (manage that record with a `dns-record` after) |
 | `ttl` | no | Default TTL in seconds for records the add-*-record actions make (1800) |
 
-State: `name`, `ttl`, `zone_file`, `existing`.
+State: `name`, `ttl`, `zone_file`, `existing`, `ip_address` (the one the
+domain was made with).
+
+Changing `name` fails with an error that says so: DigitalOcean has no
+domain update (a change of case or a trailing dot is no change). A changed
+`ip_address` is reported by update and not applied: the A record it made
+stays as it is.
 
 A domain that is already in the DigitalOcean account is **adopted**: `existing` is
 true (it is unset otherwise), `ip_address` is not applied, and deleting the
@@ -94,14 +100,15 @@ created again from the definition. The domain and the record type can't be
 changed: delete the record and create it again.
 
 A record that is already there (same type and name; for types that allow
-several records per name, also the same data) is adopted (`existing` true;
+several records per name, also the same data, and the `priority`, `port`,
+`weight`, `flags` and `tag` the definition sets for MX, SRV and CAA) is adopted (`existing` true;
 unset otherwise): it is not changed, and it is left in place on delete.
 
 A create whose response is lost is never taken for an adopted record, so a
 record the entity made is never left behind on delete (a dangling CNAME
 invites a subdomain takeover). As for domains, it is left pending, looked for
 by the readiness check, the next update and delete; a record with the same
-type, name and data found while it is pending counts as the entity's. The
+type, name and data (and those fields) found while it is pending counts as the entity's. The
 domain's `add-*-record` actions keep no state: if one fails midway, running it
 again finds the record it made.
 

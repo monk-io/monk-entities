@@ -173,3 +173,35 @@ test("get shows the configuration, presets lists both kinds of presets", (t) => 
     expect(listed).toContain("translation\tTranslation");
     expect(r.output.join("\n").includes("test-token")).toBe(false);
 });
+
+test("a router of the entity's deleted outside is made again by an update", (t) => {
+    const api = fake(t);
+    const r = router(t);
+    r.create();
+    const old = r.state.id!;
+    api.state.routers.delete(old);
+    r.redefine({ ...r.definition, router_description: "changed" });
+    r.update();
+    expect(r.output.join("\n")).toContain("is gone; creating it again");
+    const made = named(api.state, "chat-router");
+    expect(made).toHaveLength(1);
+    expect(r.state.id).toBe(made[0].uuid);
+    expect(r.state.id).not.toBe(old);
+    expect(r.state.existing ?? undefined).toBe(undefined);
+    r.waitReady();
+}, { explore: false }); // deletes the router behind the entity's back
+
+test("a router that existed before and is gone fails update clearly, and isn't made again", (t) => {
+    const api = fake(t);
+    const other = addRouter(api.state, { name: "chat-router", description: "someone's" });
+    const r = router(t);
+    r.create();
+    expect(r.state.existing).toBe(true);
+    api.state.routers.delete(other.uuid);
+    r.redefine({ ...r.definition, router_description: "changed" });
+    expect(() => r.update()).toThrow(/existed before Monk and is gone/);
+    expect(() => r.checkReadiness()).toThrow(/existed before Monk and is gone/);
+    expect(named(api.state, "chat-router")).toHaveLength(0);
+    r.delete();
+    expect(r.state.id ?? undefined).toBe(undefined);
+}, { explore: false }); // deletes the router behind the entity's back

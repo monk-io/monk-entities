@@ -224,3 +224,11 @@ test("a create that never reached DigitalOcean is sent again by an update of the
     expect([...api.state.registries.keys()]).toEqual(["shop-images"]);
     expect(r.state.create_sent ?? undefined).toBe(undefined);
 }, { explore: false }); // the test makes its own faults
+
+test("a registry in an account without a subscription needs subscription_tier", (t) => {
+    const api = fake(t);
+    const r = registry(t, { subscription_tier: undefined });
+    expect(() => r.create()).toThrow(/no registry subscription yet: set subscription_tier/);
+    expect(api.state.registries.size).toBe(0);
+    expect(r.output.join("\n")).not.toContain("undefined");
+}, { explore: false }); // fails before any write

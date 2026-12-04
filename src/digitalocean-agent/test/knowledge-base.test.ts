@@ -358,3 +358,21 @@ test("a workspace with agents in it is not deleted, and says why", (t) => {
     w.delete();
     expect(api.state.workspaces.size).toBe(0);
 }, { explore: false }); // checks an error message, which faults change
+
+test("a workspace deleted outside Monk is made again on update", (t) => {
+    const api = fake(t);
+    const w = workspace(t);
+    w.create();
+    w.waitReady();
+    const old = w.state.id!;
+    api.state.workspaces.delete(old);
+    expect(() => w.checkReadiness()).toThrow(/an update creates it again/);
+    w.redefine({ ...w.definition, workspace_description: "made again" });
+    w.update();
+    w.waitReady();
+    expect(api.state.workspaces.size).toBe(1);
+    const made = [...api.state.workspaces.values()][0];
+    expect(w.state.id).toBe(made.uuid);
+    expect(made.uuid).not.toBe(old);
+    expect(w.state.existing ?? undefined).toBe(undefined);
+});

@@ -112,10 +112,27 @@ export class Workspace extends MonkEntity<WorkspaceDefinition, WorkspaceState> {
         }
         const body: any = { workspace_uuid: this.state.id, name: d.name };
         if (d.workspace_description !== undefined) body.description = d.workspace_description;
-        const w = field(request("PUT", path, body), "workspace", "PUT", path);
+        let w: any;
+        try {
+            w = field(request("PUT", path, body), "workspace", "PUT", path);
+        } catch (e) {
+            if (httpFailure(e)?.status !== 404) throw e;
+            this.recreate();
+            return;
+        }
         this.state.name = w.name;
         this.moveAgents(w);
         cli.output(`Updated workspace ${d.name}`);
+    }
+
+    /** Creates the workspace again after it was deleted outside Monk (only one the entity made). */
+    private recreate(): void {
+        cli.output(`Workspace ${this.state.name ?? this.state.id} is gone (deleted outside Monk); creating it again`);
+        this.state.id = undefined;
+        this.state.name = undefined;
+        this.state.existing = undefined;
+        clearPending(this.state);
+        this.create();
     }
 
     /** Moves the defined agents that aren't in the workspace into it. */
@@ -199,7 +216,11 @@ export class Workspace extends MonkEntity<WorkspaceDefinition, WorkspaceState> {
             request("GET", `${WORKSPACES}/${this.state.id}`);
             return true;
         } catch (e) {
-            if (httpFailure(e)?.status === 404) throw new Error(`workspace ${this.state.id} not found`);
+            if (httpFailure(e)?.status === 404) {
+                throw new Error(this.state.existing
+                    ? `workspace ${this.state.name ?? this.state.id} not found; it existed before, and the entity doesn't make it again`
+                    : `workspace ${this.state.id} not found (deleted outside Monk?); an update creates it again`);
+            }
             throw e;
         }
     }

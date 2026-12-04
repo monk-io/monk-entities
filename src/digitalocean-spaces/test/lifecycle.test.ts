@@ -10,7 +10,8 @@
 //   DIGITALOCEAN_TOKEN=... DO_TEST_NAME=monk-qa-<something> \
 //     monk entity test --record --run lifecycle src/digitalocean-spaces
 //
-// Neither the token nor the key's secret is written to the recording.
+// Neither the token nor the key's secret is written to the recording. The
+// key's access key id was replaced by hand with DO00EXAMPLEACCESSKEY.
 import { test, expect, Test } from "monk/test";
 import { SpacesKeys } from "../spaces-keys.ts";
 import { SpacesBucket } from "../bucket.ts";

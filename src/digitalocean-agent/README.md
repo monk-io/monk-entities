@@ -110,6 +110,13 @@ curl -X POST "$ENDPOINT_URL/api/v1/chat/completions" \
   -d '{"messages":[{"role":"user","content":"Weather in Paris?"}],"stream":false}'
 ```
 
+The secret must not exist yet, unless the entity wrote it: the entity never
+writes over a secret it didn't write (delete would remove it too), so a create
+or update whose `api_key_secret_ref` names a secret that is already there fails
+and asks for another name. A secret written by an earlier try of the same step
+(one whose key, with that name, is on the entity's own agent) is written again.
+A secret the entity can't read (not in `permitted-secrets`) counts as not there.
+
 Agents made by an older version kept the key in state as `endpoint_api_key`;
 the next readiness check or update moves it to the secret and clears it from state.
 
@@ -206,8 +213,11 @@ workspace). A workspace with the same name that existed before is used as it
 is: it is never changed (its name, description and agents are its owner's, so
 `agent_uuids` are not moved into it; create and update say so), and it is left
 in place on delete; then `existing` is true in state. A create whose response
-is lost finds the workspace it made (by name, made since the create). State: `id`, `name`,
-`existing`. Action: `agents`.
+is lost finds the workspace it made (by name, made since the create).
+
+An update of a workspace the entity made that was deleted outside Monk creates
+it again; until then the readiness check fails and says so. One that existed
+before is not made again. State: `id`, `name`, `existing`. Action: `agents`.
 
 ## Provider key
 
@@ -230,6 +240,7 @@ bill the provider's models to your own provider account.
 | `provider` | yes | `openai` or `anthropic`; can't change |
 | `name` | yes | Key name; changing it renames the key in place |
 | `api_key_secret_ref` | yes | Secret holding the provider's API key; list it in `permitted-secrets` |
+| `digest_key_secret_ref` | no | Secret holding the key the API key's digest is hashed with, so state holds no key; list it in `permitted-secrets`. Without it the key is kept in state |
 
 The key is read from the secret and sent to DigitalOcean, which checks it with
 the provider: a key the provider doesn't take fails the create (or update)
@@ -238,6 +249,16 @@ live), and the key is never printed. It is never kept in state either: state
 keeps a digest of it, hashed with a random key of the instance's own. Every
 update reads the secret, and a new value is sent in place (the key keeps its
 UUID and the agents that use it). DigitalOcean never returns the key.
+
+That random key is kept in state unless `digest_key_secret_ref` names a
+secret for it. Anyone who can read state and the digest could test guesses of
+a short API key against them, so set it (and list the secret in
+`permitted-secrets`) when that matters. The key is read from the secret; a
+missing or empty one gets the key, written by the entity and removed on
+delete. A key already in state moves to the secret, so the digest stays the
+same and nothing is sent again; removing the field moves it back. A secret
+that already holds a value the entity didn't write is used as the key, never
+written over, and left on delete.
 
 A key with the same provider and name that existed before is used as it is:
 never changed, and left in place on delete; then `existing` is true in state.
@@ -310,15 +331,22 @@ shows it, and a PUT can't move it to another workspace (DigitalOcean answers
 200 and ignores `workspace_uuid`, seen live). Only DigitalOcean support can
 remove such a test case; it holds no data and costs nothing. So delete the
 workspace only after the test cases in it are no longer wanted, and expect
-them to stay. A test case left
-this way has no dataset, so it can't run again. Since test case names are
-looked up, a later create with the same name finds the one left behind and
-uses it as it is (never changed); give a new test case a new name.
+them to stay.
 
-A test case with the same name that existed before is used as it is: never
-changed, left in place on delete, and `existing` is true in state. A create
-whose response is lost (the dataset's or the test case's) finds what it made,
-by name, made since the create.
+A test case left this way has no dataset, so it can't run. A later create
+with the same name in the same workspace (running the same definition again,
+say) finds it, takes it over and gives it a new dataset: a test case that
+can't run is of no use to anyone, so nothing is lost. One whose dataset is
+gone in another workspace is someone else's: create fails and asks for a new
+name, and it is not changed.
+
+A test case with the same name that existed before (and whose dataset is
+there) is used as it is: never changed, left in place on delete, and
+`existing` is true in state. A create whose response is lost (the dataset's
+or the test case's) finds what it made, by name, made since the create. The
+dataset's name is kept with the pending create, so when the rows change before
+it is found, it is still found by that name, and deleted (it holds the old
+rows) before the new dataset is made.
 
 Seen live, and different from the API reference: a test case can't be read
 by UUID (`GET /v2/gen-ai/evaluation_test_cases/{uuid}` answers 405), so the

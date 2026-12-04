@@ -145,3 +145,19 @@ test("a 403 from the action gateway is not retried", (t) => {
     expect(() => toolbelt(t).create()).toThrow(/403/);
     expect(t.http.requests().filter((r) => /^POST \S*\/action-gateway\/toolbelts /.test(r))).toHaveLength(1);
 }, { explore: false }); // expects the create to fail
+
+test("an adopted toolbelt deleted outside Monk, its re-create's answer lost, is the entity's own and deleted", (t) => {
+    const api = fake(t);
+    addToolbelt(api.state, "search-tools", ["exa_web_fetch@1"], "2026-01-01T00:00:00Z");
+    const b = toolbelt(t);
+    b.create();
+    expect(b.state.existing).toBe(true);
+    api.state.toolbelts.get("search-tools").deleted = true;
+    api.fault("POST /action-gateway/toolbelts", "lost", { times: 1 });
+    api.fault("GET /action-gateway/toolbelts/:name", 400, { times: 3, after: 2 });
+    b.update();
+    expect(b.state.create_sent ?? undefined).toBeDefined();
+    expectUnset(b.state.existing);
+    b.waitDeleted();
+    expect(api.state.toolbelts.get("search-tools").deleted).toBe(true);
+}, { explore: false }); // injects its own faults

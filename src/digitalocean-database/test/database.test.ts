@@ -215,3 +215,45 @@ test("restore forks from the point asked for, and refuses a point the engine lac
     expect(d.output.join("\n")).toContain("Restore Point (PITR): 2026-01-02T00:00:00Z");
     expect(api.state.clusters.size).toBe(2);
 }, { explore: false }); // the action runs once; a fault fails it, by design
+
+test("without the password, no secret is named as holding it", (t) => {
+    const api = fake(t);
+    api.state.hidePassword = true; // a token without the database:view_credentials scope
+    const d = db(t, { password_secret_ref: "shop-db-password", uri_secret_ref: "shop-db-uri" });
+    d.create();
+    d.waitReady();
+    expect(d.state.password_secret ?? undefined).toBe(undefined);
+    expect(d.state.uri_secret ?? undefined).toBe(undefined);
+    d.do("get-connection-info");
+    const text = d.output.join("\n");
+    expect(text).toContain("Password: not known");
+    expect(text.includes("in secret shop-db-password")).toBe(false);
+}, { explore: false }); // checks where the password goes; same requests as the secrets lifecycle test
+
+test("actions that change a cluster refuse one that existed before", (t) => {
+    const api = fake(t);
+    addCluster(api.state, { name: "shop-db", engine: "pg", num_nodes: 1, region: "fra1", size: "db-s-1vcpu-1gb" }, "online");
+    const d = db(t);
+    d.create();
+    expect(d.state.existing).toBe(true);
+    expect(() => d.do("resize-cluster", { size: "db-s-2vcpu-4gb" })).toThrow(/existed before this entity/);
+    expect(() => d.do("create-database", { db_name: "orders" })).toThrow(/existed before this entity/);
+    expect(() => d.do("delete-database", { db_name: "orders" })).toThrow(/existed before this entity/);
+    expect(t.http.requests().filter((r) => !r.startsWith("GET"))).toHaveLength(0);
+    expect([...api.state.clusters.values()][0].size).toBe("db-s-1vcpu-1gb");
+}, { explore: false }); // makes no writes; its read is explored in the secrets lifecycle test
+
+test("an update that changes the engine, region or name fails clearly", (t) => {
+    const api = fake(t);
+    const d = db(t);
+    d.create();
+    d.waitReady();
+    const def = d.definition;
+    for (const [change, field] of [[{ region: "ams3" }, "region"], [{ engine: "mysql" }, "engine"], [{ name: "shop-db-2" }, "name"]] as const) {
+        d.redefine({ ...def, ...change } as any);
+        expect(() => d.update()).toThrow(new RegExp(`can't change ${field}`));
+    }
+    d.redefine({ ...def, version: "17" } as any);
+    d.update();
+    expect(api.state.clusters.size).toBe(1);
+}, { explore: false }); // fails before any write; reads are explored in the secrets lifecycle test

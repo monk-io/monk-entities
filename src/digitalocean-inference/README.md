@@ -58,10 +58,15 @@ two, so the check waits up to 2.5 hours (300 checks, 30 seconds apart). An updat
 An update that changes nothing in the spec sends nothing, since DigitalOcean
 would redeploy anyway; the Hugging Face token is sent on create and with spec
 changes.
-Deleting waits until DigitalOcean no longer has it.
+Deleting waits until DigitalOcean no longer has it. A delete tried again while
+one is being deleted (DigitalOcean refuses it with `403` "operation in
+progress") counts as done; the same holds for instances a lost create made.
 
-A Dedicated Inference with the same name that existed before is used, and is
-left in place on delete; only the entity's own tokens are revoked. A create
+A Dedicated Inference with the same name that existed before is used as it
+is: never changed, and left in place on delete. No access token is made for
+it (making one would change it), so the entity keeps no token and writes no
+secret; on delete it revokes only tokens it made itself (as earlier versions
+did). A create
 whose response is lost finds the one it made (by name, made since the create)
 instead of making a second, and never takes it for one that existed before.
 When the lookups can't answer, create doesn't fail: the readiness check looks
@@ -73,8 +78,8 @@ one are read one by one to find the name.
 
 The token DigitalOcean returns on create is written to the secret
 `token_secret_ref`; it is never in state or output. A token's value is shown
-only once, so when it is lost (a lost create response, an adopted instance,
-a deleted secret) the entity makes a new token, `monk-<name>-<random>`, and revokes
+only once, so when it is lost (a lost create response, a deleted secret)
+the entity makes a new token, `monk-<name>-<random>`, and revokes
 the one it had. A token create couldn't keep is made by the readiness check
 that finds the Dedicated Inference `active`, once, not by every check before.
 
@@ -104,6 +109,9 @@ monk do my-app/chat-models/create-token --name=ci --secret=ci-inference-token
 monk do my-app/chat-models/revoke-token --token_id=<id>
 monk do my-app/chat-models/rotate-token   # new token in the entity's secret
 ```
+
+On a Dedicated Inference that existed before the entity, `create-token`,
+`revoke-token` and `rotate-token` are refused: the entity doesn't change it.
 
 ## Model router
 
@@ -155,12 +163,15 @@ State: `id` (UUID), `name`, `existing`.
 
 Create and update answer at once; the router is ready when DigitalOcean
 returns it. An update sends the whole configuration again (PUT), and can
-rename the router; there is no field that can't change. A preset is read
+rename the router; there is no field that can't change. A router the entity
+made that was deleted outside Monk is created again by the next update. A preset is read
 again on each update, so a router follows DigitalOcean's changes to it. The deprecated
 `regions` field is never sent: routers serve every region.
 
 A router with the same name that existed before is used as it is: never
-changed, and left in place on delete. DigitalOcean puts a router it manages,
+changed, and left in place on delete. When it is gone, update and the
+readiness check fail and say so; it isn't made again, since it wasn't the
+entity's. DigitalOcean puts a router it manages,
 `inference-router`, in the team; an entity named so only reads it. A create whose
 response is lost finds the router it made (by name, made since the create)
 instead of making a second; DigitalOcean's list may show routers without their

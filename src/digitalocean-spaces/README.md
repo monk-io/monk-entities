@@ -33,8 +33,15 @@ shop-keys:
 | `secret_key_secret_ref` | Secret for the secret key (default `do-spaces-secret-key`) |
 
 Give each instance its own secret names: two instances on the default names
-overwrite each other's secrets. A bucket reads the keys through its own
-`access_key_secret_ref` / `secret_key_secret_ref`.
+overwrite each other's secrets (the last one made wins). Delete removes the
+secrets only while the access key secret holds the instance's own key, so
+deleting one instance doesn't remove keys another wrote there. A bucket reads
+the keys through its own `access_key_secret_ref` / `secret_key_secret_ref`.
+
+If writing the secrets fails midway (the access key ID written, the secret key
+not), the key just made is deleted and the step fails. The next update sees
+that the access key secret holds a key that is gone (or nothing) and makes a
+new key for both secrets.
 
 The secret key is shown only when the key is made, so renaming the secrets
 makes a new key, and a create whose response is lost deletes the key it made
@@ -56,7 +63,7 @@ secrets. State: `access_key`, `name`, `name_marker`, `access_key_secret`,
 - `bucket_name` (string): Bucket (Space) name.
 - `lifecycle_configuration.rules` (array): Lifecycle rules with fields `id`, `status`, optional `filter` (prefix/tags), optional `expiration` (days/date), optional `transitions` (days/date/storage_class).
 - `versioning` (boolean), `cors_configuration.cors_rules` (array), `tags` (map): applied on create and update.
-- `empty_on_delete` (boolean, default `false`): when the bucket is deleted, delete its contents first — every object version, delete marker and unfinished multipart upload.
+- `empty_on_delete` (boolean, default `false`): when the bucket is deleted, delete its contents first — every object version, delete marker and unfinished multipart upload. Only a Space the entity made is emptied. One caveat: S3 gives a Space no creation time, so a Space with this name found while a create whose response was lost is pending is taken as the entity's (see below); if someone else made a Space with that name in that window, it is emptied too.
 - `public_read_access` / `public_write_access` (boolean): **not applied**. DigitalOcean Spaces has no Public Access Block; setting either to `true` only logs a warning. Make objects public with their ACL.
 - `access_key_secret_ref` / `secret_key_secret_ref` (string): secrets holding the Spaces keys (default `do-spaces-access-key` / `do-spaces-secret-key`).
 
