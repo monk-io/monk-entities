@@ -1,87 +1,118 @@
-import { MonkEntity } from "monkec/base";
-import digitalocean from "cloud/digitalocean";
+import { ensureCreated } from "monkec/resilience";
+import { request, field, listAll, FindCreated } from "monkec/digitalocean";
 
-export interface DODomainsDefinitionBase {
-    // No API token needed - provider handles authentication
+/** A DNS record as the DigitalOcean API holds it. */
+interface DomainRecord {
+    id: number;
+    type: string;
+    name: string;
+    data: string;
+    ttl?: number;
+    priority?: number | null;
+    port?: number | null;
+    weight?: number | null;
+    flags?: number | null;
+    tag?: string | null;
 }
 
-export interface DODomainsStateBase {
-    existing?: boolean;
+/** What a DNS record is made of, as a create sends it. */
+export interface RecordSpec {
+    type: string;
+    /** The record's name within the domain; "@" for the domain itself. */
+    name: string;
+    data: string;
+    ttl?: number;
+    priority?: number;
+    port?: number;
+    weight?: number;
+    flags?: number;
+    tag?: string;
 }
 
-export abstract class DODomainsEntity<
-    D extends DODomainsDefinitionBase,
-    S extends DODomainsStateBase
-> extends MonkEntity<D, S> {
+/** Record types whose data is a host name. */
+const HOST_DATA = ["CNAME", "MX", "NS", "SRV", "CAA"];
 
-    protected get(path: string): any {
-        const response = digitalocean.get(path, {
-            headers: {
-                "Accept": "application/json"
-            }
-        });
-        
-        if (response.statusCode < 200 || response.statusCode >= 300) {
-            throw new Error(`DigitalOcean API error: ${response.statusCode} ${response.status} - ${response.body || ''}`);
-        }
+/** Record types of which a name can have only one. */
+const ONE_PER_NAME = ["CNAME"];
 
-        return response.body ? JSON.parse(response.body) : {};
+/** The fully qualified name of record name in domain. */
+export function fqdn(domain: string, name: string): string {
+    return name === "@" || name === "" ? domain : `${name}.${domain}`;
+}
+
+/** Whether two values of a record's data are the same to DNS. */
+function sameData(type: string, a: string, b: string): boolean {
+    if (HOST_DATA.indexOf(type) >= 0) {
+        const norm = (s: string) => (s || "").toLowerCase().replace(/\.$/, "");
+        return norm(a) === norm(b);
     }
+    return a === b;
+}
 
-    protected post(path: string, body?: any): any {
-        const options: any = {
-            headers: {
-                "Content-Type": "application/json",
-                "Accept": "application/json"
-            }
-        };
+/** The records of domain with type and name, all pages of them. */
+export function listRecords(domain: string, type: string, name: string): DomainRecord[] {
+    const q = `type=${encodeURIComponent(type)}&name=${encodeURIComponent(fqdn(domain, name))}`;
+    return listAll(`/v2/domains/${domain}/records?${q}`, "domain_records");
+}
 
-        if (body) {
-            options.body = JSON.stringify(body);
-        }
+/** The record of domain that spec describes, if there is one. */
+export function findRecord(domain: string, spec: RecordSpec): DomainRecord | undefined {
+    const type = spec.type.toUpperCase();
+    return listRecords(domain, type, spec.name).find((r) =>
+        r.type === type && (ONE_PER_NAME.indexOf(type) >= 0 || sameData(type, r.data, spec.data)));
+}
 
-        const response = digitalocean.post(path, options);
-        
-        // Handle all error status codes uniformly
-        if (response.statusCode < 200 || response.statusCode >= 300) {
-            throw new Error(`DigitalOcean API error: ${response.statusCode} ${response.status} - ${response.body || ''}`);
-        }
+/** The body a create of the record spec describes sends. */
+export function recordBody(spec: RecordSpec): any {
+    return { ...spec, type: spec.type.toUpperCase() };
+}
 
-        return response.body ? JSON.parse(response.body) : {};
+/** Sends the create of the record spec describes in domain (once: its failures throw). */
+export function postRecord(domain: string, spec: RecordSpec): DomainRecord {
+    const path = `/v2/domains/${domain}/records`;
+    return field(request("POST", path, recordBody(spec)), "domain_record", "POST", path);
+}
+
+/**
+ * How createOnce and findPending find the record spec describes. A record
+ * has no creation time, so one with the record's type, name and data found
+ * while a create of it is pending is taken to be what that create made: the
+ * look before any create found none (or it was adopted), so another one
+ * would have to be added outside Monk in between.
+ */
+export function recordLookup(domain: string, spec: RecordSpec): FindCreated<DomainRecord> {
+    const type = spec.type.toUpperCase();
+    return {
+        find: () => findRecord(domain, spec),
+        owned: (r) => sameData(type, r.data, spec.data),
+    };
+}
+
+/**
+ * Fails when an adopted record (one that was there before) isn't what spec
+ * asks for: there can be one CNAME per name (ONE_PER_NAME), so one with
+ * other data is found too; it is someone else's.
+ */
+export function refuseOtherData(domain: string, spec: RecordSpec, r: DomainRecord): void {
+    const type = spec.type.toUpperCase();
+    if (!sameData(type, r.data, spec.data)) {
+        throw new Error(`A ${type} record ${fqdn(domain, spec.name)} already exists and points at ` +
+            `${r.data}, not ${spec.data}; delete it, or change this record's data`);
     }
+}
 
-    protected put(path: string, body?: any): any {
-        const options: any = {
-            headers: {
-                "Content-Type": "application/json",
-                "Accept": "application/json"
-            }
-        };
-
-        if (body) {
-            options.body = JSON.stringify(body);
-        }
-
-        const response = digitalocean.put(path, options);
-        
-        if (response.statusCode < 200 || response.statusCode >= 300) {
-            throw new Error(`DigitalOcean API error: ${response.statusCode} ${response.status} - ${response.body || ''}`);
-        }
-
-        return response.body ? JSON.parse(response.body) : {};
-    }
-
-    protected deleteRequest(path: string): any {
-        const response = digitalocean.delete(path, {
-            headers: {
-                "Accept": "application/json"
-            }
-        });
-        
-        if (response.statusCode < 200 || response.statusCode >= 300) {
-            throw new Error(`DigitalOcean API error: ${response.statusCode} ${response.status} - ${response.body || ''}`);
-        }
-
-        return response.body ? JSON.parse(response.body) : {};
-    }
+/**
+ * Adds the record spec describes in domain, unless it is there already
+ * (then it is used as it is), for the domain entity's add-*-record actions:
+ * an action keeps no state, so a create whose response is lost and isn't
+ * found fails, and running the action again finds what it made.
+ */
+export function ensureRecord(domain: string, spec: RecordSpec): { record: DomainRecord; adopted: boolean } {
+    const { resource, adopted } = ensureCreated<DomainRecord>({
+        find: () => findRecord(domain, spec),
+        create: () => postRecord(domain, spec),
+        what: `${spec.type.toUpperCase()} record ${fqdn(domain, spec.name)}`,
+    });
+    if (adopted) refuseOtherData(domain, spec, resource);
+    return { record: resource, adopted };
 }

@@ -42,6 +42,34 @@ This directory contains a TypeScript entity for managing DigitalOcean Database c
 | `private_network_uuid` | string | VPC UUID for private networking |
 | `storage_size_mib` | number | Additional storage in MiB beyond base amount from size |
 | `project_id` | string | Project ID to assign the cluster to (defaults to default project) |
+| `password_secret_ref` | string | Secret to write the admin password to; list it in `permitted-secrets` |
+| `uri_secret_ref` | string | Secret to write the connection URI (with the password) to; list it in `permitted-secrets` |
+
+### The password
+
+Set `password_secret_ref` (and `uri_secret_ref` if apps connect by URI), and
+the admin password goes to those secrets; `state.connection_password` and
+`state.connection_uri` stay empty, and `state.password_secret` /
+`state.uri_secret` name the secrets. Apps read it with
+`<- secret("shop-db-password")`.
+
+Without them, the password and the URI are kept in state as before, so
+templates that read `connection_password` keep working. That is deprecated:
+state is readable by anyone who can describe the instance.
+
+The secrets are removed when the entity deletes the cluster. A cluster that
+existed before (same name) is left in place on delete, secrets and all; a
+cluster whose create response was lost is recognised as this entity's.
+
+The `api-token` entity in this package is **legacy and unsupported**: it
+calls `POST /v2/tokens`, which is not in DigitalOcean's public API, so it may
+fail or stop working at any time; make tokens in the DigitalOcean control
+panel instead. (On 2026-12-03 the endpoint answered the team token the live
+tests use with `403 You are not authorized to perform this operation`.) It
+writes the token to the secret `do-api-token` only
+(`state.token` is no longer used, and is cleared), and nothing in this
+repository reads that secret (the entities authenticate through the
+DigitalOcean provider).
 
 ### Database Size Families
 
@@ -137,6 +165,11 @@ monk do my-app/my-postgres/delete-database --db_name=myapp_test
 ```bash
 monk do my-app/my-postgres/get-connection-info
 ```
+
+It never prints the password: with `password_secret_ref` / `uri_secret_ref`
+set it names the secrets that hold them, and without them it says the
+password is in `state.connection_password`. The URI is printed without
+its password.
 
 ### Resize Cluster
 
@@ -284,6 +317,29 @@ The entity maintains the following state:
 ## Monitoring and Readiness
 
 The entity includes automatic readiness checks that monitor the database cluster status. It waits for the cluster to reach the "online" status before considering the deployment successful.
+
+If the cluster is gone (DigitalOcean answers 404, e.g. it was deleted
+outside Monk), the check fails at once with "not found" instead of waiting
+out its attempts. Other failures (rate limits, 5xx, timeouts) are retried
+and the check tries again on its next attempt.
+
+A resize (changing `size`, `num_nodes` or `storage_size_mib`) starts the
+resize and returns; readiness then waits for the cluster to be online again.
+
+## Requests and failures
+
+Requests go through the DigitalOcean provider (`monkec/digitalocean`):
+rate limits and unavailability are waited out, and reads, PUTs and DELETEs
+whose answer is lost are retried. A create whose answer is lost (no answer,
+500/502/504 or a garbled answer) is not sent blindly again: the entity looks
+for a cluster by its name made since the create was sent, and takes it as its
+own (never as one that existed before). When it can't be found yet, the
+create is left pending (`state.create_sent`): the readiness check and the next
+update look for it (the update sends it again only if the lookups answer
+that it isn't there), and a delete looks for it a while and deletes it. A
+create DigitalOcean refuses (4xx) fails as it is. On delete, a cluster already
+gone counts as deleted, and `state.existing` (true for an adopted cluster,
+unset otherwise) is cleared.
 
 Default readiness configuration:
 - Initial delay: 5 seconds

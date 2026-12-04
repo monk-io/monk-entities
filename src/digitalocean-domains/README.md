@@ -1,258 +1,126 @@
-# DigitalOcean Domains Entity for Monk
+# DigitalOcean Domains
 
-A comprehensive TypeScript entity for managing DigitalOcean domains in the Monk orchestrator.
+Entities for DigitalOcean DNS: domains (zones) and the records in them.
 
-## Features
+| Entity | What it manages |
+|---|---|
+| `digitalocean-domains/domain` | A domain, with an optional A record for the domain itself |
+| `digitalocean-domains/dns-record` | One DNS record in a domain: A, AAAA, CAA, CNAME, MX, NS, SRV or TXT |
 
-- **Complete Domain Lifecycle Management**: Create, update, delete, and manage DigitalOcean domains
-- **Automatic Connection to Existing Domains**: If a domain already exists, the entity connects to it instead of throwing an error
-- **Provider-based Authentication**: Uses DigitalOcean provider for secure API authentication
-- **Custom Actions**: Built-in actions for domain and DNS record management
-- **Error Handling**: Robust error handling with detailed error messages
-- **Readiness Checks**: Built-in health checks to monitor domain status
+Requests are authenticated with the DigitalOcean provider's token; no secrets are needed.
 
-## Installation
-
-1. Ensure you have the Monk CLI and Monkec compiler installed
-2. Load the entity manifest:
-   ```bash
-   monk load ./dist/digitalocean-domains/MANIFEST
-   ```
-
-## Quick Start
-
-### Basic Domain Definition
+## Domain
 
 ```yaml
 namespace: my-app
-my-domain:
+
+domain:
   defines: digitalocean-domains/domain
   name: example.com
-  ttl: 3600
+  ip_address: 192.0.2.10   # optional: an A record for example.com
+  ttl: 1800                # optional: default TTL for the add-*-record actions
 ```
 
-### Domain with Initial A Record
+| Property | Required | Description |
+|---|---|---|
+| `name` | yes | Domain name |
+| `ip_address` | no | IP address of an A record for the domain itself, made with the domain |
+| `ttl` | no | Default TTL in seconds for records the add-*-record actions make (1800) |
+
+State: `name`, `ttl`, `zone_file`, `existing`.
+
+A domain that is already in the DigitalOcean account is **adopted**: `existing` is
+true (it is unset otherwise), `ip_address` is not applied, and deleting the
+entity leaves the domain in place. Only a domain the entity created is deleted.
+
+A create whose response is lost is never taken for an adopted domain. If the
+domain can't be found right away, the create is left pending
+(`state.create_sent`): the readiness check and the next update look for it
+(the update sends the create again if it is never there), and a delete looks
+for it a while and deletes it. A domain has no creation time, so a domain
+found while the create is pending counts as the entity's.
+
+Actions:
+
+```bash
+monk do my-app/domain/info
+monk do my-app/domain/records
+monk do my-app/domain/add-a-record --name=www --ip=192.0.2.10 [--ttl=3600]
+monk do my-app/domain/add-cname-record --name=blog --target=www.example.com. [--ttl=3600]
+monk do my-app/domain/list-all-domains
+```
+
+Adding a record that is already there adds nothing. `records` and
+`list-all-domains` read every page of the list. Actions fail when the API
+does, including when it answers with something garbled (no empty list is
+made up).
+
+## DNS record
 
 ```yaml
-namespace: my-app
-my-domain-with-ip:
-  defines: digitalocean-domains/domain
-  name: example.com
-  ip_address: 192.168.1.100
-  ttl: 1800
+www:
+  defines: digitalocean-domains/dns-record
+  domain: <- connection-target("domain") entity-state get-member("name")
+  record_type: A
+  name: www          # "@" for the domain itself
+  data: 192.0.2.10
+  ttl: 300
+  connections:
+    domain:
+      runnable: my-app/domain
+      service: default
+  depends:
+    wait-for:
+      runnables:
+        - my-app/domain
+      timeout: 120
 ```
 
-### Usage in Stack
+| Property | Required | Description |
+|---|---|---|
+| `domain` | yes | Domain the record is in |
+| `record_type` | yes | A, AAAA, CAA, CNAME, MX, NS, SRV or TXT |
+| `name` | yes | Name within the domain; `@` for the domain itself |
+| `data` | yes | IP address, host name (end it with `.`), or text |
+| `ttl` | no | TTL in seconds (1800) |
+| `priority`, `port`, `weight` | no | For MX and SRV records |
+| `flags`, `tag` | no | For CAA records |
+
+State: `id`, `domain`, `record_type`, `name`, `fqdn`, `data`, `ttl`, `existing`.
+
+Changing `data`, `ttl`, `name` or the MX/SRV/CAA fields updates the record in
+place. If the record was deleted outside Monk (the update gets a 404), it is
+created again from the definition. The domain and the record type can't be
+changed: delete the record and create it again.
+
+A record that is already there (same type and name; for types that allow
+several records per name, also the same data) is adopted (`existing` true;
+unset otherwise): it is not changed, and it is left in place on delete.
+
+A create whose response is lost is never taken for an adopted record, so a
+record the entity made is never left behind on delete (a dangling CNAME
+invites a subdomain takeover). As for domains, it is left pending, looked for
+by the readiness check, the next update and delete; a record with the same
+type, name and data found while it is pending counts as the entity's. The
+domain's `add-*-record` actions keep no state: if one fails midway, running it
+again finds the record it made.
+
+## Tests
 
 ```bash
-# Deploy the domain
-monk run my-app/my-domain
-
-# Use custom actions
-monk do my-app/my-domain/info
-monk do my-app/my-domain/records
-monk do my-app/my-domain/add-a-record --name=www --ip=192.168.1.100
-monk do my-app/my-domain/add-cname-record --name=blog --target=example.com
-monk do my-app/my-domain/list-all-domains
-
-# Clean up
-monk purge my-app/my-domain
+monk entity check src/digitalocean-domains
+monk entity test src/digitalocean-domains
+monk entity test --explore src/digitalocean-domains
 ```
 
-## Configuration
-
-### Required Properties
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `name` | string | Domain name (e.g., example.com) |
-
-### Optional Properties
-
-| Property | Type | Description | Default |
-|----------|------|-------------|---------|
-| `ip_address` | string | IP address for the domain's A record | - |
-| `ttl` | number | TTL for DNS records in seconds | 1800 |
-
-## State
-
-The entity maintains the following state:
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `existing` | boolean | Whether the domain exists |
-| `name` | string | Domain name |
-| `ttl` | number | Domain TTL |
-| `zone_file` | string | Zone file content |
-
-## Custom Actions
-
-The entity provides several custom actions for domain management:
-
-### info
-Display comprehensive domain information including TTL and zone file.
+`test/domains.test.ts` runs against a fake of the DNS API (`test/fake-do-dns.ts`).
+`test/lifecycle.test.ts` replays a recorded live run. The recording
+(`test/recordings/lifecycle/*.json`) is not checked in yet, so three of its
+tests fail with "no recording" until someone records it with a real token:
 
 ```bash
-monk do my-app/my-domain/info
+DIGITALOCEAN_TOKEN=... DO_TEST_DOMAIN=monk-entities-test-<something>.com \
+  monk entity test --record --run lifecycle src/digitalocean-domains
 ```
 
-**Output includes:**
-- Domain name
-- TTL (Time To Live)
-- Complete zone file content
-
-### records
-List all DNS records for the domain.
-
-```bash
-monk do my-app/my-domain/records
-```
-
-**Output includes:**
-- Record type (A, CNAME, NS, SOA, etc.)
-- Record name
-- Record data/target
-- TTL for each record
-
-### add-a-record
-Add an A record to the domain.
-
-```bash
-monk do my-app/my-domain/add-a-record --name=www --ip=192.168.1.100 --ttl=3600
-```
-
-**Parameters:**
-- `--name` (required): Record name (e.g., www, api, @)
-- `--ip` (required): IP address to point to
-- `--ttl` (optional): TTL in seconds (default: 1800)
-
-### add-cname-record
-Add a CNAME record to the domain.
-
-```bash
-monk do my-app/my-domain/add-cname-record --name=blog --target=example.com --ttl=3600
-```
-
-**Parameters:**
-- `--name` (required): Record name (e.g., blog, www)
-- `--target` (required): Target domain or hostname
-- `--ttl` (optional): TTL in seconds (default: 1800)
-
-### list-all-domains
-List all domains in your DigitalOcean account.
-
-```bash
-monk do my-app/my-domain/list-all-domains
-```
-
-**Output includes:**
-- All domain names in the account
-- TTL for each domain
-
-## Authentication
-
-Requires DigitalOcean provider to be configured with API token. The provider handles authentication automatically.
-
-To configure the provider:
-1. Go to DigitalOcean Control Panel → API → Tokens/Keys
-2. Generate New Token with read/write permissions
-3. Configure the provider in your Monk setup
-
-## Error Handling
-
-The entity includes comprehensive error handling:
-
-- **Existing Domain Detection**: Automatically connects to existing domains instead of failing
-- **API Error Handling**: Proper handling of DigitalOcean API errors
-- **Validation**: Input validation for domain names and parameters
-- **Graceful Degradation**: Continues operation even if some API calls fail
-
-## Lifecycle Methods
-
-- **create()**: Creates domain or connects to existing one
-- **update()**: Updates domain configuration (limited by DigitalOcean API)
-- **delete()**: Removes domain from DigitalOcean account
-- **checkReadiness()**: Verifies domain exists and is accessible
-
-## API Reference
-
-This entity uses the DigitalOcean API v2:
-- **List Domains**: `GET /v2/domains`
-- **Create Domain**: `POST /v2/domains`
-- **Get Domain**: `GET /v2/domains/{domain_name}`
-- **Delete Domain**: `DELETE /v2/domains/{domain_name}`
-- **List DNS Records**: `GET /v2/domains/{domain_name}/records`
-- **Create DNS Record**: `POST /v2/domains/{domain_name}/records`
-
-## Build and Development
-
-```bash
-# Build the module
-./build.sh digitalocean-domains
-
-# Load into Monk
-monk load dist/digitalocean-domains/MANIFEST
-
-# Run tests (if available)
-cd src/digitalocean-domains/test
-monk run stack-integration.test.yaml
-```
-
-## Example Configurations
-
-### Simple Domain
-```yaml
-namespace: my-app
-simple-domain:
-  defines: digitalocean-domains/domain
-  name: example.com
-```
-
-### Domain with A Record
-```yaml
-namespace: my-app
-domain-with-ip:
-  defines: digitalocean-domains/domain
-  name: example.com
-  ip_address: 192.168.1.100
-  ttl: 3600
-```
-
-### Multiple Domains Stack
-```yaml
-namespace: my-app
-
-main-domain:
-  defines: digitalocean-domains/domain
-  name: example.com
-  ip_address: 192.168.1.100
-
-api-domain:
-  defines: digitalocean-domains/domain
-  name: api.example.com
-  ip_address: 192.168.1.101
-```
-
-## Troubleshooting
-
-### Common Issues
-
-1. **"Domain already exists" error**: This is handled automatically - the entity will connect to existing domains
-2. **Authentication errors**: Ensure DigitalOcean provider is properly configured
-3. **DNS propagation**: Changes may take time to propagate globally
-4. **Rate limiting**: DigitalOcean API has rate limits - the entity includes appropriate error handling
-
-### Debug Mode
-
-Enable debug output by checking Monk logs:
-```bash
-monk logs -f my-app/my-domain
-```
-
-## Notes
-
-- Domain updates are limited by DigitalOcean API capabilities
-- The entity automatically detects and connects to existing domains
-- TTL and zone file information is retrieved and stored in state
-- DNS record management is done through custom actions
-- All actions include proper error handling and user feedback
+The domain needn't be registered, but no other DigitalOcean account may have it.
