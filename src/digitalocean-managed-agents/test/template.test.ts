@@ -36,6 +36,26 @@ test("a template goes through its lifecycle: build, rebuild on change, delete", 
     expect(api.state.templates.size).toBe(0);
 });
 
+test("a template deleted while it builds is deleted once the build ends", (t) => {
+    const api = fake(t);
+    const tp = template(t);
+    tp.create();
+    expect([...api.state.templates.values()][0].status).toBe("TEMPLATE_STATUS_PENDING");
+    tp.delete();
+    expect(api.state.templates.size).toBe(0);
+    expect(tp.output.join("\n")).toContain("still building; waiting for the build to end");
+    expect(tp.state.template_id ?? undefined).toBe(undefined);
+}, { explore: false }); // waits on the fake's build, which a fault's retries also move on; the lifecycle test explores delete
+
+test("a template whose build doesn't end in ten minutes isn't deleted, and says why", (t) => {
+    const api = fake(t);
+    api.state.buildReads = 1000;
+    const tp = template(t);
+    tp.create();
+    expect(() => tp.delete()).toThrow(/still building after 10 minutes.*delete it again once its build ends/);
+    expect(api.state.templates.size).toBe(1);
+}, { explore: false }); // expects the delete to fail
+
 test("a failed build fails the readiness check with the build's error", (t) => {
     const api = fake(t);
     api.state.failingBuilds.set("agent-base", "image not found: registry.digitalocean.com/my-team/agent-base:1.0");

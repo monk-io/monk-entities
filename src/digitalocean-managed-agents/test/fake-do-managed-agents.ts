@@ -493,7 +493,12 @@ export const managedAgents = fakeApi<ManagedAgentsState>(DO, () => {
             return json(200, { template: shownTemplate(t) });
         },
         "DELETE /harness-runtime/templates/:id": (req) => {
-            if (!s.templates.has(req.params.id)) return notFound();
+            const t = s.templates.get(req.params.id);
+            if (!t) return notFound();
+            // A template is not deleted while it builds (seen live).
+            if (t.status === "TEMPLATE_STATUS_PENDING" || t.status === "TEMPLATE_STATUS_BUILDING") {
+                return json(409, { id: "conflict", message: "template has an active build" });
+            }
             s.templates.delete(req.params.id);
             return json(200, { template_id: req.params.id, deleted: true });
         },
