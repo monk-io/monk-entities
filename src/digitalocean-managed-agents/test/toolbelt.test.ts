@@ -138,3 +138,10 @@ test("an unknown tool fails the toolbelt create", (t) => {
     expect(api.state.toolbelts.size).toBe(0);
     expect(() => toolbelt(t, { name: "search" }).create()).toThrow(/invalid/);
 }, { explore: false }); // expects the API's 400
+
+test("a 403 from the action gateway is not retried", (t) => {
+    const api = fake(t);
+    api.fault("POST /action-gateway/toolbelts", 403, { times: 1, body: { id: "forbidden", message: "You are not authorized to perform this operation" } });
+    expect(() => toolbelt(t).create()).toThrow(/403/);
+    expect(t.http.requests().filter((r) => /^POST \S*\/action-gateway\/toolbelts /.test(r))).toHaveLength(1);
+}, { explore: false }); // expects the create to fail

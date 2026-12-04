@@ -166,6 +166,21 @@ export interface RequestOptions {
 }
 
 /**
+ * Whether err is a 403 that Managed Agents' harness runtime answers now and
+ * then to a request it answers the next time (seen live on 2026-12-04:
+ * about one request in six, list, get, create, update and delete alike, with
+ * "You are not authorized to perform this operation"). A 403 is a refusal,
+ * so nothing was done and even a POST is safe to send again; a 403 that
+ * stays (a token without the scope) still fails, after the retries.
+ */
+function isFlakyRefusal(err: unknown, path: string): boolean {
+    const f = httpFailure(err);
+    if (!f || f.kind !== "status" || f.status !== 403) return false;
+    if (!path.startsWith("/v2/harness-runtime/") && path !== "/v2/harness-runtime") return false;
+    return /not authorized to perform this operation/i.test(`${f.body} ${String(err)}`);
+}
+
+/**
  * Sends a request to the DigitalOcean API, retrying what is safe to retry:
  * rate limits and unavailability, and failures of requests that can be
  * sent twice. A POST whose response is lost is not retried.
@@ -187,7 +202,7 @@ export function request(method: string, path: string, body?: unknown, opts: Requ
         attempts: 6,
         delayMs: 2000,
         maxDelayMs: 30000,
-        when: (e) => isRetryable(e, method),
+        when: (e) => isRetryable(e, method) || isFlakyRefusal(e, path),
         what: hide.length === 0 ? `DigitalOcean ${method} ${path}` : String(hideSecrets(`DigitalOcean ${method} ${path}`, hide)),
     });
 }
