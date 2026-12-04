@@ -58,7 +58,7 @@ jobs:
 
           tested="$with_tests"
           if [ -n "$PR" ]; then
-            changed=$(gh pr diff "$PR" --repo "$GITHUB_REPOSITORY" --name-only)
+            changed=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq ".[].filename")
             if grep -qE '^(src/(monkec|lib)/|src/tsconfig\.json$|deno\.(json|lock)$)' <<< "$changed"; then
               echo "This pull request changes what every package shares: testing them all."
             else
