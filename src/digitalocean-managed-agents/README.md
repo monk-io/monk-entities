@@ -205,6 +205,11 @@ readiness check waits up to 30 minutes for `TEMPLATE_STATUS_READY` and fails
 with the build's error on `TEMPLATE_STATUS_FAILED`. Actions: `get`,
 `list-builds`.
 
+DigitalOcean doesn't delete a template while it builds (409 "template has an
+active build", seen live). Delete waits for the build to end, up to ten
+minutes, then deletes it; a build that runs longer fails the delete with a
+message saying so.
+
 ## MCP server
 
 ```yaml
@@ -337,6 +342,16 @@ through the API). Action: `get`.
   end user; **sessions** are runtime; **endpoints** and **output views** are
   not covered yet; the **data plane** (`actions.do-ai.run`) is for agents.
 - Config **clone**: a revision is a create from the definition instead.
+
+## Seen live
+
+- On 2026-12-04 the harness runtime (`/v2/harness-runtime/...`: configs,
+  triggers, templates) answered about one request in six with `403 You are
+  not authorized to perform this operation`, and the same request a moment
+  later with 200. Such a 403 is retried, as a refusal is safe to send again;
+  a 403 that stays still fails, after about a minute of retries. The action
+  gateway (MCP servers, toolbelts, provider credentials) didn't do this, and
+  its 403s are not retried.
 
 ## Assumptions to check
 
