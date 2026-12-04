@@ -2,7 +2,7 @@ import cli from "cli";
 import { action, Args, MonkEntity } from "monkec/base";
 import { deleteIfExists } from "monkec/resilience";
 import { request, field, getOrNone, malformed, createOnce, findPending, clearPending, secretValue, FindCreated } from "monkec/digitalocean";
-import { byName, compareOnEveryUpdate, digest, patchOnce, requireId } from "./common.ts";
+import { byName, compareOnEveryUpdate, digest, forgetDigestKey, patchOnce, requireId } from "./common.ts";
 
 export interface McpServerDefinition {
     /** @description Server identifier, unique in the team: a-z, 0-9 and -, starting with a letter, at most 64; its tools are <server_ref>_<name>. Can't change */
@@ -33,6 +33,13 @@ export interface McpServerDefinition {
     enabled_tools?: string[];
     /** @description User whose connection reaches the server to discover and verify tools, for auth connection */
     discovery_user_id?: string;
+    /**
+     * @description Secret holding the key secret digests are hashed with,
+     * so state holds no key (list it in permitted-secrets); written if
+     * missing, and removed on delete if the entity wrote it. Without it the
+     * key is kept in state
+     */
+    digest_key_secret_ref?: string;
 }
 
 export interface McpServerState {
@@ -58,8 +65,10 @@ export interface McpServerState {
     registration_digest?: string;
     /** @description Keyed digest of the key or OAuth client secret last sent, to tell a rotated one */
     credential_digest?: string;
-    /** @description Random key the credential digest hashes secret values with */
+    /** @description Random key the credential digest hashes secret values with, unless digest_key_secret_ref names a secret for it */
     digest_key?: string;
+    /** @description Secret holding that key, which the entity wrote and removes on delete */
+    digest_key_secret?: string;
     /** @description When a create whose answer was lost was sent (ms), until the server is found */
     create_sent?: number;
     /** @description Digests of what that create sent (registration and credential), recorded when it is found */
@@ -87,8 +96,8 @@ const REF = /^[a-z][a-z0-9-]{0,63}$/;
  * delete.
  *
  * ## Secrets
- * - Reads: `api_key_secret_ref`, `oauth_client_secret_ref`
- * - Writes: none
+ * - Reads: `api_key_secret_ref`, `oauth_client_secret_ref`, `digest_key_secret_ref`
+ * - Writes: the digest key, to `digest_key_secret_ref` if it is missing
  *
  * ## State Fields for Composition
  * - `state.server_ref` - the provider of its tools in the catalog (toolkit_id)
@@ -148,12 +157,12 @@ export class McpServer extends MonkEntity<McpServerDefinition, McpServerState> {
         delete plain.api_key;
         delete plain.oauth_client_secret;
         delete plain.description;
-        return digest(this.state, plain);
+        return digest(this.state, plain, {}, this.definition.digest_key_secret_ref);
     }
 
     /** The key or OAuth client secret, keyed: to tell a rotated one. */
     private credentialDigest(secrets: Record<string, string>): string {
-        return digest(this.state, "credential", secrets);
+        return digest(this.state, "credential", secrets, this.definition.digest_key_secret_ref);
     }
 
     /** How a registration is found: by its server_ref, made since it was sent. */
@@ -396,7 +405,7 @@ export class McpServer extends MonkEntity<McpServerDefinition, McpServerState> {
             "(or register it with credential_ref, a secret stored with DigitalOcean that you rotate there)");
     }
 
-    /** Resets every state field but existing. */
+    /** Resets every state field, existing too: what the next create finds or makes decides it. */
     private clear(): void {
         this.state.server_ref = undefined;
         this.state.endpoint = undefined;
@@ -411,6 +420,7 @@ export class McpServer extends MonkEntity<McpServerDefinition, McpServerState> {
         this.state.credential_digest = undefined;
         this.state.digest_key = undefined;
         clearPending(this.state);
+        this.state.existing = undefined;
     }
 
     override delete(): void {
@@ -429,7 +439,7 @@ export class McpServer extends MonkEntity<McpServerDefinition, McpServerState> {
             cli.output(gone ? `MCP server ${this.state.server_ref} not found (already deleted)` : `Deleted MCP server ${this.state.server_ref}`);
         }
         this.clear();
-        this.state.existing = undefined;
+        forgetDigestKey(this.state);
     }
 
     override checkReadiness(): boolean {

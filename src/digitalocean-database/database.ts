@@ -206,7 +206,9 @@ export interface DigitalOceanDatabaseState extends PendingCreate {
  * 
  * ## Secrets
  * - Reads: none (authenticated via DigitalOcean provider)
- * - Writes: none (connection credentials available in state)
+ * - Writes: the admin password to password_secret_ref and the connection
+ *   URI to uri_secret_ref, when set. Without either, both stay in plain
+ *   text in state (deprecated); set them
  * 
  * ## State Fields for Composition
  * - `state.id` - Database cluster UUID
@@ -233,6 +235,16 @@ export class Database extends MonkEntity<
     private getCluster(id: string = this.state.id!): any {
         const path = this.clusterPath(id);
         return field(request("GET", path), "database", "GET", path);
+    }
+
+    /**
+     * Refuses an action that changes the cluster when it existed before
+     * this entity: it is someone else's, and is never changed.
+     */
+    private refuseIfAdopted(what: string): void {
+        if (this.state.existing) {
+            throw new Error(`Database cluster ${this.state.name || this.state.id} existed before this entity; it is not changed, so ${what} is refused`);
+        }
     }
 
     /**
@@ -303,6 +315,7 @@ export class Database extends MonkEntity<
         }
 
         cli.output(`Checking for DigitalOcean database cluster updates: ${this.state.id}`);
+        this.refuseFixedChanges();
 
         let hasUpdates = false;
 
@@ -351,6 +364,31 @@ export class Database extends MonkEntity<
         // online again.
         this.updateStateFromDatabase(this.getCluster());
         cli.output(`Database cluster status: ${this.state.status}; readiness waits for it to be online`);
+    }
+
+    /**
+     * Throws when the definition changes what a cluster keeps for life:
+     * its name, engine or region. They are compared with what DigitalOcean
+     * answered for the cluster, which state keeps. A cluster that existed
+     * before is never changed, so it isn't checked. Not compared, so a change
+     * is ignored: version (DigitalOcean answers "18.0" to the create and "18"
+     * later), private_network_uuid and project_id (not in state).
+     */
+    private refuseFixedChanges(): void {
+        if (this.state.existing) return;
+        // DigitalOcean answers "redis" for older clusters; the entity sends "valkey".
+        const engine = (e: string | undefined) => (e === "redis" ? "valkey" : e);
+        const fixed: [string, string | undefined, string | undefined][] = [
+            ["name", this.definition.name, this.state.name],
+            ["engine", engine(this.definition.engine), engine(this.state.engine)],
+            ["region", this.definition.region, this.state.region],
+        ];
+        const changed = fixed.filter(([, want, has]) => want !== undefined && has !== undefined && String(want) !== String(has));
+        if (changed.length > 0) {
+            const what = changed.map(([k, want, has]) => `${k} ${has} -> ${want}`).join(", ");
+            throw new Error(`Database cluster ${this.state.name} can't change ${what}: ` +
+                "make a new cluster (a new entity, or delete this one and create it again)");
+        }
     }
 
     delete(): void {
@@ -558,6 +596,7 @@ export class Database extends MonkEntity<
         if (!this.state.id) {
             throw new Error("No database ID available");
         }
+        this.refuseIfAdopted("adding a database to it");
 
         const dbName = args.db_name;
         if (!dbName) {
@@ -586,6 +625,7 @@ export class Database extends MonkEntity<
         if (!this.state.id) {
             throw new Error("No database ID available");
         }
+        this.refuseIfAdopted("deleting a database from it");
 
         const dbName = args.db_name;
         if (!dbName) {
@@ -625,6 +665,8 @@ export class Database extends MonkEntity<
             cli.output(`   Password: in secret ${this.state.password_secret}`);
         } else if (this.state.connection_password) {
             cli.output(`   Password: in this entity's state (connection_password); set password_secret_ref to keep it in a secret`);
+        } else if (this.definition.password_secret_ref) {
+            cli.output(`   Password: not known; DigitalOcean sent none (the token needs the database:view_credentials scope), so secret ${this.definition.password_secret_ref} was not written`);
         }
         if (this.state.uri_secret) {
             cli.output(`   Connection URI (with the password): in secret ${this.state.uri_secret}`);
@@ -643,6 +685,7 @@ export class Database extends MonkEntity<
         if (!this.state.id) {
             throw new Error("No database ID available");
         }
+        this.refuseIfAdopted("resizing it");
 
         const newSize = args.size;
         const newNodeCount = args.num_nodes;
@@ -953,22 +996,34 @@ export class Database extends MonkEntity<
     /**
      * Writes the password and URI to their secrets, and takes them out of
      * state. DigitalOcean sends the password only to some calls, so a call
-     * without it leaves the secrets as they are.
+     * without it leaves the secrets as they are. State names a secret only
+     * once it has been written.
      */
     private keepInSecrets(connection: any): void {
         // Without the database:view_credentials scope DigitalOcean sends no
         // password; then the one an older version kept in state is used.
         const password = connection.password || this.state.connection_password;
         const uri = connection.password ? connection.uri : this.state.connection_uri;
-        if (password && this.definition.password_secret_ref) secret.set(this.definition.password_secret_ref, password);
-        if (uri && this.definition.uri_secret_ref) secret.set(this.definition.uri_secret_ref, uri);
-        for (const [old, now] of [[this.state.password_secret, this.definition.password_secret_ref], [this.state.uri_secret, this.definition.uri_secret_ref]]) {
-            if (old && old !== now && (password || uri)) removeSecret(old);
+        const kept = (value: string | undefined, now: string | undefined, old: string | undefined): string | undefined => {
+            if (value && now) {
+                secret.set(now, value);
+                if (old && old !== now) removeSecret(old);
+                return now;
+            }
+            // Nothing written: a secret no longer asked for is removed only
+            // when the password is now in another secret; else it stays named.
+            if (old && !now && (password || uri)) {
+                removeSecret(old);
+                return undefined;
+            }
+            return old;
+        };
+        this.state.password_secret = kept(password, this.definition.password_secret_ref, this.state.password_secret);
+        this.state.uri_secret = kept(uri, this.definition.uri_secret_ref, this.state.uri_secret);
+        if (this.state.password_secret || this.state.uri_secret) {
+            this.state.connection_password = undefined;
+            this.state.connection_uri = undefined;
         }
-        this.state.connection_password = undefined;
-        this.state.connection_uri = undefined;
-        this.state.password_secret = this.definition.password_secret_ref;
-        this.state.uri_secret = this.definition.uri_secret_ref;
     }
 
     /** Updates state from DigitalOcean's database object. */

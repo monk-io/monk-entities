@@ -103,6 +103,19 @@ function sameSet(a: string[], b: string[]): boolean {
     return a.length === b.length && a.every((x) => b.includes(x));
 }
 
+/**
+ * The value of secret name as the entity reads it, or nothing when it
+ * can't: missing, or not readable (not in permitted-secrets), and then
+ * secret.set writes the instance's own secret, not that one.
+ */
+function secretThere(name: string): string | undefined {
+    try {
+        return secret.get(name) || undefined;
+    } catch (_e) {
+        return undefined;
+    }
+}
+
 /** Keys whose string values are secrets, wherever they are in a response. */
 const SECRET_KEYS = /(^|_)(secret|secret_key|api_key|key|token|password)$/i;
 
@@ -393,7 +406,13 @@ export class Agent extends MonkEntity<DOAgentDefinition, DOAgentState> {
         const keys = `${AGENTS}/${this.state.id}/api_keys`;
         const { resource, adopted } = ensureCreated({
             find: () => listAll(keys, "api_key_infos").find((k: any) => k.name === name && !k.deleted_at),
-            create: () => field(request("POST", keys, { agent_uuid: this.state.id, name }), "api_key_info", "POST", keys),
+            create: () => {
+                // Checked only when no key has the secret's name: one on this
+                // instance's own agent was made by an earlier try of this
+                // step, which wrote the secret too.
+                if (this.state.api_key_secret !== name) this.refuseForeignSecret(name);
+                return field(request("POST", keys, { agent_uuid: this.state.id, name }), "api_key_info", "POST", keys);
+            },
             what: `API key ${name}`,
         });
         // A key found by name has no secret in it; a new secret is the only way to have one.
@@ -404,6 +423,17 @@ export class Agent extends MonkEntity<DOAgentDefinition, DOAgentState> {
         this.state.api_key_secret = name;
         if (old && old !== name) removeSecret(old);
         cli.output(`API key ${name} written to secret ${name}`);
+    }
+
+    /**
+     * Refuses to write the API key to a secret that is there already and
+     * that the entity didn't write: it would overwrite it, and delete would
+     * remove it.
+     */
+    private refuseForeignSecret(name: string): void {
+        if (secretThere(name) === undefined) return;
+        throw new Error(`Secret ${name} exists already, and the entity didn't write it; it is not overwritten. ` +
+            "Set api_key_secret_ref to a secret that doesn't exist yet (or remove this one)");
     }
 
     /** Gives the agent's API key keyUuid a new secret; the key, with it. */
@@ -421,6 +451,7 @@ export class Agent extends MonkEntity<DOAgentDefinition, DOAgentState> {
     private moveApiKey(): void {
         const old = this.state.api_key_secret;
         const name = this.secretName();
+        this.refuseForeignSecret(name);
         let key: any;
         try {
             key = this.regenerate(this.state.api_key_uuid!);
@@ -433,13 +464,22 @@ export class Agent extends MonkEntity<DOAgentDefinition, DOAgentState> {
         }
         secret.set(name, key.secret_key);
         this.state.api_key_secret = name;
-        if (old && old !== name) removeSecret(old);
         cli.output(`API key moved to secret ${name}`);
+        // Not thrown: a failing step would lose the state that says the
+        // entity wrote the new secret, and the next try would refuse it.
+        try {
+            if (old && old !== name) removeSecret(old);
+        } catch (e) {
+            cli.output(`${(e as Error).message}; remove secret ${old} by hand (its key is no longer valid)`);
+        }
     }
 
     /** Moves an API key that an older version kept in state into its secret. */
     private migrate(): void {
         if (this.state.endpoint_api_key) {
+            // One holding this key was written by an earlier try of this step.
+            const there = secretThere(this.secretName());
+            if (there !== undefined && there !== this.state.endpoint_api_key) this.refuseForeignSecret(this.secretName());
             secret.set(this.secretName(), this.state.endpoint_api_key);
             this.state.api_key_secret = this.secretName();
             this.state.endpoint_api_key = undefined;

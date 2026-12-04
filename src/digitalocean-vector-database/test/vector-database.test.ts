@@ -79,6 +79,39 @@ test("settings a create can't carry are applied once it is active", (t) => {
     expect(v.state.weaviate_version).toBe("1.31.0");
 });
 
+test("a version given as a prefix matches the full version DigitalOcean reports", (t) => {
+    const api = fake(t);
+    const v = vdb(t, { weaviate_version: "1.39" });
+    v.create();
+    v.waitReady();
+    const made = live(api.state)[0];
+    expect(made.config.weaviate_version).toBe("1.39.2");
+    v.update();
+    if (!t.exploring) expect(api.state.bodies.filter((b) => b.route === "PUT /vector-databases/:id")).toHaveLength(0);
+    // 1.3 is not a prefix of 1.39.2 by dotted parts: it is sent.
+    v.redefine({ ...v.definition, weaviate_version: "1.3" });
+    v.update();
+    expect(made.config.weaviate_version).toBe("1.3");
+});
+
+test("not ready until DigitalOcean reports the new size", (t) => {
+    const api = fake(t);
+    api.state.resizeLag = true;
+    const v = vdb(t);
+    v.create();
+    v.waitReady();
+    v.redefine({ ...v.definition, size: "medium" });
+    v.update();
+    const made = live(api.state)[0];
+    expect(made.status).toBe("active");
+    expect(made.size).toBe("small");
+    expect(() => v.checkReadiness()).toThrow();
+    expect(v.output.join("\n")).toContain("resizing to medium");
+    v.waitReady();
+    expect(made.size).toBe("medium");
+    expect(v.state.size).toBe("medium");
+}, { explore: false }); // mid-resize the fake shows nothing of it, so a resize sent again after a lost answer is sent twice; resize faults are explored in the lifecycle test
+
 test("name and region can't change", (t) => {
     const api = fake(t);
     const v = vdb(t);

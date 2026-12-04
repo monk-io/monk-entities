@@ -1,8 +1,9 @@
 import { MonkEntity } from "monkec/base";
 import secret from "secret";
 import cli from "cli";
-import { httpFailure } from "monkec/resilience";
-import { request, storedSecret } from "monkec/digitalocean";
+import crypto from "crypto";
+import { httpFailure, isAmbiguous } from "monkec/resilience";
+import { request, storedSecret, removeSecret } from "monkec/digitalocean";
 
 /** The secret the token is written to. */
 const TOKEN_SECRET = "do-api-token";
@@ -23,6 +24,14 @@ export interface DOApiTokenState {
     token?: string;
     /** @description No longer used (older versions set it, wrongly, for tokens they made); cleared on create and delete */
     existing?: boolean;
+    /** @description Whether this entity wrote the do-api-token secret (it is then removed on delete) */
+    secret_written?: boolean;
+    /**
+     * @description SHA-256 of the token this entity wrote, to tell on delete
+     * whether the secret still holds it (another instance writes the same
+     * secret). A token is long and random, so its hash gives nothing away
+     */
+    secret_sha256?: string;
 }
 
 /**
@@ -32,7 +41,8 @@ export interface DOApiTokenState {
  * time. Make tokens in the DigitalOcean control panel instead.
  *
  * ## Secrets
- * - Writes: the token, to the `do-api-token` secret (never to state)
+ * - Writes: the token, to the `do-api-token` secret (never to state);
+ *   removed on delete. The token stays valid until revoked in the control panel
  *
  * ## State Fields for Composition
  * - `state.id` - Token ID
@@ -49,6 +59,13 @@ export class ApiToken extends MonkEntity<DOApiTokenDefinition, DOApiTokenState> 
         try {
             data = request("POST", "/v2/tokens", { name: tokenName, type: "read_write" });
         } catch (e) {
+            // A lost answer can't be recovered: DigitalOcean shows a token's
+            // value only in the create's answer, and has no public endpoint to
+            // list or revoke tokens. The token may exist; say which to revoke.
+            if (isAmbiguous(e)) {
+                cli.output(`Warning: the answer to POST /v2/tokens was lost; a token named ${tokenName} may have been made. ` +
+                    "Revoke it in the DigitalOcean control panel (API > Tokens)");
+            }
             // A garbled answer carries its body, which may be the token.
             if (httpFailure(e)?.kind === "malformed") throw new Error("DigitalOcean POST /v2/tokens answered with something that is not JSON");
             throw e;
@@ -61,6 +78,8 @@ export class ApiToken extends MonkEntity<DOApiTokenDefinition, DOApiTokenState> 
             throw new Error("DigitalOcean POST /v2/tokens answered without a token");
         }
         secret.set(TOKEN_SECRET, token);
+        this.state.secret_written = true;
+        this.state.secret_sha256 = crypto.sha256(token);
         this.state.id = (typeof data === "object" && data?.id) ? String(data.id) : tokenName;
         this.state.token = undefined;
         this.state.existing = undefined;
@@ -75,10 +94,39 @@ export class ApiToken extends MonkEntity<DOApiTokenDefinition, DOApiTokenState> 
             return;
         }
         // There is no endpoint to revoke a token: it is revoked in the
-        // DigitalOcean control panel.
-        cli.output("API token cleanup: tokens can be revoked through DigitalOcean web interface");
+        // DigitalOcean control panel. The secret is removed, when this
+        // entity wrote it (state written by older versions doesn't say so).
+        if (this.state.secret_written) {
+            this.removeOwnSecret();
+        } else {
+            cli.output(`State doesn't say this entity wrote secret ${TOKEN_SECRET} (an older version made the token); left in place`);
+        }
+        cli.output(`The token ${this.state.id} is still valid on DigitalOcean: revoke it in the control panel (API > Tokens)`);
         this.state.id = undefined;
-        cli.output(`API token state cleared`);
+        this.state.secret_written = undefined;
+        this.state.secret_sha256 = undefined;
+    }
+
+    /**
+     * Removes do-api-token if it still holds this entity's token: another
+     * instance may have written its own token there since, and its users
+     * would lose it.
+     */
+    private removeOwnSecret(): void {
+        let held: string | undefined;
+        try {
+            held = storedSecret(TOKEN_SECRET);
+        } catch (e) {
+            cli.output(`Secret ${TOKEN_SECRET} can't be read (${e instanceof Error ? e.message : String(e)}); left in place`);
+            return;
+        }
+        if (held === undefined) return;
+        if (this.state.secret_sha256 && crypto.sha256(held) !== this.state.secret_sha256) {
+            cli.output(`Secret ${TOKEN_SECRET} holds another token now (another instance wrote it); left in place`);
+            return;
+        }
+        removeSecret(TOKEN_SECRET);
+        cli.output(`Removed secret ${TOKEN_SECRET}`);
     }
 
     override checkReadiness(): boolean {

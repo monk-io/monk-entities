@@ -35,7 +35,9 @@ Every entity works the same way with what is already there and with failures:
   recorded as made from what was sent, so a definition or secret changed
   meanwhile is applied by the next update. It is never taken for someone
   else's (but see "Assumptions to check").
-- An update finds a resource deleted outside Monk and creates it again.
+- An update finds a resource deleted outside Monk and creates it again. One
+  that was adopted is then forgotten: what the create makes is the entity's
+  own (and deleted with it), and what it finds is adopted again.
 - Changes the API can't apply are refused with an error that says what to do,
   rather than ignored.
 - Updates compare what they would send with what is there (or what was last
@@ -49,6 +51,17 @@ Every entity works the same way with what is already there and with failures:
   errors (an API error that quotes a request has them replaced by
   `(hidden)`). What was sent is remembered as a digest that hashes secret
   values with a random key of the entity's (`digest_key`).
+- That random key is kept in state unless `digest_key_secret_ref` names a
+  secret for it (Environment Config, Trigger, MCP server, Provider
+  credential). Anyone who can read state and a digest could test guesses of a
+  short secret against them, so set it (and list the secret in
+  `permitted-secrets`) when that matters. The key is read from the secret; a
+  missing or empty one gets the key, written by the entity
+  (`digest_key_secret` in state) and removed on delete. A key already in
+  state moves to the secret, so digests stay the same and nothing is sent
+  again; removing the field moves it back. A secret that already holds a
+  value the entity didn't write is used as the key, never written over, and
+  left on delete.
 
 ## Environment Config
 
@@ -77,9 +90,10 @@ support-agent:
 | `name` | yes | Config name, unique (ignoring case) among the team's active configs |
 | `manifest_yaml` | yes | Environment spec (YAML, flat or `v1alpha1` envelope). `${secret:<name>}` is replaced by that Monk secret's value, as a double-quoted YAML string, when sent. It must be a whole value on its own (`key: ${secret:x}` or `- ${secret:x}`); one in a quoted string, a block scalar, a flow collection or with other text is refused |
 | `insights_logs`, `insights_traces`, `insights_metrics` | no | Insights telemetry opt-in, sent beside the manifest |
+| `digest_key_secret_ref` | no | Secret holding the key secret digests are hashed with, so state holds no key; list it in `permitted-secrets` (see above). Without it the key is kept in state |
 
 State: `config_id`, `config_name`, `content_hash`, `agentspec_schema_version`,
-`region`, `manifest_digest`, `digest_key`, `retired_config_ids`,
+`region`, `manifest_digest`, `digest_key`, `digest_key_secret`, `retired_config_ids`,
 `create_sent`, `pending_name`, `existing`.
 
 **Configs can't be changed** (the API has no update; "clone to a new config to
@@ -147,11 +161,12 @@ nightly-check:
 | `slack_webhook_secret_ref` | for slack | Secret with the Slack incoming webhook URL |
 | `paused` | no | Pause the trigger (default `false`) |
 | `webhook_secret_ref` | no | Secret the webhook secret goes to (default `<name>-trigger-webhook-secret`) |
+| `digest_key_secret_ref` | no | Secret holding the key secret digests are hashed with, so state holds no key; list it in `permitted-secrets` (see above). Without it the key is kept in state |
 
 State: `trigger_id`, `name`, `kind`, `status`, `session_mode`, `webhook_url`
 (the Payload URL for the external system), `webhook_provider`, `next_run_at`,
 `webhook_secret` (the secret's name), `webhook_secret_lost`,
-`webhook_secret_stale`, `setup_pending`, `settings_digest`, `digest_key`,
+`webhook_secret_stale`, `setup_pending`, `settings_digest`, `digest_key`, `digest_key_secret`,
 `create_sent`, `pending_digest`, `existing`.
 
 A webhook trigger's secret is returned once, by the create; it is written to
@@ -168,6 +183,11 @@ fails, the secret Monk has is stale: it is removed, `webhook_secret_stale` is
 set (an update then doesn't fail, and leaves the rest to the readiness
 check), and the next update or readiness check rotates again. Deleting the
 trigger removes its webhook secret.
+The entity writes only to a secret that is missing or its own: if
+`webhook_secret_ref` (or the default name) already holds a value it didn't
+write, the create fails before a trigger is made, and a renamed
+`webhook_secret_ref` fails the update, so a secret someone else owns is
+never overwritten or removed on delete. Point it at an unused secret.
 An adopted trigger's secret is its owner's: the entity has none, never
 rotates it, and leaves it on delete.
 
@@ -202,8 +222,10 @@ State: `template_id`, `name`, `status`, `base_template`, `source_oci_ref`,
 
 Create and a changed `base_template`/`source_oci_ref` start a build; the
 readiness check waits up to 30 minutes for `TEMPLATE_STATUS_READY` and fails
-with the build's error on `TEMPLATE_STATUS_FAILED`. Actions: `get`,
-`list-builds`.
+with the build's error on `TEMPLATE_STATUS_FAILED`. An update of a template
+whose last build failed sends its definition again, even unchanged, so a
+build that failed for a passing reason (a registry down for a while) is
+built again. Actions: `get`, `list-builds`.
 
 DigitalOcean doesn't delete a template while it builds (409 "template has an
 active build", seen live). Delete waits for the build to end, up to ten
@@ -234,11 +256,12 @@ docs-mcp:
 | `discovery_user_id` | for connection | User whose connection discovers and verifies tools |
 | `server_description` | no | Shown on the catalog card; can change |
 | `enabled_tools` | no | Tools to enable (names or slugs); all others are disabled. Unset leaves tools as they are |
+| `digest_key_secret_ref` | no | Secret holding the key secret digests are hashed with, so state holds no key; list it in `permitted-secrets` (see above). Without it the key is kept in state |
 
 State: `server_ref`, `endpoint`, `auth`, `sync_status`, `last_synced_at`,
 `tool_count`, `enabled_tools` (slugs), `resync_sent`, `setup_pending`,
 `registration_digest` (secret values left out), `credential_digest`,
-`digest_key`, `create_sent`, `existing`.
+`digest_key`, `digest_key_secret`, `create_sent`, `existing`.
 
 A new server has no tools: the entity asks DigitalOcean to discover them
 (resync), and the readiness check waits for discovery, fails on a failed one
@@ -319,10 +342,11 @@ refused by DigitalOcean when the credential is created.
 | `credential_parameters` | no | Non-secret settings of providers that declare them (not with `base_url`, which DigitalOcean derives from them); can change, can't be removed |
 | `reusable_by_team` | no | Share with the team; can't be undone |
 | `redirect_url` | no | OAuth redirect URI; can't change |
+| `digest_key_secret_ref` | no | Secret holding the key secret digests are hashed with, so state holds no key; list it in `permitted-secrets` (see above). Without it the key is kept in state |
 
 State: `id` (for a connection's `credential.team_credential.credential_id`),
 `provider`, `display_name`, `kind`, `status`, `scope`, `base_url`,
-`client_id`, `sent_digest`, `base_url_sent`, `params_sent`, `digest_key`,
+`client_id`, `sent_digest`, `base_url_sent`, `params_sent`, `digest_key`, `digest_key_secret`,
 `create_sent`, `pending_digest`, `existing`.
 
 A changed secret value is sent as a rotation (PATCH): the credential keeps its
@@ -349,7 +373,7 @@ through the API). Action: `get`.
   triggers, templates) answered about one request in six with `403 You are
   not authorized to perform this operation`, and the same request a moment
   later with 200. Such a 403 is retried, as a refusal is safe to send again;
-  a 403 that stays still fails, after about a minute of retries. The action
+  a 403 that stays still fails, after five retries (about a minute). The action
   gateway (MCP servers, toolbelts, provider credentials) didn't do this, and
   its 403s are not retried.
 

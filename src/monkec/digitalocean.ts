@@ -171,8 +171,13 @@ export interface RequestOptions {
  * about one request in six, list, get, create, update and delete alike, with
  * "You are not authorized to perform this operation"). A 403 is a refusal,
  * so nothing was done and even a POST is safe to send again; a 403 that
- * stays (a token without the scope) still fails, after the retries.
+ * stays (a token without the scope) still fails, after FLAKY_REFUSAL_RETRIES
+ * retries (about a minute). Fewer retries would fail a real refusal faster,
+ * but at one in six, 3 retries leave one request in 1296 failing, and a
+ * lifecycle sends hundreds; 5 leave one in 46656.
  */
+const FLAKY_REFUSAL_RETRIES = 5;
+
 function isFlakyRefusal(err: unknown, path: string): boolean {
     const f = httpFailure(err);
     if (!f || f.kind !== "status" || f.status !== 403) return false;
@@ -198,11 +203,12 @@ export function request(method: string, path: string, body?: unknown, opts: Requ
             throw hideSecrets(e, hide);
         }
     };
+    let refusals = 0;
     return retry(attempt, {
         attempts: 6,
         delayMs: 2000,
         maxDelayMs: 30000,
-        when: (e) => isRetryable(e, method) || isFlakyRefusal(e, path),
+        when: (e) => isRetryable(e, method) || (isFlakyRefusal(e, path) && ++refusals <= FLAKY_REFUSAL_RETRIES),
         what: hide.length === 0 ? `DigitalOcean ${method} ${path}` : String(hideSecrets(`DigitalOcean ${method} ${path}`, hide)),
     });
 }
@@ -222,11 +228,23 @@ function pageItems(resp: any, key: string): any[] | undefined {
     return items === undefined && isPage ? [] : undefined;
 }
 
+/**
+ * The most pages listAll and listPages read. A list longer than that throws
+ * rather than being cut short: callers look resources up by name before
+ * they create or adopt one, and a missed item would be created twice.
+ */
+const MAX_PAGES = 100;
+
+function tooLong(path: string): Error {
+    return new Error(`DigitalOcean GET ${path} has more than ${MAX_PAGES} pages of 100 items; the list is too long to look through`);
+}
+
 /** Every item of a paginated list, the array key of each page. */
 export function listAll(path: string, key: string): any[] {
     const out: any[] = [];
     const sep = path.includes("?") ? "&" : "?";
-    for (let page = 1; page <= 50; page++) {
+    for (let page = 1; ; page++) {
+        if (page > MAX_PAGES) throw tooLong(path);
         const p = `${path}${sep}page=${page}&per_page=100`;
         const resp = request("GET", p);
         const items = pageItems(resp, key);
@@ -248,7 +266,8 @@ export function listPages(path: string, key: string): any[] {
     const out: any[] = [];
     const sep = path.includes("?") ? "&" : "?";
     let token = "";
-    for (let page = 0; page < 100; page++) {
+    for (let page = 0; ; page++) {
+        if (page >= MAX_PAGES) throw tooLong(path);
         const p = `${path}${sep}page_size=100${token ? `&page_token=${encodeURIComponent(token)}` : ""}`;
         const resp = request("GET", p);
         const items = pageItems(resp, key);

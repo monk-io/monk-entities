@@ -7,7 +7,7 @@ import cli from "cli";
 import secret from "secret";
 import crypto from "crypto";
 import { isAmbiguous } from "monkec/resilience";
-import { request, field, getOrNone, madeSince, secretValue, FindCreated } from "monkec/digitalocean";
+import { request, field, getOrNone, madeSince, secretValue, storedSecret, removeSecret, FindCreated } from "monkec/digitalocean";
 
 /**
  * Why every entity here overrides isIdempotentUpdateEnabled to return
@@ -266,10 +266,12 @@ function misplaced(line: string, i: number, what: string): Error {
 
 // ------------------------------------------------------------------ digests
 
-/** The state a digest keeps: the random key secret values are hashed with. */
+/** The state a digest keeps: the random key secret values are hashed with, or the secret holding it. */
 interface Digesting {
     /** Random key secret values are hashed with, so a digest of one can't be looked up or compared across entities */
     digest_key?: string;
+    /** The secret holding that key, when digest_key_secret_ref names one and the entity wrote it */
+    digest_key_secret?: string;
 }
 
 function randomKey(): string {
@@ -284,16 +286,70 @@ function randomKey(): string {
     return k.slice(0, 32);
 }
 
+/** The key in secret ref, or nothing if it is missing or empty; one that can't be read fails. */
+function keyThere(ref: string): string | undefined {
+    try {
+        return storedSecret(ref);
+    } catch (e) {
+        throw new Error(`${(e as Error).message}; digest_key_secret_ref must be listed in permitted-secrets`);
+    }
+}
+
+/**
+ * The key secret values are hashed with. Without ref it is kept in state
+ * (state.digest_key, made on first use). With ref (the definition's
+ * digest_key_secret_ref) it is in that secret, so state holds no key: one
+ * already there is used and never written over; a missing or empty one gets
+ * the key the entity had (in state, or in a secret it wrote under another
+ * name), so digests made with it stay valid, or a new one.
+ * state.digest_key_secret records a secret the entity wrote, which
+ * forgetDigestKey removes.
+ */
+function digestKey(state: Digesting, ref: string | undefined): string {
+    const mine = state.digest_key_secret;
+    if (!ref) {
+        if (mine) {
+            // The ref was removed: the key goes back to state.
+            state.digest_key = state.digest_key || keyThere(mine) || randomKey();
+            removeSecret(mine);
+            state.digest_key_secret = undefined;
+        }
+        if (!state.digest_key) state.digest_key = randomKey();
+        return state.digest_key;
+    }
+    if (mine === ref && !state.digest_key) {
+        const k = keyThere(ref);
+        if (k) return k;
+    }
+    const carried = state.digest_key || (mine && mine !== ref ? keyThere(mine) : undefined);
+    const there = keyThere(ref);
+    const key = there || carried || randomKey();
+    if (!there) secret.set(ref, key);
+    // A secret there already is the entity's only if it holds the key the
+    // entity had (written by a step that failed) or the entity wrote it.
+    const ours = !there || there === carried || mine === ref;
+    if (mine && mine !== ref) removeSecret(mine);
+    state.digest_key_secret = ours ? ref : undefined;
+    state.digest_key = undefined;
+    return key;
+}
+
+/** Removes the digest key's secret if the entity wrote it, and forgets the key. */
+export function forgetDigestKey(state: Digesting): void {
+    removeSecret(state.digest_key_secret);
+    state.digest_key_secret = undefined;
+    state.digest_key = undefined;
+}
+
 /**
  * A short digest of what was sent, to tell whether it changed: plain (no
- * secret values: manifests with their placeholders) as it is, and the
- * secret values hashed with the entity's random key (state.digest_key,
- * made on first use), so neither state nor a name made from a digest
- * gives away a plain hash of a secret.
+ * secret values: manifests with their placeholders) as it is, and the secret values hashed with the entity's
+ * random key (see digestKey: in state, or in the secret keyRef names), so
+ * neither state nor a name made from a digest gives away a plain hash of a
+ * secret.
  */
-export function digest(state: Digesting, plain: unknown, secrets: Record<string, string> = {}): string {
-    if (!state.digest_key) state.digest_key = randomKey();
-    const key = state.digest_key;
+export function digest(state: Digesting, plain: unknown, secrets: Record<string, string> = {}, keyRef?: string): string {
+    const key = digestKey(state, keyRef);
     const entries = Object.keys(secrets).sort().map((k) => [k, secrets[k]]);
     const keyed = entries.length === 0 ? "" : crypto.sha256(`${key}\n${crypto.sha256(`${key}\n${JSON.stringify(entries)}`)}`);
     return crypto.sha256(`${key}\n${keyed}\n${JSON.stringify(plain ?? null)}`).slice(0, 16);

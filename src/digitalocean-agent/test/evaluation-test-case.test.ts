@@ -105,8 +105,8 @@ test("a test case with the same name that existed before is used, never changed,
     c.create();
     expect(c.state.existing).toBe(true);
     expect(c.state.id).toBe(theirs.test_case_uuid);
-    // Nothing is uploaded for one used as it is.
-    expect(datasets(api.state)).toHaveLength(0);
+    // Nothing is uploaded for one used as it is: the only dataset is theirs.
+    expect(datasets(api.state).map((x) => x.dataset_uuid)).toEqual([theirs.dataset_uuid]);
     c.redefine({ ...c.definition, test_case_description: "changed" });
     c.update();
     expect(theirs.description).toBe("theirs");
@@ -184,3 +184,58 @@ test("a dataset create whose response is lost makes it once", (t) => {
     expect(c.state.dataset_uuid).toBe(datasets(api.state)[0].dataset_uuid);
     expect(cases(api.state)).toHaveLength(1);
 });
+
+test("a test case an earlier delete left behind is taken over and given a new dataset", (t) => {
+    const api = fake(t);
+    const first = testCase(t);
+    first.create();
+    const id = first.state.id;
+    first.delete();
+    // The test case is left, its dataset is gone.
+    expect(cases(api.state)).toHaveLength(1);
+    expect(datasets(api.state)).toHaveLength(0);
+    // Running the same definition again (the example, say) works.
+    const again = testCase(t);
+    again.create();
+    expect(again.output.join("\n")).toContain("taken over and given a new dataset");
+    expect(again.state.id).toBe(id);
+    expect(again.state.existing ?? undefined).toBe(undefined);
+    expect(datasets(api.state)).toHaveLength(1);
+    expect(cases(api.state)[0].dataset_uuid).toBe(datasets(api.state)[0].dataset_uuid);
+    again.waitReady();
+    again.update();
+    expect(datasets(api.state)).toHaveLength(1);
+    again.delete();
+    expect(datasets(api.state)).toHaveLength(0);
+});
+
+test("someone else's test case without a dataset is refused and not changed", (t) => {
+    const api = fake(t);
+    const theirs = addCase(api.state, "qa-basics", "ws-other", false);
+    expect(() => testCase(t).create()).toThrow(/its dataset is gone/);
+    expect(theirs.dataset_uuid).toBe("ds-theirs");
+    expect(theirs.version).toBe(1);
+}, { explore: false }); // checks an error message, which faults change
+
+test("a lost dataset create for rows that changed since is deleted, not left behind", (t) => {
+    const api = fake(t);
+    // The dataset is made, but its answer and every look for it are lost:
+    // the create stays pending.
+    api.fault("POST /gen-ai/evaluation_datasets", "lost", { times: 1 });
+    api.fault("GET /gen-ai/evaluation_datasets", 500, { times: 18 }); // every look create makes
+    const c = testCase(t);
+    c.create();
+    expect(c.state.dataset_create_sent).toBeDefined();
+    expect(datasets(api.state)).toHaveLength(1);
+    const lost = datasets(api.state)[0].dataset_uuid;
+    // New rows: the dataset made for the old ones is found by its own name and deleted.
+    c.redefine({ ...c.definition, rows: [...ROWS, { query: "What is the capital of France?", expected_response: "Paris" }] });
+    c.update();
+    expect(api.state.datasets.has(lost)).toBe(false);
+    expect(datasets(api.state)).toHaveLength(1);
+    expect(datasets(api.state)[0].row_count).toBe(3);
+    expect(c.state.dataset_uuid).toBe(datasets(api.state)[0].dataset_uuid);
+    expect(cases(api.state)).toHaveLength(1);
+    c.delete();
+    expect(datasets(api.state)).toHaveLength(0);
+}, { explore: false }); // the test makes its own faults

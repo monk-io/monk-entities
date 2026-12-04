@@ -29,6 +29,11 @@ export interface DomainState extends PendingCreate {
     ttl?: number;
     /** @description Zone file content */
     zone_file?: string;
+    /**
+     * @description The ip_address the domain was made with ("" for none);
+     * unset for a domain that existed before, or state from older versions
+     */
+    ip_address?: string;
 }
 
 /**
@@ -98,6 +103,8 @@ export class Domain extends MonkEntity<DomainDefinition, DomainState> {
         });
         if (made.pending) return;
         this.state.existing = made.adopted ? true : undefined;
+        // A domain that existed before doesn't get the definition's ip_address.
+        this.state.ip_address = made.adopted ? undefined : (this.definition.ip_address || "");
         this.remember(made.resource);
         cli.output(made.adopted
             ? `Using existing domain ${name}; it is left in place on delete`
@@ -108,6 +115,20 @@ export class Domain extends MonkEntity<DomainDefinition, DomainState> {
         if (this.state.create_sent != null || !this.state.name) {
             this.create();
             return;
+        }
+        // Domain names are case-insensitive (DigitalOcean answers them in
+        // lower case), and may be written with a trailing dot.
+        const norm = (n: string | undefined) => (n || "").toLowerCase().replace(/\.$/, "");
+        if (norm(this.definition.name) !== norm(this.state.name)) {
+            throw new Error(`Domain ${this.state.name}: the name can't change; delete the domain and create ${this.definition.name}`);
+        }
+        // The A record ip_address makes is only made with the domain; a
+        // dns-record entity manages it after that. A changed ip_address (one
+        // from an expression, say, whose target was made again) isn't
+        // applied: it is said, not failed, as before.
+        if (this.state.ip_address !== undefined && (this.definition.ip_address || "") !== this.state.ip_address) {
+            cli.output(`Domain ${this.state.name}: ip_address changed (it was ${this.state.ip_address || "not set"}), but it is only used when the domain is made; ` +
+                `the domain's A record is not changed. Manage it with a dns-record entity`);
         }
         // DigitalOcean has no domain update; records are managed on their own.
         const domain = this.findDomain(this.state.name);
@@ -141,6 +162,7 @@ export class Domain extends MonkEntity<DomainDefinition, DomainState> {
         this.state.name = undefined;
         this.state.ttl = undefined;
         this.state.zone_file = undefined;
+        this.state.ip_address = undefined;
     }
 
     override checkReadiness(): boolean {

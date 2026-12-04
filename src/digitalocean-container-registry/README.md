@@ -29,8 +29,9 @@ images:
 | `storage_quota_bytes` | no | Ignored: DigitalOcean no longer takes a quota |
 
 The tier is the account's, shared by all its registries. It is set when a
-registry is made in an account that has no subscription yet; otherwise it is
-only compared, and a difference is reported, not changed. Each tier
+registry is made in an account that has no subscription yet (then it is
+required: without it, create fails with "set subscription_tier"); otherwise
+it is only compared, and a difference is reported, not changed. Each tier
 includes a number of registries (`starter`: one); a registry past
 it fails with a message saying so: set `name` to the account's registry to
 use it, or raise the tier yourself.

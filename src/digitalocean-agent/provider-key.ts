@@ -2,7 +2,7 @@ import cli from "cli";
 import { action, Args, MonkEntity } from "monkec/base";
 import { deleteIfExists, httpFailure } from "monkec/resilience";
 import { request, field, listAll, getOrNone, createOnce, findPending, clearPending, madeSince, secretValue, FindCreated, PendingCreate } from "monkec/digitalocean";
-import { digest, Digesting } from "./gen-ai.ts";
+import { digest, forgetDigestKey, Digesting } from "./gen-ai.ts";
 
 export interface ProviderKeyDefinition {
     /** @description Model provider the key is for: openai or anthropic; can't change */
@@ -14,6 +14,13 @@ export interface ProviderKeyDefinition {
      * permitted-secrets); a new value is sent by the next update
      */
     api_key_secret_ref: string;
+    /**
+     * @description Secret holding the key the API key's digest is hashed
+     * with, so state holds no key (list it in permitted-secrets); written
+     * if missing, and removed on delete if the entity wrote it. Without
+     * it the key is kept in state
+     */
+    digest_key_secret_ref?: string;
 }
 
 export interface ProviderKeyState extends PendingCreate, Digesting {
@@ -25,8 +32,10 @@ export interface ProviderKeyState extends PendingCreate, Digesting {
     provider?: string;
     /** @description Keyed digest of the API key last sent, to tell a new one (never the key) */
     sent_digest?: string;
-    /** @description Random key the digest hashes the API key with */
+    /** @description Random key the digest hashes the API key with, unless digest_key_secret_ref names a secret for it */
     digest_key?: string;
+    /** @description Secret holding that key, which the entity wrote and removes on delete */
+    digest_key_secret?: string;
     /** @description Whether it existed before the entity; then it is not changed, and left in place on delete */
     existing?: boolean;
     /** @description When a create whose answer was lost was sent (ms), until the key is found */
@@ -53,8 +62,8 @@ const PROVIDERS = ["openai", "anthropic"];
  * is: never changed, and left in place on delete.
  *
  * ## Secrets
- * - Reads: `api_key_secret_ref`
- * - Writes: none
+ * - Reads: `api_key_secret_ref`, `digest_key_secret_ref`
+ * - Writes: the digest key, to `digest_key_secret_ref` if it is missing
  *
  * ## State Fields for Composition
  * - `state.id` - Key UUID
@@ -86,7 +95,7 @@ export class ProviderKey extends MonkEntity<ProviderKeyDefinition, ProviderKeySt
     }
 
     private keyDigest(key: string): string {
-        return digest(this.state, null, { api_key: key });
+        return digest(this.state, null, { api_key: key }, this.definition.digest_key_secret_ref);
     }
 
     /** How createOnce and findPending find the key a create made: by its name, made since the create was sent. */
@@ -222,6 +231,7 @@ export class ProviderKey extends MonkEntity<ProviderKeyDefinition, ProviderKeySt
                 : `Deleted the ${this.state.provider} key ${this.state.name}`);
         }
         this.clear();
+        forgetDigestKey(this.state);
         this.state.existing = undefined;
     }
 

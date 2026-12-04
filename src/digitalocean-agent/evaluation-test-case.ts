@@ -67,6 +67,8 @@ export interface EvaluationTestCaseState extends PendingCreate {
     dataset_create_sent?: number;
     /** @description Rows digest of that dataset create */
     dataset_pending_digest?: string;
+    /** @description Name of the dataset that create sent, which it is looked for by */
+    dataset_pending_name?: string;
 }
 
 const GENAI = "/v2/gen-ai";
@@ -166,9 +168,11 @@ function metricLine(r: any): string {
  * in place, says so, and deletes the dataset the entity made. Once its
  * workspace is deleted, the test case can't be seen in the control panel or
  * moved (seen live); only DigitalOcean support can remove it. A test case
- * with the same name that existed before (one left by an earlier delete,
- * too) is used as it is:
- * never changed, and left in place on delete.
+ * with the same name that existed before is used as it is: never changed,
+ * and left in place on delete. One whose dataset is gone can't run: in the
+ * definition's workspace it is taken to be one an earlier delete left, and
+ * is taken over and given a new dataset; in another workspace create
+ * refuses it and asks for a new name.
  *
  * ## Secrets
  * - Reads: none (authenticated via DigitalOcean provider)
@@ -244,9 +248,33 @@ export class EvaluationTestCase extends MonkEntity<EvaluationTestCaseDefinition,
         return { create_sent: this.state.dataset_create_sent, pending_digest: this.state.dataset_pending_digest };
     }
 
-    private keepDatasetPending(p: PendingCreate): void {
+    private keepDatasetPending(p: PendingCreate, name: string): void {
         this.state.dataset_create_sent = p.create_sent ?? undefined;
         this.state.dataset_pending_digest = p.pending_digest ?? undefined;
+        this.state.dataset_pending_name = p.create_sent != null ? name : undefined;
+    }
+
+    /** The name the pending dataset create sent (state from before it was kept: the name its rows give). */
+    private pendingDatasetName(): string | undefined {
+        if (this.state.dataset_create_sent == null) return undefined;
+        if (this.state.dataset_pending_name) return this.state.dataset_pending_name;
+        return this.state.dataset_pending_digest ? this.datasetName(this.state.dataset_pending_digest) : undefined;
+    }
+
+    /**
+     * Resolves a pending dataset create for rows that have changed since:
+     * what it made is for the old rows, so it is deleted. Throws when the
+     * listings can't answer (the pending create is kept).
+     */
+    private dropStalePending(name: string): void {
+        const old = this.pendingDatasetName();
+        if (!old || old === name) return;
+        const found = findPending(this.datasetPending(), this.datasetLookup(old), { looks: 3, delayMs: 5000 });
+        for (const lost of found) {
+            this.deleteDataset(lost.dataset_uuid, lost.dataset_name);
+            cli.output(`Deleted evaluation dataset ${lost.dataset_name}, which a create whose answer was lost made for rows that changed since`);
+        }
+        this.keepDatasetPending({}, name);
     }
 
     /** How a dataset create is found: by the name the rows give it, made since it was sent. */
@@ -269,6 +297,7 @@ export class EvaluationTestCase extends MonkEntity<EvaluationTestCaseDefinition,
      */
     private makeDataset(csv: string, sum: string): { uuid: string; name: string } | undefined {
         const name = this.datasetName(sum);
+        this.dropStalePending(name);
         const pending = this.datasetPending();
         const fileName = `${name}.csv`.replace(/[^A-Za-z0-9._-]/g, "-");
         const size = utf8Size(csv);
@@ -300,7 +329,7 @@ export class EvaluationTestCase extends MonkEntity<EvaluationTestCaseDefinition,
             },
             digest: sum,
         });
-        this.keepDatasetPending(pending);
+        this.keepDatasetPending(pending, name);
         if (made.pending) return undefined;
         return { uuid: made.resource.dataset_uuid, name: made.resource.dataset_name || name };
     }
@@ -326,12 +355,44 @@ export class EvaluationTestCase extends MonkEntity<EvaluationTestCaseDefinition,
         if (typeof c.version === "number") this.state.version = c.version;
     }
 
+    /**
+     * Whether test case c's dataset is still there. One whose dataset is
+     * gone can't run: in the definition's own workspace it is taken to be
+     * one an earlier delete left behind (DigitalOcean's API can't delete a
+     * test case, and delete deletes the dataset the entity made), and is
+     * taken over and given a new dataset; in another workspace it is
+     * someone else's, and refused.
+     */
+    private hasDataset(c: any): boolean {
+        const ds = c.dataset_uuid;
+        return !!ds && listUnpaged(DATASETS, "evaluation_datasets").some((x: any) => x.dataset_uuid === ds);
+    }
+
     override create(): void {
         const d = this.definition;
         if (!d.name) throw new Error("A test case needs a name");
         if (!d.workspace_uuid) throw new Error("A test case needs a workspace_uuid (DigitalOcean requires one)");
         if (this.state.create_sent == null && !this.state.id) {
             const existing = this.byName()[0];
+            if (existing && !this.hasDataset(existing)) {
+                if (existing.workspace_uuid !== d.workspace_uuid) {
+                    throw new Error(`Evaluation test case ${existing.name} (${existing.test_case_uuid}) exists already in another workspace, ` +
+                        "and its dataset is gone, so it can't run; it is someone else's, and not changed. Give the test case a new name");
+                }
+                // Left by an earlier delete: the entity's again, with a new dataset.
+                this.record(existing);
+                this.state.existing = undefined;
+                this.state.workspace_uuid = existing.workspace_uuid;
+                this.state.dataset_uuid = undefined;
+                this.state.dataset_name = undefined;
+                this.state.dataset_made = undefined;
+                this.state.rows_digest = undefined;
+                this.state.sent_digest = undefined;
+                cli.output(`Evaluation test case ${d.name} exists already, and its dataset is gone (an earlier delete leaves the test case, ` +
+                    "as DigitalOcean's API can't delete one); it is taken over and given a new dataset");
+                this.update();
+                return;
+            }
             if (existing) {
                 this.record(existing);
                 this.state.existing = true;
@@ -483,15 +544,16 @@ export class EvaluationTestCase extends MonkEntity<EvaluationTestCaseDefinition,
 
     override delete(): void {
         // A dataset a create whose answer was lost made, looked for a while.
-        if (this.state.dataset_create_sent != null && this.state.dataset_pending_digest) {
+        const name = this.pendingDatasetName();
+        if (name) {
             const pending = this.datasetPending();
-            const name = this.datasetName(this.state.dataset_pending_digest);
             for (const lost of findPending(pending, this.datasetLookup(name), { looks: 9, delayMs: 10000 })) {
                 if (lost.dataset_uuid !== this.state.dataset_uuid) this.deleteDataset(lost.dataset_uuid, lost.dataset_name);
             }
         }
         this.state.dataset_create_sent = undefined;
         this.state.dataset_pending_digest = undefined;
+        this.state.dataset_pending_name = undefined;
         // A test case a create whose answer was lost made can't be deleted either: it is named.
         const lost = findPending(this.state, this.lookup(), { looks: 9, delayMs: 10000 });
         clearPending(this.state);
@@ -505,7 +567,7 @@ export class EvaluationTestCase extends MonkEntity<EvaluationTestCaseDefinition,
         } else {
             cli.output(`Evaluation test case ${this.state.name} (${this.state.id}) is left in place: DigitalOcean's API ` +
                 "can't delete evaluation test cases, and once its workspace is deleted the control panel doesn't show it " +
-                "either (only DigitalOcean support can remove it); a test case with the same name is used as it is by the next create");
+                "either (only DigitalOcean support can remove it); a create with the same name in the same workspace takes it over again");
         }
         for (const c of left) {
             cli.output(`Evaluation test case ${c.name} (${c.test_case_uuid}), which a create whose answer was lost made, is left in place too`);

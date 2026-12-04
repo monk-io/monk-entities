@@ -2,7 +2,7 @@ import cli from "cli";
 import { action, Args, MonkEntity } from "monkec/base";
 import { deleteIfExists } from "monkec/resilience";
 import { request, field, getOrNone, malformed, createOnce, findPending, clearPending, secretValue, FindCreated } from "monkec/digitalocean";
-import { byName, compareOnEveryUpdate, digest, patchOnce, requireId } from "./common.ts";
+import { byName, compareOnEveryUpdate, digest, forgetDigestKey, patchOnce, requireId } from "./common.ts";
 
 export interface ProviderCredentialDefinition {
     /** @description Provider slug from the tool catalog; can't change */
@@ -25,6 +25,13 @@ export interface ProviderCredentialDefinition {
     reusable_by_team?: boolean;
     /** @description OAuth redirect URI registered at the provider, for kind oauth_client; can't change */
     redirect_url?: string;
+    /**
+     * @description Secret holding the key secret digests are hashed with,
+     * so state holds no key (list it in permitted-secrets); written if
+     * missing, and removed on delete if the entity wrote it. Without it the
+     * key is kept in state
+     */
+    digest_key_secret_ref?: string;
 }
 
 export interface ProviderCredentialState {
@@ -50,8 +57,10 @@ export interface ProviderCredentialState {
     params_sent?: boolean;
     /** @description Whether base_url was sent, so removing it from the definition clears it */
     base_url_sent?: boolean;
-    /** @description Random key the digest hashes secret values with */
+    /** @description Random key the digest hashes secret values with, unless digest_key_secret_ref names a secret for it */
     digest_key?: string;
+    /** @description Secret holding that key, which the entity wrote and removes on delete */
+    digest_key_secret?: string;
     /** @description When a create whose answer was lost was sent (ms), until the credential is found */
     create_sent?: number;
     /** @description Digest of what that create sent, recorded when it is found */
@@ -78,8 +87,8 @@ const KINDS: Record<string, string> = {
  * before is used, never changed, and left in place on delete.
  *
  * ## Secrets
- * - Reads: `api_key_secret_ref` or `client_secret_ref`
- * - Writes: none
+ * - Reads: `api_key_secret_ref` or `client_secret_ref`, `digest_key_secret_ref`
+ * - Writes: the digest key, to `digest_key_secret_ref` if it is missing
  *
  * ## State Fields for Composition
  * - `state.id` - for a connection's `credential.team_credential.credential_id`
@@ -139,7 +148,7 @@ export class ProviderCredential extends MonkEntity<ProviderCredentialDefinition,
             if (k === "client_id") plain.client_id = v;
             else secrets[k] = v;
         }
-        return digest(this.state, plain, secrets);
+        return digest(this.state, plain, secrets, this.definition.digest_key_secret_ref);
     }
 
     /** The secret values of material. */
@@ -291,7 +300,7 @@ export class ProviderCredential extends MonkEntity<ProviderCredentialDefinition,
         cli.output(`Updated the ${d.provider} credential ${d.display_name}`);
     }
 
-    /** Resets every state field but existing. */
+    /** Resets every state field, existing too: what the next create finds or makes decides it. */
     private clear(): void {
         this.state.id = undefined;
         this.state.provider = undefined;
@@ -306,6 +315,7 @@ export class ProviderCredential extends MonkEntity<ProviderCredentialDefinition,
         this.state.base_url_sent = undefined;
         this.state.digest_key = undefined;
         clearPending(this.state);
+        this.state.existing = undefined;
     }
 
     override delete(): void {
@@ -330,7 +340,7 @@ export class ProviderCredential extends MonkEntity<ProviderCredentialDefinition,
                 : `Deleted the ${this.state.provider} credential ${this.state.display_name}, and the connections that used it`);
         }
         this.clear();
-        this.state.existing = undefined;
+        forgetDigestKey(this.state);
     }
 
     override checkReadiness(): boolean {

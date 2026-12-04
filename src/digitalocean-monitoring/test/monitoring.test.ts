@@ -191,3 +191,13 @@ test("a MySQL metric's own metric parameter is given as --query_metric", (t) => 
     a.do("list-metrics");
     expect(a.output.join("\n")).toContain("database/mysql/op_rates\t--db_id --query_metric");
 });
+
+test("a list longer than 100 pages fails rather than being cut short", (t) => {
+    const api = fake(t);
+    // Every page has one policy that isn't ours and a next link; a list cut
+    // short could miss a policy that is, and make it twice.
+    const page = { policies: [{ uuid: "other", description: "someone else's", type: "v1/insights/droplet/cpu" }], links: { pages: { next: "more" } } };
+    api.fault("GET /monitoring/alerts", 200, { times: 1000, body: page });
+    expect(() => alert(t).create()).toThrow(/more than 100 pages/);
+    expect(api.state.policies.size).toBe(0);
+}, { explore: false }); // injects its own answers

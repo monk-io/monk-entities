@@ -2,7 +2,7 @@ import { MonkEntity } from "monkec/base";
 import { deleteIfExists, httpFailure, isAmbiguous } from "monkec/resilience";
 import secret from "secret";
 import cli from "cli";
-import { request, field, listAll, madeSince, lookFor, findPending, clearPending, removeSecret, FindCreated, PendingCreate } from "monkec/digitalocean";
+import { request, field, listAll, madeSince, lookFor, findPending, clearPending, removeSecret, storedSecret, FindCreated, PendingCreate } from "monkec/digitalocean";
 import { DEFAULT_ACCESS_KEY_SECRET, DEFAULT_SECRET_KEY_SECRET } from "./do-s3-base.ts";
 
 /** What a key may do with a bucket. */
@@ -43,6 +43,8 @@ export interface DOSpacesKeysState extends PendingCreate {
     existing?: boolean;
     /** @description The random part of the default key name, made on the first create (unset when the definition names the key) */
     name_marker?: string;
+    /** @description Another instance's live key the access key secret was last found to hold; updates aren't run again just for it */
+    others_key?: string;
 }
 
 const KEYS = "/v2/spaces/keys";
@@ -84,6 +86,12 @@ function grantsKey(grants: any[]): string {
  * instance's only if it was made since the create was sent (within a few
  * minutes): another key of that name made in that window would be
  * deleted too.
+ *
+ * ## Secrets shared by name
+ * Two instances on the same secret names (the defaults, say) overwrite each
+ * other's secrets: the last one made wins. Delete removes the secrets only
+ * while the access key secret still holds this instance's key, so deleting
+ * one instance leaves another's keys in place.
  *
  * ## State Fields for Composition
  * - `state.access_key` - Access key ID
@@ -158,10 +166,15 @@ export class SpacesKeys extends MonkEntity<DOSpacesKeysDefinition, DOSpacesKeysS
 
     /**
      * Updates aren't skipped while a create whose answer was lost is
-     * pending: the update is what looks for it (and sends it again).
+     * pending (the update is what looks for it, and sends it again), nor
+     * while the access key secret doesn't hold this key (the update repairs
+     * a write of the secrets that failed midway).
      */
     protected override isIdempotentUpdateEnabled(): boolean {
-        return this.state.create_sent == null;
+        if (this.state.create_sent != null) return false;
+        if (!this.state.access_key_secret) return true;
+        const held = this.heldKey();
+        return held === null || held === this.state.access_key || (held !== undefined && held === this.state.others_key);
     }
 
     override create(): void {
@@ -266,10 +279,57 @@ export class SpacesKeys extends MonkEntity<DOSpacesKeysDefinition, DOSpacesKeysS
             this.replaceKey();
             return;
         }
+        // A write of the secrets that failed midway (the access key ID
+        // written, the secret key not) leaves a key that is gone in the
+        // access key secret; the secret key can't be read back, so a new
+        // key is made. A live key there is another instance's on the same
+        // secret names, and is left alone.
+        if (this.secretsBroken()) {
+            cli.output(`Secret ${this.state.access_key_secret} doesn't hold a live Spaces key; making a new key for the secrets`);
+            this.replaceKey();
+            return;
+        }
         if (key.name !== this.keyName()) {
             request("PUT", path, { name: this.keyName(), grants: key.grants });
             this.state.name = this.keyName();
             cli.output(`Renamed Spaces key to ${this.state.name}`);
+        }
+    }
+
+    /**
+     * The key ID the access key secret holds: undefined if it is missing,
+     * null if the entity can't read it (not in its permitted-secrets), in
+     * which case the entity does what it did before it checked: it trusts
+     * its state.
+     */
+    private heldKey(ref: string | undefined = this.state.access_key_secret): string | undefined | null {
+        if (!ref) return null;
+        try {
+            return storedSecret(ref);
+        } catch (_e) {
+            return null;
+        }
+    }
+
+    /**
+     * Whether the access key secret holds neither this key nor any live key
+     * (missing, or a key that was deleted).
+     */
+    private secretsBroken(): boolean {
+        if (!this.state.access_key_secret) return false;
+        const held = this.heldKey();
+        if (held === null || held === this.state.access_key) return false;
+        if (held === undefined) return true;
+        if (held === this.state.others_key) return false;
+        try {
+            request("GET", `${KEYS}/${encodeURIComponent(held)}`);
+            // Another instance's on the same secret names: remembered, so
+            // the next updates are skipped again and don't look it up.
+            this.state.others_key = held;
+            return false;
+        } catch (e) {
+            if (httpFailure(e)?.status === 404) return true;
+            throw e;
         }
     }
 
@@ -303,11 +363,20 @@ export class SpacesKeys extends MonkEntity<DOSpacesKeysDefinition, DOSpacesKeysS
         const gone = !deleteIfExists(() => request("DELETE", `${KEYS}/${encodeURIComponent(this.state.id!)}`));
         cli.output(gone ? `Spaces key ${this.state.access_key} not found (already deleted)` : `Deleted Spaces key ${this.state.name ?? this.state.access_key}`);
         // Removed, so entities using them fail with "missing credentials"
-        // rather than a 403 from DigitalOcean.
-        removeSecret(this.state.access_key_secret || this.accessSecret());
-        removeSecret(this.state.secret_key_secret || this.secretSecret());
+        // rather than a 403 from DigitalOcean; but only while they hold this
+        // key: another instance on the same secret names may have written
+        // its own key there since.
+        const accessRef = this.state.access_key_secret || this.accessSecret();
+        const held = this.heldKey(accessRef);
+        if (held === null || held === undefined || held === this.state.access_key) {
+            removeSecret(accessRef);
+            removeSecret(this.state.secret_key_secret || this.secretSecret());
+        } else {
+            cli.output(`Left secrets ${accessRef} and ${this.state.secret_key_secret || this.secretSecret()} in place: they hold another Spaces key now`);
+        }
         this.state.id = undefined;
         this.state.access_key = undefined;
+        this.state.others_key = undefined;
         this.state.access_key_secret = undefined;
         this.state.secret_key_secret = undefined;
         this.state.existing = undefined;

@@ -42,16 +42,23 @@ export function addCluster(s: DbState, b: any, status = "creating"): any {
     return c;
 }
 
+/** A cluster as DigitalOcean answers it: without the password when hidePassword is set. */
+function shown(s: DbState, c: any): any {
+    if (!s.hidePassword) return c;
+    const strip = (x: any) => ({ ...x, password: undefined, uri: x.uri.replace(/:[^:@]*@/, ":@") });
+    return { ...c, connection: strip(c.connection), private_connection: strip(c.private_connection) };
+}
+
 export const databases = fakeApi<DbState>(DO, () => {
     const s: DbState = { clusters: new Map(), reads: new Map(), onlineReads: 2, next: 1 };
     return { state: s, routes: {
-        "GET /databases": () => json(200, { databases: [...s.clusters.values()] }),
+        "GET /databases": () => json(200, { databases: [...s.clusters.values()].map((c) => shown(s, c)) }),
         "POST /databases": (req) => {
             const b = req.json();
             if ([...s.clusters.values()].some((c) => c.name === b.name)) {
                 return json(422, { id: "unprocessable_entity", message: "name is already in use" });
             }
-            return json(201, { database: addCluster(s, b) });
+            return json(201, { database: shown(s, addCluster(s, b)) });
         },
         "GET /databases/:id": (req) => {
             const c = s.clusters.get(req.params.id);
@@ -59,11 +66,7 @@ export const databases = fakeApi<DbState>(DO, () => {
             const n = (s.reads.get(c.id) ?? 0) + 1;
             s.reads.set(c.id, n);
             if (n >= s.onlineReads && c.status === "creating") c.status = "online";
-            if (s.hidePassword) {
-                const strip = (x: any) => ({ ...x, password: undefined, uri: x.uri.replace(/:[^:@]*@/, ":@") });
-                return json(200, { database: { ...c, connection: strip(c.connection), private_connection: strip(c.private_connection) } });
-            }
-            return json(200, { database: c });
+            return json(200, { database: shown(s, c) });
         },
         "DELETE /databases/:id": (req) => {
             if (!s.clusters.delete(req.params.id)) return notFound();

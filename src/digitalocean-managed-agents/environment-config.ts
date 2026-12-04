@@ -2,7 +2,7 @@ import cli from "cli";
 import { action, Args, MonkEntity } from "monkec/base";
 import { deleteIfExists, httpFailure } from "monkec/resilience";
 import { request, field, getOrNone, listPages, createOnce, findPending, clearPending, FindCreated } from "monkec/digitalocean";
-import { byName, compareOnEveryUpdate, digest, requireId, withSecrets } from "./common.ts";
+import { byName, compareOnEveryUpdate, digest, forgetDigestKey, requireId, withSecrets } from "./common.ts";
 
 export interface EnvironmentConfigDefinition {
     /** @description Config name, unique (ignoring case) among the team's active configs: letters, digits, ., _ and -, at most 64, not ending in --r<n> (revisions' names) */
@@ -15,6 +15,13 @@ export interface EnvironmentConfigDefinition {
     insights_traces?: boolean;
     /** @description Insights metrics opt-in (DigitalOcean always collects metrics) */
     insights_metrics?: boolean;
+    /**
+     * @description Secret holding the key secret digests are hashed with,
+     * so state holds no key (list it in permitted-secrets); written if
+     * missing, and removed on delete if the entity wrote it. Without it the
+     * key is kept in state
+     */
+    digest_key_secret_ref?: string;
 }
 
 export interface EnvironmentConfigState {
@@ -30,8 +37,10 @@ export interface EnvironmentConfigState {
     region?: string;
     /** @description Digest of what the current config was created from (secret values keyed), to tell a change */
     manifest_digest?: string;
-    /** @description Random key the digest hashes secret values with */
+    /** @description Random key the digest hashes secret values with, unless digest_key_secret_ref names a secret for it */
     digest_key?: string;
+    /** @description Secret holding that key, which the entity wrote and removes on delete */
+    digest_key_secret?: string;
     /** @description Configs replaced by a revision that couldn't be deleted yet (comma-separated IDs) */
     retired_config_ids?: string;
     /** @description When a create whose answer was lost was sent (ms), until the config is found */
@@ -79,8 +88,8 @@ function escapeRe(s: string): string {
  * later by the readiness check, an update or delete.
  *
  * ## Secrets
- * - Reads: every secret named as `${secret:<name>}` in `manifest_yaml`
- * - Writes: none
+ * - Reads: every secret named as `${secret:<name>}` in `manifest_yaml`, `digest_key_secret_ref`
+ * - Writes: the digest key, to `digest_key_secret_ref` if it is missing
  *
  * ## State Fields for Composition
  * - `state.config_id` - for creating sessions
@@ -105,7 +114,7 @@ export class EnvironmentConfig extends MonkEntity<EnvironmentConfigDefinition, E
         if (Object.keys(insights).length > 0) body.insights = insights;
         // What makes a config differ: the manifest (secret values keyed) and
         // the Insights choice, not the name.
-        const content = digest(this.state, [d.manifest_yaml, body.insights ?? null], manifest.values);
+        const content = digest(this.state, [d.manifest_yaml, body.insights ?? null], manifest.values, d.digest_key_secret_ref);
         return { body, secrets: Object.values(manifest.values), content };
     }
 
@@ -303,7 +312,7 @@ export class EnvironmentConfig extends MonkEntity<EnvironmentConfigDefinition, E
         this.setRetired(left);
     }
 
-    /** Resets every state field but existing. */
+    /** Resets every state field, existing too: what the next create finds or makes decides it. */
     private clear(): void {
         this.state.config_id = undefined;
         this.state.config_name = undefined;
@@ -314,6 +323,7 @@ export class EnvironmentConfig extends MonkEntity<EnvironmentConfigDefinition, E
         this.state.digest_key = undefined;
         this.state.retired_config_ids = undefined;
         clearPending(this.state);
+        this.state.existing = undefined;
         this.state.pending_name = undefined;
     }
 
@@ -346,7 +356,7 @@ export class EnvironmentConfig extends MonkEntity<EnvironmentConfigDefinition, E
             if (ids.length > 0) cli.output(`Deleted Environment Config ${this.state.config_name || name}`);
         }
         this.clear();
-        this.state.existing = undefined;
+        forgetDigestKey(this.state);
     }
 
     override checkReadiness(): boolean {

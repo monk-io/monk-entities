@@ -4,6 +4,7 @@ import { test, expect, Test } from "monk/test";
 import { ProviderCredential, ProviderCredentialDefinition } from "../provider-credential.ts";
 import { addCredential, ManagedAgentsState } from "./fake-do-managed-agents.ts";
 import { OAUTH_SECRET, PROVIDER_KEY, PROVIDER_KEY_2, PERMITTED, fake, routes, expectNoSecrets, expectUnset } from "./gateway.ts";
+import { DIGEST_KEY, secretThere } from "./harness.ts";
 
 // ------------------------------------------------------------ provider-credential
 
@@ -208,3 +209,64 @@ test("a key rotated while a lost create is pending is sent once the create is fo
     expect(liveCreds(api.state)[0]._apiKey).toBe(PROVIDER_KEY_2);
     expectNoSecrets([...c.output, JSON.stringify(c.state)]);
 }, { explore: false }); // injects its own faults
+
+// ------------------------------------------------------------ digest key in a secret
+
+function credentialWithDigestSecret(t: Test, extra: Partial<ProviderCredentialDefinition> = {}) {
+    return t.entity(ProviderCredential, {
+        provider: "exa", display_name: "Production key", kind: "api_key", api_key_secret_ref: "exa-key",
+        digest_key_secret_ref: DIGEST_KEY, ...extra, "permitted-secrets": { ...PERMITTED, [DIGEST_KEY]: true },
+    } as any);
+}
+
+test("with digest_key_secret_ref, state holds no digest key, a new key is still sent, and the secret goes on delete", (t) => {
+    const api = fake(t);
+    const c = credentialWithDigestSecret(t);
+    c.create();
+    c.waitReady();
+    const made = liveCreds(api.state)[0];
+    expectUnset(c.state.digest_key);
+    expect(c.state.digest_key_secret).toBe(DIGEST_KEY);
+    expect(secretThere(t, DIGEST_KEY)).toBe(true);
+    c.update();
+    if (!t.exploring) expect(routes(api.state, "PATCH").length).toBe(0);
+    t.secret("exa-key", PROVIDER_KEY_2);
+    c.update();
+    expect(made._apiKey).toBe(PROVIDER_KEY_2);
+    if (!t.exploring) expect(routes(api.state, "PATCH").length).toBe(1);
+    expectUnset(c.state.digest_key);
+    expectNoSecrets([...c.output, JSON.stringify(c.state)]);
+    c.waitDeleted();
+    expectUnset(c.state.digest_key_secret);
+    expect(secretThere(t, DIGEST_KEY)).toBe(false);
+}, { explore: false }); // a lone rotation's lost PATCH is sent again by design (it can't show); the rest is the lifecycle test's
+
+test("a digest key kept in state moves to digest_key_secret_ref with nothing sent again", (t) => {
+    const api = fake(t);
+    const c = credential(t);
+    c.create();
+    expect(c.state.digest_key).toBeDefined();
+    const sent = c.state.sent_digest;
+    c.redefine({ ...c.definition, digest_key_secret_ref: DIGEST_KEY, "permitted-secrets": { ...PERMITTED, [DIGEST_KEY]: true } } as any);
+    c.update();
+    if (!t.exploring) expect(routes(api.state, "PATCH").length).toBe(0);
+    expect(c.state.sent_digest).toBe(sent);
+    expectUnset(c.state.digest_key);
+    expect(c.state.digest_key_secret).toBe(DIGEST_KEY);
+    expect(secretThere(t, DIGEST_KEY)).toBe(true);
+    c.waitDeleted();
+    expect(secretThere(t, DIGEST_KEY)).toBe(false);
+});
+
+test("a digest key secret the entity didn't write is used as the key, and left on delete", (t) => {
+    const api = fake(t);
+    t.secret(DIGEST_KEY, "their-digest-key");
+    const c = credentialWithDigestSecret(t);
+    c.create();
+    expectUnset(c.state.digest_key);
+    expectUnset(c.state.digest_key_secret);
+    c.update();
+    if (!t.exploring) expect(routes(api.state, "PATCH").length).toBe(0);
+    c.waitDeleted();
+    expect(secretThere(t, DIGEST_KEY)).toBe(true);
+});

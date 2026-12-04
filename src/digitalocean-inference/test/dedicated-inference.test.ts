@@ -136,7 +136,7 @@ test("a lost create makes the instance once, and a token for it", (t) => {
     expect(d.state.token_id).toBe(tokens[1].id);
 });
 
-test("one that existed before is used, and left in place on delete", (t) => {
+test("one that existed before is used, never changed (no token is made on it), and left in place on delete", (t) => {
     const api = fake(t);
     const other = addInstance(api.state, {
         version: 1, name: "chat-models", region: "atl1", vpc: { uuid: "vpc-atl1-default" },
@@ -146,6 +146,16 @@ test("one that existed before is used, and left in place on delete", (t) => {
     d.create();
     expect(d.state.id).toBe(other.id);
     expect(d.state.existing).toBe(true);
+    d.waitReady();
+    d.update();
+    // Create, the readiness check and update send nothing that changes it.
+    expect(t.http.requests().some((r) => !r.startsWith("GET"))).toBe(false);
+    expect(d.state.token_id ?? undefined).toBe(undefined);
+    expect(d.state.token_secret ?? undefined).toBe(undefined);
+    expect(() => d.do("rotate-token")).toThrow(/keeps no token/);
+    expect(() => d.do("create-token", { name: "extra", secret: "extra-token" })).toThrow(/existed before this entity.*create-token is refused/);
+    expect(() => d.do("revoke-token", { token_id: "any" })).toThrow(/existed before this entity.*revoke-token is refused/);
+    expect(t.http.requests().some((r) => !r.startsWith("GET"))).toBe(false);
     d.delete();
     expect(live(api.state).map((x) => x.id)).toEqual([other.id]);
     // Only the entity's own token is revoked.
@@ -309,7 +319,7 @@ test("changing the region is refused", (t) => {
     expect(() => d.update()).toThrow(/region can't change/);
 }, { explore: false }); // makes the lifecycle test's requests, explored there
 
-test("two instances using one Dedicated Inference keep their own tokens, and the adopter changes nothing", (t) => {
+test("an instance using another's Dedicated Inference changes nothing, and leaves the owner's token", (t) => {
     const api = fake(t);
     const a = di(t);
     a.create();
@@ -321,10 +331,12 @@ test("two instances using one Dedicated Inference keep their own tokens, and the
     expect(api.state.bodies.some((x: any) => x.route === "PATCH /dedicated-inferences/:id")).toBe(false);
     expect(b.output.join("\n")).toContain("it is not changed");
     const tokens = api.state.tokens.get(a.state.id!)!;
-    expect(tokens.some((x) => x.id === a.state.token_id)).toBe(true);
-    expect(tokens.some((x) => x.id === b.state.token_id)).toBe(true);
-    expect(a.state.token_id).not.toBe(b.state.token_id);
-}, { explore: false }); // a lost token create while adopting duplicates the token, as with the accepted lost-create case; one fault is explored by the lifecycle test
+    // Only the owner's token (the one its create answered with): the adopter made none.
+    expect(tokens.map((x) => x.id)).toEqual([a.state.token_id]);
+    expect(b.state.token_id ?? undefined).toBe(undefined);
+    b.waitDeleted();
+    expect(api.state.tokens.get(a.state.id!)!.some((x) => x.id === a.state.token_id)).toBe(true);
+}, { explore: false }); // the adoption test explores the same requests
 
 test("the list shows no names, so instances are read to find one; another's isn't taken", (t) => {
     const api = fake(t);
@@ -364,3 +376,36 @@ test("a delete sent again while the instance is being deleted waits for it", (t)
     d.waitDeleted();
     expect([...api.state.instances.keys()].filter((id) => !api.state.deleting.has(id))).toHaveLength(0);
 });
+
+test("a delete tried again deletes what lost creates made, also one whose delete a try before started", (t) => {
+    const api = fake(t);
+    // A create whose answer is lost, and looks that fail after it: the
+    // create is left pending.
+    let failLists = true;
+    api.fault("POST /dedicated-inferences", "lost", { times: 1 });
+    api.fault("GET /dedicated-inferences", 500, { after: 1, times: 1000, when: () => failLists });
+    const d = di(t);
+    d.create();
+    expect(d.state.create_sent ?? undefined).toBeDefined();
+    failLists = false;
+    // A create sent again made a second one, by the same name.
+    const second = addInstance(api.state, {
+        version: 1, name: "chat-models", region: "atl1", vpc: { uuid: "vpc-atl1-default" },
+        enable_public_endpoint: true, model_deployments: [MODEL],
+    });
+    second.created_at = new Date().toISOString();
+    // DigitalOcean lists one being deleted; deleting the second fails, so
+    // the delete is tried again, and sends the first one's delete again.
+    api.state.listDeleting = true;
+    let failSecond = true;
+    api.fault("DELETE /dedicated-inferences/:id", 500, { times: 1000, when: (req) => failSecond && req.params.id === second.id });
+    expect(() => d.delete()).toThrow();
+    expect(api.state.deleting.size).toBe(1);
+    // Being deleted takes a while: reads keep finding it as deleting.
+    const [first] = [...api.state.deleting.keys()];
+    api.state.deleting.set(first, 100);
+    failSecond = false;
+    d.delete(); // the first one's delete is refused with 403: it is going already
+    expect(live(api.state)).toHaveLength(0);
+    expect(api.state.deleting.has(second.id)).toBe(true);
+}, { explore: false }); // pins down its own faults

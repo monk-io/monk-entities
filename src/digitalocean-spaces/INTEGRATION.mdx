@@ -15,7 +15,7 @@ Spaces provides S3-compatible object storage.
 - Spaces access keys and buckets
 - Creates whose response is lost: the key or Space made is found later as Monk's own (a key without its secret is deleted and made again), and deleted with the entity
 - `public_read_access` / `public_write_access` are not applied (Spaces has no Public Access Block); setting them only logs a warning
-- Deleting a Space that has objects in it fails with a clear error, unless `empty_on_delete: true` is set: then every object version, delete marker and unfinished upload is deleted first. Only a Space the entity made is emptied; one that existed before is left in place
+- Deleting a Space that has objects in it fails with a clear error, unless `empty_on_delete: true` is set: then every object version, delete marker and unfinished upload is deleted first. Only a Space the entity made is emptied; one that existed before is left in place. S3 gives a Space no creation time, so a same-named Space found while a create whose response was lost is pending is taken as the entity's, and emptied with it
 - State from an older version of the entity doesn't say whether it made the Space, so such a Space is never emptied on delete: run the `empty-bucket` action, then delete again
 
 ## Getting Started

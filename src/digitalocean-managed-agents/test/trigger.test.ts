@@ -3,7 +3,7 @@
 import { test, expect, Test } from "monk/test";
 import { Trigger, TriggerDefinition } from "../trigger.ts";
 import { ManagedAgentsState } from "./fake-do-managed-agents.ts";
-import { OPENAI, SLACK, MANIFEST, PERMITTED, fake, posts, expectNoSecrets, expectUnset } from "./harness.ts";
+import { OPENAI, SLACK, MANIFEST, PERMITTED, DIGEST_KEY, fake, posts, secretThere, expectNoSecrets, expectUnset } from "./harness.ts";
 
 // ------------------------------------------------------------ trigger
 
@@ -285,3 +285,96 @@ test("a readiness check never sends a trigger create again", (t) => {
     expect(liveTriggers(api.state)).toHaveLength(1);
     expect(w.state.webhook_secret).toBe("repo-hook-trigger-webhook-secret");
 }, { explore: false }); // injects its own fault
+
+test("a webhook secret ref naming a secret the entity didn't write is refused before a trigger is made", (t) => {
+    const api = fake(t);
+    t.secret("my-hook-secret", "someone-elses-value");
+    const w = webhook(t, { webhook_secret_ref: "my-hook-secret" });
+    expect(() => w.create()).toThrow(/Secret my-hook-secret already holds a value this trigger didn't write/);
+    expect(posts(api.state, "POST /harness-runtime/triggers")).toHaveLength(0);
+    expect(liveTriggers(api.state)).toHaveLength(0);
+    expect(w.output.join("\n").includes("someone-elses-value")).toBe(false);
+}, { explore: false }); // fails before any request of its own
+
+test("a webhook secret ref changed to a secret the entity didn't write is refused, the secret kept where it is", (t) => {
+    const api = fake(t);
+    const w = webhook(t);
+    w.create();
+    w.waitReady();
+    t.secret("my-hook-secret", "someone-elses-value");
+    w.redefine({ ...w.definition, webhook_secret_ref: "my-hook-secret" });
+    expect(() => w.update()).toThrow(/Secret my-hook-secret already holds a value this trigger didn't write/);
+    expect(w.state.webhook_secret).toBe("repo-hook-trigger-webhook-secret");
+    expect(api.state.bodies.some((b) => b.route.endsWith("rotate-secret"))).toBe(false);
+    // Pointed back at its own secret, it goes on as before.
+    w.redefine({ ...w.definition, webhook_secret_ref: undefined });
+    w.update();
+    expect(w.state.webhook_secret).toBe("repo-hook-trigger-webhook-secret");
+}, { explore: false }); // makes the lifecycle test's requests, explored there
+
+// ------------------------------------------------------------ digest key in a secret
+
+const WITH_DIGEST_KEY = { ...PERMITTED, [DIGEST_KEY]: true };
+
+function cronWithDigestSecret(t: Test) {
+    return t.entity(Trigger, {
+        name: "nightly", kind: "cron", cron_expr: "0 9 * * 1-5", timezone: "America/New_York",
+        session_template: MANIFEST, prompt_template: "Check the deploy.", output_mode: "slack",
+        slack_webhook_secret_ref: "slack-url", digest_key_secret_ref: DIGEST_KEY, "permitted-secrets": WITH_DIGEST_KEY,
+    } as any);
+}
+
+function patches(s: ManagedAgentsState): number {
+    return s.bodies.filter((b) => b.route.startsWith("PATCH")).length;
+}
+
+test("with digest_key_secret_ref, a trigger's state holds no digest key, a new Slack URL is still sent, and the secret goes on delete", (t) => {
+    const api = fake(t);
+    const c = cronWithDigestSecret(t);
+    c.create();
+    c.waitReady();
+    const made = liveTriggers(api.state)[0];
+    expectUnset(c.state.digest_key);
+    expect(c.state.digest_key_secret).toBe(DIGEST_KEY);
+    c.update();
+    if (!t.exploring) expect(patches(api.state)).toBe(0);
+    t.secret("slack-url", SLACK + "-rotated");
+    c.update();
+    expect(made._slack).toBe(SLACK + "-rotated");
+    if (!t.exploring) expect(patches(api.state)).toBe(1);
+    expectUnset(c.state.digest_key);
+    c.waitDeleted();
+    expectUnset(c.state.digest_key_secret);
+    expect(secretThere(t, DIGEST_KEY)).toBe(false);
+}, { explore: false }); // a lone rotation's lost PATCH is sent again by design (it can't show); the rest is the lifecycle test's
+
+test("a trigger's digest key kept in state moves to digest_key_secret_ref with nothing sent again", (t) => {
+    const api = fake(t);
+    const c = cron(t);
+    c.create();
+    expect(c.state.digest_key).toBeDefined();
+    const sent = c.state.settings_digest;
+    c.redefine({ ...c.definition, digest_key_secret_ref: DIGEST_KEY, "permitted-secrets": WITH_DIGEST_KEY } as any);
+    c.update();
+    if (!t.exploring) expect(patches(api.state)).toBe(0);
+    expect(c.state.settings_digest).toBe(sent);
+    expectUnset(c.state.digest_key);
+    expect(c.state.digest_key_secret).toBe(DIGEST_KEY);
+    expect(secretThere(t, DIGEST_KEY)).toBe(true);
+    c.waitDeleted();
+    expect(secretThere(t, DIGEST_KEY)).toBe(false);
+});
+
+test("a trigger's digest key secret the entity didn't write is used, and left on delete", (t) => {
+    const api = fake(t);
+    t.secret(DIGEST_KEY, "their-digest-key");
+    const c = cronWithDigestSecret(t);
+    c.create();
+    expectUnset(c.state.digest_key);
+    expectUnset(c.state.digest_key_secret);
+    c.update();
+    if (!t.exploring) expect(patches(api.state)).toBe(0);
+    c.waitDeleted();
+    expect(liveTriggers(api.state)).toHaveLength(0);
+    expect(secretThere(t, DIGEST_KEY)).toBe(true);
+});

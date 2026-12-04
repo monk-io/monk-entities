@@ -144,7 +144,11 @@ export class Template extends MonkEntity<TemplateDefinition, TemplateState> {
         this.check();
         const d = this.definition;
         if (current.name !== d.name) throw new Error(`A template's name can't change (it is ${current.name}); delete it and create it again`);
-        if (d.base_template === this.state.base_template && d.source_oci_ref === this.state.source_oci_ref) {
+        const same = d.base_template === this.state.base_template && d.source_oci_ref === this.state.source_oci_ref;
+        // A failed build (a registry that failed for a while, say) is built
+        // again by sending the same definition.
+        const failed = current.status === "TEMPLATE_STATUS_FAILED";
+        if (same && !failed) {
             cli.output(`Template ${d.name} is up to date`);
             return;
         }
@@ -152,10 +156,10 @@ export class Template extends MonkEntity<TemplateDefinition, TemplateState> {
         this.record(t);
         this.state.base_template = d.base_template;
         this.state.source_oci_ref = d.source_oci_ref;
-        cli.output(`Updated template ${d.name}; building it again`);
+        cli.output(same ? `Template ${d.name}'s last build failed; building it again` : `Updated template ${d.name}; building it again`);
     }
 
-    /** Resets every state field but existing. */
+    /** Resets every state field, existing too: what the next create finds or makes decides it. */
     private clear(): void {
         this.state.template_id = undefined;
         this.state.name = undefined;
@@ -163,6 +167,7 @@ export class Template extends MonkEntity<TemplateDefinition, TemplateState> {
         this.state.base_template = undefined;
         this.state.source_oci_ref = undefined;
         clearPending(this.state);
+        this.state.existing = undefined;
     }
 
     /**
@@ -210,7 +215,6 @@ export class Template extends MonkEntity<TemplateDefinition, TemplateState> {
             cli.output(gone ? `Template ${this.state.name} not found (already deleted)` : `Deleted template ${this.state.name}`);
         }
         this.clear();
-        this.state.existing = undefined;
     }
 
     private builds(): any[] {

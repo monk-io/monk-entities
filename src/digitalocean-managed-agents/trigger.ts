@@ -5,7 +5,7 @@ import { deleteIfExists } from "monkec/resilience";
 import {
     request, field, getOrNone, listPages, createOnce, findPending, clearPending, removeSecret, secretValue, storedSecret, FindCreated,
 } from "monkec/digitalocean";
-import { byName, compareOnEveryUpdate, digest, patchOnce, requireId, slug, withSecrets } from "./common.ts";
+import { byName, compareOnEveryUpdate, digest, forgetDigestKey, patchOnce, requireId, slug, withSecrets } from "./common.ts";
 
 export interface TriggerDefinition {
     /** @description Trigger name, unique among the team's triggers: letters, digits, ., _ and -, at most 64 */
@@ -36,6 +36,13 @@ export interface TriggerDefinition {
     paused?: boolean;
     /** @description Secret the webhook secret is written to, for kind webhook (default <name>-trigger-webhook-secret); list it in permitted-secrets */
     webhook_secret_ref?: string;
+    /**
+     * @description Secret holding the key secret digests are hashed with,
+     * so state holds no key (list it in permitted-secrets); written if
+     * missing, and removed on delete if the entity wrote it. Without it the
+     * key is kept in state
+     */
+    digest_key_secret_ref?: string;
 }
 
 export interface TriggerState {
@@ -65,8 +72,10 @@ export interface TriggerState {
     setup_pending?: boolean;
     /** @description Digest of the settings last sent (secret values keyed), to tell a change (write-only ones are never returned) */
     settings_digest?: string;
-    /** @description Random key the digest hashes secret values with */
+    /** @description Random key the digest hashes secret values with, unless digest_key_secret_ref names a secret for it */
     digest_key?: string;
+    /** @description Secret holding that key, which the entity wrote and removes on delete */
+    digest_key_secret?: string;
     /** @description When a create whose answer was lost was sent (ms), until the trigger is found */
     create_sent?: number;
     /** @description Digest of the settings that create sent, recorded when it is found */
@@ -101,8 +110,8 @@ interface Settings {
  * has none.
  *
  * ## Secrets
- * - Reads: `slack_webhook_secret_ref`, and every `${secret:<name>}` in `session_template`
- * - Writes: the webhook secret, to `webhook_secret_ref` (default `<name>-trigger-webhook-secret`)
+ * - Reads: `slack_webhook_secret_ref`, `digest_key_secret_ref`, and every `${secret:<name>}` in `session_template`
+ * - Writes: the webhook secret, to `webhook_secret_ref` (default `<name>-trigger-webhook-secret`); the digest key, to `digest_key_secret_ref` if it is missing
  *
  * ## State Fields for Composition
  * - `state.webhook_url` - the Payload URL for the external system
@@ -200,17 +209,24 @@ export class Trigger extends MonkEntity<TriggerDefinition, TriggerState> {
             what: `trigger ${d.name}`,
             ...this.lookup(),
             post: () => {
+                // Checked before a trigger is made: its secret can't go there.
+                if (d.kind === "webhook") this.claim(this.secretName());
                 const resp = request("POST", BASE, body, { hide: Object.values(settings.secrets) });
                 const t = field(resp, "trigger", "POST", BASE);
                 made = typeof resp.webhook_secret === "string" && resp.webhook_secret ? resp.webhook_secret : undefined;
                 return t;
             },
-            digest: digest(this.state, settings.plain, settings.secrets),
+            digest: digest(this.state, settings.plain, settings.secrets, this.definition.digest_key_secret_ref),
         });
         if (created.pending) return;
         this.record(created.resource);
         this.state.existing = created.adopted ? true : undefined;
         if (created.adopted) {
+            // A secret the entity kept for a trigger deleted outside Monk is
+            // no one's now: the adopted trigger's secret is its owner's.
+            const own = this.state.webhook_secret;
+            this.state.webhook_secret = undefined;
+            removeSecret(own);
             cli.output(`Trigger ${d.name} existed already; it is used as it is, and left in place on delete (its webhook secret is its owner's)`);
             return;
         }
@@ -236,13 +252,37 @@ export class Trigger extends MonkEntity<TriggerDefinition, TriggerState> {
         }
     }
 
-    /** Keeps the webhook secret in its secret, and the status as defined. */
+    /**
+     * Keeps the webhook secret in its secret, and the status as defined.
+     * The create's secret goes first (create keeps its state whatever
+     * fails); any other is written last, so that nothing fails once it is
+     * written, and the readiness check keeps the state that says the entity
+     * wrote it.
+     */
     private setup(fromCreate?: string): void {
-        if (this.state.kind === "webhook") this.ensureSecret(fromCreate);
+        const webhook = this.state.kind === "webhook";
+        if (webhook && fromCreate) this.ensureSecret(fromCreate);
         if (this.state.status && this.state.status !== this.wantStatus()) {
             const path = `${BASE}/${this.state.trigger_id}`;
             this.record(patchOnce(path, "trigger", { status: this.wantStatus() }, { status: this.state.status }));
         }
+        if (webhook && !fromCreate) this.ensureSecret();
+    }
+
+    /**
+     * Fails if secret name holds a value this entity didn't write: it is
+     * someone else's, and writing the webhook secret there (and removing it
+     * on delete) would lose it. The entity's own is the one state names
+     * (state.webhook_secret), or one holding mine, the value it is moving
+     * there (a move whose step failed after writing it). A secret confirmed
+     * missing is free; one that can't be read fails.
+     */
+    private claim(name: string, mine?: string): void {
+        if (this.state.webhook_secret === name) return;
+        const there = storedSecret(name);
+        if (there === undefined || (mine !== undefined && there === mine)) return;
+        throw new Error(`Secret ${name} already holds a value this trigger didn't write; the webhook secret would overwrite it, ` +
+            "and deleting the trigger would remove it. Set webhook_secret_ref to a secret that isn't in use, or remove that secret first");
     }
 
     /**
@@ -254,6 +294,7 @@ export class Trigger extends MonkEntity<TriggerDefinition, TriggerState> {
     private ensureSecret(fromCreate?: string): void {
         const name = this.secretName();
         if (fromCreate) {
+            this.claim(name);
             secret.set(name, fromCreate);
             this.state.webhook_secret = name;
             this.state.webhook_secret_lost = undefined;
@@ -277,6 +318,7 @@ export class Trigger extends MonkEntity<TriggerDefinition, TriggerState> {
             const value = storedSecret(old);
             if (value !== undefined) {
                 // Renamed: the same secret, in the new place.
+                this.claim(name, value);
                 secret.set(name, value);
                 this.state.webhook_secret = name;
                 removeSecret(old);
@@ -304,6 +346,8 @@ export class Trigger extends MonkEntity<TriggerDefinition, TriggerState> {
     private rotate(grace: number | undefined): any {
         const q = grace === undefined ? "" : `?grace_period_seconds=${grace}`;
         const path = `${BASE}/${this.state.trigger_id}/rotate-secret${q}`;
+        // Checked first: a secret that is refused rotates nothing.
+        this.claim(this.secretName());
         const resp = request("POST", path);
         if (typeof resp?.webhook_secret !== "string" || !resp.webhook_secret) {
             throw new Error(`DigitalOcean POST ${path} answered without the new webhook secret`);
@@ -336,7 +380,15 @@ export class Trigger extends MonkEntity<TriggerDefinition, TriggerState> {
         this.state.webhook_secret = name;
         this.state.webhook_secret_lost = undefined;
         this.state.webhook_secret_stale = undefined;
-        if (old && old !== name) removeSecret(old);
+        // Nothing fails once the new secret is written: a failure would lose
+        // the state that says the entity wrote it.
+        if (old && old !== name) {
+            try {
+                removeSecret(old);
+            } catch (e) {
+                cli.output(`${(e as Error).message.split("\n")[0]}; remove it by hand`);
+            }
+        }
         return resp;
     }
 
@@ -355,6 +407,8 @@ export class Trigger extends MonkEntity<TriggerDefinition, TriggerState> {
             cli.output(`Trigger ${this.state.name} is gone (deleted outside Monk); creating it again`);
             const old = this.state.webhook_secret;
             this.clear();
+            // The secret is still the entity's: the new trigger's goes there.
+            this.state.webhook_secret = old;
             this.create();
             if (old && old !== this.state.webhook_secret) removeSecret(old);
             return;
@@ -377,7 +431,7 @@ export class Trigger extends MonkEntity<TriggerDefinition, TriggerState> {
             throw new Error(`A trigger's webhook_provider can't change (it is ${current.webhook.provider}); delete the trigger and create it again`);
         }
         const settings = this.settings();
-        const sum = digest(this.state, settings.plain, settings.secrets);
+        const sum = digest(this.state, settings.plain, settings.secrets, this.definition.digest_key_secret_ref);
         const patch: any = sum === this.state.settings_digest ? {} : { ...settings.body };
         if (current.status !== this.wantStatus()) patch.status = this.wantStatus();
         if (Object.keys(patch).length === 0) {
@@ -403,7 +457,7 @@ export class Trigger extends MonkEntity<TriggerDefinition, TriggerState> {
         this.state.setup_pending = undefined;
     }
 
-    /** Resets every state field but existing. */
+    /** Resets every state field, existing too: what the next create finds or makes decides it. */
     private clear(): void {
         this.state.trigger_id = undefined;
         this.state.name = undefined;
@@ -420,6 +474,7 @@ export class Trigger extends MonkEntity<TriggerDefinition, TriggerState> {
         this.state.settings_digest = undefined;
         this.state.digest_key = undefined;
         clearPending(this.state);
+        this.state.existing = undefined;
     }
 
     override delete(): void {
@@ -444,7 +499,7 @@ export class Trigger extends MonkEntity<TriggerDefinition, TriggerState> {
         // The webhook secret is the trigger's, and goes with it.
         if (!this.state.existing) removeSecret(this.state.webhook_secret);
         this.clear();
-        this.state.existing = undefined;
+        forgetDigestKey(this.state);
     }
 
     override checkReadiness(): boolean {

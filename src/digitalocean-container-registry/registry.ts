@@ -155,6 +155,12 @@ export class Registry extends MonkEntity<RegistryDefinition, RegistryState> {
             what: `registry ${d.name}`,
             ...this.lookup(),
             post: () => {
+                // Only a registry that must be made needs a tier: one found
+                // by name is used without it.
+                if (!slug) {
+                    throw new Error(`the account has no registry subscription yet: set subscription_tier ` +
+                        `(starter, basic or professional) to make registry ${d.name}`);
+                }
                 try {
                     return field(request("POST", REGISTRIES, body), "registry", "POST", REGISTRIES);
                 } catch (e) {
@@ -162,7 +168,7 @@ export class Registry extends MonkEntity<RegistryDefinition, RegistryState> {
                         throw new Error(`registry name ${d.name} is taken (names are unique across DigitalOcean); choose another`);
                     }
                     if (httpFailure(e)?.status === 422 && /already has a registry/i.test(String((e as Error).message))) {
-                        throw new Error(`the account's registry tier (${tier}) allows no more registries: ` +
+                        throw new Error(`the account's registry tier (${slug}) allows no more registries: ` +
                             `set name to one the account has, or raise the tier (it is the account's, so this entity doesn't change it)`);
                     }
                     throw e;

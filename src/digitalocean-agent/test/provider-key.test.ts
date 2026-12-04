@@ -167,3 +167,116 @@ test("a key agents use isn't deleted from under them", (t) => {
     k.waitDeleted();
     expect(keys(api.state)).toHaveLength(0);
 }, { explore: false }); // checks an error message, which faults change
+
+// ------------------------------------------------------------ digest key in a secret
+
+const DIGEST_KEY = "openai-key-digest-key";
+
+function keyWithDigestSecret(t: Test, extra: Partial<ProviderKeyDefinition> = {}) {
+    return t.entity(ProviderKey, {
+        provider: "openai", name: "team-openai", api_key_secret_ref: "openai-key", digest_key_secret_ref: DIGEST_KEY, ...extra,
+        "permitted-secrets": { ...PERMITTED, [DIGEST_KEY]: true },
+    } as any);
+}
+
+/**
+ * Whether secret name has a value, as an entity sees it: a key whose API
+ * key is in it fails as missing only when it hasn't one.
+ */
+function secretThere(t: Test, name: string): boolean {
+    const probe = t.entity(ProviderKey, {
+        provider: "openai", name: "probe", api_key_secret_ref: name, "permitted-secrets": { [name]: true },
+    } as any);
+    try {
+        probe.create();
+    } catch (e) {
+        return !/is missing or empty/.test(String(e));
+    }
+    return true;
+}
+
+test("with digest_key_secret_ref, state holds no digest key, a new API key is still sent, and the secret goes on delete", (t) => {
+    const api = fake(t);
+    const k = keyWithDigestSecret(t);
+    k.create();
+    k.waitReady();
+    const made = keys(api.state)[0];
+    expect(k.state.digest_key ?? undefined).toBe(undefined);
+    expect(k.state.digest_key_secret).toBe(DIGEST_KEY);
+    expect(k.state.sent_digest).toBeDefined();
+    expect(secretThere(t, DIGEST_KEY)).toBe(true);
+
+    k.update();
+    if (!t.exploring) expect(puts(t)).toBe(0);
+    t.secret("openai-key", GOOD_KEYS[1]);
+    k.update();
+    expect(made._apiKey).toBe(GOOD_KEYS[1]);
+    if (!t.exploring) expect(puts(t)).toBe(1);
+    expect(k.state.digest_key ?? undefined).toBe(undefined);
+    expectNoSecrets([...k.output, JSON.stringify(k.state)]);
+
+    k.waitDeleted();
+    expect(keys(api.state).filter((x) => x.name === "team-openai")).toHaveLength(0);
+    expect(secretThere(t, DIGEST_KEY)).toBe(false);
+    expect(k.state.digest_key_secret ?? undefined).toBe(undefined);
+});
+
+test("a digest key kept in state moves to digest_key_secret_ref, and back, with nothing sent again", (t) => {
+    const api = fake(t);
+    // Made without the ref: the key is in state, as before the field.
+    const k = key(t);
+    k.create();
+    const made = keys(api.state)[0];
+    expect(k.state.digest_key).toBeDefined();
+    const sent = k.state.sent_digest;
+
+    k.redefine({ ...k.definition, digest_key_secret_ref: DIGEST_KEY, "permitted-secrets": { ...PERMITTED, [DIGEST_KEY]: true } } as any);
+    k.update();
+    // The same key, now in the secret: the same digest, so the API key isn't sent again.
+    if (!t.exploring) expect(puts(t)).toBe(0);
+    expect(k.state.sent_digest).toBe(sent);
+    expect(k.state.digest_key ?? undefined).toBe(undefined);
+    expect(k.state.digest_key_secret).toBe(DIGEST_KEY);
+    expect(secretThere(t, DIGEST_KEY)).toBe(true);
+
+    t.secret("openai-key", GOOD_KEYS[1]);
+    k.update();
+    expect(made._apiKey).toBe(GOOD_KEYS[1]);
+    const rotated = k.state.sent_digest;
+
+    // Without the ref again, the key goes back to state and the secret is removed.
+    k.redefine({ ...k.definition, digest_key_secret_ref: undefined, "permitted-secrets": { ...PERMITTED, [DIGEST_KEY]: true } } as any);
+    k.update();
+    expect(k.state.sent_digest).toBe(rotated);
+    expect(k.state.digest_key).toBeDefined();
+    expect(k.state.digest_key_secret ?? undefined).toBe(undefined);
+    expect(secretThere(t, DIGEST_KEY)).toBe(false);
+    if (!t.exploring) expect(puts(t)).toBe(1);
+});
+
+test("a digest key secret the entity didn't write is used as the key, never written over, and left on delete", (t) => {
+    const api = fake(t);
+    t.secret(DIGEST_KEY, "their-digest-key");
+    const k = keyWithDigestSecret(t);
+    k.create();
+    const made = keys(api.state)[0];
+    expect(k.state.digest_key ?? undefined).toBe(undefined);
+    expect(k.state.digest_key_secret ?? undefined).toBe(undefined);
+    k.update();
+    if (!t.exploring) expect(puts(t)).toBe(0);
+    // The digest is made with the secret's key: another key there changes it.
+    t.secret(DIGEST_KEY, "another-digest-key");
+    k.update();
+    if (!t.exploring) expect(puts(t)).toBe(1);
+    expect(made._apiKey).toBe(GOOD_KEYS[0]);
+    k.waitDeleted();
+    expect(keys(api.state).filter((x) => x.name === "team-openai")).toHaveLength(0);
+    expect(secretThere(t, DIGEST_KEY)).toBe(true);
+});
+
+test("a digest key secret not in permitted-secrets fails clearly, naming the field", (t) => {
+    const api = fake(t);
+    const k = key(t, { digest_key_secret_ref: "not-permitted" });
+    expect(() => k.create()).toThrow(/Reading secret not-permitted failed.*digest_key_secret_ref must be listed in permitted-secrets/);
+    expect(keys(api.state)).toHaveLength(0);
+}, { explore: false }); // checks an error message, which faults change

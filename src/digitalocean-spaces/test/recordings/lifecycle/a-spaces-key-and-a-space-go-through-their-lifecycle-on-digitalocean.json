@@ -16,7 +16,7 @@
       "method": "POST",
       "response": {
         "key": {
-          "access_key": "DO00GFJBWXEXKPNMYMPW",
+          "access_key": "DO00EXAMPLEACCESSKEY",
           "created_at": "2026-12-03T18:00:57Z",
           "grants": [
             {
@@ -38,7 +38,7 @@
       "method": "GET",
       "response": {
         "key": {
-          "access_key": "DO00GFJBWXEXKPNMYMPW",
+          "access_key": "DO00EXAMPLEACCESSKEY",
           "created_at": "2026-12-03T18:00:54.789Z",
           "grants": [
             {
@@ -50,7 +50,7 @@
       },
       "status": 200,
       "step": "spaces-keys-1 check-readiness",
-      "url": "https://api.digitalocean.com/v2/spaces/keys/DO00GFJBWXEXKPNMYMPW"
+      "url": "https://api.digitalocean.com/v2/spaces/keys/DO00EXAMPLEACCESSKEY"
     },
     {
       "method": "HEAD",
@@ -193,7 +193,7 @@
       "method": "DELETE",
       "status": 204,
       "step": "spaces-keys-1 purge",
-      "url": "https://api.digitalocean.com/v2/spaces/keys/DO00GFJBWXEXKPNMYMPW"
+      "url": "https://api.digitalocean.com/v2/spaces/keys/DO00EXAMPLEACCESSKEY"
     }
   ],
   "recorded": "2026-12-03T18:00:52Z",

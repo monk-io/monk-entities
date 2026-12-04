@@ -65,6 +65,24 @@ test("a domain that already exists is adopted, and left in place", (t) => {
     expect(t.http.requests().filter((r) => r.startsWith("POST") || r.startsWith("DELETE"))).toEqual([]);
 }, { explore: false }); // adoption makes no writes; faults on its reads are covered by the lifecycle test
 
+test("a domain's name can't change; a changed ip_address is said, not applied", (t) => {
+    const api = fake(t);
+    const d = domain(t, { ip_address: "203.0.113.1" });
+    d.create();
+    d.redefine({ ...d.definition, ip_address: "203.0.113.9" });
+    d.update();
+    expect(d.output.join("\n")).toMatch(/ip_address changed \(it was 203\.0\.113\.1\).*A record is not changed/);
+    expect(own(api).map((r) => r.data)).toEqual(["203.0.113.1"]);
+    d.redefine({ ...d.definition, ip_address: "203.0.113.1", name: "other-test.com" });
+    expect(() => d.update()).toThrow(/the name can't change/);
+    // The same name in capitals, or with a trailing dot, is the same domain.
+    d.redefine({ ...d.definition, name: NAME.toUpperCase() + "." });
+    d.update();
+    d.redefine({ ...d.definition, name: NAME });
+    d.update();
+    expect(own(api).map((r) => r.data)).toEqual(["203.0.113.1"]);
+}, { explore: false }); // its writes are those of the lifecycle test
+
 test("deleting a domain that is already gone succeeds", (t) => {
     const api = fake(t);
     const d = domain(t);
@@ -173,6 +191,24 @@ test("another record with the same name is not adopted", (t) => {
     expect(r.state.existing ?? undefined).toBe(undefined);
     expect(own(api)).toHaveLength(2);
 }, { explore: false }); // same requests as the record lifecycle test's create
+
+test("an MX or SRV record with another priority, port or weight is not adopted", (t) => {
+    const api = fake(t);
+    addDomain(api.state, NAME);
+    addRecord(api.state, NAME, { type: "MX", name: "@", data: `mx.${NAME}.`, priority: 20 });
+    addRecord(api.state, NAME, { type: "SRV", name: "_sip._tcp", data: `sip.${NAME}.`, priority: 10, port: 5060, weight: 5 });
+    const mx = record(t, { record_type: "MX", name: "@", data: `mx.${NAME}.`, priority: 10 });
+    mx.create();
+    expect(mx.state.existing ?? undefined).toBe(undefined);
+    const srv = record(t, { record_type: "SRV", name: "_sip._tcp", data: `sip.${NAME}.`, priority: 10, port: 5061, weight: 5 });
+    srv.create();
+    expect(srv.state.existing ?? undefined).toBe(undefined);
+    expect(own(api).map((x) => `${x.type} ${x.priority} ${x.port}`).sort()).toEqual(["MX 10 null", "MX 20 null", "SRV 10 5060", "SRV 10 5061"]);
+    // The same priority, port and weight is adopted.
+    const same = record(t, { record_type: "SRV", name: "_sip._tcp", data: `sip.${NAME}.`, priority: 10, port: 5060, weight: 5 });
+    same.create();
+    expect(same.state.existing).toBe(true);
+}, { explore: false }); // checks matching only; same requests as the record lifecycle test
 
 test("a CNAME is matched by its name, and its target compared without the final dot", (t) => {
     const api = fake(t);
