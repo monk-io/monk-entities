@@ -108,6 +108,19 @@ test("a Hugging Face token is passed from its secret", (t) => {
     expect(d.output.join("\n").includes("hf_test_value")).toBe(false);
 }, { explore: false }); // makes the lifecycle test's requests, explored there
 
+test("an update's API error that quotes the Hugging Face token hides it", (t) => {
+    const api = fake(t);
+    t.secret("hf-token", "hf_test_value");
+    const d = di(t, { hugging_face_token_secret_ref: "hf-token" });
+    d.create();
+    d.redefine({ ...d.definition, model_deployments: [{ ...MODEL, accelerators: [{ accelerator_slug: "gpu-mi300x1-192gb", scale: 2 }] }] });
+    api.fault("PATCH /dedicated-inferences/:id", 422, { body: { id: "unprocessable_entity", message: "bad token hf_test_value" } });
+    let failure = "";
+    try { d.update(); } catch (e) { failure = String(e); }
+    expect(failure).toContain("(hidden)");
+    expect([failure, ...d.output].join("\n").includes("hf_test_value")).toBe(false);
+}, { explore: false }); // expects the API's 422
+
 test("a lost create makes the instance once, and a token for it", (t) => {
     const api = fake(t);
     api.fault("POST /dedicated-inferences", "lost", { times: 1 });

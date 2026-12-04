@@ -370,7 +370,8 @@ export class DedicatedInference extends MonkEntity<DedicatedInferenceDefinition,
             const accessTokens = this.accessTokens();
             if (accessTokens) body.access_tokens = accessTokens;
             const path = `${BASE}/${this.state.id}`;
-            this.record(field(request("PATCH", path, body), "dedicated_inference", "PATCH", path));
+            const hide = accessTokens ? [accessTokens.hugging_face_token] : [];
+            this.record(field(request("PATCH", path, body, { hide }), "dedicated_inference", "PATCH", path));
             cli.output(`Updating Dedicated Inference ${this.definition.name}`);
         }
         this.ensureToken(undefined);
