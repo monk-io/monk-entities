@@ -393,3 +393,26 @@ test("placeholders after quoted, plain and block values over several lines are p
     const sent: string = posts(api.state, "POST /harness-runtime/configs")[0].manifest_yaml;
     expect(sent.split(JSON.stringify(OPENAI)).length).toBe(3);
 }, { explore: false }); // makes the lifecycle test's requests, explored there
+
+const REFUSED = { id: "forbidden", message: "You are not authorized to perform this operation" };
+
+test("the harness runtime's passing 403s are retried: the config is made once", (t) => {
+    const api = fake(t);
+    // Seen live: about one request in six answered 403, and the next one not.
+    api.fault("GET /harness-runtime/configs", 403, { times: 1, body: REFUSED });
+    api.fault("POST /harness-runtime/configs", 403, { times: 2, body: REFUSED });
+    const c = config(t);
+    c.create();
+    c.waitReady();
+    expect([...api.state.configs.values()].filter((x: any) => !x.deleted)).toHaveLength(1);
+    c.waitDeleted();
+}, { explore: false }); // injects its own faults
+
+test("a 403 that stays fails the create, after the retries", (t) => {
+    const api = fake(t);
+    api.fault("POST /harness-runtime/configs", 403, { times: 100, body: REFUSED });
+    const c = config(t);
+    expect(() => c.create()).toThrow(/403.*not authorized to perform this operation/);
+    expect(api.state.configs.size).toBe(0);
+    expect(t.http.requests().filter((r) => /^POST \S*\/harness-runtime\/configs /.test(r))).toHaveLength(6);
+}, { explore: false }); // expects the create to fail
