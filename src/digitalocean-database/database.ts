@@ -1,5 +1,6 @@
-import { action, Args } from "monkec/base";
-import { DOProviderEntity, DOProviderDefinitionBase, DOProviderStateBase } from "./do-provider-base.ts";
+import { action, Args, MonkEntity } from "monkec/base";
+import { deleteIfExists, httpFailure } from "monkec/resilience";
+import { request, field, listAll, madeSince, createOnce, findPending, clearPending, removeSecret, FindCreated, PendingCreate } from "monkec/digitalocean";
 import {
     DatabaseEngine,
     DatabaseRegion,
@@ -10,11 +11,17 @@ import {
     validateDatabaseSize
 } from "./common.ts";
 import cli from "cli";
+import secret from "secret";
+
+/** A connection URI without the password in it. */
+function withoutPassword(uri: string | undefined): string | undefined {
+    return uri ? uri.replace(/\/\/([^:@\/]+):[^@\/]*@/, "//$1@") : uri;
+}
 
 /**
  * Defines the immutable configuration properties for a DigitalOcean Database entity.
  */
-export interface DatabaseDefinition extends DOProviderDefinitionBase {
+export interface DatabaseDefinition {
     /**
      * Database cluster name
      * @description Name of the database cluster (3-63 characters, alphanumeric and hyphens only)
@@ -76,12 +83,32 @@ export interface DatabaseDefinition extends DOProviderDefinitionBase {
      * @description The ID of the project that the database cluster is assigned to. If excluded, it will be assigned to your default project.
      */
     project_id?: string;
+
+    /**
+     * @description Secret to write the admin password to. When set (or
+     * uri_secret_ref is), the password is no longer kept in state; list it
+     * in permitted-secrets
+     */
+    password_secret_ref?: string;
+
+    /**
+     * @description Secret to write the public connection URI (with the
+     * password) to; list it in permitted-secrets
+     */
+    uri_secret_ref?: string;
 }
 
 /**
  * Represents the mutable runtime state of a DigitalOcean Database.
  */
-export interface DigitalOceanDatabaseState extends DOProviderStateBase {
+export interface DigitalOceanDatabaseState extends PendingCreate {
+    /**
+     * @description Whether the cluster existed before this entity managed it
+     * (true, or unset). Such a cluster is someone else's: it is not resized,
+     * and is left in place on delete.
+     */
+    existing?: boolean;
+
     /**
      * Database cluster ID
      */
@@ -131,7 +158,12 @@ export interface DigitalOceanDatabaseState extends DOProviderStateBase {
      * Database connection details (public)
      */
     connection_uri?: string;
+    /** @description Deprecated: set password_secret_ref to keep the password in a secret instead */
     connection_password?: string;
+    /** @description Secret holding the admin password, when password_secret_ref is set */
+    password_secret?: string;
+    /** @description Secret holding the connection URI, when uri_secret_ref is set */
+    uri_secret?: string;
     connection_host?: string;
     connection_port?: number;
     connection_user?: string;
@@ -174,7 +206,9 @@ export interface DigitalOceanDatabaseState extends DOProviderStateBase {
  * 
  * ## Secrets
  * - Reads: none (authenticated via DigitalOcean provider)
- * - Writes: none (connection credentials available in state)
+ * - Writes: the admin password to password_secret_ref and the connection
+ *   URI to uri_secret_ref, when set. Without either, both stay in plain
+ *   text in state (deprecated); set them
  * 
  * ## State Fields for Composition
  * - `state.id` - Database cluster UUID
@@ -187,73 +221,101 @@ export interface DigitalOceanDatabaseState extends DOProviderStateBase {
  * - `digitalocean/database-user` - Create additional database users
  * - `digitalocean/database-db` - Create databases within the cluster
  */
-export class Database extends DOProviderEntity<
+export class Database extends MonkEntity<
     DatabaseDefinition,
     DigitalOceanDatabaseState
 > {
+    static readonly readiness = { period: 15, initialDelay: 5, attempts: 40 };
 
-    protected getEntityName(): string {
-        return `DigitalOcean Database: ${this.definition.name}`;
+    private clusterPath(id: string = this.state.id!): string {
+        return `/v2/databases/${id}`;
     }
 
-    create(): void {
-        cli.output(`🚀 Creating DigitalOcean database cluster: ${this.definition.name}`);
+    /** The cluster with id, as DigitalOcean has it; throws if it can't be read. */
+    private getCluster(id: string = this.state.id!): any {
+        const path = this.clusterPath(id);
+        return field(request("GET", path), "database", "GET", path);
+    }
 
-        // Validate configuration
-        const validatedEngine = validateDatabaseEngine(this.definition.engine);
-        const validatedRegion = validateDatabaseRegion(this.definition.region);
-        const validatedSize = validateDatabaseSize(this.definition.size);
-
-        // Check if database already exists
-        const existingDatabase = this.findExistingDatabase();
-        if (existingDatabase) {
-            cli.output(`✅ Database cluster ${this.definition.name} already exists`);
-            this.state.existing = true;
-            this.updateStateFromDatabase(existingDatabase);
-            return;
+    /**
+     * Refuses an action that changes the cluster when it existed before
+     * this entity: it is someone else's, and is never changed.
+     */
+    private refuseIfAdopted(what: string): void {
+        if (this.state.existing) {
+            throw new Error(`Database cluster ${this.state.name || this.state.id} existed before this entity; it is not changed, so ${what} is refused`);
         }
+    }
 
-        // Prepare database creation request
-        const createRequest = {
+    /**
+     * Updates aren't skipped while a create whose answer was lost is
+     * pending: the update is what looks for it (and sends it again).
+     */
+    protected override isIdempotentUpdateEnabled(): boolean {
+        return this.state.create_sent == null;
+    }
+
+    /**
+     * How a create is found: by name. One made since the create was sent is
+     * that create's (and so this entity's, never taken for one that existed
+     * before); an older one is someone else's.
+     */
+    private lookup(): FindCreated<any> {
+        return {
+            find: () => this.findExistingDatabase(),
+            owned: (db: any, sentAt: number) => madeSince(db.created_at, sentAt),
+        };
+    }
+
+    /** The body of the create, without the fields the definition leaves out. */
+    private createRequest(): any {
+        const req: any = {
             name: this.definition.name,
-            engine: validatedEngine,
+            engine: validateDatabaseEngine(this.definition.engine),
             version: this.definition.version,
-            region: validatedRegion,
-            size: validatedSize,
+            region: validateDatabaseRegion(this.definition.region),
+            size: validateDatabaseSize(this.definition.size),
             num_nodes: this.definition.num_nodes,
             tags: this.definition.tags || [],
             private_network_uuid: this.definition.private_network_uuid,
             storage_size_mib: this.definition.storage_size_mib,
             project_id: this.definition.project_id,
         };
+        for (const k of Object.keys(req)) if (req[k] === undefined) delete req[k];
+        return req;
+    }
 
-        // Remove undefined values
-        Object.keys(createRequest).forEach(key => {
-            if (createRequest[key as keyof typeof createRequest] === undefined) {
-                delete createRequest[key as keyof typeof createRequest];
-            }
+    create(): void {
+        cli.output(`Creating DigitalOcean database cluster: ${this.definition.name}`);
+        const body = this.createRequest();
+        // A cluster by this name is adopted (a failed lookup fails the
+        // create). A create whose answer is lost is looked for, and the one
+        // it made is never taken for someone else's.
+        const made = createOnce(this.state, {
+            what: `database cluster ${this.definition.name}`,
+            ...this.lookup(),
+            post: () => field(request("POST", "/v2/databases", body), "database", "POST", "/v2/databases"),
         });
-
-        try {
-            const response = this.makeRequest("POST", "/databases", createRequest);
-            
-            if (response.database) {
-                this.updateStateFromDatabase(response.database);
-                cli.output(`✅ Database cluster creation initiated: ${this.state.id}`);
-            } else {
-                throw new Error("Invalid response from DigitalOcean API - no database object returned");
-            }
-        } catch (error) {
-            throw new Error(`Failed to create database cluster: ${error instanceof Error ? error.message : 'Unknown error'}`);
+        if (made.pending) return;
+        if (made.adopted) {
+            cli.output(`Database cluster ${this.definition.name} already exists; using it, and leaving it in place on delete`);
+            this.state.existing = true;
+            this.updateStateFromDatabase(made.resource);
+            return;
         }
+        this.state.existing = undefined;
+        this.updateStateFromDatabase(made.resource);
+        cli.output(`Database cluster creation initiated: ${this.state.id}`);
     }
 
     update(): void {
-        if (!this.state.id) {
-            throw new Error("Cannot update database - no database ID in state");
+        if (this.state.create_sent != null || !this.state.id) {
+            this.create();
+            return;
         }
 
-        cli.output(`🔄 Checking for DigitalOcean database cluster updates: ${this.state.id}`);
+        cli.output(`Checking for DigitalOcean database cluster updates: ${this.state.id}`);
+        this.refuseFixedChanges();
 
         let hasUpdates = false;
 
@@ -263,7 +325,10 @@ export class Database extends DOProviderEntity<
         const storageChanged = this.definition.storage_size_mib !== undefined
             && this.definition.storage_size_mib !== this.state.storage_size_mib;
 
-        if (sizeChanged || nodesChanged || storageChanged) {
+        if ((sizeChanged || nodesChanged || storageChanged) && this.state.existing) {
+            // It is someone else's cluster: resizing it would change their bill and their nodes.
+            cli.output(`Database cluster ${this.state.name} existed before; it is not resized`);
+        } else if (sizeChanged || nodesChanged || storageChanged) {
             const resizeReq: any = {
                 size: validateDatabaseSize(this.definition.size),
                 num_nodes: this.definition.num_nodes,
@@ -273,55 +338,85 @@ export class Database extends DOProviderEntity<
             }
 
             const changes: string[] = [];
-            if (sizeChanged) changes.push(`size → ${this.definition.size}`);
-            if (nodesChanged) changes.push(`nodes → ${this.definition.num_nodes}`);
-            if (storageChanged) changes.push(`storage → ${this.definition.storage_size_mib} MiB`);
-            cli.output(`📏 Resizing database cluster: ${changes.join(', ')}`);
+            if (sizeChanged) changes.push(`size -> ${this.definition.size}`);
+            if (nodesChanged) changes.push(`nodes -> ${this.definition.num_nodes}`);
+            if (storageChanged) changes.push(`storage -> ${this.definition.storage_size_mib} MiB`);
+            cli.output(`Resizing database cluster: ${changes.join(', ')}`);
 
-            try {
-                this.makeRequest("PUT", `/databases/${this.state.id}/resize`, resizeReq);
-                cli.output(`✅ Database cluster resize initiated`);
-                hasUpdates = true;
-            } catch (error) {
-                throw new Error(`Failed to resize database cluster: ${error instanceof Error ? error.message : 'Unknown error'}`);
-            }
+            // PUT sets the size, so sending it again is harmless.
+            request("PUT", `${this.clusterPath()}/resize`, resizeReq);
+            cli.output(`Database cluster resize initiated`);
+            hasUpdates = true;
         }
 
         // Tags cannot be updated via API for DigitalOcean databases
         if (JSON.stringify(this.definition.tags || []) !== JSON.stringify(this.state.tags || [])) {
-            cli.output(`⚠️  Note: Tags cannot be updated for existing DigitalOcean database clusters`);
+            cli.output(`Note: tags cannot be updated for existing DigitalOcean database clusters`);
             cli.output(`   Current tags will remain: ${(this.state.tags || []).join(', ')}`);
         }
 
         if (!hasUpdates) {
-            cli.output("⚪ No supported changes detected, skipping update");
+            cli.output("No supported changes detected, skipping update");
             return;
         }
 
-        // Wait for the resize operation to complete
-        cli.output("⏳ Waiting for database cluster update to complete...");
-        this.waitForDatabaseStatus(this.state.id!, "online", 60); // 60 attempts
-        
-        // Refresh state after update
-        try {
-            const response = this.makeRequest("GET", `/databases/${this.state.id}`);
-            if (response.database) {
-                this.updateStateFromDatabase(response.database);
-                cli.output(`✅ Database cluster updated successfully`);
-            }
-        } catch (error) {
-            cli.output(`⚠️  Update completed but failed to refresh state: ${error instanceof Error ? error.message : 'Unknown error'}`);
+        // The resize takes minutes; readiness waits for the cluster to be
+        // online again.
+        this.updateStateFromDatabase(this.getCluster());
+        cli.output(`Database cluster status: ${this.state.status}; readiness waits for it to be online`);
+    }
+
+    /**
+     * Throws when the definition changes what a cluster keeps for life:
+     * its name, engine or region. They are compared with what DigitalOcean
+     * answered for the cluster, which state keeps. A cluster that existed
+     * before is never changed, so it isn't checked. Not compared, so a change
+     * is ignored: version (DigitalOcean answers "18.0" to the create and "18"
+     * later), private_network_uuid and project_id (not in state).
+     */
+    private refuseFixedChanges(): void {
+        if (this.state.existing) return;
+        // DigitalOcean answers "redis" for older clusters; the entity sends "valkey".
+        const engine = (e: string | undefined) => (e === "redis" ? "valkey" : e);
+        const fixed: [string, string | undefined, string | undefined][] = [
+            ["name", this.definition.name, this.state.name],
+            ["engine", engine(this.definition.engine), engine(this.state.engine)],
+            ["region", this.definition.region, this.state.region],
+        ];
+        const changed = fixed.filter(([, want, has]) => want !== undefined && has !== undefined && String(want) !== String(has));
+        if (changed.length > 0) {
+            const what = changed.map(([k, want, has]) => `${k} ${has} -> ${want}`).join(", ");
+            throw new Error(`Database cluster ${this.state.name} can't change ${what}: ` +
+                "make a new cluster (a new entity, or delete this one and create it again)");
         }
     }
 
     delete(): void {
+        // Clusters a create whose answer was lost made, looked for a while:
+        // what isn't found now is left behind.
+        let lost = 0;
+        for (const db of findPending(this.state, this.lookup(), { looks: 9, delayMs: 10000 })) {
+            if (db.id === this.state.id) continue;
+            deleteIfExists(() => request("DELETE", this.clusterPath(db.id)));
+            lost++;
+            cli.output(`Deleted database cluster ${db.name} (${db.id}), which a create whose answer was lost made`);
+        }
+        clearPending(this.state);
         if (!this.state.id) {
-            cli.output("⚪ No database ID in state, nothing to delete");
+            if (lost === 0) cli.output("No database ID in state, nothing to delete");
             return;
         }
 
-        this.deleteResource(`/databases/${this.state.id}`, `database cluster ${this.state.name || this.state.id}`);
-        
+        const what = `database cluster ${this.state.name || this.state.id}`;
+        const existing = !!this.state.existing;
+        if (existing) {
+            cli.output(`The ${what} wasn't created by this entity; leaving it in place`);
+        } else if (deleteIfExists(() => request("DELETE", this.clusterPath()))) {
+            cli.output(`Deleted ${what}`);
+        } else {
+            cli.output(`The ${what} was already deleted`);
+        }
+
         // Clear state after successful deletion
         this.state.id = undefined;
         this.state.status = undefined;
@@ -339,34 +434,54 @@ export class Database extends DOProviderEntity<
         this.state.standby_connection_port = undefined;
         this.state.storage_size_mib = undefined;
         this.state.semantic_version = undefined;
+
+        // The secrets go with the cluster; a cluster that existed before stays, and they with it.
+        if (!existing) {
+            for (const name of [this.state.password_secret, this.state.uri_secret]) removeSecret(name);
+        }
+        this.state.password_secret = undefined;
+        this.state.uri_secret = undefined;
+        this.state.existing = undefined;
     }
 
     checkReadiness(): boolean {
+        if (this.state.create_sent != null) {
+            // Only looks: a create is sent again only by an update.
+            let found: any[];
+            try {
+                found = findPending(this.state, this.lookup());
+            } catch (_e) {
+                return false;
+            }
+            if (found.length === 0) {
+                cli.output(`Database cluster ${this.definition.name} isn't listed yet; an update creates it again if it never is`);
+                return false;
+            }
+            this.state.existing = undefined;
+            this.updateStateFromDatabase(found[0]);
+            clearPending(this.state);
+        }
         if (!this.state.id) {
             return false;
         }
 
+        let database: any;
         try {
-            const response = this.makeRequest("GET", `/databases/${this.state.id}`);
-            
-            if (response.database) {
-                this.updateStateFromDatabase(response.database);
-                
-                const isReady = this.state.status === "online";
-                if (isReady) {
-                    cli.output(`✅ Database cluster ${this.state.id} is ready`);
-                } else {
-                    cli.output(`⏳ Database cluster ${this.state.id} status: ${this.state.status}`);
-                }
-                
-                return isReady;
-            }
-            
-            return false;
+            database = this.getCluster();
         } catch (error) {
-            cli.output(`❌ Failed to check database readiness: ${error instanceof Error ? error.message : 'Unknown error'}`);
+            if (httpFailure(error)?.status === 404) {
+                throw new Error(`Database cluster ${this.state.name || ""} (${this.state.id}) not found: it was deleted outside this entity`);
+            }
+            // Anything else may pass: the next check looks again.
+            cli.output(`Could not check database readiness: ${error instanceof Error ? error.message : String(error)}`);
             return false;
         }
+        this.updateStateFromDatabase(database);
+        const isReady = this.state.status === "online";
+        cli.output(isReady
+            ? `Database cluster ${this.state.id} is ready`
+            : `Database cluster ${this.state.id} status: ${this.state.status}`);
+        return isReady;
     }
 
     checkLiveness(): boolean {
@@ -383,13 +498,13 @@ export class Database extends DOProviderEntity<
         }
 
         try {
-            const response = this.makeRequest("GET", `/databases/${this.state.id}`);
+            const response = request("GET", `/v2/databases/${this.state.id}`);
             
             if (response.database) {
                 this.updateStateFromDatabase(response.database);
                 
                 const db = response.database;
-                cli.output(`📊 Database Information:`);
+                cli.output(`Database Information:`);
                 cli.output(`   ID: ${db.id}`);
                 cli.output(`   Name: ${db.name}`);
                 cli.output(`   Engine: ${db.engine} v${db.semantic_version || db.version}`);
@@ -403,19 +518,19 @@ export class Database extends DOProviderEntity<
                 cli.output(`   Created: ${db.created_at}`);
 
                 if (this.state.connection_host) {
-                    cli.output(`\n🔗 Connection Details:`);
+                    cli.output(`\nConnection Details:`);
                     cli.output(`   Host: ${this.state.connection_host}`);
                     cli.output(`   Port: ${this.state.connection_port}`);
                     cli.output(`   User: ${this.state.connection_user}`);
                     cli.output(`   SSL: ${this.state.connection_ssl ? 'enabled' : 'disabled'}`);
                 }
                 if (this.state.private_connection_host) {
-                    cli.output(`\n🔒 Private Connection:`);
+                    cli.output(`\nPrivate Connection:`);
                     cli.output(`   Host: ${this.state.private_connection_host}`);
                     cli.output(`   Port: ${this.state.private_connection_port}`);
                 }
                 if (this.state.standby_connection_host) {
-                    cli.output(`\n🔄 Standby Connection:`);
+                    cli.output(`\nStandby Connection:`);
                     cli.output(`   Host: ${this.state.standby_connection_host}`);
                     cli.output(`   Port: ${this.state.standby_connection_port}`);
                 }
@@ -437,10 +552,10 @@ export class Database extends DOProviderEntity<
         }
 
         try {
-            const response = this.makeRequest("GET", `/databases/${this.state.id}/dbs`);
-            const databases = response.dbs || [];
+            const path = `${this.clusterPath()}/dbs`;
+            const databases = field(request("GET", path), "dbs", "GET", path);
             
-            cli.output(`📋 Databases in cluster "${this.state.name}" (${databases.length} total):`);
+            cli.output(`Databases in cluster "${this.state.name}" (${databases.length} total):`);
             
             if (databases.length === 0) {
                 cli.output("   No databases found");
@@ -454,7 +569,7 @@ export class Database extends DOProviderEntity<
             cli.output(`Engine: ${this.state.engine}`);
             
             // Return formatted string
-            let result = `📋 Databases in cluster "${this.state.name}" (${databases.length} total):\n`;
+            let result = `Databases in cluster "${this.state.name}" (${databases.length} total):\n`;
             
             if (databases.length === 0) {
                 result += "   No databases found\n";
@@ -481,6 +596,7 @@ export class Database extends DOProviderEntity<
         if (!this.state.id) {
             throw new Error("No database ID available");
         }
+        this.refuseIfAdopted("adding a database to it");
 
         const dbName = args.db_name;
         if (!dbName) {
@@ -488,11 +604,11 @@ export class Database extends DOProviderEntity<
         }
 
         try {
-            this.makeRequest("POST", `/databases/${this.state.id}/dbs`, {
+            request("POST", `/v2/databases/${this.state.id}/dbs`, {
                 name: dbName
             });
             
-            cli.output(`✅ Successfully created database "${dbName}"`);
+            cli.output(`Created database "${dbName}"`);
             cli.output(`   Cluster: ${this.state.name}`);
             cli.output(`   Engine: ${this.state.engine}`);
             cli.output(`   Cluster ID: ${this.state.id}`);
@@ -509,6 +625,7 @@ export class Database extends DOProviderEntity<
         if (!this.state.id) {
             throw new Error("No database ID available");
         }
+        this.refuseIfAdopted("deleting a database from it");
 
         const dbName = args.db_name;
         if (!dbName) {
@@ -516,9 +633,9 @@ export class Database extends DOProviderEntity<
         }
 
         try {
-            this.makeRequest("DELETE", `/databases/${this.state.id}/dbs/${dbName}`);
+            request("DELETE", `/v2/databases/${this.state.id}/dbs/${dbName}`);
             
-            cli.output(`✅ Successfully deleted database "${dbName}"`);
+            cli.output(`Deleted database "${dbName}"`);
             cli.output(`   Cluster: ${this.state.name}`);
             cli.output(`   Cluster ID: ${this.state.id}`);
         } catch (error) {
@@ -535,17 +652,28 @@ export class Database extends DOProviderEntity<
             throw new Error("No connection information available");
         }
 
-        cli.output(`🔗 Connection Information for "${this.state.name}":`);
+        cli.output(`Connection Information for "${this.state.name}":`);
         cli.output(`   Engine: ${this.state.engine}`);
         cli.output(`   Host: ${this.state.connection_host}`);
         cli.output(`   Port: ${this.state.connection_port}`);
         cli.output(`   User: ${this.state.connection_user}`);
         cli.output(`   Database: ${this.state.connection_database}`);
         cli.output(`   SSL: ${this.state.connection_ssl ? 'enabled' : 'disabled'}`);
-        
-        if (this.state.connection_uri) {
-            cli.output(`\n📋 Connection URI:`);
-            cli.output(`   ${this.state.connection_uri}`);
+
+        // Never the password itself: say where it is.
+        if (this.state.password_secret) {
+            cli.output(`   Password: in secret ${this.state.password_secret}`);
+        } else if (this.state.connection_password) {
+            cli.output(`   Password: in this entity's state (connection_password); set password_secret_ref to keep it in a secret`);
+        } else if (this.definition.password_secret_ref) {
+            cli.output(`   Password: not known; DigitalOcean sent none (the token needs the database:view_credentials scope), so secret ${this.definition.password_secret_ref} was not written`);
+        }
+        if (this.state.uri_secret) {
+            cli.output(`   Connection URI (with the password): in secret ${this.state.uri_secret}`);
+        }
+        const uri = withoutPassword(this.state.connection_uri);
+        if (uri) {
+            cli.output(`   Connection URI (without the password): ${uri}`);
         }
     }
 
@@ -557,6 +685,7 @@ export class Database extends DOProviderEntity<
         if (!this.state.id) {
             throw new Error("No database ID available");
         }
+        this.refuseIfAdopted("resizing it");
 
         const newSize = args.size;
         const newNodeCount = args.num_nodes;
@@ -575,17 +704,17 @@ export class Database extends DOProviderEntity<
         }
 
         try {
-            cli.output(`📏 Resizing database cluster...`);
+            cli.output(`Resizing database cluster...`);
             cli.output(`   Current: ${this.state.size} with ${this.state.num_nodes} nodes`);
             cli.output(`   New: ${resizeRequest.size} with ${resizeRequest.num_nodes} nodes`);
             if (resizeRequest.storage_size_mib) {
                 cli.output(`   Storage: ${resizeRequest.storage_size_mib} MiB`);
             }
 
-            this.makeRequest("PUT", `/databases/${this.state.id}/resize`, resizeRequest);
+            request("PUT", `/v2/databases/${this.state.id}/resize`, resizeRequest);
 
-            cli.output(`✅ Database cluster resize initiated`);
-            cli.output(`⏳ This operation may take several minutes to complete`);
+            cli.output(`Database cluster resize initiated`);
+            cli.output(`This operation may take several minutes to complete`);
             cli.output(`   Use 'monk do <entity>/get-database' to check status`);
         } catch (error) {
             throw new Error(`Failed to resize database cluster: ${error instanceof Error ? error.message : 'Unknown error'}`);
@@ -604,10 +733,10 @@ export class Database extends DOProviderEntity<
             throw new Error("No database ID available");
         }
 
-        cli.output(`💾 Backup Information for "${this.state.name}":`);
+        cli.output(`Backup Information for "${this.state.name}":`);
         cli.output(`   Cluster ID: ${this.state.id}`);
         cli.output(`   Engine: ${this.state.engine} v${this.state.version}`);
-        cli.output(`\n📅 Backup Configuration:`);
+        cli.output(`\nBackup Configuration:`);
         cli.output(`   Automatic Backups: Enabled (always on)`);
         cli.output(`   Backup Frequency: Daily`);
         cli.output(`   Retention Period: 7 days`);
@@ -615,7 +744,7 @@ export class Database extends DOProviderEntity<
         
         // Check engine-specific PITR support
         const supportsPitr = this.state.engine === "pg" || this.state.engine === "mysql";
-        cli.output(`\n⏱️  Point-in-Time Recovery (PITR):`);
+        cli.output(`\nPoint-in-Time Recovery (PITR):`);
         if (supportsPitr) {
             cli.output(`   Status: Supported`);
             cli.output(`   Recovery Window: Up to 7 days`);
@@ -625,11 +754,11 @@ export class Database extends DOProviderEntity<
             cli.output(`   Note: Only PostgreSQL and MySQL support PITR`);
         }
         
-        cli.output(`\n🔄 Restore Options:`);
+        cli.output(`\nRestore Options:`);
         cli.output(`   Fork from backup: Creates a new cluster from backup`);
         cli.output(`   In-place restore: Not supported (use fork instead)`);
         
-        cli.output(`\n💡 Use 'list-backups' to see available backup points`);
+        cli.output(`\nUse 'list-backups' to see available backup points`);
     }
 
     /**
@@ -643,10 +772,10 @@ export class Database extends DOProviderEntity<
         }
 
         try {
-            const response = this.makeRequest("GET", `/databases/${this.state.id}/backups`);
-            const backups = response.backups || [];
+            const path = `${this.clusterPath()}/backups`;
+            const backups = field(request("GET", path), "backups", "GET", path);
             
-            cli.output(`💾 Available Backups for "${this.state.name}":`);
+            cli.output(`Available Backups for "${this.state.name}":`);
             cli.output(`   Cluster ID: ${this.state.id}`);
             cli.output(`   Engine: ${this.state.engine}`);
             cli.output(`   Total Backups: ${backups.length}`);
@@ -656,7 +785,7 @@ export class Database extends DOProviderEntity<
                 cli.output(`   No backups found yet.`);
                 cli.output(`   Note: First backup may take up to 24 hours after cluster creation.`);
             } else {
-                cli.output(`📋 Backup List:`);
+                cli.output(`Backup List:`);
                 backups.forEach((backup: any, index: number) => {
                     const createdAt = backup.created_at || "Unknown";
                     const sizeGb = backup.size_gigabytes ? `${backup.size_gigabytes} GB` : "N/A";
@@ -668,7 +797,7 @@ export class Database extends DOProviderEntity<
                 });
             }
             
-            cli.output(`\n💡 To restore from a backup, use:`);
+            cli.output(`\nTo restore from a backup, use:`);
             cli.output(`   monk do <entity>/restore --new_cluster_name=<name> --backup_created_at=<timestamp>`);
         } catch (error) {
             throw new Error(`Failed to list backups: ${error instanceof Error ? error.message : 'Unknown error'}`);
@@ -691,28 +820,28 @@ export class Database extends DOProviderEntity<
         }
 
         try {
-            const response = this.makeRequest("GET", `/databases/${this.state.id}/backups`);
-            const backups = response.backups || [];
+            const path = `${this.clusterPath()}/backups`;
+            const backups = field(request("GET", path), "backups", "GET", path);
             
             // Find the specific backup by timestamp
             const backup = backups.find((b: any) => b.created_at === backupCreatedAt);
             
             if (!backup) {
-                cli.output(`❌ Backup not found with timestamp: ${backupCreatedAt}`);
-                cli.output(`\n💡 Use 'list-backups' to see available backup timestamps`);
+                cli.output(`Backup not found with timestamp: ${backupCreatedAt}`);
+                cli.output(`\nUse 'list-backups' to see available backup timestamps`);
                 return;
             }
             
-            cli.output(`💾 Backup Details:`);
+            cli.output(`Backup Details:`);
             cli.output(`   Cluster: ${this.state.name}`);
             cli.output(`   Cluster ID: ${this.state.id}`);
             cli.output(`   Engine: ${this.state.engine} v${this.state.version}`);
             cli.output(``);
-            cli.output(`📋 Backup Information:`);
+            cli.output(`Backup Information:`);
             cli.output(`   Created At: ${backup.created_at}`);
             cli.output(`   Size: ${backup.size_gigabytes ? `${backup.size_gigabytes} GB` : 'N/A'}`);
             
-            cli.output(`\n🔄 To restore this backup:`);
+            cli.output(`\nTo restore this backup:`);
             cli.output(`   monk do <entity>/restore --new_cluster_name=my-restored-db --backup_created_at=${backupCreatedAt}`);
         } catch (error) {
             throw new Error(`Failed to describe backup: ${error instanceof Error ? error.message : 'Unknown error'}`);
@@ -735,33 +864,11 @@ export class Database extends DOProviderEntity<
         if (!this.state.id) {
             throw new Error("No database ID available");
         }
-
         const newClusterName = args.new_cluster_name;
         if (!newClusterName) {
             throw new Error("new_cluster_name is required (use --new_cluster_name=my-restored-db)");
         }
-
-        const backupCreatedAt = args.backup_created_at;
-        const restoreTime = args.restore_time;
-
-        // Validate restore point timestamps
-        const supportsPitr = this.state.engine === "pg" || this.state.engine === "mysql";
-        
-        if (!backupCreatedAt && !restoreTime) {
-            // No timestamp provided at all
-            if (supportsPitr) {
-                throw new Error("Either backup_created_at or restore_time is required. Use --backup_created_at=<timestamp> for backup restore or --restore_time=<timestamp> for point-in-time recovery.");
-            } else {
-                throw new Error(`backup_created_at is required for ${this.state.engine}. Use --backup_created_at=<timestamp> from list-backups.`);
-            }
-        }
-        
-        if (!supportsPitr && !backupCreatedAt) {
-            // Non-PITR engine but only restore_time provided
-            throw new Error(`backup_created_at is required for ${this.state.engine} (only PostgreSQL and MySQL support point-in-time recovery)`);
-        }
-
-        // Build the fork request
+        const point = this.restorePoint(args.backup_created_at, args.restore_time);
         const forkRequest: any = {
             name: newClusterName,
             engine: this.state.engine,
@@ -769,58 +876,60 @@ export class Database extends DOProviderEntity<
             region: args.region || this.state.region,
             size: args.size || this.state.size,
             num_nodes: args.num_nodes ? parseInt(args.num_nodes) : 1,
-            backup_restore: {
-                database_name: this.state.name
-            }
+            backup_restore: { database_name: this.state.name, backup_created_at: point.at },
         };
-
-        // Add backup timestamp or restore time
-        // PITR (restore_time) takes precedence over backup_created_at for PITR-supporting engines
-        let actualRestorePoint: string | undefined;
-        let isPitrRestore = false;
-        
-        if (restoreTime && supportsPitr) {
-            // PITR takes precedence for engines that support it
-            forkRequest.backup_restore.backup_created_at = restoreTime;
-            actualRestorePoint = restoreTime;
-            isPitrRestore = true;
-        } else if (backupCreatedAt) {
-            forkRequest.backup_restore.backup_created_at = backupCreatedAt;
-            actualRestorePoint = backupCreatedAt;
-        }
-
+        this.printFork(forkRequest, point);
+        let response: any;
         try {
-            cli.output(`🔄 Initiating database restore (fork)...`);
-            cli.output(`   Source Cluster: ${this.state.name}`);
-            cli.output(`   New Cluster Name: ${newClusterName}`);
-            cli.output(`   Engine: ${this.state.engine} v${this.state.version}`);
-            cli.output(`   Region: ${forkRequest.region}`);
-            cli.output(`   Size: ${forkRequest.size}`);
-            cli.output(`   Nodes: ${forkRequest.num_nodes}`);
-            if (actualRestorePoint) {
-                if (isPitrRestore) {
-                    cli.output(`   Restore Point (PITR): ${actualRestorePoint}`);
-                } else {
-                    cli.output(`   Restore Point: ${actualRestorePoint}`);
-                }
-            }
-            
-            const response = this.makeRequest("POST", "/databases", forkRequest);
-            
-            if (response.database) {
-                cli.output(`\n✅ Database fork initiated successfully!`);
-                cli.output(`   New Cluster ID: ${response.database.id}`);
-                cli.output(`   Status: ${response.database.status}`);
-                cli.output(`\n⏳ The fork operation may take several minutes.`);
-                cli.output(`   Use 'get-restore-status --cluster_id=${response.database.id}' to check progress.`);
-                cli.output(`\n⚠️  Important: The new cluster is independent and not managed by this entity.`);
-                cli.output(`   To manage it with Monk, create a new entity definition.`);
-            } else {
-                throw new Error("Invalid response from DigitalOcean API - no database object returned");
-            }
+            response = request("POST", "/v2/databases", forkRequest);
         } catch (error) {
             throw new Error(`Failed to restore database: ${error instanceof Error ? error.message : 'Unknown error'}`);
         }
+        if (!response.database) {
+            throw new Error("Failed to restore database: DigitalOcean answered without a database object");
+        }
+        this.printForked(response.database);
+    }
+
+    /**
+     * The point a restore forks from: restore_time (point-in-time, which
+     * only pg and mysql support, and which takes precedence) or
+     * backup_created_at. Fails when the engine needs one that isn't given.
+     */
+    private restorePoint(backupCreatedAt: string | undefined, restoreTime: string | undefined): { at: string; pitr: boolean } {
+        const supportsPitr = this.state.engine === "pg" || this.state.engine === "mysql";
+        if (restoreTime && supportsPitr) return { at: restoreTime, pitr: true };
+        if (backupCreatedAt) return { at: backupCreatedAt, pitr: false };
+        if (supportsPitr) {
+            throw new Error("Either backup_created_at or restore_time is required. Use --backup_created_at=<timestamp> for backup restore or --restore_time=<timestamp> for point-in-time recovery.");
+        }
+        if (restoreTime) {
+            throw new Error(`backup_created_at is required for ${this.state.engine} (only PostgreSQL and MySQL support point-in-time recovery)`);
+        }
+        throw new Error(`backup_created_at is required for ${this.state.engine}. Use --backup_created_at=<timestamp> from list-backups.`);
+    }
+
+    /** Says what a restore is about to fork. */
+    private printFork(forkRequest: any, point: { at: string; pitr: boolean }): void {
+        cli.output(`Initiating database restore (fork)`);
+        cli.output(`   Source Cluster: ${this.state.name}`);
+        cli.output(`   New Cluster Name: ${forkRequest.name}`);
+        cli.output(`   Engine: ${this.state.engine} v${this.state.version}`);
+        cli.output(`   Region: ${forkRequest.region}`);
+        cli.output(`   Size: ${forkRequest.size}`);
+        cli.output(`   Nodes: ${forkRequest.num_nodes}`);
+        cli.output(`   Restore Point${point.pitr ? " (PITR)" : ""}: ${point.at}`);
+    }
+
+    /** Says what a restore forked, and how to follow it. */
+    private printForked(db: any): void {
+        cli.output(`\nDatabase fork initiated successfully!`);
+        cli.output(`   New Cluster ID: ${db.id}`);
+        cli.output(`   Status: ${db.status}`);
+        cli.output(`\nThe fork operation may take several minutes.`);
+        cli.output(`   Use 'get-restore-status --cluster_id=${db.id}' to check progress.`);
+        cli.output(`\nImportant: The new cluster is independent and not managed by this entity.`);
+        cli.output(`   To manage it with Monk, create a new entity definition.`);
     }
 
     /**
@@ -835,11 +944,11 @@ export class Database extends DOProviderEntity<
         }
 
         try {
-            const response = this.makeRequest("GET", `/databases/${clusterId}`);
+            const response = request("GET", `/v2/databases/${clusterId}`);
             
             if (response.database) {
                 const db = response.database;
-                cli.output(`🔄 Restore Status for cluster: ${db.name}`);
+                cli.output(`Restore Status for cluster: ${db.name}`);
                 cli.output(`   Cluster ID: ${db.id}`);
                 cli.output(`   Status: ${db.status}`);
                 cli.output(`   Engine: ${db.engine} v${db.version}`);
@@ -849,19 +958,19 @@ export class Database extends DOProviderEntity<
                 cli.output(`   Created: ${db.created_at}`);
                 
                 if (db.status === "online") {
-                    cli.output(`\n✅ Restore completed! Cluster is online and ready.`);
+                    cli.output(`\nRestore completed! Cluster is online and ready.`);
                     if (db.connection) {
-                        cli.output(`\n🔗 Connection Details:`);
+                        cli.output(`\nConnection Details:`);
                         cli.output(`   Host: ${db.connection.host}`);
                         cli.output(`   Port: ${db.connection.port}`);
                         cli.output(`   User: ${db.connection.user}`);
                     }
                 } else if (db.status === "forking") {
-                    cli.output(`\n⏳ Restore in progress... This may take several minutes.`);
+                    cli.output(`\nRestore in progress... This may take several minutes.`);
                 } else if (db.status === "creating") {
-                    cli.output(`\n⏳ Cluster is being created...`);
+                    cli.output(`\nCluster is being created...`);
                 } else {
-                    cli.output(`\n⏳ Current status: ${db.status}`);
+                    cli.output(`\nCurrent status: ${db.status}`);
                 }
             } else {
                 throw new Error("Database cluster not found");
@@ -872,28 +981,52 @@ export class Database extends DOProviderEntity<
     }
 
     /**
-     * Find existing database by name
+     * The cluster with this entity's name, if there is one. A failed lookup
+     * throws: taking it for "none" could make a create claim someone's cluster.
      */
     private findExistingDatabase(): any | null {
-        try {
-            const response = this.makeRequest("GET", "/databases");
-            
-            if (response.databases && Array.isArray(response.databases)) {
-                return response.databases.find(
-                    (db: any) => db.name === this.definition.name
-                );
-            }
-            
-            return null;
-        } catch (error) {
-            // If we can't list databases, assume it doesn't exist
-            return null;
-        }
+        return listAll("/v2/databases", "databases").find((db: any) => db.name === this.definition.name) ?? null;
+    }
+
+    /** Whether the password goes to secrets instead of state. */
+    private usesSecrets(): boolean {
+        return !!(this.definition.password_secret_ref || this.definition.uri_secret_ref);
     }
 
     /**
-     * Update internal state from database object
+     * Writes the password and URI to their secrets, and takes them out of
+     * state. DigitalOcean sends the password only to some calls, so a call
+     * without it leaves the secrets as they are. State names a secret only
+     * once it has been written.
      */
+    private keepInSecrets(connection: any): void {
+        // Without the database:view_credentials scope DigitalOcean sends no
+        // password; then the one an older version kept in state is used.
+        const password = connection.password || this.state.connection_password;
+        const uri = connection.password ? connection.uri : this.state.connection_uri;
+        const kept = (value: string | undefined, now: string | undefined, old: string | undefined): string | undefined => {
+            if (value && now) {
+                secret.set(now, value);
+                if (old && old !== now) removeSecret(old);
+                return now;
+            }
+            // Nothing written: a secret no longer asked for is removed only
+            // when the password is now in another secret; else it stays named.
+            if (old && !now && (password || uri)) {
+                removeSecret(old);
+                return undefined;
+            }
+            return old;
+        };
+        this.state.password_secret = kept(password, this.definition.password_secret_ref, this.state.password_secret);
+        this.state.uri_secret = kept(uri, this.definition.uri_secret_ref, this.state.uri_secret);
+        if (this.state.password_secret || this.state.uri_secret) {
+            this.state.connection_password = undefined;
+            this.state.connection_uri = undefined;
+        }
+    }
+
+    /** Updates state from DigitalOcean's database object. */
     private updateStateFromDatabase(database: any): void {
         this.state.id = database.id;
         this.state.name = database.name;
@@ -912,11 +1045,16 @@ export class Database extends DOProviderEntity<
 
         // Public connection — may be null while cluster is still creating
         if (database.connection) {
-            if (!this.state.connection_uri) {
-                this.state.connection_uri = database.connection.uri;
-            }
-            if (!this.state.connection_password) {
-                this.state.connection_password = database.connection.password;
+            if (this.usesSecrets()) {
+                this.keepInSecrets(database.connection);
+            } else {
+                // Deprecated: the password in state. Set password_secret_ref.
+                if (!this.state.connection_uri) {
+                    this.state.connection_uri = database.connection.uri;
+                }
+                if (!this.state.connection_password) {
+                    this.state.connection_password = database.connection.password;
+                }
             }
             this.state.connection_host = database.connection.host;
             this.state.connection_port = database.connection.port;
@@ -927,7 +1065,10 @@ export class Database extends DOProviderEntity<
 
         // Private connection
         if (database.private_connection) {
-            this.state.private_connection_uri = database.private_connection.uri;
+            // The private URI carries the password too.
+            this.state.private_connection_uri = this.usesSecrets()
+                ? withoutPassword(database.private_connection.uri)
+                : database.private_connection.uri;
             this.state.private_connection_host = database.private_connection.host;
             this.state.private_connection_port = database.private_connection.port;
         } else {
@@ -987,7 +1128,7 @@ export class Database extends DOProviderEntity<
 
         const sizeInfo = Database.DATABASE_PRICING[size as string];
         if (!sizeInfo) {
-            cli.output(`⚠️ Unknown database size: ${size} — pricing not available`);
+            cli.output(`Warning: Unknown database size: ${size}; pricing not available`);
             return null;
         }
 
@@ -1004,88 +1145,82 @@ export class Database extends DOProviderEntity<
      */
     @action("get-cost-estimate")
     getCostEstimate(): void {
-        cli.output(`\n💰 Cost Estimate for DigitalOcean Database: ${this.state.name || this.definition.name}`);
+        cli.output(`\nCost Estimate for DigitalOcean Database: ${this.state.name || this.definition.name}`);
         cli.output(`${'='.repeat(60)}`);
-
-        // Get current database info
-        let dbInfo: any = null;
-        if (this.state.id) {
-            try {
-                const response = this.makeRequest("GET", `/databases/${this.state.id}`);
-                dbInfo = response.database;
-            } catch (error) {
-                cli.output(`⚠️ Could not fetch current database info: ${(error as Error).message}`);
-            }
-        }
-
-        const size = dbInfo?.size || this.state.size || this.definition.size;
-        const engine = dbInfo?.engine || this.state.engine || this.definition.engine;
-        const numNodes = dbInfo?.num_nodes || this.state.num_nodes || this.definition.num_nodes;
-        const region = dbInfo?.region || this.state.region || this.definition.region;
-        const version = dbInfo?.version || this.state.version || this.definition.version;
-
-        cli.output(`\n📊 Cluster Configuration:`);
-        cli.output(`   Name: ${this.state.name || this.definition.name}`);
-        cli.output(`   Engine: ${engine} ${version ? `v${version}` : ''}`);
-        cli.output(`   Size: ${size}`);
-        cli.output(`   Nodes: ${numNodes}`);
-        cli.output(`   Region: ${region}`);
-        cli.output(`   Status: ${this.state.status || 'unknown'}`);
-
-        // Get pricing
+        const c = this.costClusterInfo();
+        this.printClusterConfig(c);
         const pricing = this.getDatabasePricing();
         if (!pricing) {
-            cli.output(`\n❌ Error: Could not determine pricing for size: ${size}`);
+            cli.output(`\nError: Could not determine pricing for size: ${c.size}`);
             return;
         }
-
-        cli.output(`\n💵 Pricing Information:`);
+        cli.output(`\nPricing Information:`);
         cli.output(`   Source: ${pricing.source}`);
         cli.output(`   Base Price per Node: $${pricing.basePrice.toFixed(2)}/month`);
         cli.output(`   Storage Included: ${pricing.storageIncludedGb} GB per node`);
+        // Storage is in the base price; additional storage and transfer are
+        // usage-based, and not in the total.
+        const computeCost = pricing.pricePerNode * c.numNodes;
+        this.printCostBreakdown(c, pricing, computeCost);
+        cli.output(`\n${'='.repeat(60)}`);
+        cli.output(`ESTIMATED MONTHLY COST: $${computeCost.toFixed(2)}`);
+        cli.output(`${'='.repeat(60)}`);
+        this.printCostNotes();
+    }
 
-        // Calculate costs
-        const computeCost = pricing.pricePerNode * numNodes;
-        
-        // DigitalOcean includes storage in the base price.
-        // Additional storage and network transfer costs are usage-based and cannot be
-        // pre-calculated — they are not included in the cost total below.
-        // Note: The rates shown are from DigitalOcean's published pricing page
-        // (https://www.digitalocean.com/pricing/managed-databases) and are not available
-        // via any DigitalOcean API. DigitalOcean database pricing is uniform across regions.
-        const totalStorageIncluded = pricing.storageIncludedGb * numNodes;
+    /** The cluster's size, engine, nodes, region and version: DigitalOcean's, else state's, else the definition's. */
+    private costClusterInfo(): { size: string; engine: string; numNodes: number; region: string; version?: string } {
+        let dbInfo: any = null;
+        if (this.state.id) {
+            try {
+                dbInfo = request("GET", `/v2/databases/${this.state.id}`).database;
+            } catch (error) {
+                cli.output(`Warning: Could not fetch current database info: ${(error as Error).message}`);
+            }
+        }
+        return {
+            size: dbInfo?.size || this.state.size || this.definition.size,
+            engine: dbInfo?.engine || this.state.engine || this.definition.engine,
+            numNodes: dbInfo?.num_nodes || this.state.num_nodes || this.definition.num_nodes,
+            region: dbInfo?.region || this.state.region || this.definition.region,
+            version: dbInfo?.version || this.state.version || this.definition.version,
+        };
+    }
 
-        cli.output(`\n📈 Cost Breakdown:`);
-        cli.output(`   Compute (${numNodes} node${numNodes > 1 ? 's' : ''} × $${pricing.pricePerNode.toFixed(2)}): $${computeCost.toFixed(2)}/month`);
-        cli.output(`   Storage Included: ${totalStorageIncluded} GB`);
-        // Note: $0.10/GB/month is from DigitalOcean's published pricing page, not from an API.
-        // This cost is usage-based and NOT included in the total estimate below.
+    private printClusterConfig(c: { size: string; engine: string; numNodes: number; region: string; version?: string }): void {
+        cli.output(`\nCluster Configuration:`);
+        cli.output(`   Name: ${this.state.name || this.definition.name}`);
+        cli.output(`   Engine: ${c.engine} ${c.version ? `v${c.version}` : ''}`);
+        cli.output(`   Size: ${c.size}`);
+        cli.output(`   Nodes: ${c.numNodes}`);
+        cli.output(`   Region: ${c.region}`);
+        cli.output(`   Status: ${this.state.status || 'unknown'}`);
+    }
+
+    private printCostBreakdown(c: { engine: string; numNodes: number }, pricing: { pricePerNode: number; storageIncludedGb: number }, computeCost: number): void {
+        const n = c.numNodes;
+        cli.output(`\nCost Breakdown:`);
+        cli.output(`   Compute (${n} node${n > 1 ? 's' : ''} x $${pricing.pricePerNode.toFixed(2)}): $${computeCost.toFixed(2)}/month`);
+        cli.output(`   Storage Included: ${pricing.storageIncludedGb * n} GB`);
+        // $0.10/GB/month is DigitalOcean's published rate, not from an API.
         cli.output(`   Additional Storage: $0.10/GB/month (if needed, not included in total)`);
-
-        // High availability note
-        if (numNodes > 1) {
-            cli.output(`\n🔄 High Availability:`);
-            cli.output(`   Standby Nodes: ${numNodes - 1}`);
+        if (n > 1) {
+            cli.output(`\nHigh Availability:`);
+            cli.output(`   Standby Nodes: ${n - 1}`);
             cli.output(`   Automatic Failover: Enabled`);
         }
-
-        // Backup costs (included in DigitalOcean)
-        cli.output(`\n💾 Backups:`);
+        cli.output(`\nBackups:`);
         cli.output(`   Daily Backups: Included`);
         cli.output(`   Retention: 7 days`);
-        cli.output(`   Point-in-Time Recovery: ${engine === 'pg' || engine === 'mysql' ? 'Supported' : 'Not supported'}`);
+        cli.output(`   Point-in-Time Recovery: ${c.engine === 'pg' || c.engine === 'mysql' ? 'Supported' : 'Not supported'}`);
+    }
 
-        const totalCost = computeCost;
-
-        cli.output(`\n${'='.repeat(60)}`);
-        cli.output(`💰 ESTIMATED MONTHLY COST: $${totalCost.toFixed(2)}`);
-        cli.output(`${'='.repeat(60)}`);
-
-        cli.output(`\n📝 Notes:`);
+    private printCostNotes(): void {
+        cli.output(`\nNotes:`);
         cli.output(`   - Prices are estimates based on DigitalOcean's published pricing`);
         cli.output(`   - DigitalOcean database pricing is uniform across regions`);
         cli.output(`   - Additional storage and network transfer are usage-based and NOT included in the total`);
-        // Note: $0.01/GB is from DigitalOcean's published pricing page, not from an API.
+        // $0.01/GB is DigitalOcean's published rate, not from an API.
         cli.output(`   - Network transfer: First 1TB outbound free, then $0.01/GB (published rate, not API-sourced)`);
     }
 
@@ -1110,7 +1245,7 @@ export class Database extends DOProviderEntity<
         let dbInfo: any = null;
         if (this.state.id) {
             try {
-                const response = this.makeRequest("GET", `/databases/${this.state.id}`);
+                const response = request("GET", `/v2/databases/${this.state.id}`);
                 dbInfo = response.database;
             } catch (error) {
                 cli.output(JSON.stringify({

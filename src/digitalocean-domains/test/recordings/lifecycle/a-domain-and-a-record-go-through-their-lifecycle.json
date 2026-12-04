@@ -1,0 +1,244 @@
+{
+  "interactions": [
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "id": "not_found",
+        "message": "The resource you were accessing could not be found.",
+        "request_id": "0e6d9f28-d69a-4404-bb7d-65f1d58eeb42"
+      },
+      "status": 404,
+      "step": "domain-1 create",
+      "url": "https://api.digitalocean.com/v2/domains/monk-entities-test-1796314022.com"
+    },
+    {
+      "body": {
+        "ip_address": "203.0.113.1",
+        "name": "monk-entities-test-1796314022.com"
+      },
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "POST",
+      "response": {
+        "domain": {
+          "name": "monk-entities-test-1796314022.com",
+          "ttl": 1800,
+          "zone_file": ""
+        }
+      },
+      "status": 201,
+      "step": "domain-1 create",
+      "url": "https://api.digitalocean.com/v2/domains"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "domain": {
+          "name": "monk-entities-test-1796314022.com",
+          "ttl": 1800,
+          "zone_file": "$ORIGIN monk-entities-test-1796314022.com.\n$TTL 1800\nmonk-entities-test-1796314022.com. IN SOA ns1.digitalocean.com. hostmaster.monk-entities-test-1796314022.com. 1796314023 10800 3600 604800 1800\nmonk-entities-test-1796314022.com. 1800 IN NS ns1.digitalocean.com.\nmonk-entities-test-1796314022.com. 1800 IN NS ns2.digitalocean.com.\nmonk-entities-test-1796314022.com. 1800 IN NS ns3.digitalocean.com.\nmonk-entities-test-1796314022.com. 1800 IN A 203.0.113.1\n"
+        }
+      },
+      "status": 200,
+      "step": "domain-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/domains/monk-entities-test-1796314022.com"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "domain_records": [
+          {
+            "data": "1800",
+            "flags": null,
+            "id": 1901032735,
+            "name": "@",
+            "port": null,
+            "priority": null,
+            "tag": null,
+            "ttl": 1800,
+            "type": "SOA",
+            "weight": null
+          },
+          {
+            "data": "ns1.digitalocean.com",
+            "flags": null,
+            "id": 1901032736,
+            "name": "@",
+            "port": null,
+            "priority": null,
+            "tag": null,
+            "ttl": 1800,
+            "type": "NS",
+            "weight": null
+          },
+          {
+            "data": "ns2.digitalocean.com",
+            "flags": null,
+            "id": 1901032737,
+            "name": "@",
+            "port": null,
+            "priority": null,
+            "tag": null,
+            "ttl": 1800,
+            "type": "NS",
+            "weight": null
+          },
+          {
+            "data": "ns3.digitalocean.com",
+            "flags": null,
+            "id": 1901032738,
+            "name": "@",
+            "port": null,
+            "priority": null,
+            "tag": null,
+            "ttl": 1800,
+            "type": "NS",
+            "weight": null
+          },
+          {
+            "data": "203.0.113.1",
+            "flags": null,
+            "id": 1901032739,
+            "name": "@",
+            "port": null,
+            "priority": null,
+            "tag": null,
+            "ttl": 1800,
+            "type": "A",
+            "weight": null
+          }
+        ],
+        "links": {},
+        "meta": {
+          "total": 5
+        }
+      },
+      "status": 200,
+      "step": "domain-1 records",
+      "url": "https://api.digitalocean.com/v2/domains/monk-entities-test-1796314022.com/records?page=1\u0026per_page=100"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "domain_records": [],
+        "links": {},
+        "meta": {
+          "total": 0
+        }
+      },
+      "status": 200,
+      "step": "dns-record-2 create",
+      "url": "https://api.digitalocean.com/v2/domains/monk-entities-test-1796314022.com/records?type=A\u0026name=www.monk-entities-test-1796314022.com\u0026page=1\u0026per_page=100"
+    },
+    {
+      "body": {
+        "data": "203.0.113.10",
+        "name": "www",
+        "ttl": 300,
+        "type": "A"
+      },
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "POST",
+      "response": {
+        "domain_record": {
+          "data": "203.0.113.10",
+          "flags": null,
+          "id": 1901032743,
+          "name": "www",
+          "port": null,
+          "priority": null,
+          "tag": null,
+          "ttl": 300,
+          "type": "A",
+          "weight": null
+        }
+      },
+      "status": 201,
+      "step": "dns-record-2 create",
+      "url": "https://api.digitalocean.com/v2/domains/monk-entities-test-1796314022.com/records"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "domain_record": {
+          "data": "203.0.113.10",
+          "flags": null,
+          "id": 1901032743,
+          "name": "www",
+          "port": null,
+          "priority": null,
+          "tag": null,
+          "ttl": 300,
+          "type": "A",
+          "weight": null
+        }
+      },
+      "status": 200,
+      "step": "dns-record-2 check-readiness",
+      "url": "https://api.digitalocean.com/v2/domains/monk-entities-test-1796314022.com/records/1901032743"
+    },
+    {
+      "body": {
+        "data": "203.0.113.11",
+        "name": "www",
+        "ttl": 600,
+        "type": "A"
+      },
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "PUT",
+      "response": {
+        "domain_record": {
+          "data": "203.0.113.11",
+          "flags": null,
+          "id": 1901032743,
+          "name": "www",
+          "port": null,
+          "priority": null,
+          "tag": null,
+          "ttl": 600,
+          "type": "A",
+          "weight": null
+        }
+      },
+      "status": 200,
+      "step": "dns-record-2 update",
+      "url": "https://api.digitalocean.com/v2/domains/monk-entities-test-1796314022.com/records/1901032743"
+    },
+    {
+      "method": "DELETE",
+      "status": 204,
+      "step": "dns-record-2 purge",
+      "url": "https://api.digitalocean.com/v2/domains/monk-entities-test-1796314022.com/records/1901032743"
+    },
+    {
+      "method": "DELETE",
+      "status": 204,
+      "step": "domain-1 purge",
+      "url": "https://api.digitalocean.com/v2/domains/monk-entities-test-1796314022.com"
+    }
+  ],
+  "recorded": "2026-12-03T16:07:02Z",
+  "vars": {
+    "DO_TEST_DOMAIN": "monk-entities-test-1796314022.com"
+  }
+}
