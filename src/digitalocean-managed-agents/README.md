@@ -54,8 +54,9 @@ Every entity works the same way with what is already there and with failures:
 - That random key is kept in state unless `digest_key_secret_ref` names a
   secret for it (Environment Config, Trigger, MCP server, Provider
   credential). Anyone who can read state and a digest could test guesses of a
-  short secret against them, so set it (and list the secret in
-  `permitted-secrets`) when that matters. The key is read from the secret; a
+  short secret against them. We recommend setting it (and listing the
+  secret in `permitted-secrets`); it is optional only so that existing
+  deployments keep working unchanged. The key is read from the secret; a
   missing or empty one gets the key, written by the entity
   (`digest_key_secret` in state) and removed on delete. A key already in
   state moves to the secret, so digests stay the same and nothing is sent
@@ -228,9 +229,10 @@ build that failed for a passing reason (a registry down for a while) is
 built again. Actions: `get`, `list-builds`.
 
 DigitalOcean doesn't delete a template while it builds (409 "template has an
-active build", seen live). Delete waits for the build to end, up to ten
-minutes, then deletes it; a build that runs longer fails the delete with a
-message saying so.
+active build", seen live). Delete waits for the build to end, then deletes
+the template. One delete waits ten minutes in all, shared by every template
+it deletes (its own and any a lost create made); a build still running after
+that fails the delete with a message saying so.
 
 ## MCP server
 
@@ -273,7 +275,10 @@ Secret values are another matter:
 - `auth: connection`: a changed OAuth client secret is rotated in place,
   through the team's OAuth credential the server's `credentialRef` names
   (`PATCH /v2/action-gateway/provider-credentials/{id}`, with the same
-  `oauth_client_id`).
+  `oauth_client_id`). If other MCP servers use the same credential (not
+  checked live; DigitalOcean may make one credential per server), they get
+  the new secret too, which is right for servers that use the same OAuth
+  client.
 - `auth: secret` with `api_key_secret_ref`: DigitalOcean keeps the key and
   can't change it. A changed key doesn't fail updates; each says that the
   server still uses the old key until it is deleted and created again. To
