@@ -52,7 +52,7 @@ test("a template whose build doesn't end in ten minutes isn't deleted, and says 
     api.state.buildReads = 1000;
     const tp = template(t);
     tp.create();
-    expect(() => tp.delete()).toThrow(/still building after 10 minutes.*delete it again once its build ends/);
+    expect(() => tp.delete()).toThrow(/still building after the 10 minutes a delete waits for builds.*delete it again once its build ends/);
     expect(api.state.templates.size).toBe(1);
 }, { explore: false }); // expects the delete to fail
 

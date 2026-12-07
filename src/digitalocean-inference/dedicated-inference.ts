@@ -84,7 +84,8 @@ function specKey(s: any): string {
     return JSON.stringify({
         name: s.name,
         vpc: s.vpc?.uuid,
-        public: !!s.enable_public_endpoint,
+        // Unset is the API's default, true, as create sends it.
+        public: s.enable_public_endpoint !== false,
         models: (s.model_deployments || []).map((m: any) => ({
             slug: m.model_slug,
             provider: m.model_provider || "hugging_face",
