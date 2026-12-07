@@ -252,8 +252,9 @@ UUID and the agents that use it). DigitalOcean never returns the key.
 
 That random key is kept in state unless `digest_key_secret_ref` names a
 secret for it. Anyone who can read state and the digest could test guesses of
-a short API key against them, so set it (and list the secret in
-`permitted-secrets`) when that matters. The key is read from the secret; a
+a short API key against them. We recommend setting it (and listing the
+secret in `permitted-secrets`); it is optional only so that existing
+deployments keep working unchanged. The key is read from the secret; a
 missing or empty one gets the key, written by the entity and removed on
 delete. A key already in state moves to the secret, so the digest stays the
 same and nothing is sent again; removing the field moves it back. A secret

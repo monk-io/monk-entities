@@ -4,7 +4,10 @@ import { deleteIfExists, httpFailure } from "monkec/resilience";
 import { request, field, getOrNone, listPages, createOnce, findPending, clearPending, FindCreated } from "monkec/digitalocean";
 import { byName, compareOnEveryUpdate, requireId } from "./common.ts";
 
-/** How many times, and how far apart, a delete looks for a running build to end: ten minutes. */
+/**
+ * How many times, and how far apart, a delete looks for running builds to
+ * end: ten minutes in all, shared by every template the delete deletes.
+ */
 const BUILD_WAIT_LOOKS = 60;
 const BUILD_WAIT_MS = 10000;
 
@@ -173,21 +176,24 @@ export class Template extends MonkEntity<TemplateDefinition, TemplateState> {
     /**
      * Deletes a template: true if it was already gone. DigitalOcean refuses
      * to delete a template while it builds (409 "template has an active
-     * build", seen live), so a delete waits for the build to end, up to
-     * BUILD_WAIT_LOOKS looks BUILD_WAIT_MS apart (a build took about three
-     * minutes live).
+     * build", seen live), so a delete waits for the build to end. The
+     * looks come out of wait, which one delete shares between all the
+     * templates it deletes, so a delete waits at most BUILD_WAIT_LOOKS looks
+     * BUILD_WAIT_MS apart however many are building (a build took about
+     * three minutes live).
      */
-    private deleteTemplate(id: string, name: string | undefined): boolean {
+    private deleteTemplate(id: string, name: string | undefined, wait: { looks: number }): boolean {
         for (let look = 1; ; look++) {
             try {
                 return !deleteIfExists(() => request("DELETE", `${BASE}/${id}`));
             } catch (e) {
                 const f = httpFailure(e);
                 if (!f || f.status !== 409 || !/active build/i.test(`${f.body} ${String(e)}`)) throw e;
-                if (look >= BUILD_WAIT_LOOKS) {
-                    throw new Error(`Template ${name ?? id} is still building after ${Math.round(BUILD_WAIT_LOOKS * BUILD_WAIT_MS / 60000)} minutes, ` +
-                        `and DigitalOcean doesn't delete a template while it builds; delete it again once its build ends`);
+                if (wait.looks <= 0) {
+                    throw new Error(`Template ${name ?? id} is still building after the ${Math.round(BUILD_WAIT_LOOKS * BUILD_WAIT_MS / 60000)} minutes ` +
+                        `a delete waits for builds, and DigitalOcean doesn't delete a template while it builds; delete it again once its build ends`);
                 }
+                wait.looks--;
                 if (look === 1) cli.output(`Template ${name ?? id} is still building; waiting for the build to end to delete it`);
                 sleep(BUILD_WAIT_MS);
                 try { request("GET", `${BASE}/${id}`); } catch (_e) { /* only a look; the next delete tells */ }
@@ -199,9 +205,10 @@ export class Template extends MonkEntity<TemplateDefinition, TemplateState> {
         // Every template a create whose answer was lost made, looked for a
         // while: what isn't found now is left behind.
         let lostDeleted = 0;
+        const wait = { looks: BUILD_WAIT_LOOKS };
         for (const lost of findPending(this.state, this.lookup(), { looks: 9, delayMs: 10000 })) {
             if (lost.template_id === this.state.template_id) continue;
-            this.deleteTemplate(lost.template_id, lost.name);
+            this.deleteTemplate(lost.template_id, lost.name, wait);
             lostDeleted++;
             cli.output(`Deleted template ${lost.name}, which a create whose answer was lost made`);
         }
@@ -211,7 +218,7 @@ export class Template extends MonkEntity<TemplateDefinition, TemplateState> {
         } else if (this.state.existing) {
             cli.output(`Leaving template ${this.state.name} in place: it existed before`);
         } else {
-            const gone = this.deleteTemplate(this.state.template_id, this.state.name);
+            const gone = this.deleteTemplate(this.state.template_id, this.state.name, wait);
             cli.output(gone ? `Template ${this.state.name} not found (already deleted)` : `Deleted template ${this.state.name}`);
         }
         this.clear();

@@ -35,6 +35,10 @@ domain update (a change of case or a trailing dot is no change). A changed
 `ip_address` is reported by update and not applied: the A record it made
 stays as it is.
 
+Earlier versions ignored a changed `name`. A deployment whose definition
+names another domain than the one it made now fails its next update: set
+`name` back, or delete the domain and create it again.
+
 A domain that is already in the DigitalOcean account is **adopted**: `existing` is
 true (it is unset otherwise), `ip_address` is not applied, and deleting the
 entity leaves the domain in place. Only a domain the entity created is deleted.

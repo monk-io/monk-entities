@@ -356,6 +356,11 @@ so it isn't checked). A change to `version`, `private_network_uuid`,
 two forms ("18.0", then "18"), the others because state doesn't keep them or
 the API can't change them.
 
+Earlier versions ignored a changed `name`, `engine` or `region`. A
+deployment whose definition no longer matches its cluster (it says another
+region, say) now fails its next update: set the definition back to what the
+cluster is, or delete the cluster and create it again.
+
 ## Requests and failures
 
 Requests go through the DigitalOcean provider (`monkec/digitalocean`):
