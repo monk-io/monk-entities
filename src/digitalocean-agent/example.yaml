@@ -1,44 +1,35 @@
 namespace: do-agent-example
 
-# -----------------------------------------------------------------------------
-# A DigitalOcean agent (Agent Platform / GenAI) and an app that calls it.
-# Requires the DigitalOcean provider to be configured with an API token.
-# See docs: https://docs.digitalocean.com/reference/api/digitalocean/#tag/GenAI-Platform-(Public-Preview)
-#
-# The agent's endpoint API key is written to a secret, never to state:
-# here weather-agent-api-key, which the app reads.
-# -----------------------------------------------------------------------------
-
 agent:
   defines: digitalocean-agent/agent
-  name: weather-agent
+  name: api-create
   instruction: "be a weather reporter"
-  model_id: "OpenAI GPT-oss-120b"   # monk do do-agent-example/agent/models lists them
-  region: tor1
-  tags: ["weather"]
-  temperature: 0.3
-  visibility: public
-  api_key_secret_ref: weather-agent-api-key
-  permitted-secrets:
-    weather-agent-api-key: true
+  model_id: "OpenAI GPT-oss-120b"
+  project_id: ""
+  tags: ["tag1"]
+  region: "tor1"
+  publish: true
+  checks:
+    readiness:
+      period: 15
+      attempts: 10
+      initialDelay: 5
   services:
     data:
       protocol: custom
 
 app-user:
   defines: runnable
-  permitted-secrets:
-    weather-agent-api-key: true
   containers:
     defines: containers
-    app:
-      image: curlimages/curl:latest
+    foo:
+      image: nginx:latest
       entrypoint: sleep 36000
   depends:
     wait-for:
       runnables:
         - do-agent-example/agent
-      timeout: 600
+      timeout: 120
   variables:
     defines: variables
     endpoint-url:
@@ -47,54 +38,12 @@ app-user:
       env: ENDPOINT_URL
     endpoint-api-key:
       type: string
-      value: <- secret("weather-agent-api-key")
+      value: <- connection-target("agent") entity-state get-member("endpoint_api_key")
       env: ENDPOINT_API_KEY
   connections:
     agent:
       runnable: do-agent-example/agent
       service: data
-
-# An evaluation of the agent: two prompts with the answers expected.
-# Run it with: monk do do-agent-example/agent-eval/run --agent_uuids=<agent uuid>
-# (each run bills the inference tokens it uses), then .../results --wait=600.
-# DigitalOcean's API can't delete a test case: delete leaves it in place.
-workspace:
-  defines: digitalocean-agent/workspace
-  name: weather-eval
-  services:
-    data:
-      protocol: custom
-
-agent-eval:
-  defines: digitalocean-agent/evaluation-test-case
-  name: weather-basics
-  workspace_uuid: <- connection-target("workspace") entity-state get-member("id")
-  metrics: ["Correctness (general hallucinations)"]
-  star_metric: Ground truth faithfulness
-  success_threshold_pct: 50
-  rows:
-    - query: Is it usually colder in winter than in summer in Toronto?
-      expected_response: "Yes"
-    - query: What is rain made of?
-      expected_response: Water
-  connections:
-    workspace:
-      runnable: do-agent-example/workspace
-      service: data
-  depends:
-    wait-for:
-      runnables:
-        - do-agent-example/workspace
-      timeout: 120
-
-# Optional: your own OpenAI key for agents (DigitalOcean uses its own by default).
-# openai-key:
-#   defines: digitalocean-agent/provider-key
-#   provider: openai
-#   name: team-openai
-#   api_key_secret_ref: team-openai-key
-#   permitted-secrets:
-#     team-openai-key: true
 
 stack:
   defines: group

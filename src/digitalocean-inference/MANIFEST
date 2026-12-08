@@ -1,4 +1,0 @@
-REPO digitalocean-inference
-DESCRIPTION DigitalOcean Inference: models served on dedicated GPUs (Dedicated Inference, with an endpoint access token in a secret), and serverless model routers.
-HOSTING managed
-TAGS digitalocean,ai,inference,gpu,llm
