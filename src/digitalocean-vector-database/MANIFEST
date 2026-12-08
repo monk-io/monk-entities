@@ -1,4 +1,0 @@
-REPO digitalocean-vector-database
-DESCRIPTION DigitalOcean Vector Databases (public preview): managed Weaviate clusters, with the admin API token in a secret.
-HOSTING managed
-TAGS digitalocean,ai,vector-database,weaviate,rag

@@ -23,14 +23,14 @@ Configure monitoring alerts across DigitalOcean resources.
 namespace: digitalocean-monitoring-example
 
 monk-cpu-alert:
-  defines: digitalocean-monitoring/digital-ocean-monitoring
+  defines: digitalocean-monitoring/monitoring
   name: monk-cpu-high-alert
   metric_type: v1/insights/droplet/cpu
   compare: GreaterThan
   value: 80
   window: 10m
-  tags: [web]
-  emails: [ops@example.com]
+  enabled: true
+  create_when_missing: true
 ```
 
 3) Create/update:

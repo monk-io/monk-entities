@@ -1,4 +1,0 @@
-REPO digitalocean-managed-agents
-DESCRIPTION DigitalOcean Managed Agents (public preview): Harness Runtime environment configs, triggers and sandbox templates, and Action Gateway MCP servers, toolbelts and provider credentials.
-HOSTING managed
-TAGS digitalocean,ai,agent,mcp,harness,action-gateway

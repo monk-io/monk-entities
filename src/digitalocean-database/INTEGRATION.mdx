@@ -26,9 +26,6 @@ Provision and manage DigitalOcean managed databases.
 
 ## What Monk manages
 - Database clusters and configuration
-- A cluster with the same name that already exists is used and left in place on delete
-- Readiness fails at once with "not found" if the cluster was deleted outside Monk
-- `get-connection-info` never prints the password; it names the secret that holds it (`password_secret_ref`)
 
 ## Obtaining DigitalOcean Credentials
 

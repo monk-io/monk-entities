@@ -1,5 +1,5 @@
 REPO digitalocean-agent
-DESCRIPTION Manage DigitalOcean Agent Platform agents (with an endpoint API key in a secret), knowledge bases, workspaces, OpenAI/Anthropic provider keys and evaluation test cases.
+DESCRIPTION Manage DigitalOcean GenAI Agents, deployments, and keys.
 HOSTING managed
 TAGS digitalocean,ai,agent,genai
  
