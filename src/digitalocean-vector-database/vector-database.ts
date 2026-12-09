@@ -86,7 +86,7 @@ function versionMatches(have: string, want: string): boolean {
 }
 
 /** Tags as a sorted list, for comparing. */
-function tagKey(tags: string[] | undefined): string {
+function tagKey(tags: readonly string[] | undefined): string {
     return JSON.stringify([...(tags || [])].sort());
 }
 
@@ -410,7 +410,7 @@ export class VectorDatabase extends MonkEntity<VectorDatabaseDefinition, VectorD
         clearPending(this.state);
     }
 
-    override checkDeleted(): boolean {
+    checkDeleted(): boolean {
         if (!this.state.id) return true;
         try {
             const v = this.fetch();

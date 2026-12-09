@@ -511,7 +511,7 @@ export class DedicatedInference extends MonkEntity<DedicatedInferenceDefinition,
         clearPending(this.state);
     }
 
-    override checkDeleted(): boolean {
+    checkDeleted(): boolean {
         if (!this.state.id) return true;
         try {
             const d = this.fetch();
