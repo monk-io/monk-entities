@@ -1,6 +1,6 @@
 ---
 title: DigitalOcean GenAI Agent
-description: Create and manage GenAI agents, deployments, and API keys.
+description: Create and manage agents on DigitalOcean's Agent Platform, with an endpoint API key in a secret.
 website_url: https://docs.digitalocean.com/products/genai/agents/
 docs_url: https://docs.digitalocean.com/reference/api/api-reference/#tag/GenAI-Agents
 primary_category: devtools
@@ -9,23 +9,14 @@ hosting_models: [managed]
 ---
 
 ## What is this integration?
-Manage DigitalOcean GenAI Agents and related resources (deployments, keys).
+Manage agents on DigitalOcean's Agent Platform (GenAI).
 
 ## What Monk manages
-- Agent, API Keys, Deployment
-
-## What the Agent can do and how to use it
-- **Agent Creation**: Create and configure GenAI agents with custom models and settings
-- **Model Selection**: Choose from various AI models (GPT, Claude, etc.) and configure parameters
-- **API Key Management**: Generate and manage API keys for agent access
-- **Deployment Configuration**: Set up agent deployments with scaling and resource allocation
-- **Environment Variables**: Configure agent environment variables and secrets
-- **Monitoring**: Enable logging and performance monitoring for agents
-- **Version Management**: Track and manage agent versions and updates
-
-Steps:
-1) Ensure DigitalOcean provider is added (PAT)
-2) Define and update namespace/name
+- Agents (`agent`): model, instruction and settings, knowledge bases, guardrails and endpoint visibility
+- An API key for the agent's endpoint, written to a secret
+- Knowledge bases (`knowledge-base`) and workspaces (`workspace`)
+- OpenAI and Anthropic API keys for agents (`provider-key`), read from a secret; optional, since DigitalOcean uses its own keys by default
+- Evaluation test cases (`evaluation-test-case`): a dataset given row by row, metrics and a star metric, with actions that run evaluations against agents and show the results. DigitalOcean's API can't delete a test case, so delete leaves it in place and says so
 
 ## Auth
 - Uses DigitalOcean provider credentials
@@ -40,11 +31,14 @@ namespace: do-agent-example
 
 agent:
   defines: digitalocean-agent/agent
-  name: api-create
+  name: weather-agent
   instruction: "be a weather reporter"
   model_id: "openai-gpt-oss-120b"
-  region: "tor1"
-  publish: true
+  region: tor1
+  visibility: public
+  api_key_secret_ref: weather-agent-api-key
+  permitted-secrets:
+    weather-agent-api-key: true
   services:
     data:
       protocol: custom
