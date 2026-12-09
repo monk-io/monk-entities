@@ -1,21 +1,3 @@
-import secret from "secret";
-
-/**
- * DigitalOcean API configuration
- */
-export const BASE_URL = "https://api.digitalocean.com/v2";
-
-/**
- * Get the DigitalOcean API token from secrets
- */
-export function getApiToken(secretRef: string): string {
-    const token = secret.get(secretRef);
-    if (!token) {
-        throw new Error(`Failed to retrieve DigitalOcean API token from secret: ${secretRef}`);
-    }
-    return token;
-}
-
 /**
  * Database engine types supported by DigitalOcean
  */
@@ -44,31 +26,6 @@ export type DatabaseSize =
     | "gd-16vcpu-64gb" | "gd-32vcpu-128gb" | "gd-40vcpu-160gb"
     | "so1_5-2vcpu-16gb" | "so1_5-4vcpu-32gb" | "so1_5-8vcpu-64gb"
     | "so1_5-16vcpu-128gb" | "so1_5-24vcpu-192gb" | "so1_5-32vcpu-256gb";
-
-/**
- * Common response interface for DigitalOcean API
- */
-export interface DigitalOceanApiResponse {
-    data?: any;
-    links?: {
-        first?: string;
-        last?: string;
-        next?: string;
-        prev?: string;
-    };
-    meta?: {
-        total?: number;
-    };
-}
-
-/**
- * Error response from DigitalOcean API
- */
-export interface DigitalOceanApiError {
-    id: string;
-    message: string;
-    request_id: string;
-}
 
 /**
  * Database cluster status values
