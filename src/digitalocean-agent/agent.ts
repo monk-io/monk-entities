@@ -99,7 +99,7 @@ function retrievalMethod(m: string): string {
     return v.startsWith("RETRIEVAL_METHOD_") ? v : `RETRIEVAL_METHOD_${v}`;
 }
 
-function sameSet(a: string[], b: string[]): boolean {
+function sameSet(a: readonly string[], b: readonly string[]): boolean {
     return a.length === b.length && a.every((x) => b.includes(x));
 }
 
@@ -649,7 +649,7 @@ export class Agent extends MonkEntity<DOAgentDefinition, DOAgentState> {
     /** Makes a new secret for the entity's API key and writes it to its secret */
     @action()
     regenerateApiKey(_args?: Args): void {
-        const id = this.requireId();
+        this.requireId();
         if (!this.state.api_key_uuid || !this.state.api_key_secret) {
             throw new Error("The entity made no API key; set create_api_key and update, or use create-api-key");
         }

@@ -84,7 +84,7 @@ function csvField(v: string): string {
 }
 
 /** The rows as the CSV file DigitalOcean takes: a query column, and expected_response when any row has one. */
-function toCsv(rows: EvaluationRow[]): string {
+function toCsv(rows: readonly EvaluationRow[]): string {
     const truth = rows.some((r) => r.expected_response !== undefined && r.expected_response !== "");
     const lines: string[] = [truth ? "query,expected_response" : "query"];
     for (const r of rows) {

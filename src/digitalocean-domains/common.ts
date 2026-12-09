@@ -2,7 +2,7 @@ import { ensureCreated } from "monkec/resilience";
 import { request, field, listAll, FindCreated } from "monkec/digitalocean";
 
 /** A DNS record as the DigitalOcean API holds it. */
-interface DomainRecord {
+export interface DomainRecord {
     id: number;
     type: string;
     name: string;
