@@ -1,194 +1,99 @@
-# DigitalOcean Container Registry Entity for Monk
+# DigitalOcean Container Registry
 
-This directory contains a TypeScript entity for managing DigitalOcean Container Registry (DOCR) in the Monk orchestrator.
+A private container registry on DigitalOcean (`/v2/registries`). An account
+can have several registries; they share one subscription tier.
 
-## Features
+| Entity | What it manages |
+|---|---|
+| `digitalocean-container-registry/registry` | One registry |
 
-- **Complete Lifecycle Management**: Create, update, delete, and manage DigitalOcean container registries
-- **Provider Integration**: Automatic authentication using DigitalOcean provider (no manual secrets required)
-- **Subscription Tier Support**: Support for both Basic and Professional subscription tiers
-- **Storage Management**: Configure storage quotas for Professional tier registries
-- **Repository Management**: List repositories and manage Docker images
-- **Custom Actions**: Built-in actions for registry operations (credentials, garbage collection, storage usage)
-- **Error Handling**: Robust error handling with detailed error messages
-- **Readiness Checks**: Automatic monitoring of registry status
-
-## Supported Subscription Tiers
-
-- **Basic**: Free tier with unlimited public repositories and 1 private repository
-- **Professional**: Paid tier with unlimited private repositories and configurable storage quota
-
-## Supported Regions
-
-- `ams3` - Amsterdam 3
-- `blr1` - Bangalore 1
-- `fra1` - Frankfurt 1
-- `lon1` - London 1
-- `nyc1` - New York 1
-- `nyc3` - New York 3
-- `sfo3` - San Francisco 3
-- `sgp1` - Singapore 1
-- `tor1` - Toronto 1
-- `syd1` - Sydney 1
-
-## Configuration
-
-### Required Properties
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `name` | string | Registry name (3-63 chars, alphanumeric and hyphens) |
-| `region` | string | DigitalOcean region where registry will be created |
-| `subscription_tier` | string | Subscription tier (basic or professional) |
-
-### Optional Properties
-
-| Property | Type | Description | Default |
-|----------|------|-------------|---------|
-| `storage_quota_bytes` | number | Storage quota in bytes (Professional tier only) | - |
-
-## State
-
-The entity maintains the following runtime state:
-
-- `name` - Registry name
-- `region` - Registry region
-- `subscription_tier` - Current subscription tier
-- `storage_quota_bytes` - Storage quota (if set)
-- `storage_usage_bytes` - Current storage usage
-- `server_url` - Registry endpoint URL
-- `created_at` - Creation timestamp
-- `existing` - Whether registry existed before entity creation
-- `username` - Email of the user
-
-## Authentication
-
-Uses DigitalOcean provider for authentication. The provider should be configured with:
-
-1. A DigitalOcean API token with Container Registry permissions
-2. Token stored in Provider Store
-3. Provider configuration in your Monk setup
-
-## Example Usage
-
-### Basic Registry
+Requests are authenticated with the DigitalOcean provider's token.
 
 ```yaml
 namespace: my-app
-my-registry:
+
+images:
   defines: digitalocean-container-registry/registry
-  name: my-docker-registry
-  region: nyc1
+  name: shop-images
+  region: fra1
   subscription_tier: basic
+  permitted-secrets:
+    shop-docker-config: true
 ```
 
-### Professional Registry with Storage Quota
+| Property | Required | Description |
+|---|---|---|
+| `name` | yes | Name, unique across DigitalOcean: lowercase letters, digits and `-`, up to 63 |
+| `region` | yes | Where its data is stored: `nyc3`, `sfo3`, `sfo2`, `ams3`, `sgp1`, `fra1`, `blr1` or `syd1` |
+| `subscription_tier` | no | `starter`, `basic` or `professional`; see below |
+| `storage_quota_bytes` | no | Ignored: DigitalOcean no longer takes a quota |
 
-```yaml
-namespace: my-app
-my-pro-registry:
-  defines: digitalocean-container-registry/registry
-  name: my-pro-registry
-  region: sfo3
-  subscription_tier: professional
-  storage_quota_bytes: 107374182400  # 100 GB
-```
+The tier is the account's, shared by all its registries. It is set when a
+registry is made in an account that has no subscription yet (then it is
+required: without it, create fails with "set subscription_tier"); otherwise
+it is only compared, and a difference is reported, not changed. Each tier
+includes a number of registries (`starter`: one); a registry past
+it fails with a message saying so: set `name` to the account's registry to
+use it, or raise the tier yourself.
 
-### Usage in Stack
+State: `name`, `region`, `subscription_tier`, `storage_usage_bytes`,
+`server_url` (`registry.digitalocean.com/<name>`, the prefix of image names),
+`created_at`, `existing`. `username` and `storage_quota_bytes` are no longer
+used: they are cleared when the registry is read, and kept so state written by
+older versions still loads.
+
+A registry with the same name that existed before is used, and left in place
+on delete. A name taken by another account fails the create with a clear
+error. The region can't change. A create whose response is lost finds the
+registry it made (made since the create), and never takes it for one that
+existed before; when the lookups can't answer, the readiness check looks for
+it. An update before anything was made creates (or adopts) as create does.
+
+## Changes from the earlier version
+
+- It uses `/v2/registries`; DigitalOcean deprecated the single-registry
+  `/v2/registry` API. Registries of the account that aren't this one are left
+  alone. The earlier version took over any registry the account had, even
+  with another name, and deleted it on delete.
+- `state.username` is gone: it was the user part of the registry's
+  credentials, which is a token.
+- `create-registry` and `delete-registry` are gone: the lifecycle does that.
+- `get-docker-credentials` is now `docker-credentials`, which writes the
+  Docker config to a secret instead of printing anything.
+
+## Actions
 
 ```bash
-# Deploy the registry
-monk run my-app/my-registry
-
-# Use custom actions
-monk do my-app/my-registry/get-registry
-monk do my-app/my-registry/list-repositories
-monk do my-app/my-registry/get-docker-credentials
-monk do my-app/my-registry/get-storage-usage
-monk do my-app/my-registry/run-garbage-collection --type=untagged_manifests_only
-
-# Clean up
-monk purge my-app/my-registry
+monk do my-app/images/get-registry
+monk do my-app/images/list-registries        # all of the account's
+monk do my-app/images/list-repositories
+monk do my-app/images/get-storage-usage
+monk do my-app/images/run-garbage-collection --type=untagged_manifests_only
+monk do my-app/images/docker-credentials --secret=shop-docker-config [--read_write=true] [--expiry_seconds=3600]
+monk do my-app/images/get-cost-estimate
+monk do my-app/images/costs                  # the monthly cost as JSON, for Monk's billing
 ```
 
-## Custom Actions
+The tier is billed per account, not per registry, so `costs` reports `amount`
+`0.00` for the registry and the tier's monthly price as
+`account_base_monthly`, for the billing system to count once per account.
 
-### Registry Information
+Garbage collection types: `untagged_manifests_only`,
+`unreferenced_blobs_only`, `untagged_manifests_and_unreferenced_blobs` (also
+taken as `unreferenced_blobs_and_manifests`, its earlier name), or
+DigitalOcean's own names, e.g. `unreferenced blobs only`.
 
-- `get-registry` - Get current registry information
-- `get-storage-usage` - Get storage usage statistics
+The secret written by `docker-credentials` is a Docker `config.json`; mount it
+as `~/.docker/config.json`, or use it as an image pull secret.
 
-### Repository Management
-
-- `list-repositories` - List all repositories in the registry
-
-### Docker Integration
-
-- `get-docker-credentials` - Get Docker login credentials for the registry
-
-### Maintenance
-
-- `run-garbage-collection` - Run garbage collection to clean up unused images
-  - `--type=untagged_manifests_only` (default)
-  - `--type=unreferenced_blobs_only`
-  - `--type=unreferenced_blobs_and_manifests`
-
-## API Reference
-
-This entity uses the DigitalOcean API v2:
-- **Get Registry**: `GET /v2/registry`
-- **Create Registry**: `POST /v2/registry`
-- **Update Registry**: `PATCH /v2/registry`
-- **Delete Registry**: `DELETE /v2/registry`
-- **List Repositories**: `GET /v2/registry/repositories`
-- **Get Docker Credentials**: `GET /v2/registry/docker-credentials`
-- **Run Garbage Collection**: `POST /v2/registry/garbage-collection`
-
-## Build and Development
+## Tests
 
 ```bash
-# Build the module
-./build.sh digitalocean-container-registry
-
-# Load into Monk
-monk load dist/digitalocean-container-registry/MANIFEST
-
-# Run tests (if available)
-cd src/digitalocean-container-registry/test
-monk run stack-integration.test.yaml
+monk entity check src/digitalocean-container-registry
+monk entity test src/digitalocean-container-registry
+monk entity test --explore src/digitalocean-container-registry
 ```
 
-## Limitations
-
-- DigitalOcean allows only one container registry per account
-- Storage quota can only be set for Professional tier
-- Region cannot be changed after registry creation
-- Registry name cannot be changed after creation
-
-## Docker Usage Example
-
-After creating a registry, you can use it with Docker:
-
-```bash
-# Get Docker credentials
-monk do my-app/my-registry/get-docker-credentials
-
-# Login to registry
-docker login registry.digitalocean.com
-
-# Tag and push an image
-docker tag my-app:latest registry.digitalocean.com/my-registry/my-app:latest
-docker push registry.digitalocean.com/my-registry/my-app:latest
-
-# Pull an image
-docker pull registry.digitalocean.com/my-registry/my-app:latest
-```
-
-## Troubleshooting
-
-### Common Issues
-
-1. **"Registry already exists" error**: This is handled automatically - the entity will connect to existing registries
-2. **Authentication errors**: Ensure DigitalOcean provider is properly configured with valid API token
-3. **Storage quota errors**: Storage quota can only be set for Professional tier registries
-4. **Region errors**: Ensure you're using a supported DigitalOcean region
+`test/registry.test.ts` runs against a fake of the registries API
+(`test/fake-do-registry.ts`), which pages lists as DigitalOcean does
+(`page`, `per_page`, `links.pages.next`).

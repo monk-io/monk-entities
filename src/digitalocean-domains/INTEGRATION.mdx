@@ -12,7 +12,8 @@ hosting_models: [managed]
 Manage DNS zones and basic records through DigitalOcean.
 
 ## What Monk manages
-- Domain and A/CNAME records
+- Domains (`domain`), adopting ones already in the account and leaving those in place on delete; a domain or record whose create response was lost is found later as Monk's own, and deleted with it
+- DNS records (`dns-record`): A, AAAA, CAA, CNAME, MX, NS, SRV and TXT, updated in place (and made again if deleted outside Monk)
 
 ## Getting Started
 
