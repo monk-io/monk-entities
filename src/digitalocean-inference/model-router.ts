@@ -123,7 +123,7 @@ export class ModelRouter extends MonkEntity<ModelRouterDefinition, ModelRouterSt
             throw new Error(`router name ${JSON.stringify(d.name)} is invalid: use lowercase a-z, 0-9 and hyphens, at most 255 characters`);
         }
         let fallback = d.fallback_models;
-        let policies: any[] | undefined = d.policies === undefined ? undefined : d.policies.map((p: RouterPolicy, i: number) => policy(p, i));
+        let policies: any[] | undefined = d.policies === undefined ? undefined : d.policies.map((p, i: number) => policy(p as RouterPolicy, i));
         if (d.preset && (fallback === undefined || policies === undefined)) {
             const preset = presetConfig(d.preset);
             if (fallback === undefined) fallback = preset.fallback_models;
