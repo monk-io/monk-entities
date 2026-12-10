@@ -1,0 +1,4 @@
+REPO aws-secrets-manager
+DESCRIPTION Managed storage and rotation of secrets such as passwords and API keys.
+HOSTING managed
+TAGS aws,secrets,secrets-manager,security,credentials
