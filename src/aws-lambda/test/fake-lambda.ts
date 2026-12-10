@@ -1,5 +1,6 @@
-// A fake Lambda API for the aws-lambda package's tests: function resource
-// policies (AddPermission, RemovePermission, GetPolicy) and invocations.
+// A fake Lambda API for the aws-lambda package's tests: functions (create,
+// read, code and configuration updates, delete), function resource policies
+// (AddPermission, RemovePermission, GetPolicy) and invocations.
 import { fakeApi, json, text, Request, Response } from "monk/test";
 
 export const LAMBDA = "https://lambda.us-east-1.amazonaws.com";
@@ -16,6 +17,17 @@ export interface LambdaState {
     invocations: { name: string; event: any; type: string; qualifier?: string }[];
     /** functions still being created: invoking them is refused this many more times */
     pending: Map<string, number>;
+    /** configurations of functions made through the API, by name */
+    configs: Map<string, any>;
+    /** code uploads (CreateFunction and UpdateFunctionCode), in order */
+    uploads: { name: string; zip: string }[];
+}
+
+/** A stand-in for the SHA-256 Lambda reports of a ZIP. */
+function digest(zip: string): string {
+    let h = 5381;
+    for (let i = 0; i < zip.length; i++) h = ((h * 33) ^ zip.charCodeAt(i)) >>> 0;
+    return `sha-${h.toString(16)}`;
 }
 
 function error(status: number, type: string, message: string): Response {
@@ -53,13 +65,64 @@ export const lambda = fakeApi<LambdaState>(LAMBDA, () => {
         policies: new Map(),
         invocations: [],
         pending: new Map(),
+        configs: new Map(),
+        uploads: [],
     };
     const notFound = (n: string) => error(404, "ResourceNotFoundException", `Function not found: ${ARN(n)}`);
     return { state: st, routes: {
         "GET /2015-03-31/functions/:fn": (req) => {
             const n = fnName(param(req, "fn"));
             if (!st.functions.has(n)) return notFound(n);
+            const c = st.configs.get(n);
+            if (c) return json(200, { Configuration: c, Code: { RepositoryType: "S3", Location: "https://example.invalid/code.zip" }, Tags: c.Tags ?? {} });
             return json(200, { Configuration: { FunctionName: n, FunctionArn: ARN(n), State: "Active", LastUpdateStatus: "Successful", Runtime: "nodejs20.x" } });
+        },
+        "POST /2015-03-31/functions": (req) => {
+            const b = req.json();
+            if (st.functions.has(b.FunctionName)) return error(409, "ResourceConflictException", `Function already exist: ${b.FunctionName}`);
+            if (!b.Code?.ZipFile && !b.Code?.ImageUri) return error(400, "InvalidParameterValueException", "Code is required");
+            const c: any = {
+                FunctionName: b.FunctionName, FunctionArn: ARN(b.FunctionName), Runtime: b.Runtime, Handler: b.Handler, Role: b.Role,
+                MemorySize: b.MemorySize ?? 128, Timeout: b.Timeout ?? 3, PackageType: b.PackageType ?? "Zip",
+                CodeSha256: digest(b.Code.ZipFile ?? b.Code.ImageUri), CodeSize: (b.Code.ZipFile ?? "").length,
+                State: "Active", LastUpdateStatus: "Successful", Version: "$LATEST", Tags: b.Tags,
+            };
+            st.configs.set(b.FunctionName, c);
+            st.functions.set(b.FunctionName, (event) => ({ body: JSON.stringify({ got: event }) }));
+            if (b.Code.ZipFile) st.uploads.push({ name: b.FunctionName, zip: b.Code.ZipFile });
+            const { Tags: _t, ...shown } = c;
+            return json(201, shown);
+        },
+        "PUT /2015-03-31/functions/:fn/code": (req) => {
+            const n = fnName(param(req, "fn"));
+            const c = st.configs.get(n);
+            if (!c) return notFound(n);
+            const b = req.json();
+            if (!b.ZipFile && !b.ImageUri) return error(400, "InvalidParameterValueException", "ZipFile or ImageUri is required");
+            c.CodeSha256 = digest(b.ZipFile ?? b.ImageUri);
+            c.CodeSize = (b.ZipFile ?? "").length;
+            if (b.ZipFile) st.uploads.push({ name: n, zip: b.ZipFile });
+            const { Tags: _t, ...shown } = c;
+            return json(200, shown);
+        },
+        "PUT /2015-03-31/functions/:fn/configuration": (req) => {
+            const n = fnName(param(req, "fn"));
+            const c = st.configs.get(n);
+            if (!c) return notFound(n);
+            const b = req.json();
+            for (const k of ["Runtime", "Handler", "Role", "MemorySize", "Timeout", "Description", "Environment"]) {
+                if (b[k] !== undefined) c[k] = b[k];
+            }
+            const { Tags: _t, ...shown } = c;
+            return json(200, shown);
+        },
+        "DELETE /2015-03-31/functions/:fn": (req) => {
+            const n = fnName(param(req, "fn"));
+            if (!st.functions.has(n)) return notFound(n);
+            st.functions.delete(n);
+            st.configs.delete(n);
+            st.policies.delete(n);
+            return text(204, "");
         },
         "GET /2015-03-31/functions/:fn/policy": (req) => {
             const n = fnName(param(req, "fn"));

@@ -16,7 +16,7 @@
     {
       "body": {
         "Code": {
-          "ZipFile": "UEsDBBQAAAAIAAAAIVBhnkYAiwAAALcAAAAIAAAAaW5kZXguanMtTUsOgjAQ3XOKly4IJMIBILjzII0M0FA6ZjqAhnh3Kzp5i5f3G3o+WDTWkw29J0EHG1/hjoI2Clqiu+LIkM4Nfw15jpPUg3W+hE7COwLtuImwFMbGmXoo4+ubsj3rQrpKwAGeG6isdMEoROrC2MBM5H3KCy9YOMxVWnfqKFZKUU2Ksja/p3i3WcIHUEsBAhQDFAAAAAgAAAAhUGGeRgCLAAAAtwAAAAgAAAAAAAAAAAAAAKQBAAAAAGluZGV4LmpzUEsFBgAAAAABAAEANgAAALEAAAAAAA=="
+          "ZipFile": "UEsDBBQACAAIAAAAAAAAAAAAAAAAAAAAAAAIAAAAaW5kZXguanMszUGqg0AQhOG9pyhmIQrqARTf7h1kiK0Ojt2hp40J4t1DTLb1Ufz0vItaambPQyRFD59efENBD2Ir0f/hyAAgjL8NeY4Lm9GHWMJmlR1MO/5VRQvn00IDTPBxV3bXXck2ZRyQpYXpRhUmJbLAUws3U4yCUWXFKrzUxBYsUKqNkrkKk1j7jeLssrPL3gMAUEsHCGGeRgCOAAAAtwAAAFBLAwQUAAgACAAAAAAAAAAAAAAAAAAAAAAADAAAAHBhY2thZ2UuanNvbgAwAM//eyJuYW1lIjoibW9uay1lbnRpdGllcy10ZXN0LWZuIiwicHJpdmF0ZSI6dHJ1ZX0KAwBQSwcIpj5dXDcAAAAwAAAAUEsBAhQAFAAIAAgAAAAAAGGeRgCOAAAAtwAAAAgAAAAAAAAAAAAAAAAAAAAAAGluZGV4LmpzUEsBAhQAFAAIAAgAAAAAAKY+XVw3AAAAMAAAAAwAAAAAAAAAAAAAAAAAxAAAAHBhY2thZ2UuanNvblBLBQYAAAAAAgACAHAAAAA1AQAAAAA="
         },
         "FunctionName": "monk-entities-test-fn",
         "Handler": "index.handler",
@@ -41,8 +41,8 @@
           "x86_64"
         ],
         "CapacityProviderConfig": null,
-        "CodeSha256": "f3ee4o2pyoX0wBqT/N2110RshrDSKnJIMAWns++G4qk=",
-        "CodeSize": 253,
+        "CodeSha256": "Hxqr94IBPRFT4UsdNs+DGqVNAsTVqjcVEC036tUvxzE=",
+        "CodeSize": 443,
         "ConfigSha256": null,
         "DeadLetterConfig": null,
         "Description": "",
@@ -56,7 +56,7 @@
         "Handler": "index.handler",
         "ImageConfigResponse": null,
         "KMSKeyArn": null,
-        "LastModified": "2026-12-10T12:35:52.679+0000",
+        "LastModified": "2026-12-10T14:03:22.305+0000",
         "LastUpdateStatus": null,
         "LastUpdateStatusReason": null,
         "LastUpdateStatusReasonCode": null,
@@ -70,7 +70,7 @@
         "MasterArn": null,
         "MemorySize": 128,
         "PackageType": "Zip",
-        "RevisionId": "ff4e5859-dfe7-4461-9c2e-39e9a9f0142e",
+        "RevisionId": "d03faff9-6d1d-4a76-96ca-d4eb4e9c7b6d",
         "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
         "Runtime": "nodejs20.x",
         "RuntimeConfig": null,
@@ -122,8 +122,8 @@
             "x86_64"
           ],
           "CapacityProviderConfig": null,
-          "CodeSha256": "f3ee4o2pyoX0wBqT/N2110RshrDSKnJIMAWns++G4qk=",
-          "CodeSize": 253,
+          "CodeSha256": "Hxqr94IBPRFT4UsdNs+DGqVNAsTVqjcVEC036tUvxzE=",
+          "CodeSize": 443,
           "ConfigSha256": null,
           "DeadLetterConfig": null,
           "Description": "",
@@ -137,7 +137,7 @@
           "Handler": "index.handler",
           "ImageConfigResponse": null,
           "KMSKeyArn": null,
-          "LastModified": "2026-12-10T12:35:52.679+0000",
+          "LastModified": "2026-12-10T14:03:22.305+0000",
           "LastUpdateStatus": null,
           "LastUpdateStatusReason": null,
           "LastUpdateStatusReasonCode": null,
@@ -151,7 +151,7 @@
           "MasterArn": null,
           "MemorySize": 128,
           "PackageType": "Zip",
-          "RevisionId": "ff4e5859-dfe7-4461-9c2e-39e9a9f0142e",
+          "RevisionId": "d03faff9-6d1d-4a76-96ca-d4eb4e9c7b6d",
           "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
           "Runtime": "nodejs20.x",
           "RuntimeConfig": null,
@@ -209,8 +209,8 @@
             "x86_64"
           ],
           "CapacityProviderConfig": null,
-          "CodeSha256": "f3ee4o2pyoX0wBqT/N2110RshrDSKnJIMAWns++G4qk=",
-          "CodeSize": 253,
+          "CodeSha256": "Hxqr94IBPRFT4UsdNs+DGqVNAsTVqjcVEC036tUvxzE=",
+          "CodeSize": 443,
           "ConfigSha256": null,
           "DeadLetterConfig": null,
           "Description": "",
@@ -224,7 +224,7 @@
           "Handler": "index.handler",
           "ImageConfigResponse": null,
           "KMSKeyArn": null,
-          "LastModified": "2026-12-10T12:35:52.679+0000",
+          "LastModified": "2026-12-10T14:03:22.305+0000",
           "LastUpdateStatus": null,
           "LastUpdateStatusReason": null,
           "LastUpdateStatusReasonCode": null,
@@ -238,7 +238,7 @@
           "MasterArn": null,
           "MemorySize": 128,
           "PackageType": "Zip",
-          "RevisionId": "ff4e5859-dfe7-4461-9c2e-39e9a9f0142e",
+          "RevisionId": "d03faff9-6d1d-4a76-96ca-d4eb4e9c7b6d",
           "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
           "Runtime": "nodejs20.x",
           "RuntimeConfig": null,
@@ -296,8 +296,8 @@
             "x86_64"
           ],
           "CapacityProviderConfig": null,
-          "CodeSha256": "f3ee4o2pyoX0wBqT/N2110RshrDSKnJIMAWns++G4qk=",
-          "CodeSize": 253,
+          "CodeSha256": "Hxqr94IBPRFT4UsdNs+DGqVNAsTVqjcVEC036tUvxzE=",
+          "CodeSize": 443,
           "ConfigSha256": null,
           "DeadLetterConfig": null,
           "Description": "",
@@ -311,7 +311,7 @@
           "Handler": "index.handler",
           "ImageConfigResponse": null,
           "KMSKeyArn": null,
-          "LastModified": "2026-12-10T12:35:52.679+0000",
+          "LastModified": "2026-12-10T14:03:22.305+0000",
           "LastUpdateStatus": null,
           "LastUpdateStatusReason": null,
           "LastUpdateStatusReasonCode": null,
@@ -325,7 +325,7 @@
           "MasterArn": null,
           "MemorySize": 128,
           "PackageType": "Zip",
-          "RevisionId": "ff4e5859-dfe7-4461-9c2e-39e9a9f0142e",
+          "RevisionId": "d03faff9-6d1d-4a76-96ca-d4eb4e9c7b6d",
           "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
           "Runtime": "nodejs20.x",
           "RuntimeConfig": null,
@@ -383,8 +383,8 @@
             "x86_64"
           ],
           "CapacityProviderConfig": null,
-          "CodeSha256": "f3ee4o2pyoX0wBqT/N2110RshrDSKnJIMAWns++G4qk=",
-          "CodeSize": 253,
+          "CodeSha256": "Hxqr94IBPRFT4UsdNs+DGqVNAsTVqjcVEC036tUvxzE=",
+          "CodeSize": 443,
           "ConfigSha256": null,
           "DeadLetterConfig": null,
           "Description": "",
@@ -398,7 +398,7 @@
           "Handler": "index.handler",
           "ImageConfigResponse": null,
           "KMSKeyArn": null,
-          "LastModified": "2026-12-10T12:35:52.679+0000",
+          "LastModified": "2026-12-10T14:03:22.305+0000",
           "LastUpdateStatus": null,
           "LastUpdateStatusReason": null,
           "LastUpdateStatusReasonCode": null,
@@ -412,7 +412,7 @@
           "MasterArn": null,
           "MemorySize": 128,
           "PackageType": "Zip",
-          "RevisionId": "ff4e5859-dfe7-4461-9c2e-39e9a9f0142e",
+          "RevisionId": "d03faff9-6d1d-4a76-96ca-d4eb4e9c7b6d",
           "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
           "Runtime": "nodejs20.x",
           "RuntimeConfig": null,
@@ -470,8 +470,8 @@
             "x86_64"
           ],
           "CapacityProviderConfig": null,
-          "CodeSha256": "f3ee4o2pyoX0wBqT/N2110RshrDSKnJIMAWns++G4qk=",
-          "CodeSize": 253,
+          "CodeSha256": "Hxqr94IBPRFT4UsdNs+DGqVNAsTVqjcVEC036tUvxzE=",
+          "CodeSize": 443,
           "ConfigSha256": null,
           "DeadLetterConfig": null,
           "Description": "",
@@ -485,7 +485,7 @@
           "Handler": "index.handler",
           "ImageConfigResponse": null,
           "KMSKeyArn": null,
-          "LastModified": "2026-12-10T12:35:52.679+0000",
+          "LastModified": "2026-12-10T14:03:22.305+0000",
           "LastUpdateStatus": null,
           "LastUpdateStatusReason": null,
           "LastUpdateStatusReasonCode": null,
@@ -499,7 +499,7 @@
           "MasterArn": null,
           "MemorySize": 128,
           "PackageType": "Zip",
-          "RevisionId": "ff4e5859-dfe7-4461-9c2e-39e9a9f0142e",
+          "RevisionId": "d03faff9-6d1d-4a76-96ca-d4eb4e9c7b6d",
           "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
           "Runtime": "nodejs20.x",
           "RuntimeConfig": null,
@@ -557,8 +557,8 @@
             "x86_64"
           ],
           "CapacityProviderConfig": null,
-          "CodeSha256": "f3ee4o2pyoX0wBqT/N2110RshrDSKnJIMAWns++G4qk=",
-          "CodeSize": 253,
+          "CodeSha256": "Hxqr94IBPRFT4UsdNs+DGqVNAsTVqjcVEC036tUvxzE=",
+          "CodeSize": 443,
           "ConfigSha256": null,
           "DeadLetterConfig": null,
           "Description": "",
@@ -572,7 +572,7 @@
           "Handler": "index.handler",
           "ImageConfigResponse": null,
           "KMSKeyArn": null,
-          "LastModified": "2026-12-10T12:35:52.679+0000",
+          "LastModified": "2026-12-10T14:03:22.305+0000",
           "LastUpdateStatus": null,
           "LastUpdateStatusReason": null,
           "LastUpdateStatusReasonCode": null,
@@ -586,7 +586,7 @@
           "MasterArn": null,
           "MemorySize": 128,
           "PackageType": "Zip",
-          "RevisionId": "ff4e5859-dfe7-4461-9c2e-39e9a9f0142e",
+          "RevisionId": "d03faff9-6d1d-4a76-96ca-d4eb4e9c7b6d",
           "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
           "Runtime": "nodejs20.x",
           "RuntimeConfig": null,
@@ -644,8 +644,8 @@
             "x86_64"
           ],
           "CapacityProviderConfig": null,
-          "CodeSha256": "f3ee4o2pyoX0wBqT/N2110RshrDSKnJIMAWns++G4qk=",
-          "CodeSize": 253,
+          "CodeSha256": "Hxqr94IBPRFT4UsdNs+DGqVNAsTVqjcVEC036tUvxzE=",
+          "CodeSize": 443,
           "ConfigSha256": null,
           "DeadLetterConfig": null,
           "Description": "",
@@ -659,7 +659,7 @@
           "Handler": "index.handler",
           "ImageConfigResponse": null,
           "KMSKeyArn": null,
-          "LastModified": "2026-12-10T12:35:52.679+0000",
+          "LastModified": "2026-12-10T14:03:22.305+0000",
           "LastUpdateStatus": null,
           "LastUpdateStatusReason": null,
           "LastUpdateStatusReasonCode": null,
@@ -673,7 +673,7 @@
           "MasterArn": null,
           "MemorySize": 128,
           "PackageType": "Zip",
-          "RevisionId": "ff4e5859-dfe7-4461-9c2e-39e9a9f0142e",
+          "RevisionId": "d03faff9-6d1d-4a76-96ca-d4eb4e9c7b6d",
           "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
           "Runtime": "nodejs20.x",
           "RuntimeConfig": null,
@@ -731,8 +731,8 @@
             "x86_64"
           ],
           "CapacityProviderConfig": null,
-          "CodeSha256": "f3ee4o2pyoX0wBqT/N2110RshrDSKnJIMAWns++G4qk=",
-          "CodeSize": 253,
+          "CodeSha256": "Hxqr94IBPRFT4UsdNs+DGqVNAsTVqjcVEC036tUvxzE=",
+          "CodeSize": 443,
           "ConfigSha256": null,
           "DeadLetterConfig": null,
           "Description": "",
@@ -746,7 +746,7 @@
           "Handler": "index.handler",
           "ImageConfigResponse": null,
           "KMSKeyArn": null,
-          "LastModified": "2026-12-10T12:35:52.679+0000",
+          "LastModified": "2026-12-10T14:03:22.305+0000",
           "LastUpdateStatus": null,
           "LastUpdateStatusReason": null,
           "LastUpdateStatusReasonCode": null,
@@ -760,7 +760,7 @@
           "MasterArn": null,
           "MemorySize": 128,
           "PackageType": "Zip",
-          "RevisionId": "ff4e5859-dfe7-4461-9c2e-39e9a9f0142e",
+          "RevisionId": "d03faff9-6d1d-4a76-96ca-d4eb4e9c7b6d",
           "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
           "Runtime": "nodejs20.x",
           "RuntimeConfig": null,
@@ -818,8 +818,8 @@
             "x86_64"
           ],
           "CapacityProviderConfig": null,
-          "CodeSha256": "f3ee4o2pyoX0wBqT/N2110RshrDSKnJIMAWns++G4qk=",
-          "CodeSize": 253,
+          "CodeSha256": "Hxqr94IBPRFT4UsdNs+DGqVNAsTVqjcVEC036tUvxzE=",
+          "CodeSize": 443,
           "ConfigSha256": null,
           "DeadLetterConfig": null,
           "Description": "",
@@ -833,7 +833,7 @@
           "Handler": "index.handler",
           "ImageConfigResponse": null,
           "KMSKeyArn": null,
-          "LastModified": "2026-12-10T12:35:52.679+0000",
+          "LastModified": "2026-12-10T14:03:22.305+0000",
           "LastUpdateStatus": null,
           "LastUpdateStatusReason": null,
           "LastUpdateStatusReasonCode": null,
@@ -847,7 +847,7 @@
           "MasterArn": null,
           "MemorySize": 128,
           "PackageType": "Zip",
-          "RevisionId": "ff4e5859-dfe7-4461-9c2e-39e9a9f0142e",
+          "RevisionId": "d03faff9-6d1d-4a76-96ca-d4eb4e9c7b6d",
           "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
           "Runtime": "nodejs20.x",
           "RuntimeConfig": null,
@@ -905,8 +905,8 @@
             "x86_64"
           ],
           "CapacityProviderConfig": null,
-          "CodeSha256": "f3ee4o2pyoX0wBqT/N2110RshrDSKnJIMAWns++G4qk=",
-          "CodeSize": 253,
+          "CodeSha256": "Hxqr94IBPRFT4UsdNs+DGqVNAsTVqjcVEC036tUvxzE=",
+          "CodeSize": 443,
           "ConfigSha256": null,
           "DeadLetterConfig": null,
           "Description": "",
@@ -920,7 +920,7 @@
           "Handler": "index.handler",
           "ImageConfigResponse": null,
           "KMSKeyArn": null,
-          "LastModified": "2026-12-10T12:35:52.679+0000",
+          "LastModified": "2026-12-10T14:03:22.305+0000",
           "LastUpdateStatus": null,
           "LastUpdateStatusReason": null,
           "LastUpdateStatusReasonCode": null,
@@ -934,7 +934,7 @@
           "MasterArn": null,
           "MemorySize": 128,
           "PackageType": "Zip",
-          "RevisionId": "ff4e5859-dfe7-4461-9c2e-39e9a9f0142e",
+          "RevisionId": "d03faff9-6d1d-4a76-96ca-d4eb4e9c7b6d",
           "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
           "Runtime": "nodejs20.x",
           "RuntimeConfig": null,
@@ -992,8 +992,8 @@
             "x86_64"
           ],
           "CapacityProviderConfig": null,
-          "CodeSha256": "f3ee4o2pyoX0wBqT/N2110RshrDSKnJIMAWns++G4qk=",
-          "CodeSize": 253,
+          "CodeSha256": "Hxqr94IBPRFT4UsdNs+DGqVNAsTVqjcVEC036tUvxzE=",
+          "CodeSize": 443,
           "ConfigSha256": null,
           "DeadLetterConfig": null,
           "Description": "",
@@ -1007,7 +1007,7 @@
           "Handler": "index.handler",
           "ImageConfigResponse": null,
           "KMSKeyArn": null,
-          "LastModified": "2026-12-10T12:35:52.679+0000",
+          "LastModified": "2026-12-10T14:03:22.305+0000",
           "LastUpdateStatus": null,
           "LastUpdateStatusReason": null,
           "LastUpdateStatusReasonCode": null,
@@ -1021,7 +1021,7 @@
           "MasterArn": null,
           "MemorySize": 128,
           "PackageType": "Zip",
-          "RevisionId": "ff4e5859-dfe7-4461-9c2e-39e9a9f0142e",
+          "RevisionId": "d03faff9-6d1d-4a76-96ca-d4eb4e9c7b6d",
           "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
           "Runtime": "nodejs20.x",
           "RuntimeConfig": null,
@@ -1079,8 +1079,8 @@
             "x86_64"
           ],
           "CapacityProviderConfig": null,
-          "CodeSha256": "f3ee4o2pyoX0wBqT/N2110RshrDSKnJIMAWns++G4qk=",
-          "CodeSize": 253,
+          "CodeSha256": "Hxqr94IBPRFT4UsdNs+DGqVNAsTVqjcVEC036tUvxzE=",
+          "CodeSize": 443,
           "ConfigSha256": null,
           "DeadLetterConfig": null,
           "Description": "",
@@ -1094,7 +1094,7 @@
           "Handler": "index.handler",
           "ImageConfigResponse": null,
           "KMSKeyArn": null,
-          "LastModified": "2026-12-10T12:35:52.679+0000",
+          "LastModified": "2026-12-10T14:03:22.305+0000",
           "LastUpdateStatus": null,
           "LastUpdateStatusReason": null,
           "LastUpdateStatusReasonCode": null,
@@ -1108,7 +1108,7 @@
           "MasterArn": null,
           "MemorySize": 128,
           "PackageType": "Zip",
-          "RevisionId": "ff4e5859-dfe7-4461-9c2e-39e9a9f0142e",
+          "RevisionId": "d03faff9-6d1d-4a76-96ca-d4eb4e9c7b6d",
           "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
           "Runtime": "nodejs20.x",
           "RuntimeConfig": null,
@@ -1166,8 +1166,8 @@
             "x86_64"
           ],
           "CapacityProviderConfig": null,
-          "CodeSha256": "f3ee4o2pyoX0wBqT/N2110RshrDSKnJIMAWns++G4qk=",
-          "CodeSize": 253,
+          "CodeSha256": "Hxqr94IBPRFT4UsdNs+DGqVNAsTVqjcVEC036tUvxzE=",
+          "CodeSize": 443,
           "ConfigSha256": null,
           "DeadLetterConfig": null,
           "Description": "",
@@ -1181,7 +1181,7 @@
           "Handler": "index.handler",
           "ImageConfigResponse": null,
           "KMSKeyArn": null,
-          "LastModified": "2026-12-10T12:35:52.679+0000",
+          "LastModified": "2026-12-10T14:03:22.305+0000",
           "LastUpdateStatus": "Successful",
           "LastUpdateStatusReason": null,
           "LastUpdateStatusReasonCode": null,
@@ -1195,7 +1195,7 @@
           "MasterArn": null,
           "MemorySize": 128,
           "PackageType": "Zip",
-          "RevisionId": "6fdc21a8-4f9c-4651-9fd6-ec27861dd49a",
+          "RevisionId": "b5650576-e286-4db6-9517-037cb4968a33",
           "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
           "Runtime": "nodejs20.x",
           "RuntimeConfig": null,
@@ -1228,252 +1228,6 @@
       },
       "status": 200,
       "step": "lambda-function-1 check-readiness",
-      "url": "https://lambda.us-east-1.amazonaws.com/2015-03-31/functions/monk-entities-test-fn"
-    },
-    {
-      "body": {
-        "ZipFile": "UEsDBBQAAAAIAAAAIVBhnkYAiwAAALcAAAAIAAAAaW5kZXguanMtTUsOgjAQ3XOKly4IJMIBILjzII0M0FA6ZjqAhnh3Kzp5i5f3G3o+WDTWkw29J0EHG1/hjoI2Clqiu+LIkM4Nfw15jpPUg3W+hE7COwLtuImwFMbGmXoo4+ubsj3rQrpKwAGeG6isdMEoROrC2MBM5H3KCy9YOMxVWnfqKFZKUU2Ksja/p3i3WcIHUEsBAhQDFAAAAAgAAAAhUGGeRgCLAAAAtwAAAAgAAAAAAAAAAAAAAKQBAAAAAGluZGV4LmpzUEsFBgAAAAABAAEANgAAALEAAAAAAA=="
-      },
-      "headers": {
-        "Content-Type": "application/json"
-      },
-      "method": "PUT",
-      "response": {
-        "AcceleratorConfig": null,
-        "Architectures": [
-          "x86_64"
-        ],
-        "CapacityProviderConfig": null,
-        "CodeSha256": "f3ee4o2pyoX0wBqT/N2110RshrDSKnJIMAWns++G4qk=",
-        "CodeSize": 253,
-        "ConfigSha256": null,
-        "DeadLetterConfig": null,
-        "Description": "",
-        "DurableConfig": null,
-        "Environment": null,
-        "EphemeralStorage": {
-          "Size": 512
-        },
-        "FunctionArn": "arn:aws:lambda:us-east-1:123456789012:function:monk-entities-test-fn",
-        "FunctionName": "monk-entities-test-fn",
-        "Handler": "index.handler",
-        "ImageConfigResponse": null,
-        "KMSKeyArn": null,
-        "LastModified": "2026-12-10T12:35:56.000+0000",
-        "LastUpdateStatus": "InProgress",
-        "LastUpdateStatusReason": "The function is being created.",
-        "LastUpdateStatusReasonCode": "Creating",
-        "Layers": null,
-        "LoggingConfig": {
-          "ApplicationLogLevel": null,
-          "LogFormat": "Text",
-          "LogGroup": "/aws/lambda/monk-entities-test-fn",
-          "SystemLogLevel": null
-        },
-        "MasterArn": null,
-        "MemorySize": 128,
-        "PackageType": "Zip",
-        "RevisionId": "5731321b-3c83-4a34-8d89-37cb0aeb44f8",
-        "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
-        "Runtime": "nodejs20.x",
-        "RuntimeConfig": null,
-        "RuntimeVersionConfig": {
-          "Error": null,
-          "RuntimeVersionArn": "arn:aws:lambda:us-east-1::runtime:18671876e7cc385452255180c58ca50cf8763398a4248ae92ed14410d196b942"
-        },
-        "SigningJobArn": null,
-        "SigningProfileVersionArn": null,
-        "SnapStart": {
-          "ApplyOn": "None",
-          "OptimizationStatus": "Off"
-        },
-        "State": "Active",
-        "StateReason": null,
-        "StateReasonCode": null,
-        "TenancyConfig": null,
-        "Timeout": 10,
-        "TracingConfig": {
-          "Mode": "PassThrough"
-        },
-        "Version": "$LATEST",
-        "VpcConfig": null
-      },
-      "status": 200,
-      "step": "lambda-function-1 update",
-      "url": "https://lambda.us-east-1.amazonaws.com/2015-03-31/functions/monk-entities-test-fn/code"
-    },
-    {
-      "headers": {
-        "Content-Type": "application/json"
-      },
-      "method": "GET",
-      "response": {
-        "Code": {
-          "Error": null,
-          "ImageUri": null,
-          "Location": "https://example.invalid/code.zip",
-          "RepositoryType": "S3",
-          "ResolvedImageUri": null,
-          "ResolvedS3Object": null,
-          "ResolvedS3Uri": null,
-          "SourceKMSKeyArn": null
-        },
-        "Concurrency": null,
-        "Configuration": {
-          "AcceleratorConfig": null,
-          "Architectures": [
-            "x86_64"
-          ],
-          "CapacityProviderConfig": null,
-          "CodeSha256": "f3ee4o2pyoX0wBqT/N2110RshrDSKnJIMAWns++G4qk=",
-          "CodeSize": 253,
-          "ConfigSha256": null,
-          "DeadLetterConfig": null,
-          "Description": "",
-          "DurableConfig": null,
-          "Environment": null,
-          "EphemeralStorage": {
-            "Size": 512
-          },
-          "FunctionArn": "arn:aws:lambda:us-east-1:123456789012:function:monk-entities-test-fn",
-          "FunctionName": "monk-entities-test-fn",
-          "Handler": "index.handler",
-          "ImageConfigResponse": null,
-          "KMSKeyArn": null,
-          "LastModified": "2026-12-10T12:35:56.000+0000",
-          "LastUpdateStatus": "InProgress",
-          "LastUpdateStatusReason": "The function is being created.",
-          "LastUpdateStatusReasonCode": "Creating",
-          "Layers": null,
-          "LoggingConfig": {
-            "ApplicationLogLevel": null,
-            "LogFormat": "Text",
-            "LogGroup": "/aws/lambda/monk-entities-test-fn",
-            "SystemLogLevel": null
-          },
-          "MasterArn": null,
-          "MemorySize": 128,
-          "PackageType": "Zip",
-          "RevisionId": "5731321b-3c83-4a34-8d89-37cb0aeb44f8",
-          "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
-          "Runtime": "nodejs20.x",
-          "RuntimeConfig": null,
-          "RuntimeVersionConfig": {
-            "Error": null,
-            "RuntimeVersionArn": "arn:aws:lambda:us-east-1::runtime:18671876e7cc385452255180c58ca50cf8763398a4248ae92ed14410d196b942"
-          },
-          "SigningJobArn": null,
-          "SigningProfileVersionArn": null,
-          "SnapStart": {
-            "ApplyOn": "None",
-            "OptimizationStatus": "Off"
-          },
-          "State": "Active",
-          "StateReason": null,
-          "StateReasonCode": null,
-          "TenancyConfig": null,
-          "Timeout": 10,
-          "TracingConfig": {
-            "Mode": "PassThrough"
-          },
-          "Version": "$LATEST",
-          "VpcConfig": null
-        },
-        "Tags": {
-          "monk.io/owner": "templates/local/enttest/lambda-function-1",
-          "purpose": "monk-entities-test"
-        },
-        "TagsError": null
-      },
-      "status": 200,
-      "step": "lambda-function-1 update",
-      "url": "https://lambda.us-east-1.amazonaws.com/2015-03-31/functions/monk-entities-test-fn"
-    },
-    {
-      "headers": {
-        "Content-Type": "application/json"
-      },
-      "method": "GET",
-      "response": {
-        "Code": {
-          "Error": null,
-          "ImageUri": null,
-          "Location": "https://example.invalid/code.zip",
-          "RepositoryType": "S3",
-          "ResolvedImageUri": null,
-          "ResolvedS3Object": null,
-          "ResolvedS3Uri": null,
-          "SourceKMSKeyArn": null
-        },
-        "Concurrency": null,
-        "Configuration": {
-          "AcceleratorConfig": null,
-          "Architectures": [
-            "x86_64"
-          ],
-          "CapacityProviderConfig": null,
-          "CodeSha256": "f3ee4o2pyoX0wBqT/N2110RshrDSKnJIMAWns++G4qk=",
-          "CodeSize": 253,
-          "ConfigSha256": null,
-          "DeadLetterConfig": null,
-          "Description": "",
-          "DurableConfig": null,
-          "Environment": null,
-          "EphemeralStorage": {
-            "Size": 512
-          },
-          "FunctionArn": "arn:aws:lambda:us-east-1:123456789012:function:monk-entities-test-fn",
-          "FunctionName": "monk-entities-test-fn",
-          "Handler": "index.handler",
-          "ImageConfigResponse": null,
-          "KMSKeyArn": null,
-          "LastModified": "2026-12-10T12:35:56.000+0000",
-          "LastUpdateStatus": "Successful",
-          "LastUpdateStatusReason": null,
-          "LastUpdateStatusReasonCode": null,
-          "Layers": null,
-          "LoggingConfig": {
-            "ApplicationLogLevel": null,
-            "LogFormat": "Text",
-            "LogGroup": "/aws/lambda/monk-entities-test-fn",
-            "SystemLogLevel": null
-          },
-          "MasterArn": null,
-          "MemorySize": 128,
-          "PackageType": "Zip",
-          "RevisionId": "229cdf34-b75e-482e-82a9-b3fdeaa5d0f6",
-          "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
-          "Runtime": "nodejs20.x",
-          "RuntimeConfig": null,
-          "RuntimeVersionConfig": {
-            "Error": null,
-            "RuntimeVersionArn": "arn:aws:lambda:us-east-1::runtime:18671876e7cc385452255180c58ca50cf8763398a4248ae92ed14410d196b942"
-          },
-          "SigningJobArn": null,
-          "SigningProfileVersionArn": null,
-          "SnapStart": {
-            "ApplyOn": "None",
-            "OptimizationStatus": "Off"
-          },
-          "State": "Active",
-          "StateReason": null,
-          "StateReasonCode": null,
-          "TenancyConfig": null,
-          "Timeout": 10,
-          "TracingConfig": {
-            "Mode": "PassThrough"
-          },
-          "Version": "$LATEST",
-          "VpcConfig": null
-        },
-        "Tags": {
-          "monk.io/owner": "templates/local/enttest/lambda-function-1",
-          "purpose": "monk-entities-test"
-        },
-        "TagsError": null
-      },
-      "status": 200,
-      "step": "lambda-function-1 update",
       "url": "https://lambda.us-east-1.amazonaws.com/2015-03-31/functions/monk-entities-test-fn"
     },
     {
@@ -1499,8 +1253,8 @@
           "x86_64"
         ],
         "CapacityProviderConfig": null,
-        "CodeSha256": "f3ee4o2pyoX0wBqT/N2110RshrDSKnJIMAWns++G4qk=",
-        "CodeSize": 253,
+        "CodeSha256": "Hxqr94IBPRFT4UsdNs+DGqVNAsTVqjcVEC036tUvxzE=",
+        "CodeSize": 443,
         "ConfigSha256": null,
         "DeadLetterConfig": null,
         "Description": "",
@@ -1519,7 +1273,7 @@
         "Handler": "index.handler",
         "ImageConfigResponse": null,
         "KMSKeyArn": null,
-        "LastModified": "2026-12-10T12:36:02.000+0000",
+        "LastModified": "2026-12-10T14:03:25.000+0000",
         "LastUpdateStatus": "InProgress",
         "LastUpdateStatusReason": "The function is being created.",
         "LastUpdateStatusReasonCode": "Creating",
@@ -1533,7 +1287,7 @@
         "MasterArn": null,
         "MemorySize": 256,
         "PackageType": "Zip",
-        "RevisionId": "b09d07c6-7dc8-48eb-84be-31a3cdb5ff16",
+        "RevisionId": "e93b83c6-7c37-436b-8993-a0c4a88f1f07",
         "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
         "Runtime": "nodejs20.x",
         "RuntimeConfig": null,
@@ -1585,8 +1339,8 @@
             "x86_64"
           ],
           "CapacityProviderConfig": null,
-          "CodeSha256": "f3ee4o2pyoX0wBqT/N2110RshrDSKnJIMAWns++G4qk=",
-          "CodeSize": 253,
+          "CodeSha256": "Hxqr94IBPRFT4UsdNs+DGqVNAsTVqjcVEC036tUvxzE=",
+          "CodeSize": 443,
           "ConfigSha256": null,
           "DeadLetterConfig": null,
           "Description": "",
@@ -1605,7 +1359,7 @@
           "Handler": "index.handler",
           "ImageConfigResponse": null,
           "KMSKeyArn": null,
-          "LastModified": "2026-12-10T12:36:02.000+0000",
+          "LastModified": "2026-12-10T14:03:25.000+0000",
           "LastUpdateStatus": "InProgress",
           "LastUpdateStatusReason": "The function is being created.",
           "LastUpdateStatusReasonCode": "Creating",
@@ -1619,7 +1373,7 @@
           "MasterArn": null,
           "MemorySize": 256,
           "PackageType": "Zip",
-          "RevisionId": "b09d07c6-7dc8-48eb-84be-31a3cdb5ff16",
+          "RevisionId": "e93b83c6-7c37-436b-8993-a0c4a88f1f07",
           "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
           "Runtime": "nodejs20.x",
           "RuntimeConfig": null,
@@ -1677,8 +1431,8 @@
             "x86_64"
           ],
           "CapacityProviderConfig": null,
-          "CodeSha256": "f3ee4o2pyoX0wBqT/N2110RshrDSKnJIMAWns++G4qk=",
-          "CodeSize": 253,
+          "CodeSha256": "Hxqr94IBPRFT4UsdNs+DGqVNAsTVqjcVEC036tUvxzE=",
+          "CodeSize": 443,
           "ConfigSha256": null,
           "DeadLetterConfig": null,
           "Description": "",
@@ -1697,7 +1451,7 @@
           "Handler": "index.handler",
           "ImageConfigResponse": null,
           "KMSKeyArn": null,
-          "LastModified": "2026-12-10T12:36:02.000+0000",
+          "LastModified": "2026-12-10T14:03:25.000+0000",
           "LastUpdateStatus": "InProgress",
           "LastUpdateStatusReason": "The function is being created.",
           "LastUpdateStatusReasonCode": "Creating",
@@ -1711,7 +1465,7 @@
           "MasterArn": null,
           "MemorySize": 256,
           "PackageType": "Zip",
-          "RevisionId": "b09d07c6-7dc8-48eb-84be-31a3cdb5ff16",
+          "RevisionId": "e93b83c6-7c37-436b-8993-a0c4a88f1f07",
           "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
           "Runtime": "nodejs20.x",
           "RuntimeConfig": null,
@@ -1769,8 +1523,8 @@
             "x86_64"
           ],
           "CapacityProviderConfig": null,
-          "CodeSha256": "f3ee4o2pyoX0wBqT/N2110RshrDSKnJIMAWns++G4qk=",
-          "CodeSize": 253,
+          "CodeSha256": "Hxqr94IBPRFT4UsdNs+DGqVNAsTVqjcVEC036tUvxzE=",
+          "CodeSize": 443,
           "ConfigSha256": null,
           "DeadLetterConfig": null,
           "Description": "",
@@ -1789,7 +1543,7 @@
           "Handler": "index.handler",
           "ImageConfigResponse": null,
           "KMSKeyArn": null,
-          "LastModified": "2026-12-10T12:36:02.000+0000",
+          "LastModified": "2026-12-10T14:03:25.000+0000",
           "LastUpdateStatus": "InProgress",
           "LastUpdateStatusReason": "The function is being created.",
           "LastUpdateStatusReasonCode": "Creating",
@@ -1803,7 +1557,7 @@
           "MasterArn": null,
           "MemorySize": 256,
           "PackageType": "Zip",
-          "RevisionId": "b09d07c6-7dc8-48eb-84be-31a3cdb5ff16",
+          "RevisionId": "e93b83c6-7c37-436b-8993-a0c4a88f1f07",
           "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
           "Runtime": "nodejs20.x",
           "RuntimeConfig": null,
@@ -1861,8 +1615,8 @@
             "x86_64"
           ],
           "CapacityProviderConfig": null,
-          "CodeSha256": "f3ee4o2pyoX0wBqT/N2110RshrDSKnJIMAWns++G4qk=",
-          "CodeSize": 253,
+          "CodeSha256": "Hxqr94IBPRFT4UsdNs+DGqVNAsTVqjcVEC036tUvxzE=",
+          "CodeSize": 443,
           "ConfigSha256": null,
           "DeadLetterConfig": null,
           "Description": "",
@@ -1881,7 +1635,7 @@
           "Handler": "index.handler",
           "ImageConfigResponse": null,
           "KMSKeyArn": null,
-          "LastModified": "2026-12-10T12:36:02.000+0000",
+          "LastModified": "2026-12-10T14:03:25.000+0000",
           "LastUpdateStatus": "InProgress",
           "LastUpdateStatusReason": "The function is being created.",
           "LastUpdateStatusReasonCode": "Creating",
@@ -1895,7 +1649,7 @@
           "MasterArn": null,
           "MemorySize": 256,
           "PackageType": "Zip",
-          "RevisionId": "b09d07c6-7dc8-48eb-84be-31a3cdb5ff16",
+          "RevisionId": "e93b83c6-7c37-436b-8993-a0c4a88f1f07",
           "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
           "Runtime": "nodejs20.x",
           "RuntimeConfig": null,
@@ -1953,8 +1707,8 @@
             "x86_64"
           ],
           "CapacityProviderConfig": null,
-          "CodeSha256": "f3ee4o2pyoX0wBqT/N2110RshrDSKnJIMAWns++G4qk=",
-          "CodeSize": 253,
+          "CodeSha256": "Hxqr94IBPRFT4UsdNs+DGqVNAsTVqjcVEC036tUvxzE=",
+          "CodeSize": 443,
           "ConfigSha256": null,
           "DeadLetterConfig": null,
           "Description": "",
@@ -1973,7 +1727,7 @@
           "Handler": "index.handler",
           "ImageConfigResponse": null,
           "KMSKeyArn": null,
-          "LastModified": "2026-12-10T12:36:02.000+0000",
+          "LastModified": "2026-12-10T14:03:25.000+0000",
           "LastUpdateStatus": "Successful",
           "LastUpdateStatusReason": null,
           "LastUpdateStatusReasonCode": null,
@@ -1987,7 +1741,7 @@
           "MasterArn": null,
           "MemorySize": 256,
           "PackageType": "Zip",
-          "RevisionId": "b54bf56b-29be-4aaa-8c75-aa5a98ecfa04",
+          "RevisionId": "5a3f2ca5-a004-46d7-9cd7-9cb477d895ce",
           "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
           "Runtime": "nodejs20.x",
           "RuntimeConfig": null,
@@ -2042,6 +1796,832 @@
       "url": "https://lambda.us-east-1.amazonaws.com/2015-03-31/functions/monk-entities-test-fn/invocations"
     },
     {
+      "body": {
+        "ZipFile": "UEsDBBQACAAIAAAAAAAAAAAAAAAAAAAAAAAIAAAAaW5kZXguanMszUFqhEAQheG9p3j0QhTUAyhml4M0sWwb26pQXcYM4t2HcWb7Ph4//f+KWu4Wz1MixQifH/yDiv6Ircb4hbMAgDh/NpQlbuxmH1MNW1QOMB34VhWtnM8rTTDBy1093Hcl25VxQtYepjs1CEpkkUMPt1BKAh98ZMwqGzbhtSW2aJFya5TNNQhi/TuNayiuoXgOAFBLBwjkKVFOkgAAAL0AAABQSwMEFAAIAAgAAAAAAAAAAAAAAAAAAAAAAAwAAABwYWNrYWdlLmpzb24AMADP/3sibmFtZSI6Im1vbmstZW50aXRpZXMtdGVzdC1mbiIsInByaXZhdGUiOnRydWV9CgMAUEsHCKY+XVw3AAAAMAAAAFBLAQIUABQACAAIAAAAAADkKVFOkgAAAL0AAAAIAAAAAAAAAAAAAAAAAAAAAABpbmRleC5qc1BLAQIUABQACAAIAAAAAACmPl1cNwAAADAAAAAMAAAAAAAAAAAAAAAAAMgAAABwYWNrYWdlLmpzb25QSwUGAAAAAAIAAgBwAAAAOQEAAAAA"
+      },
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "PUT",
+      "response": {
+        "AcceleratorConfig": null,
+        "Architectures": [
+          "x86_64"
+        ],
+        "CapacityProviderConfig": null,
+        "CodeSha256": "JyDs4nwuWbQ/QWNJbHBtbDKMWmfNJFoLodBljxMZs90=",
+        "CodeSize": 447,
+        "ConfigSha256": null,
+        "DeadLetterConfig": null,
+        "Description": "",
+        "DurableConfig": null,
+        "Environment": {
+          "Error": null,
+          "Variables": {
+            "GREETING": "hi"
+          }
+        },
+        "EphemeralStorage": {
+          "Size": 512
+        },
+        "FunctionArn": "arn:aws:lambda:us-east-1:123456789012:function:monk-entities-test-fn",
+        "FunctionName": "monk-entities-test-fn",
+        "Handler": "index.handler",
+        "ImageConfigResponse": null,
+        "KMSKeyArn": null,
+        "LastModified": "2026-12-10T14:03:28.000+0000",
+        "LastUpdateStatus": "InProgress",
+        "LastUpdateStatusReason": "The function is being created.",
+        "LastUpdateStatusReasonCode": "Creating",
+        "Layers": null,
+        "LoggingConfig": {
+          "ApplicationLogLevel": null,
+          "LogFormat": "Text",
+          "LogGroup": "/aws/lambda/monk-entities-test-fn",
+          "SystemLogLevel": null
+        },
+        "MasterArn": null,
+        "MemorySize": 256,
+        "PackageType": "Zip",
+        "RevisionId": "1b5a202c-6323-4243-b29c-53e7b2826638",
+        "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
+        "Runtime": "nodejs20.x",
+        "RuntimeConfig": null,
+        "RuntimeVersionConfig": {
+          "Error": null,
+          "RuntimeVersionArn": "arn:aws:lambda:us-east-1::runtime:18671876e7cc385452255180c58ca50cf8763398a4248ae92ed14410d196b942"
+        },
+        "SigningJobArn": null,
+        "SigningProfileVersionArn": null,
+        "SnapStart": {
+          "ApplyOn": "None",
+          "OptimizationStatus": "Off"
+        },
+        "State": "Active",
+        "StateReason": null,
+        "StateReasonCode": null,
+        "TenancyConfig": null,
+        "Timeout": 10,
+        "TracingConfig": {
+          "Mode": "PassThrough"
+        },
+        "Version": "$LATEST",
+        "VpcConfig": null
+      },
+      "status": 200,
+      "step": "lambda-function-1 update",
+      "url": "https://lambda.us-east-1.amazonaws.com/2015-03-31/functions/monk-entities-test-fn/code"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "Code": {
+          "Error": null,
+          "ImageUri": null,
+          "Location": "https://example.invalid/code.zip",
+          "RepositoryType": "S3",
+          "ResolvedImageUri": null,
+          "ResolvedS3Object": null,
+          "ResolvedS3Uri": null,
+          "SourceKMSKeyArn": null
+        },
+        "Concurrency": null,
+        "Configuration": {
+          "AcceleratorConfig": null,
+          "Architectures": [
+            "x86_64"
+          ],
+          "CapacityProviderConfig": null,
+          "CodeSha256": "JyDs4nwuWbQ/QWNJbHBtbDKMWmfNJFoLodBljxMZs90=",
+          "CodeSize": 447,
+          "ConfigSha256": null,
+          "DeadLetterConfig": null,
+          "Description": "",
+          "DurableConfig": null,
+          "Environment": {
+            "Error": null,
+            "Variables": {
+              "GREETING": "hi"
+            }
+          },
+          "EphemeralStorage": {
+            "Size": 512
+          },
+          "FunctionArn": "arn:aws:lambda:us-east-1:123456789012:function:monk-entities-test-fn",
+          "FunctionName": "monk-entities-test-fn",
+          "Handler": "index.handler",
+          "ImageConfigResponse": null,
+          "KMSKeyArn": null,
+          "LastModified": "2026-12-10T14:03:28.000+0000",
+          "LastUpdateStatus": "InProgress",
+          "LastUpdateStatusReason": "The function is being created.",
+          "LastUpdateStatusReasonCode": "Creating",
+          "Layers": null,
+          "LoggingConfig": {
+            "ApplicationLogLevel": null,
+            "LogFormat": "Text",
+            "LogGroup": "/aws/lambda/monk-entities-test-fn",
+            "SystemLogLevel": null
+          },
+          "MasterArn": null,
+          "MemorySize": 256,
+          "PackageType": "Zip",
+          "RevisionId": "1b5a202c-6323-4243-b29c-53e7b2826638",
+          "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
+          "Runtime": "nodejs20.x",
+          "RuntimeConfig": null,
+          "RuntimeVersionConfig": {
+            "Error": null,
+            "RuntimeVersionArn": "arn:aws:lambda:us-east-1::runtime:18671876e7cc385452255180c58ca50cf8763398a4248ae92ed14410d196b942"
+          },
+          "SigningJobArn": null,
+          "SigningProfileVersionArn": null,
+          "SnapStart": {
+            "ApplyOn": "None",
+            "OptimizationStatus": "Off"
+          },
+          "State": "Active",
+          "StateReason": null,
+          "StateReasonCode": null,
+          "TenancyConfig": null,
+          "Timeout": 10,
+          "TracingConfig": {
+            "Mode": "PassThrough"
+          },
+          "Version": "$LATEST",
+          "VpcConfig": null
+        },
+        "Tags": {
+          "monk.io/owner": "templates/local/enttest/lambda-function-1",
+          "purpose": "monk-entities-test"
+        },
+        "TagsError": null
+      },
+      "status": 200,
+      "step": "lambda-function-1 update",
+      "url": "https://lambda.us-east-1.amazonaws.com/2015-03-31/functions/monk-entities-test-fn"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "Code": {
+          "Error": null,
+          "ImageUri": null,
+          "Location": "https://example.invalid/code.zip",
+          "RepositoryType": "S3",
+          "ResolvedImageUri": null,
+          "ResolvedS3Object": null,
+          "ResolvedS3Uri": null,
+          "SourceKMSKeyArn": null
+        },
+        "Concurrency": null,
+        "Configuration": {
+          "AcceleratorConfig": null,
+          "Architectures": [
+            "x86_64"
+          ],
+          "CapacityProviderConfig": null,
+          "CodeSha256": "JyDs4nwuWbQ/QWNJbHBtbDKMWmfNJFoLodBljxMZs90=",
+          "CodeSize": 447,
+          "ConfigSha256": null,
+          "DeadLetterConfig": null,
+          "Description": "",
+          "DurableConfig": null,
+          "Environment": {
+            "Error": null,
+            "Variables": {
+              "GREETING": "hi"
+            }
+          },
+          "EphemeralStorage": {
+            "Size": 512
+          },
+          "FunctionArn": "arn:aws:lambda:us-east-1:123456789012:function:monk-entities-test-fn",
+          "FunctionName": "monk-entities-test-fn",
+          "Handler": "index.handler",
+          "ImageConfigResponse": null,
+          "KMSKeyArn": null,
+          "LastModified": "2026-12-10T14:03:28.000+0000",
+          "LastUpdateStatus": "Successful",
+          "LastUpdateStatusReason": null,
+          "LastUpdateStatusReasonCode": null,
+          "Layers": null,
+          "LoggingConfig": {
+            "ApplicationLogLevel": null,
+            "LogFormat": "Text",
+            "LogGroup": "/aws/lambda/monk-entities-test-fn",
+            "SystemLogLevel": null
+          },
+          "MasterArn": null,
+          "MemorySize": 256,
+          "PackageType": "Zip",
+          "RevisionId": "37be6bff-343d-4d23-9467-e8d00817c7dc",
+          "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
+          "Runtime": "nodejs20.x",
+          "RuntimeConfig": null,
+          "RuntimeVersionConfig": {
+            "Error": null,
+            "RuntimeVersionArn": "arn:aws:lambda:us-east-1::runtime:18671876e7cc385452255180c58ca50cf8763398a4248ae92ed14410d196b942"
+          },
+          "SigningJobArn": null,
+          "SigningProfileVersionArn": null,
+          "SnapStart": {
+            "ApplyOn": "None",
+            "OptimizationStatus": "Off"
+          },
+          "State": "Active",
+          "StateReason": null,
+          "StateReasonCode": null,
+          "TenancyConfig": null,
+          "Timeout": 10,
+          "TracingConfig": {
+            "Mode": "PassThrough"
+          },
+          "Version": "$LATEST",
+          "VpcConfig": null
+        },
+        "Tags": {
+          "monk.io/owner": "templates/local/enttest/lambda-function-1",
+          "purpose": "monk-entities-test"
+        },
+        "TagsError": null
+      },
+      "status": 200,
+      "step": "lambda-function-1 update",
+      "url": "https://lambda.us-east-1.amazonaws.com/2015-03-31/functions/monk-entities-test-fn"
+    },
+    {
+      "body": {
+        "Environment": {
+          "Variables": {
+            "GREETING": "hi"
+          }
+        },
+        "FunctionName": "monk-entities-test-fn",
+        "Handler": "index.handler",
+        "MemorySize": 256,
+        "Runtime": "nodejs20.x",
+        "Timeout": 10
+      },
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "PUT",
+      "response": {
+        "AcceleratorConfig": null,
+        "Architectures": [
+          "x86_64"
+        ],
+        "CapacityProviderConfig": null,
+        "CodeSha256": "JyDs4nwuWbQ/QWNJbHBtbDKMWmfNJFoLodBljxMZs90=",
+        "CodeSize": 447,
+        "ConfigSha256": null,
+        "DeadLetterConfig": null,
+        "Description": "",
+        "DurableConfig": null,
+        "Environment": {
+          "Error": null,
+          "Variables": {
+            "GREETING": "hi"
+          }
+        },
+        "EphemeralStorage": {
+          "Size": 512
+        },
+        "FunctionArn": "arn:aws:lambda:us-east-1:123456789012:function:monk-entities-test-fn",
+        "FunctionName": "monk-entities-test-fn",
+        "Handler": "index.handler",
+        "ImageConfigResponse": null,
+        "KMSKeyArn": null,
+        "LastModified": "2026-12-10T14:03:33.000+0000",
+        "LastUpdateStatus": "InProgress",
+        "LastUpdateStatusReason": "The function is being created.",
+        "LastUpdateStatusReasonCode": "Creating",
+        "Layers": null,
+        "LoggingConfig": {
+          "ApplicationLogLevel": null,
+          "LogFormat": "Text",
+          "LogGroup": "/aws/lambda/monk-entities-test-fn",
+          "SystemLogLevel": null
+        },
+        "MasterArn": null,
+        "MemorySize": 256,
+        "PackageType": "Zip",
+        "RevisionId": "495a6993-1af2-4699-af02-f05424053cbf",
+        "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
+        "Runtime": "nodejs20.x",
+        "RuntimeConfig": null,
+        "RuntimeVersionConfig": {
+          "Error": null,
+          "RuntimeVersionArn": "arn:aws:lambda:us-east-1::runtime:18671876e7cc385452255180c58ca50cf8763398a4248ae92ed14410d196b942"
+        },
+        "SigningJobArn": null,
+        "SigningProfileVersionArn": null,
+        "SnapStart": {
+          "ApplyOn": "None",
+          "OptimizationStatus": "Off"
+        },
+        "State": "Active",
+        "StateReason": null,
+        "StateReasonCode": null,
+        "TenancyConfig": null,
+        "Timeout": 10,
+        "TracingConfig": {
+          "Mode": "PassThrough"
+        },
+        "Version": "$LATEST",
+        "VpcConfig": null
+      },
+      "status": 200,
+      "step": "lambda-function-1 update",
+      "url": "https://lambda.us-east-1.amazonaws.com/2015-03-31/functions/monk-entities-test-fn/configuration"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "Code": {
+          "Error": null,
+          "ImageUri": null,
+          "Location": "https://example.invalid/code.zip",
+          "RepositoryType": "S3",
+          "ResolvedImageUri": null,
+          "ResolvedS3Object": null,
+          "ResolvedS3Uri": null,
+          "SourceKMSKeyArn": null
+        },
+        "Concurrency": null,
+        "Configuration": {
+          "AcceleratorConfig": null,
+          "Architectures": [
+            "x86_64"
+          ],
+          "CapacityProviderConfig": null,
+          "CodeSha256": "JyDs4nwuWbQ/QWNJbHBtbDKMWmfNJFoLodBljxMZs90=",
+          "CodeSize": 447,
+          "ConfigSha256": null,
+          "DeadLetterConfig": null,
+          "Description": "",
+          "DurableConfig": null,
+          "Environment": {
+            "Error": null,
+            "Variables": {
+              "GREETING": "hi"
+            }
+          },
+          "EphemeralStorage": {
+            "Size": 512
+          },
+          "FunctionArn": "arn:aws:lambda:us-east-1:123456789012:function:monk-entities-test-fn",
+          "FunctionName": "monk-entities-test-fn",
+          "Handler": "index.handler",
+          "ImageConfigResponse": null,
+          "KMSKeyArn": null,
+          "LastModified": "2026-12-10T14:03:33.000+0000",
+          "LastUpdateStatus": "InProgress",
+          "LastUpdateStatusReason": "The function is being created.",
+          "LastUpdateStatusReasonCode": "Creating",
+          "Layers": null,
+          "LoggingConfig": {
+            "ApplicationLogLevel": null,
+            "LogFormat": "Text",
+            "LogGroup": "/aws/lambda/monk-entities-test-fn",
+            "SystemLogLevel": null
+          },
+          "MasterArn": null,
+          "MemorySize": 256,
+          "PackageType": "Zip",
+          "RevisionId": "495a6993-1af2-4699-af02-f05424053cbf",
+          "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
+          "Runtime": "nodejs20.x",
+          "RuntimeConfig": null,
+          "RuntimeVersionConfig": {
+            "Error": null,
+            "RuntimeVersionArn": "arn:aws:lambda:us-east-1::runtime:18671876e7cc385452255180c58ca50cf8763398a4248ae92ed14410d196b942"
+          },
+          "SigningJobArn": null,
+          "SigningProfileVersionArn": null,
+          "SnapStart": {
+            "ApplyOn": "None",
+            "OptimizationStatus": "Off"
+          },
+          "State": "Active",
+          "StateReason": null,
+          "StateReasonCode": null,
+          "TenancyConfig": null,
+          "Timeout": 10,
+          "TracingConfig": {
+            "Mode": "PassThrough"
+          },
+          "Version": "$LATEST",
+          "VpcConfig": null
+        },
+        "Tags": {
+          "monk.io/owner": "templates/local/enttest/lambda-function-1",
+          "purpose": "monk-entities-test"
+        },
+        "TagsError": null
+      },
+      "status": 200,
+      "step": "lambda-function-1 check-readiness",
+      "url": "https://lambda.us-east-1.amazonaws.com/2015-03-31/functions/monk-entities-test-fn"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "Code": {
+          "Error": null,
+          "ImageUri": null,
+          "Location": "https://example.invalid/code.zip",
+          "RepositoryType": "S3",
+          "ResolvedImageUri": null,
+          "ResolvedS3Object": null,
+          "ResolvedS3Uri": null,
+          "SourceKMSKeyArn": null
+        },
+        "Concurrency": null,
+        "Configuration": {
+          "AcceleratorConfig": null,
+          "Architectures": [
+            "x86_64"
+          ],
+          "CapacityProviderConfig": null,
+          "CodeSha256": "JyDs4nwuWbQ/QWNJbHBtbDKMWmfNJFoLodBljxMZs90=",
+          "CodeSize": 447,
+          "ConfigSha256": null,
+          "DeadLetterConfig": null,
+          "Description": "",
+          "DurableConfig": null,
+          "Environment": {
+            "Error": null,
+            "Variables": {
+              "GREETING": "hi"
+            }
+          },
+          "EphemeralStorage": {
+            "Size": 512
+          },
+          "FunctionArn": "arn:aws:lambda:us-east-1:123456789012:function:monk-entities-test-fn",
+          "FunctionName": "monk-entities-test-fn",
+          "Handler": "index.handler",
+          "ImageConfigResponse": null,
+          "KMSKeyArn": null,
+          "LastModified": "2026-12-10T14:03:33.000+0000",
+          "LastUpdateStatus": "InProgress",
+          "LastUpdateStatusReason": "The function is being created.",
+          "LastUpdateStatusReasonCode": "Creating",
+          "Layers": null,
+          "LoggingConfig": {
+            "ApplicationLogLevel": null,
+            "LogFormat": "Text",
+            "LogGroup": "/aws/lambda/monk-entities-test-fn",
+            "SystemLogLevel": null
+          },
+          "MasterArn": null,
+          "MemorySize": 256,
+          "PackageType": "Zip",
+          "RevisionId": "495a6993-1af2-4699-af02-f05424053cbf",
+          "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
+          "Runtime": "nodejs20.x",
+          "RuntimeConfig": null,
+          "RuntimeVersionConfig": {
+            "Error": null,
+            "RuntimeVersionArn": "arn:aws:lambda:us-east-1::runtime:18671876e7cc385452255180c58ca50cf8763398a4248ae92ed14410d196b942"
+          },
+          "SigningJobArn": null,
+          "SigningProfileVersionArn": null,
+          "SnapStart": {
+            "ApplyOn": "None",
+            "OptimizationStatus": "Off"
+          },
+          "State": "Active",
+          "StateReason": null,
+          "StateReasonCode": null,
+          "TenancyConfig": null,
+          "Timeout": 10,
+          "TracingConfig": {
+            "Mode": "PassThrough"
+          },
+          "Version": "$LATEST",
+          "VpcConfig": null
+        },
+        "Tags": {
+          "monk.io/owner": "templates/local/enttest/lambda-function-1",
+          "purpose": "monk-entities-test"
+        },
+        "TagsError": null
+      },
+      "status": 200,
+      "step": "lambda-function-1 check-readiness",
+      "url": "https://lambda.us-east-1.amazonaws.com/2015-03-31/functions/monk-entities-test-fn"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "Code": {
+          "Error": null,
+          "ImageUri": null,
+          "Location": "https://example.invalid/code.zip",
+          "RepositoryType": "S3",
+          "ResolvedImageUri": null,
+          "ResolvedS3Object": null,
+          "ResolvedS3Uri": null,
+          "SourceKMSKeyArn": null
+        },
+        "Concurrency": null,
+        "Configuration": {
+          "AcceleratorConfig": null,
+          "Architectures": [
+            "x86_64"
+          ],
+          "CapacityProviderConfig": null,
+          "CodeSha256": "JyDs4nwuWbQ/QWNJbHBtbDKMWmfNJFoLodBljxMZs90=",
+          "CodeSize": 447,
+          "ConfigSha256": null,
+          "DeadLetterConfig": null,
+          "Description": "",
+          "DurableConfig": null,
+          "Environment": {
+            "Error": null,
+            "Variables": {
+              "GREETING": "hi"
+            }
+          },
+          "EphemeralStorage": {
+            "Size": 512
+          },
+          "FunctionArn": "arn:aws:lambda:us-east-1:123456789012:function:monk-entities-test-fn",
+          "FunctionName": "monk-entities-test-fn",
+          "Handler": "index.handler",
+          "ImageConfigResponse": null,
+          "KMSKeyArn": null,
+          "LastModified": "2026-12-10T14:03:33.000+0000",
+          "LastUpdateStatus": "InProgress",
+          "LastUpdateStatusReason": "The function is being created.",
+          "LastUpdateStatusReasonCode": "Creating",
+          "Layers": null,
+          "LoggingConfig": {
+            "ApplicationLogLevel": null,
+            "LogFormat": "Text",
+            "LogGroup": "/aws/lambda/monk-entities-test-fn",
+            "SystemLogLevel": null
+          },
+          "MasterArn": null,
+          "MemorySize": 256,
+          "PackageType": "Zip",
+          "RevisionId": "495a6993-1af2-4699-af02-f05424053cbf",
+          "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
+          "Runtime": "nodejs20.x",
+          "RuntimeConfig": null,
+          "RuntimeVersionConfig": {
+            "Error": null,
+            "RuntimeVersionArn": "arn:aws:lambda:us-east-1::runtime:18671876e7cc385452255180c58ca50cf8763398a4248ae92ed14410d196b942"
+          },
+          "SigningJobArn": null,
+          "SigningProfileVersionArn": null,
+          "SnapStart": {
+            "ApplyOn": "None",
+            "OptimizationStatus": "Off"
+          },
+          "State": "Active",
+          "StateReason": null,
+          "StateReasonCode": null,
+          "TenancyConfig": null,
+          "Timeout": 10,
+          "TracingConfig": {
+            "Mode": "PassThrough"
+          },
+          "Version": "$LATEST",
+          "VpcConfig": null
+        },
+        "Tags": {
+          "monk.io/owner": "templates/local/enttest/lambda-function-1",
+          "purpose": "monk-entities-test"
+        },
+        "TagsError": null
+      },
+      "status": 200,
+      "step": "lambda-function-1 check-readiness",
+      "url": "https://lambda.us-east-1.amazonaws.com/2015-03-31/functions/monk-entities-test-fn"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "Code": {
+          "Error": null,
+          "ImageUri": null,
+          "Location": "https://example.invalid/code.zip",
+          "RepositoryType": "S3",
+          "ResolvedImageUri": null,
+          "ResolvedS3Object": null,
+          "ResolvedS3Uri": null,
+          "SourceKMSKeyArn": null
+        },
+        "Concurrency": null,
+        "Configuration": {
+          "AcceleratorConfig": null,
+          "Architectures": [
+            "x86_64"
+          ],
+          "CapacityProviderConfig": null,
+          "CodeSha256": "JyDs4nwuWbQ/QWNJbHBtbDKMWmfNJFoLodBljxMZs90=",
+          "CodeSize": 447,
+          "ConfigSha256": null,
+          "DeadLetterConfig": null,
+          "Description": "",
+          "DurableConfig": null,
+          "Environment": {
+            "Error": null,
+            "Variables": {
+              "GREETING": "hi"
+            }
+          },
+          "EphemeralStorage": {
+            "Size": 512
+          },
+          "FunctionArn": "arn:aws:lambda:us-east-1:123456789012:function:monk-entities-test-fn",
+          "FunctionName": "monk-entities-test-fn",
+          "Handler": "index.handler",
+          "ImageConfigResponse": null,
+          "KMSKeyArn": null,
+          "LastModified": "2026-12-10T14:03:33.000+0000",
+          "LastUpdateStatus": "InProgress",
+          "LastUpdateStatusReason": "The function is being created.",
+          "LastUpdateStatusReasonCode": "Creating",
+          "Layers": null,
+          "LoggingConfig": {
+            "ApplicationLogLevel": null,
+            "LogFormat": "Text",
+            "LogGroup": "/aws/lambda/monk-entities-test-fn",
+            "SystemLogLevel": null
+          },
+          "MasterArn": null,
+          "MemorySize": 256,
+          "PackageType": "Zip",
+          "RevisionId": "495a6993-1af2-4699-af02-f05424053cbf",
+          "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
+          "Runtime": "nodejs20.x",
+          "RuntimeConfig": null,
+          "RuntimeVersionConfig": {
+            "Error": null,
+            "RuntimeVersionArn": "arn:aws:lambda:us-east-1::runtime:18671876e7cc385452255180c58ca50cf8763398a4248ae92ed14410d196b942"
+          },
+          "SigningJobArn": null,
+          "SigningProfileVersionArn": null,
+          "SnapStart": {
+            "ApplyOn": "None",
+            "OptimizationStatus": "Off"
+          },
+          "State": "Active",
+          "StateReason": null,
+          "StateReasonCode": null,
+          "TenancyConfig": null,
+          "Timeout": 10,
+          "TracingConfig": {
+            "Mode": "PassThrough"
+          },
+          "Version": "$LATEST",
+          "VpcConfig": null
+        },
+        "Tags": {
+          "monk.io/owner": "templates/local/enttest/lambda-function-1",
+          "purpose": "monk-entities-test"
+        },
+        "TagsError": null
+      },
+      "status": 200,
+      "step": "lambda-function-1 check-readiness",
+      "url": "https://lambda.us-east-1.amazonaws.com/2015-03-31/functions/monk-entities-test-fn"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "Code": {
+          "Error": null,
+          "ImageUri": null,
+          "Location": "https://example.invalid/code.zip",
+          "RepositoryType": "S3",
+          "ResolvedImageUri": null,
+          "ResolvedS3Object": null,
+          "ResolvedS3Uri": null,
+          "SourceKMSKeyArn": null
+        },
+        "Concurrency": null,
+        "Configuration": {
+          "AcceleratorConfig": null,
+          "Architectures": [
+            "x86_64"
+          ],
+          "CapacityProviderConfig": null,
+          "CodeSha256": "JyDs4nwuWbQ/QWNJbHBtbDKMWmfNJFoLodBljxMZs90=",
+          "CodeSize": 447,
+          "ConfigSha256": null,
+          "DeadLetterConfig": null,
+          "Description": "",
+          "DurableConfig": null,
+          "Environment": {
+            "Error": null,
+            "Variables": {
+              "GREETING": "hi"
+            }
+          },
+          "EphemeralStorage": {
+            "Size": 512
+          },
+          "FunctionArn": "arn:aws:lambda:us-east-1:123456789012:function:monk-entities-test-fn",
+          "FunctionName": "monk-entities-test-fn",
+          "Handler": "index.handler",
+          "ImageConfigResponse": null,
+          "KMSKeyArn": null,
+          "LastModified": "2026-12-10T14:03:33.000+0000",
+          "LastUpdateStatus": "Successful",
+          "LastUpdateStatusReason": null,
+          "LastUpdateStatusReasonCode": null,
+          "Layers": null,
+          "LoggingConfig": {
+            "ApplicationLogLevel": null,
+            "LogFormat": "Text",
+            "LogGroup": "/aws/lambda/monk-entities-test-fn",
+            "SystemLogLevel": null
+          },
+          "MasterArn": null,
+          "MemorySize": 256,
+          "PackageType": "Zip",
+          "RevisionId": "bb0b6f91-31a9-482b-8228-1a61d1a3f291",
+          "Role": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role",
+          "Runtime": "nodejs20.x",
+          "RuntimeConfig": null,
+          "RuntimeVersionConfig": {
+            "Error": null,
+            "RuntimeVersionArn": "arn:aws:lambda:us-east-1::runtime:18671876e7cc385452255180c58ca50cf8763398a4248ae92ed14410d196b942"
+          },
+          "SigningJobArn": null,
+          "SigningProfileVersionArn": null,
+          "SnapStart": {
+            "ApplyOn": "None",
+            "OptimizationStatus": "Off"
+          },
+          "State": "Active",
+          "StateReason": null,
+          "StateReasonCode": null,
+          "TenancyConfig": null,
+          "Timeout": 10,
+          "TracingConfig": {
+            "Mode": "PassThrough"
+          },
+          "Version": "$LATEST",
+          "VpcConfig": null
+        },
+        "Tags": {
+          "monk.io/owner": "templates/local/enttest/lambda-function-1",
+          "purpose": "monk-entities-test"
+        },
+        "TagsError": null
+      },
+      "status": 200,
+      "step": "lambda-function-1 check-readiness",
+      "url": "https://lambda.us-east-1.amazonaws.com/2015-03-31/functions/monk-entities-test-fn"
+    },
+    {
+      "body": {
+        "from": "new-code"
+      },
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "POST",
+      "response": {
+        "got": {
+          "from": "new-code"
+        },
+        "greeting": "hello again from monk-entities-test",
+        "ok": true
+      },
+      "status": 200,
+      "step": "lambda-function-1 invoke",
+      "url": "https://lambda.us-east-1.amazonaws.com/2015-03-31/functions/monk-entities-test-fn/invocations"
+    },
+    {
       "headers": {
         "Content-Type": "application/json"
       },
@@ -2080,7 +2660,7 @@
       "response": {
         "Policy": "{\"Version\":\"2012-10-17\",\"Id\":\"default\",\"Statement\":[{\"Sid\":\"monk-entities-test-cognito\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"cognito-idp.amazonaws.com\"},\"Action\":\"lambda:InvokeFunction\",\"Resource\":\"arn:aws:lambda:us-east-1:123456789012:function:monk-entities-test-fn\",\"Condition\":{\"ArnLike\":{\"AWS:SourceArn\":\"arn:aws:cognito-idp:us-east-1:123456789012:userpool/us-east-1_MonkTest\"}}}]}",
         "PublicAccessAllowed": false,
-        "RevisionId": "f6794e9f-f572-4d08-a2ed-33bdff49f673"
+        "RevisionId": "a56f98f6-57f0-4c3b-a993-0cd3701caaf1"
       },
       "status": 200,
       "step": "permission-2 check-readiness",
@@ -2098,7 +2678,7 @@
         "got": {
           "step": 1
         },
-        "greeting": "hello from monk-entities-test",
+        "greeting": "hello again from monk-entities-test",
         "ok": true
       },
       "status": 200,
@@ -2117,7 +2697,7 @@
         "got": {
           "step": 2
         },
-        "greeting": "hello from monk-entities-test",
+        "greeting": "hello again from monk-entities-test",
         "ok": true
       },
       "status": 200,
@@ -2158,7 +2738,7 @@
       "url": "https://lambda.us-east-1.amazonaws.com/2015-03-31/functions/monk-entities-test-fn"
     }
   ],
-  "recorded": "2026-12-10T12:35:51Z",
+  "recorded": "2026-12-10T14:03:21Z",
   "vars": {
     "LAMBDA_ROLE_ARN": "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role"
   }

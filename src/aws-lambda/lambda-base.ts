@@ -1,6 +1,7 @@
 import { MonkEntity } from "monkec/base";
 import aws from "cloud/aws";
 import blobs from "blobs";
+import crypto from "crypto";
 import { retry, isRetryable, httpFailure } from "monkec/resilience";
 
 /** An Error carrying how a request failed, as monkec/resilience reads it. */
@@ -45,6 +46,8 @@ export interface AWSLambdaState {
     function_arn?: string;
     /** @description SHA-256 hash of the currently deployed code */
     code_sha256?: string;
+    /** @description What the deployed code was made from (blob hash, zip_file hash or image URI); the code is uploaded again only when it changes */
+    code_source?: string;
     /** @description Timestamp of the last modification (ISO 8601) */
     last_modified?: string;
     /** @description Current function lifecycle state (e.g., Active) */
@@ -154,6 +157,26 @@ export abstract class AWSLambdaEntity<
     }
 
     protected abstract getFunctionName(): string;
+
+    /**
+     * What the code would be made from now: the image URI, the hash of
+     * zip_file, or the blob's name and content hash.
+     */
+    protected getCodeSource(packageType: string): string {
+        if (packageType === "Image") return `image:${this.definition.image_uri ?? ""}`;
+        if (this.definition.zip_file) return `zip:${crypto.sha256(this.definition.zip_file)}`;
+        if (!this.definition.blob_name) {
+            throw new Error("blob_name or zip_file is required for ZIP package deployments");
+        }
+        let meta;
+        try {
+            meta = blobs.get(this.definition.blob_name);
+        } catch (error) {
+            throw new Error(`Failed to read blob ${this.definition.blob_name}: ${error instanceof Error ? error.message : 'Unknown error'}`);
+        }
+        if (!meta) throw new Error(`Blob not found: ${this.definition.blob_name}`);
+        return `blob:${this.definition.blob_name}:${meta.hash}`;
+    }
 
     protected getLambdaZipFromBlob(): string {
         if (this.definition.zip_file) {

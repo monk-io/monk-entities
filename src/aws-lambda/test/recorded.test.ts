@@ -1,5 +1,6 @@
-// A function, a permission on it and one-off invocations of it against the
-// real Lambda API, replayed from test/recordings/ on plain runs.
+// A function made from a blob, a permission on it and one-off invocations
+// of it against the real Lambda API, replayed from test/recordings/ on plain
+// runs.
 //
 // The function needs an execution role, which the test can't make (IAM is
 // another package). Record it again with a role that Lambda may assume:
@@ -10,7 +11,8 @@
 //   LAMBDA_ROLE_ARN=arn:aws:iam::<account>:role/monk-entities-test-lambda-role \
 //     monk entity test --record --run recorded src/aws-lambda
 //   aws iam delete-role --role-name monk-entities-test-lambda-role
-// then replace the account ID in test/recordings/ with 123456789012.
+// then replace the account ID in test/recordings/ with 123456789012, and the
+// presigned code URLs (Location) GetFunction answers with.
 import { test, expect, Test } from "monk/test";
 import { LambdaFunction } from "../function.ts";
 import { Permission } from "../permission.ts";
@@ -18,13 +20,19 @@ import { Invocation } from "../invocation.ts";
 
 const API = "https://lambda.us-east-1.amazonaws.com";
 const NAME = "monk-entities-test-fn";
+const BLOB = "monk-entities-test-fn-code";
 
-// index.js:
-//   exports.handler = async (event) => {
-//       if (event && event.fail) throw new Error("asked to fail");
-//       return { ok: true, greeting: "hello from monk-entities-test", got: event };
-//   };
-const ZIP = "UEsDBBQAAAAIAAAAIVBhnkYAiwAAALcAAAAIAAAAaW5kZXguanMtTUsOgjAQ3XOKly4IJMIBILjzII0M0FA6ZjqAhnh3Kzp5i5f3G3o+WDTWkw29J0EHG1/hjoI2Clqiu+LIkM4Nfw15jpPUg3W+hE7COwLtuImwFMbGmXoo4+ubsj3rQrpKwAGeG6isdMEoROrC2MBM5H3KCy9YOMxVWnfqKFZKUU2Ksja/p3i3WcIHUEsBAhQDFAAAAAgAAAAhUGGeRgCLAAAAtwAAAAgAAAAAAAAAAAAAAKQBAAAAAGluZGV4LmpzUEsFBgAAAAABAAEANgAAALEAAAAAAA==";
+/** The function's code, as a stack would ship it in a blob. */
+function handler(greeting: string): Record<string, string> {
+    return {
+        "index.js": `exports.handler = async (event) => {
+    if (event && event.fail) throw new Error("asked to fail");
+    return { ok: true, greeting: "${greeting}", got: event };
+};
+`,
+        "package.json": '{"name":"monk-entities-test-fn","private":true}\n',
+    };
+}
 
 function live(t: Test) {
     t.recorded(API);
@@ -68,7 +76,7 @@ test("recorded: a function is created, updated, invoked, given a permission, inv
     const fnDef = {
         region: "us-east-1",
         function_name: NAME,
-        zip_file: ZIP,
+        blob_name: BLOB,
         runtime: "nodejs20.x",
         role,
         handler: "index.handler",
@@ -76,20 +84,35 @@ test("recorded: a function is created, updated, invoked, given a permission, inv
         memory_size: 128,
         tags: { purpose: "monk-entities-test" },
     };
+    t.blob(BLOB, handler("hello from monk-entities-test"));
     const f = t.entity(LambdaFunction, fnDef);
     f.create();
     expect(f.state.existing).toBe(false);
     f.waitReady(60);
     expect(f.state.function_arn).toContain(`:function:${NAME}`);
+    const firstCode = f.state.code_sha256;
 
+    // A configuration change alone keeps the code.
     f.redefine({ ...fnDef, memory_size: 256, environment: { variables: { GREETING: "hi" } } });
     f.update();
     f.waitReady(60);
     expect(f.state.memory_size).toBe(256);
+    expect(f.state.code_sha256).toBe(firstCode);
+    if (!t.exploring) {
+        expect(t.http.requests().filter((r) => r.startsWith(`PUT ${API}/2015-03-31/functions/${NAME}/code`)).length).toBe(0);
+    }
 
     f.do("invoke", { payload: '{"from":"invoke-action"}' });
     if (!t.exploring) expect(f.output.join("\n")).toContain("hello from monk-entities-test");
     if (!t.exploring) expect(f.output.join("\n")).toContain("invoke-action");
+
+    // New code in the blob is uploaded by the next update.
+    t.blob(BLOB, handler("hello again from monk-entities-test"));
+    f.update();
+    f.waitReady(60);
+    if (!t.exploring) expect(f.state.code_sha256).not.toBe(firstCode);
+    f.do("invoke", { payload: '{"from":"new-code"}' });
+    if (!t.exploring) expect(f.output.join("\n")).toContain("hello again from monk-entities-test");
 
     // A permission for Cognito triggers.
     const pool = `arn:aws:cognito-idp:us-east-1:${f.state.function_arn!.split(":")[4]}:userpool/us-east-1_MonkTest`;
