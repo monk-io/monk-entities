@@ -1,34 +1,57 @@
 # AWS Glue Schema Registry
 
-Monk entities for managing AWS Glue Schema Registry resources. Schema Registry provides a central repository for managing and validating schemas used in data streaming and ETL pipelines.
-
-## Features
-
-- **Registry Management**: Create and manage schema registries as containers for schemas
-- **Schema Management**: Create schemas with AVRO, JSON, or Protobuf formats
-- **Version Control**: Register and track schema versions with compatibility validation
-- **Metadata Support**: Attach key-value metadata to schema versions
-- **Compatibility Modes**: Support for BACKWARD, FORWARD, FULL, and other compatibility modes
+Monk entities for AWS Glue Schema Registry: registries, the schemas in them,
+and schema versions. Schema Registry keeps the schemas of data in streams and
+ETL pipelines (Kafka/MSK, Kinesis, Glue jobs), and checks each new version
+against the schema's compatibility mode.
 
 ## Entities
 
 | Entity | Description |
 |--------|-------------|
-| `aws-glue-schema-registry/registry` | Schema registry container |
-| `aws-glue-schema-registry/schema` | Schema with initial version |
-| `aws-glue-schema-registry/schema-version` | Individual schema version |
+| `aws-glue-schema-registry/registry` | A schema registry |
+| `aws-glue-schema-registry/schema` | A schema; its `schema_definition` is a version of it, and changing it registers a new one |
+| `aws-glue-schema-registry/schema-version` | One more version of a schema, with metadata |
+
+## Cost
+
+AWS Glue Schema Registry is free: registries, schemas, versions and API calls
+cost nothing, so these entities have no cost actions. (Serializers that use
+the registry may cost something in the services they run in.)
 
 ## Authentication
 
-All entities use AWS provider authentication. Credentials are automatically injected via the built-in `aws` module.
+All entities sign their calls with the Monk cluster's AWS credentials
+(`monk cluster provider add -p aws`); they need `permissions: cloud: [aws]`.
 
 Required IAM permissions:
 - `glue:CreateRegistry`, `glue:GetRegistry`, `glue:UpdateRegistry`, `glue:DeleteRegistry`, `glue:ListRegistries`
 - `glue:CreateSchema`, `glue:GetSchema`, `glue:UpdateSchema`, `glue:DeleteSchema`, `glue:ListSchemas`
-- `glue:RegisterSchemaVersion`, `glue:GetSchemaVersion`, `glue:ListSchemaVersions`, `glue:DeleteSchemaVersions`
-- `glue:CheckSchemaVersionValidity`, `glue:GetSchemaVersionsDiff`, `glue:GetSchemaByDefinition`
+- `glue:RegisterSchemaVersion`, `glue:GetSchemaVersion`, `glue:GetSchemaByDefinition`, `glue:ListSchemaVersions`, `glue:DeleteSchemaVersions`
+- `glue:CheckSchemaVersionValidity`, `glue:GetSchemaVersionsDiff`
 - `glue:PutSchemaVersionMetadata`, `glue:QuerySchemaVersionMetadata`, `glue:RemoveSchemaVersionMetadata`
 - `glue:TagResource`, `glue:UntagResource`, `glue:GetTags`
+
+## Behaviour
+
+- **Adoption**: a registry or schema that exists already under the name, and
+  wasn't made by this entity, is adopted: its settings are left as they are,
+  and it is not deleted with the entity (`state.existing` is true). What an
+  entity makes carries a `monk.io/owner` tag (on schema versions, a metadata
+  value), so a create whose answer was lost isn't mistaken for adoption.
+- **Schema evolution**: changing a schema's `schema_definition` registers a
+  new version (or reuses the version that holds it already). Glue checks it
+  against the compatibility mode as it registers it; if it refuses it, the
+  update fails with the reason and the failed version is removed.
+- **Schema versions**: a `schema-version` whose definition a version holds
+  already (such as the schema's first version) adopts that version and leaves
+  it on delete. Changing its `schema_definition` registers the new version and
+  removes the old one. Glue keeps the schema's compatibility checkpoint
+  version until the schema is deleted.
+- **Deletion**: deleting a registry deletes the schemas in it. Deletes wait
+  until the registry or schema is gone.
+- Names (`registry_name`, `schema_name`) and a schema's `data_format` cannot
+  change once created.
 
 ## Usage Examples
 
@@ -43,6 +66,11 @@ my-registry:
   tags:
     environment: production
     team: data-engineering
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
 ```
 
 ### Create a Schema with AVRO Format
@@ -58,6 +86,11 @@ user-events-schema:
     registry:
       runnable: my-namespace/my-registry
       service: data
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
   region: us-east-1
   registry_name: <- connection-target("registry") entity-state get-member("registry_name")
   schema_name: user-events
@@ -69,28 +102,23 @@ user-events-schema:
     domain: analytics
 ```
 
+To evolve it, change `schema_definition` (for example, add a field with a
+default) and run `monk update`: a new version is registered. A change that
+breaks BACKWARD compatibility (a new field without a default) is refused.
+
 ### Create a Schema with JSON Format
 
 ```yaml
 order-schema:
   defines: aws-glue-schema-registry/schema
-  depends:
-    wait-for:
-      runnables:
-        - my-namespace/my-registry
-  connections:
-    registry:
-      runnable: my-namespace/my-registry
-      service: data
   region: us-east-1
-  registry_name: <- connection-target("registry") entity-state get-member("registry_name")
+  registry_name: my-data-registry
   schema_name: orders
   data_format: JSON
   compatibility: FULL
-  schema_description: Schema for e-commerce order data
   schema_definition: '{"$schema":"http://json-schema.org/draft-07/schema#","type":"object","properties":{"order_id":{"type":"string"},"customer_id":{"type":"string"},"total":{"type":"number"}},"required":["order_id","customer_id","total"]}'
-  tags:
-    domain: commerce
+  permissions:
+    cloud: [aws]
 ```
 
 ### Register a New Schema Version
@@ -106,13 +134,15 @@ user-events-v2:
     schema:
       runnable: my-namespace/user-events-schema
       service: data
+  permissions:
+    cloud: [aws]
   region: us-east-1
   registry_name: <- connection-target("schema") entity-state get-member("registry_name")
   schema_name: <- connection-target("schema") entity-state get-member("schema_name")
   schema_definition: '{"type":"record","name":"UserEvent","namespace":"com.example.events","fields":[{"name":"user_id","type":"string"},{"name":"event_type","type":"string"},{"name":"timestamp","type":"long"},{"name":"session_id","type":["null","string"],"default":null}]}'
-  metadata:
+  version_metadata:
     author: data-team
-    change: Added optional session_id field
+    change: added-optional-session_id
 ```
 
 ## Configuration Reference
@@ -122,7 +152,7 @@ user-events-v2:
 | Property | Type | Required | Default | Description |
 |----------|------|----------|---------|-------------|
 | `region` | string | Yes | - | AWS region |
-| `registry_name` | string | Yes | - | Unique registry name (1-255 chars) |
+| `registry_name` | string | Yes | - | Registry name (1-255 letters, digits or `- _ $ # .`) |
 | `registry_description` | string | No | - | Human-readable description |
 | `tags` | map | No | - | Resource tags |
 
@@ -132,21 +162,21 @@ user-events-v2:
 |----------|------|----------|---------|-------------|
 | `region` | string | Yes | - | AWS region |
 | `registry_name` | string | Yes | - | Parent registry name |
-| `schema_name` | string | Yes | - | Unique schema name (1-255 chars) |
-| `data_format` | string | Yes | - | `AVRO`, `JSON`, or `PROTOBUF` |
+| `schema_name` | string | Yes | - | Schema name (1-255 letters, digits or `- _ $ # .`) |
+| `data_format` | string | No | `AVRO` | `AVRO`, `JSON`, or `PROTOBUF` |
 | `compatibility` | string | No | `BACKWARD` | Compatibility mode |
-| `schema_definition` | string | Yes | - | Initial schema definition |
+| `schema_definition` | string | Yes | - | Schema definition; changing it registers a new version |
 | `schema_description` | string | No | - | Human-readable description |
 | `tags` | map | No | - | Resource tags |
 
 **Compatibility Modes:**
 - `NONE`: No compatibility checks
 - `DISABLED`: Prevent new versions
-- `BACKWARD`: New version can read old data
-- `BACKWARD_ALL`: New version can read all old data
-- `FORWARD`: Old version can read new data
-- `FORWARD_ALL`: All old versions can read new data
-- `FULL`: Both backward and forward compatible
+- `BACKWARD`: New version can read data written with the previous version
+- `BACKWARD_ALL`: New version can read data written with all previous versions
+- `FORWARD`: Previous version can read data written with the new version
+- `FORWARD_ALL`: All previous versions can read data written with the new version
+- `FULL`: Both backward and forward compatible with the previous version
 - `FULL_ALL`: Both backward and forward compatible with all versions
 
 ### Schema Version
@@ -157,7 +187,10 @@ user-events-v2:
 | `registry_name` | string | Yes | - | Parent registry name |
 | `schema_name` | string | Yes | - | Parent schema name |
 | `schema_definition` | string | Yes | - | Version schema definition |
-| `metadata` | map | No | - | Key-value metadata (max 256 chars each) |
+| `version_metadata` | map | No | - | Up to 9 key-value pairs (keys up to 128, values up to 256 characters; no spaces, no dots in keys) |
+
+`version_metadata` was called `metadata` before; Monk keeps `metadata` for a
+runnable's own metadata, so it never reached the entity.
 
 ## Actions
 
@@ -165,32 +198,32 @@ user-events-v2:
 
 | Action | Description | Parameters |
 |--------|-------------|------------|
-| `get-info` | Get detailed registry information | - |
+| `get-info` | Show the registry and its tags | - |
 | `list-schemas` | List schemas in this registry | `max_results`, `next_token` |
-| `list-registries` | List all registries in region | `max_results`, `next_token` |
+| `list-registries` | List all registries in the region | `max_results`, `next_token` |
 
 ### Schema Actions
 
 | Action | Description | Parameters |
 |--------|-------------|------------|
-| `get-info` | Get detailed schema information | - |
-| `register-version` | Register a new schema version | `schema_definition` |
-| `list-versions` | List all versions of this schema | `max_results`, `next_token` |
-| `get-version` | Get specific version details | `version_number`, `version_id` |
-| `check-compatibility` | Check if definition is compatible | `schema_definition` |
-| `get-diff` | Get diff between versions | `first_version`, `second_version` |
-| `get-definition` | Get schema definition | `version_number` |
+| `get-info` | Show the schema, its latest version and tags | - |
+| `register-version` | Register a version (fails if Glue refuses it) | `schema_definition` |
+| `list-versions` | List the schema's versions | `max_results`, `next_token` |
+| `get-version` | Show a version and its definition | `version_number` or `version_id` (default the latest) |
+| `check-validity` | Check that a definition is valid for the data format (syntax only) | `schema_definition` |
+| `get-diff` | Diff two versions | `first_version` (default 1), `second_version` (default the latest) |
+| `get-definition` | Print a version's definition alone | `version_number` (default the latest) |
 
 ### Schema Version Actions
 
 | Action | Description | Parameters |
 |--------|-------------|------------|
-| `get-info` | Get version details with metadata | - |
-| `get-definition` | Get schema definition | - |
-| `put-metadata` | Add/update metadata | `key`, `value` |
-| `query-metadata` | Query metadata | `key` (optional) |
-| `remove-metadata` | Remove metadata key | `key` |
-| `check-validity` | Check version validity status | - |
+| `get-info` | Show the version and its metadata | - |
+| `get-definition` | Print the definition alone | - |
+| `put-metadata` | Add a metadata value | `key`, `value` |
+| `query-metadata` | Show metadata | `key` (optional) |
+| `remove-metadata` | Remove a metadata key | `key`, `value` (optional: just that value) |
+| `check-validity` | Show whether Glue accepted the version | - |
 
 ## State Fields
 
@@ -201,7 +234,8 @@ user-events-v2:
 | `registry_arn` | Full ARN of the registry |
 | `registry_name` | Registry name |
 | `status` | Current status (AVAILABLE, DELETING) |
-| `existing` | Whether resource pre-existed |
+| `created_time`, `updated_time` | Timestamps |
+| `existing` | The registry was adopted, and is left in place on delete |
 
 ### Schema State
 
@@ -209,13 +243,15 @@ user-events-v2:
 |-------|-------------|
 | `schema_arn` | Full ARN of the schema |
 | `schema_name` | Schema name |
-| `registry_name` | Parent registry name |
+| `registry_name`, `registry_arn` | Parent registry |
 | `status` | Current status |
 | `data_format` | Schema data format |
 | `compatibility` | Compatibility mode |
 | `latest_schema_version` | Latest version number |
-| `schema_version_id` | UUID of latest version |
-| `existing` | Whether resource pre-existed |
+| `schema_version_id` | UUID of the version holding `schema_definition` (the latest version for an adopted schema) |
+| `schema_version_number` | Number of that version |
+| `schema_version_status` | Status of that version |
+| `existing` | The schema was adopted, and is left in place on delete |
 
 ### Schema Version State
 
@@ -225,18 +261,13 @@ user-events-v2:
 | `version_number` | Sequential version number |
 | `status` | Current status (AVAILABLE, PENDING, FAILURE) |
 | `schema_arn` | Parent schema ARN |
+| `schema_name`, `registry_name` | Parent schema and registry |
 | `data_format` | Schema data format |
-| `existing` | Whether resource pre-existed |
+| `existing` | The version held the definition already, and is left in place on delete |
 
-## Integration with Other Services
+## Testing
 
-Schema Registry integrates with:
-
-- **Amazon MSK / Apache Kafka**: Validate and serialize messages
-- **Amazon Kinesis Data Streams**: Schema validation for streaming data
-- **AWS Lambda**: Deserialize data using schema versions
-- **AWS Glue ETL**: Schema-aware data transformations
-- **Apache Flink**: Stream processing with schema validation
+See [test/README.md](test/README.md).
 
 ## Related Documentation
 

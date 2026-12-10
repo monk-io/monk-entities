@@ -1,0 +1,70 @@
+# A registry, an Avro schema in it, and a schema version, wired by
+# connection-target. Used by schemas.e2e.ts; {{ id }} is filled in when it
+# is loaded, {{ schema }} is the schema's definition (it changes between
+# loads to evolve the schema).
+namespace: aws-glue-schema-registry-e2e
+
+registry:
+  defines: aws-glue-schema-registry/registry
+  region: us-east-1
+  registry_name: monk-entities-test-e2e-{{ id }}
+  registry_description: monk-entities e2e registry
+  tags:
+    purpose: monk-entities-test
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
+
+schema:
+  defines: aws-glue-schema-registry/schema
+  region: us-east-1
+  registry_name: <- connection-target("registry") entity-state get-member("registry_name")
+  schema_name: events
+  data_format: AVRO
+  compatibility: BACKWARD
+  schema_description: monk-entities e2e events
+  schema_definition: '{{ schema }}'
+  tags:
+    purpose: monk-entities-test
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
+  connections:
+    registry:
+      runnable: aws-glue-schema-registry-e2e/registry
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - aws-glue-schema-registry-e2e/registry
+      timeout: 120
+
+version:
+  defines: aws-glue-schema-registry/schema-version
+  region: us-east-1
+  registry_name: <- connection-target("schema") entity-state get-member("registry_name")
+  schema_name: <- connection-target("schema") entity-state get-member("schema_name")
+  schema_definition: '{"type":"record","name":"Event","namespace":"monk.e2e","fields":[{"name":"id","type":"string"},{"name":"source","type":["null","string"],"default":null},{"name":"region","type":["null","string"],"default":null}]}'
+  version_metadata:
+    author: monk-entities-e2e
+  permissions:
+    cloud: [aws]
+  connections:
+    schema:
+      runnable: aws-glue-schema-registry-e2e/schema
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - aws-glue-schema-registry-e2e/schema
+      timeout: 120
+
+stack:
+  defines: group
+  members:
+    - aws-glue-schema-registry-e2e/registry
+    - aws-glue-schema-registry-e2e/schema

@@ -1,50 +1,33 @@
 namespace: aws-glue-schema-registry-test
 
-# Test stack for AWS Glue Schema Registry entities
-# This template creates a registry, schema, and schema version for testing
+# A registry, an Avro schema in it, and a second schema version, to load by
+# hand:
+#   monk load dist/aws-glue-schema-registry/MANIFEST
+#   monk load src/aws-glue-schema-registry/test/stack-template.yaml
+#   monk run -l aws-glue-schema-registry-test/stack
 
-stack:
-  defines: process-group
-  runnable-list:
-    - aws-glue-schema-registry-test/test-registry
-    - aws-glue-schema-registry-test/test-schema
-    - aws-glue-schema-registry-test/test-schema-version
-
-# Test Registry
 test-registry:
-  defines: runnable
-  inherits: aws-glue-schema-registry/registry
-  permitted-secrets:
-    - aws-access-key-id
-    - aws-secret-access-key
+  defines: aws-glue-schema-registry/registry
   region: us-east-1
-  registry_name: monk-test-registry
-  description: Test registry for Monk integration tests
+  registry_name: monk-entities-test-registry
+  registry_description: Test registry for Monk integration tests
   tags:
     test: "true"
     managed-by: monk-test
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
 
-# Test Schema with AVRO format
 test-schema:
-  defines: runnable
-  inherits: aws-glue-schema-registry/schema
-  permitted-secrets:
-    - aws-access-key-id
-    - aws-secret-access-key
-  depends:
-    wait-for:
-      runnables:
-        - aws-glue-schema-registry-test/test-registry
-  connections:
-    registry:
-      runnable: aws-glue-schema-registry-test/test-registry
-      service: data
+  defines: aws-glue-schema-registry/schema
   region: us-east-1
   registry_name: <- connection-target("registry") entity-state get-member("registry_name")
   schema_name: test-events
   data_format: AVRO
   compatibility: BACKWARD
-  description: Test schema for integration tests
+  schema_description: Test schema for integration tests
   schema_definition: |
     {
       "type": "record",
@@ -58,22 +41,24 @@ test-schema:
     }
   tags:
     test: "true"
-
-# Test Schema Version - adds a new field
-test-schema-version:
-  defines: runnable
-  inherits: aws-glue-schema-registry/schema-version
-  permitted-secrets:
-    - aws-access-key-id
-    - aws-secret-access-key
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
+  connections:
+    registry:
+      runnable: aws-glue-schema-registry-test/test-registry
+      service: data
   depends:
     wait-for:
       runnables:
-        - aws-glue-schema-registry-test/test-schema
-  connections:
-    schema:
-      runnable: aws-glue-schema-registry-test/test-schema
-      service: data
+        - aws-glue-schema-registry-test/test-registry
+      timeout: 120
+
+# Adds an optional field: BACKWARD compatible.
+test-schema-version:
+  defines: aws-glue-schema-registry/schema-version
   region: us-east-1
   registry_name: <- connection-target("schema") entity-state get-member("registry_name")
   schema_name: <- connection-target("schema") entity-state get-member("schema_name")
@@ -89,6 +74,24 @@ test-schema-version:
         {"name": "source", "type": ["null", "string"], "default": null}
       ]
     }
-  metadata:
+  version_metadata:
     test-key: test-value
-    version-info: Added optional source field
+    change: added-optional-source-field
+  permissions:
+    cloud: [aws]
+  connections:
+    schema:
+      runnable: aws-glue-schema-registry-test/test-schema
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - aws-glue-schema-registry-test/test-schema
+      timeout: 120
+
+stack:
+  defines: group
+  members:
+    - aws-glue-schema-registry-test/test-registry
+    - aws-glue-schema-registry-test/test-schema
+    - aws-glue-schema-registry-test/test-schema-version
