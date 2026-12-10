@@ -1,155 +1,139 @@
-import { MonkEntity } from "monkec/base";
-import { checkSecurityGroupExists, getCurrentSecurityGroupRules, revokeSecurityGroupIngress, updateSecurityGroupRules } from "./security-group.ts";
+import { MonkEntity, action, Args } from "monkec/base";
 import cli from "cli";
+import { currentIngress, describeSecurityGroup, revokeIngress, syncIngress } from "./security-group.ts";
 
+/**
+ * Definition of the access rules of an RDS instance's security group.
+ * @interface AWSRDSAccessListDefinition
+ */
 export interface AWSRDSAccessListDefinition {
+    /** @description AWS region of the security group */
     region: string;
+    /** @description Security group to keep the rules of (e.g. an rds-instance's created_security_group_id) */
     security_group_id: string;
+    /** @description Database port the rules are for */
     port: number;
+    /** @description CIDR blocks (or single IPs) allowed in on port */
     allowed_cidr_blocks?: string[];
+    /** @description Security group names allowed in on port */
     allowed_security_group_names?: string[];
+    /** @description VPC to resolve security group names in (default: the region's default VPC) */
     vpc_id?: string;
 }
 
+/**
+ * State of an RDS access list.
+ * @interface AWSRDSAccessListState
+ */
 export interface AWSRDSAccessListState {
+    /** @description Always false: the rules are this entity's */
     existing: boolean;
+    /** @description Security group whose rules this entity keeps */
+    security_group_id?: string;
+    /** @description Port whose rules this entity keeps */
+    port?: number;
 }
 
 /**
  * @description AWS RDS Access List entity.
- * Manages security group ingress rules for RDS database access.
- * Controls which CIDR blocks and security groups can connect to the database.
- * 
+ * Keeps the TCP rules on one port of a security group (usually an RDS
+ * instance's) to exactly the CIDR blocks and security groups given: rules
+ * on that port not asked for are removed, and deleting the entity removes
+ * the rules on that port.
+ *
  * ## Secrets
  * - Reads: none (authenticated via AWS provider)
  * - Writes: none
- * 
- * ## State Fields for Composition
- * - `state.existing` - Whether the rules pre-existed
- * 
+ *
  * ## Composing with Other Entities
- * Works with:
- * - `aws-ec2/security-group` - The security group to modify
- * - `aws-rds/rds-instance` - The RDS instance protected by the security group
- * 
- * ---
- * ## Dynamic Access Control
- * 
- * **This entity is REQUIRED** for proper RDS access control.
- * DO NOT use hardcoded `allowed_cidr_blocks` on `rds-instance` entity.
- * 
- * Use this entity to open database access AFTER client is deployed.
- * Choose access method based on where client runs:
- * 
- * ### Option 1: allowed_security_group_names (Private VPC access)
- * Use when client runs on AWS nodes in the same VPC as RDS.
+ * - `aws-rds/rds-instance` - the instance whose security group is opened
+ *
  * ```yaml
  * access-list:
  *   defines: aws-rds/rds-access-list
- *   region: <- connection-target("db") entity get-member("region")
+ *   region: us-east-1
  *   security_group_id: <- connection-target("db") entity-state get-member("created_security_group_id")
  *   port: <- connection-target("db") entity-state get-member("endpoint_port")
- *   allowed_security_group_names: <- runnable-peers("ns/client")
+ *   allowed_cidr_blocks: <- runnable-peers-public-ips("ns/client")     # clients outside the VPC
+ *   # allowed_security_group_names: <- runnable-peers("ns/client")    # clients on AWS nodes in the VPC
  *   connections:
  *     db:
  *       runnable: ns/database
  *       service: default
  *   depends:
  *     wait-for:
- *       runnables: [ns/database, ns/client]  # MUST wait for both
- *       timeout: 600
+ *       runnables: [ns/database, ns/client]   # both: the group, and the clients' addresses
+ *       timeout: 900
  * ```
- * 
- * ### Option 2: allowed_cidr_blocks (Public IP access)
- * Use when client runs on other cloud providers, different regions, or on-prem.
- * Requires RDS `publicly_accessible: true`.
- * ```yaml
- * access-list:
- *   defines: aws-rds/rds-access-list
- *   region: <- connection-target("db") entity get-member("region")
- *   security_group_id: <- connection-target("db") entity-state get-member("created_security_group_id")
- *   port: <- connection-target("db") entity-state get-member("endpoint_port")
- *   allowed_cidr_blocks: <- runnable-peers-public-ips("ns/client")
- *   connections:
- *     db:
- *       runnable: ns/database
- *       service: default
- *   depends:
- *     wait-for:
- *       runnables: [ns/database, ns/client]
- *       timeout: 600
- * ```
- * 
- * ### Why depends on BOTH database AND client?
- * - `security_group_id` comes from database state (needs database deployed first)
- * - `runnable-peers()` returns client's node SGs (needs client deployed first)
- * - If deployed before client: returns empty list → no access rules → connection fails
- * 
- * ### When to use each option:
- * | Client Location | RDS Setting | Access Method |
- * |-----------------|-------------|---------------|
- * | AWS (same VPC)  | `publicly_accessible: false` | `allowed_security_group_names` |
- * | Other cloud/region | `publicly_accessible: true` | `allowed_cidr_blocks` |
- * 
- * ---
+ *
+ * Don't also set `allowed_cidr_blocks` / `allowed_security_group_names` on
+ * the rds-instance: both would keep the same rules.
  */
 export class RDSAccessList extends MonkEntity<AWSRDSAccessListDefinition, AWSRDSAccessListState> {
-    
     static readonly readiness = { period: 5, initialDelay: 2, attempts: 20 };
 
-    
+    private sync(): void {
+        const d = this.definition;
+        const r = syncIngress(d.region, d.security_group_id, d.port, [...(d.allowed_cidr_blocks ?? [])], [...(d.allowed_security_group_names ?? [])], d.vpc_id);
+        this.state.existing = false;
+        this.state.security_group_id = d.security_group_id;
+        this.state.port = d.port;
+        cli.output(`security group ${d.security_group_id} port ${d.port}: ${r.added} rule(s) added, ${r.removed} removed`);
+    }
+
+    /** Removes all TCP rules on port of a group; a group already gone has none. */
+    private revokeAll(groupId: string, port: number): void {
+        const g = describeSecurityGroup(this.definition.region, groupId);
+        if (!g) return;
+        const have = currentIngress(g, port);
+        revokeIngress(this.definition.region, groupId, port, have.cidrs, have.groupIds);
+    }
 
     override create(): void {
-        // Validate that security group exists
-        if (!checkSecurityGroupExists(this.definition.region, this.definition.security_group_id)) {
+        if (!describeSecurityGroup(this.definition.region, this.definition.security_group_id)) {
             throw new Error(`Security group ${this.definition.security_group_id} not found`);
         }
-        
-        // Update security group rules to match definition
-        this.updateSecurityGroupRules();
+        this.sync();
     }
 
-    override start(): void {
-        
-    }
-
-    override stop(): void {
-        
-    }
-
-    override update(): void {        
-        this.updateSecurityGroupRules();
+    override update(): void {
+        const d = this.definition;
+        const moved = this.state.security_group_id !== undefined && this.state.port !== undefined &&
+            (this.state.security_group_id !== d.security_group_id || this.state.port !== d.port);
+        if (moved) this.revokeAll(this.state.security_group_id!, this.state.port!);
+        this.sync();
     }
 
     override delete(): void {
-        try {
-            // Remove all rules we manage from the security group
-            const currentAwsRules = getCurrentSecurityGroupRules(this.definition.region, this.definition.security_group_id, this.definition.port);
-            if (currentAwsRules.cidrs.length > 0 || currentAwsRules.sgIds.length > 0) {
-                revokeSecurityGroupIngress(
-                    this.definition.region,
-                    this.definition.security_group_id, 
-                    'tcp', 
-                    this.definition.port, 
-                    this.definition.port, 
-                    currentAwsRules.cidrs, 
-                    currentAwsRules.sgIds
-                );
-            }
-        } catch (error) {
-            // Log but don't fail if cleanup fails
-            cli.output(`Warning: Failed to clean up security group rules: ${error instanceof Error ? error.message : 'Unknown error'}`);
-        }
+        const groupId = this.state.security_group_id ?? this.definition.security_group_id;
+        const port = this.state.port ?? this.definition.port;
+        if (!groupId || port === undefined) return;
+        this.revokeAll(groupId, port);
+        cli.output(`removed the rules on port ${port} of security group ${groupId}`);
+        this.state.security_group_id = undefined;
+        this.state.port = undefined;
     }
 
-    protected updateSecurityGroupRules(): void {
-        const groupId = this.definition.security_group_id;
-        const port = this.definition.port;
-        const region = this.definition.region;
-        const vpcId = this.definition.vpc_id;
-        const allowedCidrs = this.definition.allowed_cidr_blocks || [];
-        const allowedSgNames = this.definition.allowed_security_group_names || [];
-        
-        updateSecurityGroupRules(region, groupId, port, [...allowedCidrs], [...allowedSgNames], vpcId);
+    override checkReadiness(): boolean {
+        return describeSecurityGroup(this.definition.region, this.definition.security_group_id) !== undefined;
+    }
+
+    /** Shows the rules on the port now. */
+    @action("get-access-info")
+    getAccessInfo(_args?: Args): void {
+        const d = this.definition;
+        const g = describeSecurityGroup(d.region, d.security_group_id);
+        if (!g) throw new Error(`Security group ${d.security_group_id} not found`);
+        const have = currentIngress(g, d.port);
+        cli.output(`Security group: ${g.id} (${g.name}${g.vpcId ? `, ${g.vpcId}` : ""})`);
+        cli.output(`Port: ${d.port}/tcp`);
+        cli.output(`CIDR blocks: ${have.cidrs.length ? have.cidrs.join(", ") : "none"}`);
+        cli.output(`Security groups: ${have.groupIds.length ? have.groupIds.join(", ") : "none"}`);
+    }
+
+    /** Brings the rules on the port to the definition again, e.g. after changes made elsewhere. */
+    @action("sync-rules")
+    syncRules(_args?: Args): void {
+        this.sync();
     }
 }

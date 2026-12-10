@@ -114,8 +114,8 @@ mysql-database:
   
   skip_final_snapshot: true
   deletion_protection: false
-  permitted-secrets:
-    my-mysql-password: true
+  permissions:
+    secrets: [my-mysql-password]
   services:
     default:
       protocol: custom
@@ -155,8 +155,8 @@ mysql-client:
       type: string
       value: <- secret("my-mysql-password")
       env: DB_PASSWORD
-  permitted-secrets:
-    my-mysql-password: true
+  permissions:
+    secrets: [my-mysql-password]
 ```
 
 ### Step 3: Define Access List (CRITICAL)

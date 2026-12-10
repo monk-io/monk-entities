@@ -12,17 +12,20 @@ hosting_models: [managed]
 Amazon RDS makes it easy to set up, operate, and scale relational databases in the cloud.
 
 ## What Monk manages
-- DB instance, subnet group, security group
+- DB instances (`aws-rds/rds-instance`), with the master password in a Monk secret and, optionally, their own security group
+- Security group rules that let clients reach an instance (`aws-rds/rds-access-list`)
+- DB subnet groups (`aws-rds/db-subnet-group`)
+
+An instance, subnet group or security group that exists already and was not made by Monk is used as it is: never modified (an instance's password is never reset) and never deleted.
 
 ## What the Agent can do and how to use it
 - **Database Creation**: Provision MySQL, PostgreSQL, MariaDB, Oracle, and SQL Server instances
-- **Backup & Recovery**: Configure automated backups, point-in-time recovery, and manual snapshots
-- **Scaling**: Modify instance types, storage, and enable read replicas for scaling
-- **High Availability**: Set up Multi-AZ deployments for automatic failover
-- **Security**: Configure VPC isolation, security groups, and encryption at rest
-- **Maintenance**: Schedule and manage automated maintenance windows
-- **Monitoring**: Enable Enhanced Monitoring and Performance Insights
-- **Parameter Groups**: Customize database engine parameters and configurations
+- **Backup & Recovery**: Configure automated backups, take and delete manual snapshots, restore a new instance from a snapshot
+- **Scaling**: Change the instance class and grow storage; changes are applied immediately
+- **High Availability**: Multi-AZ deployments
+- **Security**: VPC security groups opened only to the app's nodes or addresses, encryption at rest, deletion protection
+- **Maintenance**: Backup and maintenance windows, minor version upgrades
+- **Costs**: Monthly estimates from the AWS Price List API
 
 Steps:
 1) Ensure AWS provider is added: monk cluster provider add -p aws
@@ -57,6 +60,8 @@ Attach these AWS managed policies to the user:
 - `AmazonRDSFullAccess` - For RDS management
 - `AmazonEC2FullAccess` - For VPC and security groups
 - `IAMReadOnlyAccess` - For verification
+
+The cost actions also need `pricing:GetProducts` and `cloudwatch:GetMetricStatistics`.
 
 Or create a custom policy with: RDS, EC2 (VPC, security groups), and IAM read access.
 
@@ -109,11 +114,17 @@ my-mysql-db:
   defines: aws-rds/rds-instance
   region: us-east-1
   db_instance_identifier: my-mysql-instance
-  db_instance_class: db.t3.micro
+  db_instance_class: db.t4g.micro
   engine: mysql
   master_username: admin
+  allocated_storage: 20
   password_secret_ref: my-mysql-db-password
+  permissions:
+    cloud: [aws]
+    secrets: [my-mysql-db-password]
 ```
+
+The password is generated into the Monk secret `my-mysql-db-password` unless it already holds one; apps read it with `<- secret("my-mysql-db-password")`.
 
 3) Create/update:
 ```bash
