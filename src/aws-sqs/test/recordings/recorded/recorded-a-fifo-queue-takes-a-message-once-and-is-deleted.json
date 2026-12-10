@@ -1,0 +1,245 @@
+{
+  "interactions": [
+    {
+      "body": {
+        "QueueName": "monk-entities-test-fifo-1796917333.fifo"
+      },
+      "call": "AmazonSQS.GetQueueUrl",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "__type": "com.amazonaws.sqs#QueueDoesNotExist",
+        "message": "The specified queue does not exist."
+      },
+      "status": 400,
+      "step": "sqs-queue-1 create",
+      "url": "https://sqs.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "Attributes": {
+          "ContentBasedDeduplication": "true",
+          "DelaySeconds": "0",
+          "FifoQueue": "true",
+          "MaximumMessageSize": "262144",
+          "MessageRetentionPeriod": "345600",
+          "ReceiveMessageWaitTimeSeconds": "0",
+          "VisibilityTimeout": "30"
+        },
+        "QueueName": "monk-entities-test-fifo-1796917333.fifo",
+        "tags": {
+          "monk.io/owner": "templates/local/enttest/sqs-queue-1",
+          "purpose": "monk-entities-test"
+        }
+      },
+      "call": "AmazonSQS.CreateQueue",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "QueueUrl": "https://sqs.us-east-1.amazonaws.com/123456789012/monk-entities-test-fifo-1796917333.fifo"
+      },
+      "status": 200,
+      "step": "sqs-queue-1 create",
+      "url": "https://sqs.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "AttributeNames": [
+          "QueueArn"
+        ],
+        "QueueUrl": "https://sqs.us-east-1.amazonaws.com/123456789012/monk-entities-test-fifo-1796917333.fifo"
+      },
+      "call": "AmazonSQS.GetQueueAttributes",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Attributes": {
+          "QueueArn": "arn:aws:sqs:us-east-1:123456789012:monk-entities-test-fifo-1796917333.fifo"
+        }
+      },
+      "status": 200,
+      "step": "sqs-queue-1 check-readiness",
+      "url": "https://sqs.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "MessageBody": "job-1",
+        "MessageGroupId": "g1",
+        "QueueUrl": "https://sqs.us-east-1.amazonaws.com/123456789012/monk-entities-test-fifo-1796917333.fifo"
+      },
+      "call": "AmazonSQS.SendMessage",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "MD5OfMessageBody": "ac15a52e59f363d653442a598ffab484",
+        "MessageId": "855249d1-73aa-4a8b-a487-fb98b1a42d9e",
+        "SequenceNumber": "18906754912627439616"
+      },
+      "status": 200,
+      "step": "sqs-queue-1 send-message",
+      "url": "https://sqs.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "MessageBody": "job-1",
+        "MessageGroupId": "g1",
+        "QueueUrl": "https://sqs.us-east-1.amazonaws.com/123456789012/monk-entities-test-fifo-1796917333.fifo"
+      },
+      "call": "AmazonSQS.SendMessage",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "MD5OfMessageBody": "ac15a52e59f363d653442a598ffab484",
+        "MessageId": "855249d1-73aa-4a8b-a487-fb98b1a42d9e",
+        "SequenceNumber": "18906754912627439616"
+      },
+      "status": 200,
+      "step": "sqs-queue-1 send-message",
+      "url": "https://sqs.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "MaxNumberOfMessages": 10,
+        "MessageAttributeNames": [
+          "All"
+        ],
+        "MessageSystemAttributeNames": [
+          "All"
+        ],
+        "QueueUrl": "https://sqs.us-east-1.amazonaws.com/123456789012/monk-entities-test-fifo-1796917333.fifo",
+        "WaitTimeSeconds": 2
+      },
+      "call": "AmazonSQS.ReceiveMessage",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Messages": [
+          {
+            "Attributes": {
+              "ApproximateFirstReceiveTimestamp": "1796917339771",
+              "ApproximateReceiveCount": "1",
+              "MessageDeduplicationId": "026ab639c21df8aa80e5789370a9db1b8b524b776fd8a0c2ba71efb377ecc7d9",
+              "MessageGroupId": "g1",
+              "SenderId": "AIDAEXAMPLEUSERID0000",
+              "SentTimestamp": "1796917339523",
+              "SequenceNumber": "18906754912627439616"
+            },
+            "Body": "job-1",
+            "MD5OfBody": "ac15a52e59f363d653442a598ffab484",
+            "MessageId": "855249d1-73aa-4a8b-a487-fb98b1a42d9e",
+            "ReceiptHandle": "AQEBcSy8t8/uNDMzgu2Nw5v1+Qf4o06BDHKS0gAECUJorg1KvCV3k59OClTNmtnqVeYR9lXAIuaD2No2p9Kv0xqwf3eCxERqkuXLaJDkRSy4QEmQrwYNn9dYzj4lhhs9TDNvf+Lhukmclwb7lBGzQRmCg+TmeG5BUBt+G2VWfLqBDuExOaAOZ2LHhsaeVrQc/Xmg6dokKQlXJVsppRESCOdAWXp/7c8h7GItibk7DGUaB1QKWqpx2so2bRDS9TPz3UuV/Gl2yIkyUNhANu9zdtSpHfoB5L566DSSth195OokI5PwyyKtoNJGI71pgRuMP31l"
+          }
+        ]
+      },
+      "status": 200,
+      "step": "sqs-queue-1 receive-messages",
+      "url": "https://sqs.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "Filters": [
+          {
+            "Field": "regionCode",
+            "Type": "TERM_MATCH",
+            "Value": "us-east-1"
+          },
+          {
+            "Field": "queueType",
+            "Type": "TERM_MATCH",
+            "Value": "FIFO (first-in, first-out)"
+          },
+          {
+            "Field": "group",
+            "Type": "TERM_MATCH",
+            "Value": "SQS-APIRequest-Tier1"
+          }
+        ],
+        "MaxResults": 10,
+        "ServiceCode": "AWSQueueService"
+      },
+      "call": "AWSPriceListService.GetProducts",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "FormatVersion": "aws_v1",
+        "PriceList": [
+          "{\"product\":{\"productFamily\":\"API Request\",\"attributes\":{\"regionCode\":\"us-east-1\",\"servicecode\":\"AWSQueueService\",\"groupDescription\":\"Amazon SQS Requests\",\"messageDeliveryFrequency\":\"Exactly Once\",\"messageDeliveryOrder\":\"Guaranteed\",\"usagetype\":\"Requests-FIFO-RBP\",\"locationType\":\"AWS Region\",\"queueType\":\"FIFO (first-in, first-out)\",\"location\":\"US East (N. Virginia)\",\"servicename\":\"Amazon Simple Queue Service\",\"operation\":\"\",\"group\":\"SQS-APIRequest-Tier1\"},\"sku\":\"624ZQ7K46KHFAD9Y\"},\"serviceCode\":\"AWSQueueService\",\"terms\":{\"OnDemand\":{\"624ZQ7K46KHFAD9Y.JRTCKXETXF\":{\"priceDimensions\":{\"624ZQ7K46KHFAD9Y.JRTCKXETXF.27HCEGFCXT\":{\"unit\":\"Requests\",\"endRange\":\"Inf\",\"description\":\"$0.35 per million Amazon SQS FIFO requests in Tier3 in US East (N Virginia)\",\"appliesTo\":[],\"rateCode\":\"624ZQ7K46KHFAD9Y.JRTCKXETXF.27HCEGFCXT\",\"beginRange\":\"200000000000\",\"pricePerUnit\":{\"USD\":\"0.0000003500\"}},\"624ZQ7K46KHFAD9Y.JRTCKXETXF.VXGXCWQKTY\":{\"unit\":\"Requests\",\"endRange\":\"100000000000\",\"description\":\"$0.50 per million Amazon SQS FIFO requests in Tier1 in US East (N Virginia)\",\"appliesTo\":[],\"rateCode\":\"624ZQ7K46KHFAD9Y.JRTCKXETXF.VXGXCWQKTY\",\"beginRange\":\"0\",\"pricePerUnit\":{\"USD\":\"0.0000005000\"}},\"624ZQ7K46KHFAD9Y.JRTCKXETXF.9JVYQWEJJY\":{\"unit\":\"Requests\",\"endRange\":\"200000000000\",\"description\":\"$0.40 per million Amazon SQS FIFO requests in Tier2 in US East (N Virginia)\",\"appliesTo\":[],\"rateCode\":\"624ZQ7K46KHFAD9Y.JRTCKXETXF.9JVYQWEJJY\",\"beginRange\":\"100000000000\",\"pricePerUnit\":{\"USD\":\"0.0000004000\"}}},\"sku\":\"624ZQ7K46KHFAD9Y\",\"effectiveDate\":\"2026-11-01T00:00:00Z\",\"offerTermCode\":\"JRTCKXETXF\",\"termAttributes\":{}}}},\"version\":\"20261125150123\",\"publicationDate\":\"2026-11-25T15:01:23Z\"}"
+        ]
+      },
+      "status": 200,
+      "step": "sqs-queue-1 get-cost-estimate",
+      "url": "https://api.pricing.us-east-1.amazonaws.com/"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003cGetMetricStatisticsResponse xmlns=\"http://monitoring.amazonaws.com/doc/2010-08-01/\"\u003e\n  \u003cGetMetricStatisticsResult\u003e\n    \u003cDatapoints/\u003e\n    \u003cLabel\u003eNumberOfMessagesSent\u003c/Label\u003e\n  \u003c/GetMetricStatisticsResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003ea42b1930-cb57-402b-8d96-87e63d9cb509\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/GetMetricStatisticsResponse\u003e\n",
+      "status": 200,
+      "step": "sqs-queue-1 get-cost-estimate",
+      "url": "https://monitoring.us-east-1.amazonaws.com/?Action=GetMetricStatistics\u0026Dimensions.member.1.Name=QueueName\u0026Dimensions.member.1.Value=monk-entities-test-fifo-1796917333.fifo\u0026EndTime=2026-12-10T15%3A00%3A00.000Z\u0026MetricName=NumberOfMessagesSent\u0026Namespace=AWS%2FSQS\u0026Period=2592000\u0026StartTime=2026-11-10T15%3A00%3A00.000Z\u0026Statistics.member.1=Sum\u0026Version=2010-08-01"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003cGetMetricStatisticsResponse xmlns=\"http://monitoring.amazonaws.com/doc/2010-08-01/\"\u003e\n  \u003cGetMetricStatisticsResult\u003e\n    \u003cDatapoints/\u003e\n    \u003cLabel\u003eNumberOfMessagesReceived\u003c/Label\u003e\n  \u003c/GetMetricStatisticsResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e985e257c-f26c-42da-80e4-fe876687c34e\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/GetMetricStatisticsResponse\u003e\n",
+      "status": 200,
+      "step": "sqs-queue-1 get-cost-estimate",
+      "url": "https://monitoring.us-east-1.amazonaws.com/?Action=GetMetricStatistics\u0026Dimensions.member.1.Name=QueueName\u0026Dimensions.member.1.Value=monk-entities-test-fifo-1796917333.fifo\u0026EndTime=2026-12-10T15%3A00%3A00.000Z\u0026MetricName=NumberOfMessagesReceived\u0026Namespace=AWS%2FSQS\u0026Period=2592000\u0026StartTime=2026-11-10T15%3A00%3A00.000Z\u0026Statistics.member.1=Sum\u0026Version=2010-08-01"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003cGetMetricStatisticsResponse xmlns=\"http://monitoring.amazonaws.com/doc/2010-08-01/\"\u003e\n  \u003cGetMetricStatisticsResult\u003e\n    \u003cDatapoints/\u003e\n    \u003cLabel\u003eNumberOfMessagesDeleted\u003c/Label\u003e\n  \u003c/GetMetricStatisticsResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e6eb14815-0bfd-47d1-95d2-a7a46bf9cc44\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/GetMetricStatisticsResponse\u003e\n",
+      "status": 200,
+      "step": "sqs-queue-1 get-cost-estimate",
+      "url": "https://monitoring.us-east-1.amazonaws.com/?Action=GetMetricStatistics\u0026Dimensions.member.1.Name=QueueName\u0026Dimensions.member.1.Value=monk-entities-test-fifo-1796917333.fifo\u0026EndTime=2026-12-10T15%3A00%3A00.000Z\u0026MetricName=NumberOfMessagesDeleted\u0026Namespace=AWS%2FSQS\u0026Period=2592000\u0026StartTime=2026-11-10T15%3A00%3A00.000Z\u0026Statistics.member.1=Sum\u0026Version=2010-08-01"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003cGetMetricStatisticsResponse xmlns=\"http://monitoring.amazonaws.com/doc/2010-08-01/\"\u003e\n  \u003cGetMetricStatisticsResult\u003e\n    \u003cDatapoints/\u003e\n    \u003cLabel\u003eNumberOfEmptyReceives\u003c/Label\u003e\n  \u003c/GetMetricStatisticsResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e43d35c21-5910-4942-aac4-616238a789d4\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/GetMetricStatisticsResponse\u003e\n",
+      "status": 200,
+      "step": "sqs-queue-1 get-cost-estimate",
+      "url": "https://monitoring.us-east-1.amazonaws.com/?Action=GetMetricStatistics\u0026Dimensions.member.1.Name=QueueName\u0026Dimensions.member.1.Value=monk-entities-test-fifo-1796917333.fifo\u0026EndTime=2026-12-10T15%3A00%3A00.000Z\u0026MetricName=NumberOfEmptyReceives\u0026Namespace=AWS%2FSQS\u0026Period=2592000\u0026StartTime=2026-11-10T15%3A00%3A00.000Z\u0026Statistics.member.1=Sum\u0026Version=2010-08-01"
+    },
+    {
+      "body": {
+        "QueueUrl": "https://sqs.us-east-1.amazonaws.com/123456789012/monk-entities-test-fifo-1796917333.fifo"
+      },
+      "call": "AmazonSQS.DeleteQueue",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "status": 200,
+      "step": "sqs-queue-1 purge",
+      "url": "https://sqs.us-east-1.amazonaws.com/"
+    }
+  ],
+  "recorded": "2026-12-10T15:42:18Z",
+  "vars": {
+    "SQS_TEST_SUFFIX": "1796917333"
+  }
+}
