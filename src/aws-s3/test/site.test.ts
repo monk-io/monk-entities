@@ -7,6 +7,8 @@ import { SiteDeployment, SiteDeploymentDefinition } from "../site-deployment.ts"
 import { BucketPolicy } from "../bucket-policy.ts";
 import { S3Bucket } from "../bucket.ts";
 import { base64ToBytes, bytesToBase64, contentTypeFor, decodeUtf8, parseTar, utf8Bytes } from "../site.ts";
+import { checksumHeader } from "../s3-objects.ts";
+import { buildLifecycleConfigXml } from "../common.ts";
 import { s3, cloudfront, BUCKET } from "./fake-s3.ts";
 
 const DIST_ARN = "arn:aws:cloudfront::123456789012:distribution/E2QWRUHEXAMPLE";
@@ -360,4 +362,15 @@ test("base64, UTF-8 and Content-Types round-trip as browsers expect", () => {
     expect(contentTypeFor("img/photo.JPG")).toBe("image/jpeg");
     expect(contentTypeFor("module.wasm")).toBe("application/wasm");
     expect(contentTypeFor("LICENSE")).toBe("application/octet-stream");
+});
+
+test("bucket configuration requests carry the checksum S3 requires, and lifecycle rules a filter", () => {
+    // sha256("hello") is 2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824
+    expect(checksumHeader("hello")).toEqual({ "x-amz-checksum-sha256": "LPJNul+wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ=" });
+    const xml = buildLifecycleConfigXml([
+        { id: "all", status: "Enabled", expiration: { days: 365 } },
+        { id: "uploads", status: "Enabled", filter: { prefix: "uploads/" }, noncurrent_version_expiration: { noncurrent_days: 30 } },
+    ]);
+    expect(xml).toMatch(/<ID>all<\/ID>\s*<Status>Enabled<\/Status><Filter><\/Filter>/);
+    expect(xml).toContain("<Filter><Prefix>uploads/</Prefix></Filter>");
 });
