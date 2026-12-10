@@ -448,6 +448,34 @@ export class CloudFrontDistribution extends AWSCloudFrontEntity<CloudFrontDistri
 
     // Custom actions
 
+    /**
+     * Waits until the distribution's changes are deployed, e.g. in a pipeline
+     * after an update. Args: timeout_minutes (default 25), checked every 30s.
+     */
+    @action("wait-deployed")
+    waitDeployed(args?: Args): void {
+        if (!this.state.distribution_id) {
+            throw new Error('Distribution not created yet');
+        }
+        const minutes = Number(args?.timeout_minutes ?? 25) || 25;
+        const deadline = Date.now() + minutes * 60 * 1000;
+        for (;;) {
+            const current = this.checkDistributionExists(this.state.distribution_id);
+            if (!current) {
+                throw new Error(`Distribution ${this.state.distribution_id} not found`);
+            }
+            Object.assign(this.state, formatDistributionState(current.Distribution, current.ETag, this.state.existing));
+            if (this.state.distribution_status === 'Deployed') {
+                cli.output(`Distribution ${this.state.distribution_id} is deployed (${this.state.domain_name})`);
+                return;
+            }
+            if (Date.now() + 30000 > deadline) {
+                throw new Error(`Distribution ${this.state.distribution_id} is still ${this.state.distribution_status} after ${minutes} minutes`);
+            }
+            sleep(30000);
+        }
+    }
+
     @action("get-distribution-info")
     getDistributionInfo(_args?: Args): void {
         if (!this.state.distribution_id) {

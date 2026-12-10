@@ -1,5 +1,5 @@
 import { MonkEntity, action, Args } from "monkec/base";
-import { ensureCreated, httpFailure } from "monkec/resilience";
+import { ensureCreated, httpFailure, isRetryable, retry } from "monkec/resilience";
 import cli from "cli";
 import {
     CLOUDFRONT_XMLNS,
@@ -136,7 +136,12 @@ export class OriginAccessControl extends MonkEntity<OriginAccessControlDefinitio
     /** The OAC by ID with its ETag; null if it is gone. */
     private read(id: string): CloudFrontAnswer | null {
         try {
-            return cloudFrontSend(`reading origin access control ${id}`, "GET", `/origin-access-control/${encodeURIComponent(id)}`);
+            const path = `/origin-access-control/${encodeURIComponent(id)}`;
+            return retry(() => {
+                const answer = cloudFrontSend(`reading origin access control ${id}`, "GET", path);
+                if (!/<OriginAccessControlConfig[\s>]/.test(answer.body)) malformed("no OriginAccessControlConfig in the answer", "GET", path, answer);
+                return answer;
+            }, { when: (e) => isRetryable(e, "GET"), what: `reading origin access control ${id}`, budgetMs: 30000 });
         } catch (err) {
             if (httpFailure(err)?.status === 404) return null;
             throw err;

@@ -712,7 +712,15 @@ export abstract class AWSCloudFrontEntity<
             });
             xmlParts.push('        </Items>');
             xmlParts.push('      </Headers>');
+        } else {
+            // UpdateDistribution rejects a ForwardedValues without Headers
+            xmlParts.push('      <Headers>');
+            xmlParts.push('        <Quantity>0</Quantity>');
+            xmlParts.push('      </Headers>');
         }
+        xmlParts.push('      <QueryStringCacheKeys>');
+        xmlParts.push('        <Quantity>0</Quantity>');
+        xmlParts.push('      </QueryStringCacheKeys>');
         xmlParts.push('    </ForwardedValues>');
 
         if (behavior.MinTTL !== undefined) {
