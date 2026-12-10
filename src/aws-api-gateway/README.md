@@ -70,8 +70,10 @@ authorizers:
     identity_source: $request.header.Authorization   # default
 ```
 
-For Cognito the issuer is `https://cognito-idp.<region>.amazonaws.com/<user pool id>`. Authorizers
-removed from the definition are deleted after the routes using them are updated.
+For Cognito the issuer is `https://cognito-idp.<region>.amazonaws.com/<user pool id>`. AWS reads the
+issuer's `/.well-known/openid-configuration` when the authorizer is created, so the issuer must exist
+(create the user pool first). Authorizers removed from the definition are deleted after the routes
+using them are made public (their scopes are cleared too, as AWS requires).
 
 ### CORS
 
@@ -133,4 +135,7 @@ Notes:
 - Uses API Gateway v2 endpoints and Lambda proxy integrations (payload format v2.0).
 - Creates `$default` stage with auto-deploy.
 - New APIs are tagged `monk.io/owner` with the entity's path, so a retried create recognises its own API.
-- Offline tests: `monk entity test src/aws-api-gateway` (fakes in `test/fake-apigw.ts`).
+- Deleting after a create that failed midway still deletes the API, found by name and owner tag.
+- AWS stores CORS headers lowercased; they are compared without case.
+- Offline tests: `monk entity test src/aws-api-gateway` (fakes in `test/fake-apigw.ts`). `test/recorded.test.ts`
+  replays a recorded run against real AWS; the comment at its top says how to record it again.

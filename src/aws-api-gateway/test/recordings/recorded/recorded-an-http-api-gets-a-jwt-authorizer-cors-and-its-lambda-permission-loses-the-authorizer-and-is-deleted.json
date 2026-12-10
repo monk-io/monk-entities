@@ -1,0 +1,869 @@
+{
+  "interactions": [
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "items": []
+      },
+      "status": 200,
+      "step": "api-gateway-1 create",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis"
+    },
+    {
+      "body": {
+        "corsConfiguration": {
+          "allowCredentials": true,
+          "allowHeaders": [
+            "Authorization",
+            "Content-Type",
+            "Idempotency-Key"
+          ],
+          "allowMethods": [
+            "GET",
+            "POST",
+            "OPTIONS"
+          ],
+          "allowOrigins": [
+            "https://app.example.com"
+          ],
+          "exposeHeaders": [
+            "X-Request-Id"
+          ],
+          "maxAge": 300
+        },
+        "name": "monk-entities-test-api",
+        "protocolType": "HTTP",
+        "tags": {
+          "monk.io/owner": "templates/local/enttest/api-gateway-1",
+          "purpose": "monk-entities-test"
+        }
+      },
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "POST",
+      "response": {
+        "apiEndpoint": "https://x5bfe8doyi.execute-api.us-east-1.amazonaws.com",
+        "apiId": "x5bfe8doyi",
+        "apiKeySelectionExpression": "redacted-1",
+        "corsConfiguration": {
+          "allowCredentials": true,
+          "allowHeaders": [
+            "authorization",
+            "content-type",
+            "idempotency-key"
+          ],
+          "allowMethods": [
+            "GET",
+            "POST",
+            "OPTIONS"
+          ],
+          "allowOrigins": [
+            "https://app.example.com"
+          ],
+          "exposeHeaders": [
+            "x-request-id"
+          ],
+          "maxAge": 300
+        },
+        "createdDate": "2026-12-10T12:43:43Z",
+        "disableExecuteApiEndpoint": false,
+        "ipAddressType": "ipv4",
+        "name": "monk-entities-test-api",
+        "protocolType": "HTTP",
+        "routeSelectionExpression": "$request.method $request.path",
+        "tags": {
+          "monk.io/owner": "templates/local/enttest/api-gateway-1",
+          "purpose": "monk-entities-test"
+        }
+      },
+      "status": 201,
+      "step": "api-gateway-1 create",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "apiEndpoint": "https://x5bfe8doyi.execute-api.us-east-1.amazonaws.com",
+        "apiId": "x5bfe8doyi",
+        "apiKeySelectionExpression": "redacted-1",
+        "corsConfiguration": {
+          "allowCredentials": true,
+          "allowHeaders": [
+            "authorization",
+            "content-type",
+            "idempotency-key"
+          ],
+          "allowMethods": [
+            "GET",
+            "POST",
+            "OPTIONS"
+          ],
+          "allowOrigins": [
+            "https://app.example.com"
+          ],
+          "exposeHeaders": [
+            "x-request-id"
+          ],
+          "maxAge": 300
+        },
+        "createdDate": "2026-12-10T12:43:43Z",
+        "disableExecuteApiEndpoint": false,
+        "ipAddressType": "ipv4",
+        "name": "monk-entities-test-api",
+        "protocolType": "HTTP",
+        "routeSelectionExpression": "$request.method $request.path",
+        "tags": {
+          "monk.io/owner": "templates/local/enttest/api-gateway-1",
+          "purpose": "monk-entities-test"
+        }
+      },
+      "status": 200,
+      "step": "api-gateway-1 create",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis/x5bfe8doyi"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "items": []
+      },
+      "status": 200,
+      "step": "api-gateway-1 create",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis/x5bfe8doyi/authorizers"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "items": []
+      },
+      "status": 200,
+      "step": "api-gateway-1 create",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis/x5bfe8doyi/authorizers"
+    },
+    {
+      "body": {
+        "authorizerType": "JWT",
+        "identitySource": [
+          "$request.header.Authorization"
+        ],
+        "jwtConfiguration": {
+          "audience": [
+            "monk-test-web-client",
+            "monk-test-mobile-client"
+          ],
+          "issuer": "https://accounts.google.com"
+        },
+        "name": "cognito"
+      },
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "POST",
+      "response": {
+        "authorizerId": "ffjr9s",
+        "authorizerType": "JWT",
+        "identitySource": [
+          "$request.header.Authorization"
+        ],
+        "jwtConfiguration": {
+          "audience": [
+            "monk-test-web-client",
+            "monk-test-mobile-client"
+          ],
+          "issuer": "https://accounts.google.com"
+        },
+        "name": "cognito"
+      },
+      "status": 201,
+      "step": "api-gateway-1 create",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis/x5bfe8doyi/authorizers"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "items": []
+      },
+      "status": 200,
+      "step": "api-gateway-1 create",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis/x5bfe8doyi/integrations"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "items": []
+      },
+      "status": 200,
+      "step": "api-gateway-1 create",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis/x5bfe8doyi/routes"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "items": []
+      },
+      "status": 200,
+      "step": "api-gateway-1 create",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis/x5bfe8doyi/integrations"
+    },
+    {
+      "body": {
+        "integrationMethod": "POST",
+        "integrationType": "AWS_PROXY",
+        "integrationUri": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:123456789012:function:monk-entities-test-apigw-fn/invocations",
+        "payloadFormatVersion": "2.0"
+      },
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "POST",
+      "response": {
+        "connectionType": "INTERNET",
+        "integrationId": "9qidmso",
+        "integrationMethod": "POST",
+        "integrationType": "AWS_PROXY",
+        "integrationUri": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:123456789012:function:monk-entities-test-apigw-fn/invocations",
+        "payloadFormatVersion": "2.0",
+        "timeoutInMillis": 30000
+      },
+      "status": 201,
+      "step": "api-gateway-1 create",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis/x5bfe8doyi/integrations"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "items": []
+      },
+      "status": 200,
+      "step": "api-gateway-1 create",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis/x5bfe8doyi/routes"
+    },
+    {
+      "body": {
+        "authorizationType": "NONE",
+        "routeKey": "GET /hello",
+        "target": "integrations/9qidmso"
+      },
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "POST",
+      "response": {
+        "apiKeyRequired": false,
+        "authorizationType": "NONE",
+        "routeId": "zbmttp5",
+        "routeKey": "GET /hello",
+        "target": "integrations/9qidmso"
+      },
+      "status": 201,
+      "step": "api-gateway-1 create",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis/x5bfe8doyi/routes"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "items": [
+          {
+            "apiKeyRequired": false,
+            "authorizationType": "NONE",
+            "routeId": "zbmttp5",
+            "routeKey": "GET /hello",
+            "target": "integrations/9qidmso"
+          }
+        ]
+      },
+      "status": 200,
+      "step": "api-gateway-1 create",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis/x5bfe8doyi/routes"
+    },
+    {
+      "body": {
+        "authorizationScopes": [
+          "orders/write"
+        ],
+        "authorizationType": "JWT",
+        "authorizerId": "ffjr9s",
+        "routeKey": "POST /orders",
+        "target": "integrations/9qidmso"
+      },
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "POST",
+      "response": {
+        "apiKeyRequired": false,
+        "authorizationScopes": [
+          "orders/write"
+        ],
+        "authorizationType": "JWT",
+        "authorizerId": "ffjr9s",
+        "routeId": "vru10l4",
+        "routeKey": "POST /orders",
+        "target": "integrations/9qidmso"
+      },
+      "status": 201,
+      "step": "api-gateway-1 create",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis/x5bfe8doyi/routes"
+    },
+    {
+      "body": {
+        "Action": "lambda:InvokeFunction",
+        "Principal": "apigateway.amazonaws.com",
+        "SourceArn": "arn:aws:execute-api:us-east-1:123456789012:x5bfe8doyi/*/*",
+        "StatementId": "monk-apigw-x5bfe8doyi"
+      },
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "POST",
+      "response": {
+        "Statement": "{\"Sid\":\"monk-apigw-x5bfe8doyi\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"apigateway.amazonaws.com\"},\"Action\":\"lambda:InvokeFunction\",\"Resource\":\"arn:aws:lambda:us-east-1:123456789012:function:monk-entities-test-apigw-fn\",\"Condition\":{\"ArnLike\":{\"AWS:SourceArn\":\"arn:aws:execute-api:us-east-1:123456789012:x5bfe8doyi/*/*\"}}}"
+      },
+      "status": 201,
+      "step": "api-gateway-1 create",
+      "url": "https://lambda.us-east-1.amazonaws.com/2015-03-31/functions/arn%3Aaws%3Alambda%3Aus-east-1%3A123456789012%3Afunction%3Amonk-entities-test-apigw-fn/policy"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "message": "Invalid stage identifier specified"
+      },
+      "status": 404,
+      "step": "api-gateway-1 create",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis/x5bfe8doyi/stages/%24default"
+    },
+    {
+      "body": {
+        "autoDeploy": true,
+        "stageName": "$default"
+      },
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "POST",
+      "response": {
+        "autoDeploy": true,
+        "createdDate": "2026-12-10T12:43:47Z",
+        "defaultRouteSettings": {
+          "detailedMetricsEnabled": false
+        },
+        "lastUpdatedDate": "2026-12-10T12:43:47Z",
+        "routeSettings": {},
+        "stageName": "$default",
+        "stageVariables": {},
+        "tags": {}
+      },
+      "status": 201,
+      "step": "api-gateway-1 create",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis/x5bfe8doyi/stages"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "apiEndpoint": "https://x5bfe8doyi.execute-api.us-east-1.amazonaws.com",
+        "apiId": "x5bfe8doyi",
+        "apiKeySelectionExpression": "redacted-1",
+        "corsConfiguration": {
+          "allowCredentials": true,
+          "allowHeaders": [
+            "authorization",
+            "content-type",
+            "idempotency-key"
+          ],
+          "allowMethods": [
+            "GET",
+            "POST",
+            "OPTIONS"
+          ],
+          "allowOrigins": [
+            "https://app.example.com"
+          ],
+          "exposeHeaders": [
+            "x-request-id"
+          ],
+          "maxAge": 300
+        },
+        "createdDate": "2026-12-10T12:43:43Z",
+        "disableExecuteApiEndpoint": false,
+        "ipAddressType": "ipv4",
+        "name": "monk-entities-test-api",
+        "protocolType": "HTTP",
+        "routeSelectionExpression": "$request.method $request.path",
+        "tags": {
+          "monk.io/owner": "templates/local/enttest/api-gateway-1",
+          "purpose": "monk-entities-test"
+        }
+      },
+      "status": 200,
+      "step": "api-gateway-1 check-readiness",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis/x5bfe8doyi"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "items": [
+          {
+            "apiKeyRequired": false,
+            "authorizationScopes": [
+              "orders/write"
+            ],
+            "authorizationType": "JWT",
+            "authorizerId": "ffjr9s",
+            "routeId": "vru10l4",
+            "routeKey": "POST /orders",
+            "target": "integrations/9qidmso"
+          },
+          {
+            "apiKeyRequired": false,
+            "authorizationType": "NONE",
+            "routeId": "zbmttp5",
+            "routeKey": "GET /hello",
+            "target": "integrations/9qidmso"
+          }
+        ]
+      },
+      "status": 200,
+      "step": "api-gateway-1 list-routes",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis/x5bfe8doyi/routes"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "apiEndpoint": "https://x5bfe8doyi.execute-api.us-east-1.amazonaws.com",
+        "apiId": "x5bfe8doyi",
+        "apiKeySelectionExpression": "redacted-1",
+        "corsConfiguration": {
+          "allowCredentials": true,
+          "allowHeaders": [
+            "authorization",
+            "content-type",
+            "idempotency-key"
+          ],
+          "allowMethods": [
+            "GET",
+            "POST",
+            "OPTIONS"
+          ],
+          "allowOrigins": [
+            "https://app.example.com"
+          ],
+          "exposeHeaders": [
+            "x-request-id"
+          ],
+          "maxAge": 300
+        },
+        "createdDate": "2026-12-10T12:43:43Z",
+        "disableExecuteApiEndpoint": false,
+        "ipAddressType": "ipv4",
+        "name": "monk-entities-test-api",
+        "protocolType": "HTTP",
+        "routeSelectionExpression": "$request.method $request.path",
+        "tags": {
+          "monk.io/owner": "templates/local/enttest/api-gateway-1",
+          "purpose": "monk-entities-test"
+        }
+      },
+      "status": 200,
+      "step": "api-gateway-1 sync-routes",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis/x5bfe8doyi"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "items": [
+          {
+            "authorizerId": "ffjr9s",
+            "authorizerType": "JWT",
+            "identitySource": [
+              "$request.header.Authorization"
+            ],
+            "jwtConfiguration": {
+              "audience": [
+                "monk-test-web-client",
+                "monk-test-mobile-client"
+              ],
+              "issuer": "https://accounts.google.com"
+            },
+            "name": "cognito"
+          }
+        ]
+      },
+      "status": 200,
+      "step": "api-gateway-1 sync-routes",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis/x5bfe8doyi/authorizers"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "items": [
+          {
+            "connectionType": "INTERNET",
+            "integrationId": "9qidmso",
+            "integrationMethod": "POST",
+            "integrationType": "AWS_PROXY",
+            "integrationUri": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:123456789012:function:monk-entities-test-apigw-fn/invocations",
+            "payloadFormatVersion": "2.0",
+            "timeoutInMillis": 30000
+          }
+        ]
+      },
+      "status": 200,
+      "step": "api-gateway-1 sync-routes",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis/x5bfe8doyi/integrations"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "items": [
+          {
+            "apiKeyRequired": false,
+            "authorizationScopes": [
+              "orders/write"
+            ],
+            "authorizationType": "JWT",
+            "authorizerId": "ffjr9s",
+            "routeId": "vru10l4",
+            "routeKey": "POST /orders",
+            "target": "integrations/9qidmso"
+          },
+          {
+            "apiKeyRequired": false,
+            "authorizationType": "NONE",
+            "routeId": "zbmttp5",
+            "routeKey": "GET /hello",
+            "target": "integrations/9qidmso"
+          }
+        ]
+      },
+      "status": 200,
+      "step": "api-gateway-1 sync-routes",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis/x5bfe8doyi/routes"
+    },
+    {
+      "body": {
+        "Action": "lambda:InvokeFunction",
+        "Principal": "apigateway.amazonaws.com",
+        "SourceArn": "arn:aws:execute-api:us-east-1:123456789012:x5bfe8doyi/*/*",
+        "StatementId": "monk-apigw-x5bfe8doyi"
+      },
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "POST",
+      "response": {
+        "Type": "User",
+        "message": "The statement id (monk-apigw-x5bfe8doyi) provided already exists. Please provide a new statement id, or remove the existing statement."
+      },
+      "status": 409,
+      "step": "api-gateway-1 sync-routes",
+      "url": "https://lambda.us-east-1.amazonaws.com/2015-03-31/functions/arn%3Aaws%3Alambda%3Aus-east-1%3A123456789012%3Afunction%3Amonk-entities-test-apigw-fn/policy"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "autoDeploy": true,
+        "createdDate": "2026-12-10T12:43:47Z",
+        "defaultRouteSettings": {
+          "detailedMetricsEnabled": false
+        },
+        "deploymentId": "yf4f96",
+        "lastDeploymentStatusMessage": "Successfully deployed stage with deployment ID 'yf4f96'",
+        "lastUpdatedDate": "2026-12-10T12:43:48Z",
+        "routeSettings": {},
+        "stageName": "$default",
+        "stageVariables": {},
+        "tags": {}
+      },
+      "status": 200,
+      "step": "api-gateway-1 sync-routes",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis/x5bfe8doyi/stages/%24default"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "apiEndpoint": "https://x5bfe8doyi.execute-api.us-east-1.amazonaws.com",
+        "apiId": "x5bfe8doyi",
+        "apiKeySelectionExpression": "redacted-1",
+        "corsConfiguration": {
+          "allowCredentials": true,
+          "allowHeaders": [
+            "authorization",
+            "content-type",
+            "idempotency-key"
+          ],
+          "allowMethods": [
+            "GET",
+            "POST",
+            "OPTIONS"
+          ],
+          "allowOrigins": [
+            "https://app.example.com"
+          ],
+          "exposeHeaders": [
+            "x-request-id"
+          ],
+          "maxAge": 300
+        },
+        "createdDate": "2026-12-10T12:43:43Z",
+        "disableExecuteApiEndpoint": false,
+        "ipAddressType": "ipv4",
+        "name": "monk-entities-test-api",
+        "protocolType": "HTTP",
+        "routeSelectionExpression": "$request.method $request.path",
+        "tags": {
+          "monk.io/owner": "templates/local/enttest/api-gateway-1",
+          "purpose": "monk-entities-test"
+        }
+      },
+      "status": 200,
+      "step": "api-gateway-1 update",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis/x5bfe8doyi"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "items": [
+          {
+            "authorizerId": "ffjr9s",
+            "authorizerType": "JWT",
+            "identitySource": [
+              "$request.header.Authorization"
+            ],
+            "jwtConfiguration": {
+              "audience": [
+                "monk-test-web-client",
+                "monk-test-mobile-client"
+              ],
+              "issuer": "https://accounts.google.com"
+            },
+            "name": "cognito"
+          }
+        ]
+      },
+      "status": 200,
+      "step": "api-gateway-1 update",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis/x5bfe8doyi/authorizers"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "items": [
+          {
+            "connectionType": "INTERNET",
+            "integrationId": "9qidmso",
+            "integrationMethod": "POST",
+            "integrationType": "AWS_PROXY",
+            "integrationUri": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:123456789012:function:monk-entities-test-apigw-fn/invocations",
+            "payloadFormatVersion": "2.0",
+            "timeoutInMillis": 30000
+          }
+        ]
+      },
+      "status": 200,
+      "step": "api-gateway-1 update",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis/x5bfe8doyi/integrations"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "items": [
+          {
+            "apiKeyRequired": false,
+            "authorizationScopes": [
+              "orders/write"
+            ],
+            "authorizationType": "JWT",
+            "authorizerId": "ffjr9s",
+            "routeId": "vru10l4",
+            "routeKey": "POST /orders",
+            "target": "integrations/9qidmso"
+          },
+          {
+            "apiKeyRequired": false,
+            "authorizationType": "NONE",
+            "routeId": "zbmttp5",
+            "routeKey": "GET /hello",
+            "target": "integrations/9qidmso"
+          }
+        ]
+      },
+      "status": 200,
+      "step": "api-gateway-1 update",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis/x5bfe8doyi/routes"
+    },
+    {
+      "body": {
+        "authorizationScopes": [],
+        "authorizationType": "NONE"
+      },
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "PATCH",
+      "response": {
+        "apiKeyRequired": false,
+        "authorizationType": "NONE",
+        "routeId": "vru10l4",
+        "routeKey": "POST /orders",
+        "target": "integrations/9qidmso"
+      },
+      "status": 201,
+      "step": "api-gateway-1 update",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis/x5bfe8doyi/routes/vru10l4"
+    },
+    {
+      "method": "DELETE",
+      "status": 204,
+      "step": "api-gateway-1 update",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis/x5bfe8doyi/authorizers/ffjr9s"
+    },
+    {
+      "body": {
+        "Action": "lambda:InvokeFunction",
+        "Principal": "apigateway.amazonaws.com",
+        "SourceArn": "arn:aws:execute-api:us-east-1:123456789012:x5bfe8doyi/*/*",
+        "StatementId": "monk-apigw-x5bfe8doyi"
+      },
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "POST",
+      "response": {
+        "Type": "User",
+        "message": "The statement id (monk-apigw-x5bfe8doyi) provided already exists. Please provide a new statement id, or remove the existing statement."
+      },
+      "status": 409,
+      "step": "api-gateway-1 update",
+      "url": "https://lambda.us-east-1.amazonaws.com/2015-03-31/functions/arn%3Aaws%3Alambda%3Aus-east-1%3A123456789012%3Afunction%3Amonk-entities-test-apigw-fn/policy"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "autoDeploy": true,
+        "createdDate": "2026-12-10T12:43:47Z",
+        "defaultRouteSettings": {
+          "detailedMetricsEnabled": false
+        },
+        "deploymentId": "yf4f96",
+        "lastDeploymentStatusMessage": "Successfully deployed stage with deployment ID 'yf4f96'",
+        "lastUpdatedDate": "2026-12-10T12:43:50Z",
+        "routeSettings": {},
+        "stageName": "$default",
+        "stageVariables": {},
+        "tags": {}
+      },
+      "status": 200,
+      "step": "api-gateway-1 update",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis/x5bfe8doyi/stages/%24default"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "items": [
+          {
+            "apiKeyRequired": false,
+            "authorizationType": "NONE",
+            "routeId": "vru10l4",
+            "routeKey": "POST /orders",
+            "target": "integrations/9qidmso"
+          },
+          {
+            "apiKeyRequired": false,
+            "authorizationType": "NONE",
+            "routeId": "zbmttp5",
+            "routeKey": "GET /hello",
+            "target": "integrations/9qidmso"
+          }
+        ]
+      },
+      "status": 200,
+      "step": "api-gateway-1 list-routes",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis/x5bfe8doyi/routes"
+    },
+    {
+      "method": "DELETE",
+      "status": 204,
+      "step": "api-gateway-1 purge",
+      "url": "https://lambda.us-east-1.amazonaws.com/2015-03-31/functions/arn%3Aaws%3Alambda%3Aus-east-1%3A123456789012%3Afunction%3Amonk-entities-test-apigw-fn/policy/monk-apigw-x5bfe8doyi"
+    },
+    {
+      "method": "DELETE",
+      "status": 204,
+      "step": "api-gateway-1 purge",
+      "url": "https://apigateway.us-east-1.amazonaws.com/v2/apis/x5bfe8doyi"
+    }
+  ],
+  "recorded": "2026-12-10T12:43:43Z",
+  "vars": {
+    "APIGW_FUNCTION_ARN": "arn:aws:lambda:us-east-1:123456789012:function:monk-entities-test-apigw-fn"
+  }
+}
