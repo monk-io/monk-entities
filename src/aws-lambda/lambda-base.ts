@@ -1,6 +1,19 @@
 import { MonkEntity } from "monkec/base";
 import aws from "cloud/aws";
 import blobs from "blobs";
+import { retry, isRetryable, httpFailure } from "monkec/resilience";
+
+/** An Error carrying how a request failed, as monkec/resilience reads it. */
+function requestFailure(message: string, kind: string, status: number, method: string, url: string, body: string, headers: Record<string, string>): Error {
+    const err: any = new Error(message);
+    err.kind = kind;
+    err.status = status;
+    err.method = method;
+    err.url = url;
+    err.body = body;
+    err.headers = headers;
+    return err;
+}
 
 export interface AWSLambdaDefinition {
     /**
@@ -12,6 +25,10 @@ export interface AWSLambdaDefinition {
      * @description Name of the blob that contains the ZIP archive for code deployments (used when `package_type` is Zip)
      */
     blob_name?: string;  // Optional for container images
+    /**
+     * @description Base64-encoded ZIP archive with the function code, for small functions; used instead of `blob_name` when set (package_type Zip)
+     */
+    zip_file?: string;
     /**
      * @description ECR image URI for container image deployments (used when `package_type` is Image)
      * @example "123456789012.dkr.ecr.us-east-1.amazonaws.com/repo:tag"
@@ -139,8 +156,11 @@ export abstract class AWSLambdaEntity<
     protected abstract getFunctionName(): string;
 
     protected getLambdaZipFromBlob(): string {
+        if (this.definition.zip_file) {
+            return this.definition.zip_file;
+        }
         if (!this.definition.blob_name) {
-            throw new Error("blob_name is required for ZIP package deployments");
+            throw new Error("blob_name or zip_file is required for ZIP package deployments");
         }
 
         try {
@@ -162,7 +182,20 @@ export abstract class AWSLambdaEntity<
         }
     }
 
+    /**
+     * Sends a request to the Lambda API, retrying what is safe to send
+     * again: refusals (429, 503) always, and failures that may have gone
+     * through only for GET, PUT and DELETE.
+     */
     protected makeAWSRequest(method: string, path: string, body?: any): LambdaResponse {
+        return retry(() => this.makeAWSRequestOnce(method, path, body), {
+            when: (e) => isRetryable(e, method),
+            what: `Lambda ${method} ${path.split("?")[0]}`,
+            budgetMs: 30000,
+        });
+    }
+
+    protected makeAWSRequestOnce(method: string, path: string, body?: any): LambdaResponse {
         const url = `https://lambda.${this.region}.amazonaws.com${path}`;
         
         // Follow the same pattern as other entities
@@ -194,6 +227,10 @@ export abstract class AWSLambdaEntity<
                 throw new Error(`Unsupported HTTP method: ${method}`);
             }
             
+            if (!response || !response.statusCode) {
+                throw requestFailure(`no response from AWS Lambda: ${response?.error ?? "unknown error"}`, "transport", 0, method, url, "", {});
+            }
+
             if (response.statusCode >= 400) {
                 let errorMessage = `AWS Lambda API error: ${response.statusCode} ${response.status}`;
                 let errorDetails: any = {};
@@ -274,7 +311,7 @@ export abstract class AWSLambdaEntity<
                     errorMessage += `\n   Request Body: ${JSON.stringify(body, null, 2)}`;
                 }
                 
-                throw new Error(errorMessage);
+                throw requestFailure(errorMessage, "status", response.statusCode, method, url, response.body ?? "", response.headers ?? {});
             }
 
             // Parse response body if present
@@ -282,13 +319,19 @@ export abstract class AWSLambdaEntity<
                 try {
                     return JSON.parse(response.body) as LambdaResponse;
                 } catch (error) {
-                    throw new Error(`Failed to parse AWS Lambda API response: ${error instanceof Error ? error.message : 'Unknown error'}`);
+                    throw requestFailure(`Failed to parse AWS Lambda API response: ${error instanceof Error ? error.message : 'Unknown error'}`, "malformed", response.statusCode, method, url, response.body, response.headers ?? {});
                 }
             }
 
             return response;
         } catch (error) {
-            throw new Error(`AWS Lambda API request failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+            const message = `AWS Lambda API request failed: ${error instanceof Error ? error.message : 'Unknown error'}`;
+            if (httpFailure(error) && error instanceof Error) {
+                // Keep how it failed, for retries and callers.
+                error.message = message;
+                throw error;
+            }
+            throw new Error(message);
         }
     }
 
@@ -297,7 +340,7 @@ export abstract class AWSLambdaEntity<
             return this.makeAWSRequest("GET", `/2015-03-31/functions/${encodeURIComponent(functionName)}`);
         } catch (error) {
             // Function doesn't exist if we get a 404
-            if (error instanceof Error && error.message.includes("404")) {
+            if (httpFailure(error)?.status === 404) {
                 return null;
             }
             throw error;
@@ -312,6 +355,11 @@ export abstract class AWSLambdaEntity<
         try {
             this.makeAWSRequest("DELETE", `/2015-03-31/functions/${encodeURIComponent(functionName)}`);
         } catch (error) {
+            // Already gone: deleted elsewhere, or by an earlier delete whose
+            // response was lost.
+            if (httpFailure(error)?.status === 404) {
+                return;
+            }
             throw new Error(`Failed to delete Lambda function ${functionName}: ${error instanceof Error ? error.message : 'Unknown error'}`);
         }
     }

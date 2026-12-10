@@ -174,11 +174,21 @@ export function invokeFunction(
     }, {
         // A 409 means the function is not ready (Pending, update in progress):
         // Lambda refused the invoke without running it.
-        when: (e) => isRetryable(e, "POST") || (httpFailure(e)?.status === 409 && lambdaErrorType(e) === "ResourceConflictException"),
+        when: (e) => isRetryable(e, "POST") || httpFailure(e)?.status === 409,
         what: `invoking ${functionName}`,
         budgetMs: 60000,
     });
     const headers = res.headers ?? {};
+    // A synchronous invoke answers with the function's result as JSON;
+    // anything else (a proxy's error page) is not Lambda's answer. The
+    // function may have run, so this is not sent again.
+    if (res.statusCode === 200 && res.body) {
+        try {
+            JSON.parse(res.body);
+        } catch (_e) {
+            throw failure(`AWS Lambda invoke of ${functionName} answered with a body that is not JSON`, "malformed", res.statusCode, "POST", path, res.body, headers);
+        }
+    }
     return {
         status_code: res.statusCode,
         function_error: headerValue(headers, "X-Amz-Function-Error") || undefined,
