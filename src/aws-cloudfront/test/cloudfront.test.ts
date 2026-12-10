@@ -155,6 +155,31 @@ test("an update keeps the caller reference and applies a new certificate setting
     d.waitReady();
 });
 
+test("a distribution without a default root object, HTTP version or error pages can be updated", (t) => {
+    // CloudFront refuses an update that leaves out DefaultRootObject,
+    // HttpVersion, IsIPV6Enabled, or an error response's page and code
+    // (found on a real run).
+    aws(t);
+    const api = t.use(cloudfront);
+    const o = t.entity(OriginAccessControl, { name: "shop-site" });
+    o.create();
+    const bare = {
+        ...spa(o.state.id as string),
+        default_root_object: undefined,
+        http_version: undefined,
+        is_ipv6_enabled: undefined,
+        custom_error_responses: [{ error_code: 404, error_caching_min_ttl: 300 }],
+    };
+    const d = t.entity(CloudFrontDistribution, bare);
+    d.create();
+    d.waitReady();
+    d.redefine({ ...bare, comment: "shop SPA, renamed" });
+    d.update();
+    const live = api.state.distributions.get(d.state.distribution_id as string)!;
+    expect(tag(live.xml, "Comment")).toBe("shop SPA, renamed");
+    expect(tag(live.xml, "DefaultRootObject")).toBe("");
+});
+
 test("a legacy origin access identity is still sent as before", (t) => {
     aws(t);
     const api = t.use(cloudfront);
