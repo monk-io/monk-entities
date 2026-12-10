@@ -1,0 +1,4 @@
+REPO aws-ecr
+DESCRIPTION Private container image repositories in Amazon Elastic Container Registry.
+HOSTING managed
+TAGS aws,ecr,containers,docker,registry,images
