@@ -444,3 +444,14 @@ test("the API key an older version made is found as the entity's", (t) => {
     expect(olderVersionKey([{ uuid: "k1", name: "ci" }])).toBe(undefined);
     expect(olderVersionKey([{ uuid: "k1", name: "default-key" }, { uuid: "k2", name: "default-key" }])).toBe(undefined);
 }, { explore: false }); // no requests
+
+test("an update leaves attached knowledge bases and guardrails alone", (t) => {
+    fake(t);
+    const a = agent(t, { knowledge_base_uuids: ["kb-1"], guardrail_uuids: ["g-1"] });
+    a.create();
+    a.redefine({ ...a.definition, instruction: "be brief" });
+    const before = t.http.requests().length;
+    a.update();
+    const sent = t.http.requests().slice(before);
+    expect(sent.filter((r) => /\/(knowledge_bases|guardrails)/.test(r) && !r.startsWith("GET"))).toEqual([]);
+}, { explore: false }); // the lifecycle test explores update

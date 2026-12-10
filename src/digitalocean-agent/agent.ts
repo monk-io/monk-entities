@@ -347,6 +347,12 @@ export class Agent extends MonkEntity<DOAgentDefinition, DOAgentState> {
             return;
         }
         this.remember(agent);
+        if (this.definition.knowledge_base_uuids || this.definition.guardrail_uuids) {
+            // An update's answer has no knowledge bases or guardrails (seen
+            // live): what is attached is read from the agent.
+            agent = this.getAgent(this.state.id!);
+            if (!agent) throw new Error(`agent ${this.state.id} not found`);
+        }
         this.syncKnowledgeBases(agent);
         this.syncGuardrails(agent);
         this.ensureApiKey();
