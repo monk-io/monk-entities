@@ -1,14 +1,4 @@
-namespace: aws-sns
-
-topic:
-  defines: entity
-  source: topic.yaml
-
-sns-topic:
-  defines: entity
-  source: sns-topic.yaml
-
-sns-subscription:
-  defines: entity
-  source: sns-subscription.yaml
-
+REPO aws-sns
+DESCRIPTION Pub/sub messaging: topics and their subscriptions (SQS, Lambda, HTTP, email, SMS).
+HOSTING managed
+TAGS aws,messaging,pubsub,notifications,sns

@@ -9,8 +9,13 @@ notifications:
   tags:
     Environment: production
     Application: myapp
+  services:
+    topic:
+      protocol: custom
+  permissions:
+    cloud: [aws]
 
-# FIFO topic for ordered messages
+# FIFO topic for ordered messages (created as order-events.fifo)
 orders:
   defines: aws-sns/sns-topic
   region: us-east-1
@@ -20,16 +25,73 @@ orders:
   tags:
     Environment: production
     Application: myapp
-    MessageType: orders
+  permissions:
+    cloud: [aws]
 
-# Topic with encryption
+# Topic encrypted with the AWS managed key for SNS
 secure-notifications:
   defines: aws-sns/sns-topic
   region: us-east-1
   topic_name: secure-notifications
   display_name: Secure Notifications
   kms_master_key_id: alias/aws/sns
-  tags:
-    Environment: production
-    Security: high
+  permissions:
+    cloud: [aws]
 
+# A queue (aws-sqs package) whose policy lets the topic send to it
+notifications-queue:
+  defines: aws-sqs/sqs-queue
+  region: us-east-1
+  queue_name: app-notifications
+  policy: '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"sns.amazonaws.com"},"Action":"sqs:SendMessage","Resource":"*","Condition":{"ArnLike":{"aws:SourceArn":"arn:aws:sns:us-east-1:*:app-notifications"}}}]}'
+  services:
+    queue:
+      protocol: custom
+  permissions:
+    cloud: [aws]
+
+# The queue's subscription to the topic: confirmed at once, only order and
+# payment events, delivered as published
+queue-subscription:
+  defines: aws-sns/sns-subscription
+  region: us-east-1
+  topic_arn: <- connection-target("topic") entity-state get-member("topic_arn")
+  protocol: sqs
+  endpoint: <- connection-target("queue") entity-state get-member("queue_arn")
+  raw_message_delivery: true
+  filter_policy: '{"event_type":["order","payment"]}'
+  connections:
+    topic:
+      runnable: aws-sns-example/notifications
+      service: topic
+    queue:
+      runnable: aws-sns-example/notifications-queue
+      service: queue
+  depends:
+    wait-for:
+      runnables:
+        - aws-sns-example/notifications
+        - aws-sns-example/notifications-queue
+      timeout: 120
+  permissions:
+    cloud: [aws]
+
+# An email subscription: pending until the address confirms it (ready
+# meanwhile; set wait_for_confirmation: true to wait for it)
+email-subscription:
+  defines: aws-sns/sns-subscription
+  region: us-east-1
+  topic_arn: <- connection-target("topic") entity-state get-member("topic_arn")
+  protocol: email
+  endpoint: your-email@example.com
+  connections:
+    topic:
+      runnable: aws-sns-example/notifications
+      service: topic
+  depends:
+    wait-for:
+      runnables:
+        - aws-sns-example/notifications
+      timeout: 120
+  permissions:
+    cloud: [aws]

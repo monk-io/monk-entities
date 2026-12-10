@@ -1,0 +1,79 @@
+---
+title: Amazon SNS
+description: Pub/sub messaging with topics that fan messages out to queues, functions, HTTP endpoints, email and SMS.
+website_url: https://aws.amazon.com/sns/
+docs_url: https://docs.aws.amazon.com/sns/latest/dg/welcome.html
+primary_category: messaging
+tags: [aws, messaging, pubsub, notifications, sns]
+hosting_models: [managed]
+---
+
+## What is this integration?
+Amazon SNS delivers each message published to a topic to every subscription of the topic: SQS
+queues, Lambda functions, HTTP/HTTPS endpoints, email addresses, phone numbers and more.
+
+## What Monk manages
+- Topic (standard or FIFO): create, update (attributes, policies, tags), delete
+- Subscription: create, update (filter, delivery and redrive policies, raw delivery), delete
+
+## What the Agent can do and how to use it
+- **Fan-out**: Subscribe SQS queues and Lambda functions to a topic, wired by connections
+- **Filtering**: Give each subscription a filter policy so it only gets the messages it wants
+- **Notifications**: Subscribe email addresses and HTTP/HTTPS endpoints, which confirm themselves
+- **Publishing**: Publish messages to a topic with the `publish` action
+- **Encryption**: Encrypt topics with a KMS key
+- **Costs**: Estimate a topic's monthly cost from its usage
+
+Steps:
+1) Ensure AWS provider is added: monk cluster provider add -p aws
+2) monk update \<namespace>/\<name>
+
+## Auth
+- Uses AWS provider credentials configured via monk cluster provider add -p aws
+
+## Getting Started
+
+1) Ensure AWS provider is added:
+```bash
+monk cluster provider add -p aws
+```
+
+2) Define a topic and an email subscription (save as sns.yaml):
+```yaml
+namespace: aws-sns-examples
+
+notifications:
+  defines: aws-sns/sns-topic
+  region: us-east-1
+  topic_name: app-notifications
+  services:
+    topic:
+      protocol: custom
+  permissions:
+    cloud: [aws]
+
+email-subscription:
+  defines: aws-sns/sns-subscription
+  region: us-east-1
+  topic_arn: <- connection-target("topic") entity-state get-member("topic_arn")
+  protocol: email
+  endpoint: you@example.com
+  connections:
+    topic:
+      runnable: aws-sns-examples/notifications
+      service: topic
+  depends:
+    wait-for:
+      runnables:
+        - aws-sns-examples/notifications
+      timeout: 120
+  permissions:
+    cloud: [aws]
+```
+
+3) Create/update, confirm the email, and publish:
+```bash
+monk load sns.yaml
+monk update aws-sns-examples/notifications aws-sns-examples/email-subscription
+monk do aws-sns-examples/notifications/publish message="hello"
+```

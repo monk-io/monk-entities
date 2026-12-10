@@ -1,331 +1,152 @@
-# AWS SNS Entity
+# AWS SNS
 
-Manage Amazon Simple Notification Service (SNS) topics with Monk.
+Amazon Simple Notification Service topics and subscriptions, managed by Monk.
 
-## Features
+| Entity | What it manages |
+|--------|-----------------|
+| `aws-sns/sns-topic` | A standard or FIFO topic: attributes, tags, access and delivery policies |
+| `aws-sns/sns-subscription` | A subscription of an endpoint (SQS, Lambda, HTTP/HTTPS, email, SMS, Firehose, mobile push) to a topic |
 
-- Create and manage SNS topics (standard and FIFO)
-- Configure topic attributes (display name, encryption, delivery policy)
-- Subscribe endpoints to topics (email, SMS, SQS, Lambda, etc.)
-- Publish messages to topics
-- Manage topic permissions
-- Full lifecycle management (create, update, delete)
-- Support for encrypted topics with KMS
-- Automatic adoption of existing topics
+Both use the AWS credentials of the Monk cluster (`monk cluster provider add -p aws`); templates
+need `permissions: { cloud: [aws] }`.
 
-## Prerequisites
-
-- AWS account with SNS access
-- AWS credentials configured (Access Key ID and Secret Access Key)
-- Appropriate IAM permissions for SNS operations
-
-## Configuration
-
-### SNS Topic
+## Topic
 
 ```yaml
-my-topic:
-  defines: aws-sns/sns-topic
-  region: us-east-1
-  topic_name: my-notification-topic
-  display_name: My Notification Topic  # Optional
-  fifo_topic: false                     # Optional, default: false
-  content_based_deduplication: false    # Optional, for FIFO topics
-  kms_master_key_id: alias/aws/sns     # Optional, for encryption
-  tags:                                 # Optional
-    Environment: production
-    Application: myapp
-```
-
-### Configuration Parameters
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `region` | string | Yes | AWS region for the SNS topic |
-| `topic_name` | string | Yes | Name of the SNS topic (1-256 chars, alphanumeric, hyphens, underscores) |
-| `display_name` | string | No | Human-readable display name (max 100 chars) |
-| `fifo_topic` | boolean | No | Create a FIFO topic (name must end with .fifo) |
-| `content_based_deduplication` | boolean | No | Enable content-based deduplication for FIFO topics |
-| `kms_master_key_id` | string | No | KMS key ID/ARN for server-side encryption |
-| `policy` | string | No | JSON policy document for the topic |
-| `delivery_policy` | string | No | JSON delivery policy for the topic |
-| `tags` | object | No | Resource tags for the topic |
-
-## State
-
-The entity maintains the following state:
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `existing` | boolean | Whether the topic pre-existed |
-| `topic_name` | string | The topic name |
-| `topic_arn` | string | The ARN of the topic |
-| `is_fifo` | boolean | Whether this is a FIFO topic |
-
-## Custom Actions
-
-### get-attributes
-
-Get all attributes of the topic.
-
-```bash
-monk do aws-sns-example/my-topic/get-attributes
-```
-
-### list-subscriptions
-
-List all subscriptions for the topic.
-
-```bash
-monk do aws-sns-example/my-topic/list-subscriptions
-```
-
-### subscribe
-
-Subscribe an endpoint to the topic.
-
-```bash
-# Email subscription
-monk do aws-sns-example/my-topic/subscribe protocol=email endpoint=user@example.com
-
-# SMS subscription
-monk do aws-sns-example/my-topic/subscribe protocol=sms endpoint=+1234567890
-
-# SQS subscription
-monk do aws-sns-example/my-topic/subscribe protocol=sqs endpoint=arn:aws:sqs:us-east-1:123456789012:my-queue
-
-# Lambda subscription
-monk do aws-sns-example/my-topic/subscribe protocol=lambda endpoint=arn:aws:lambda:us-east-1:123456789012:function:my-function
-```
-
-**Note:** Email subscriptions require confirmation via email.
-
-### unsubscribe
-
-Unsubscribe an endpoint from the topic.
-
-```bash
-monk do aws-sns-example/my-topic/unsubscribe subscription_arn=arn:aws:sns:us-east-1:123456789012:my-topic:abc123
-```
-
-### publish
-
-Publish a message to the topic.
-
-```bash
-# Standard topic
-monk do aws-sns-example/my-topic/publish message="Hello World" subject="Test Message"
-
-# FIFO topic
-monk do aws-sns-example/my-fifo-topic/publish message="Order created" subject="Order Event" message_group_id=orders
-```
-
-### add-permission
-
-Add a permission to the topic policy.
-
-```bash
-monk do aws-sns-example/my-topic/add-permission label=MyPermission aws_account_id=123456789012 action_name=Publish
-```
-
-### remove-permission
-
-Remove a permission from the topic policy.
-
-```bash
-monk do aws-sns-example/my-topic/remove-permission label=MyPermission
-```
-
-## Examples
-
-### Basic Topic
-
-```yaml
-namespace: my-app
-
-notifications:
-  defines: aws-sns/sns-topic
-  region: us-east-1
-  topic_name: app-notifications
-  display_name: Application Notifications
-  tags:
-    Environment: production
-```
-
-### FIFO Topic with Deduplication
-
-```yaml
-namespace: my-app
-
-order-events:
+orders:
   defines: aws-sns/sns-topic
   region: us-east-1
   topic_name: order-events
-  fifo_topic: true
-  content_based_deduplication: true
-  display_name: Order Events
+  display_name: Order events
   tags:
-    Environment: production
+    team: shop
+  services:
+    topic:
+      protocol: custom
+  permissions:
+    cloud: [aws]
 ```
 
-### Encrypted Topic
+| Field | Required | Description |
+|-------|----------|-------------|
+| `region` | yes | AWS region |
+| `topic_name` | yes | 1-256 letters, digits, `-` and `_`; `.fifo` is appended for FIFO topics |
+| `display_name` | no | Up to 100 characters; the sender name of SMS and email |
+| `fifo_topic` | no | Make a FIFO topic (only at creation) |
+| `content_based_deduplication` | no | FIFO topics: deduplicate by message body |
+| `kms_master_key_id` | no | KMS key for encryption at rest, e.g. `alias/aws/sns` |
+| `policy` | no | Access policy (JSON) |
+| `delivery_policy` | no | Delivery retry policy for HTTP/HTTPS subscriptions (JSON) |
+| `tags` | no | Tags |
+| `estimated_monthly_messages` | no | Messages a month, for cost estimates (CloudWatch's last 30 days otherwise) |
+
+State: `topic_arn`, `topic_name`, `is_fifo`, `existing`.
+
+- A topic that exists already, made outside Monk, is adopted (`existing: true`) and left in place
+  on delete; Monk only adds tags to it, never removes them. Topics Monk makes carry a
+  `monk.io/owner` tag, so a create retried after a lost answer recognises its own topic.
+- Every `monk update` brings the topic back to the definition: a topic deleted outside Monk is made
+  again, attributes that differ are set, and tags follow the definition.
+
+Actions:
+
+| Action | Arguments | |
+|--------|-----------|---|
+| `get-attributes` | | The topic's attributes, as JSON |
+| `list-subscriptions` | | Its subscriptions, pending ones included |
+| `subscribe` | `protocol`, `endpoint` | Subscribe an endpoint (outside Monk's management) |
+| `unsubscribe` | `subscription_arn` | |
+| `publish` | `message`, `subject`, `message_group_id`, `message_deduplication_id` | Publish; FIFO topics use group `default` unless given. Not retried after a failure that may have gone through, so a message is never sent twice by Monk |
+| `add-permission` | `label`, `aws_account_id`, `action_name` | |
+| `remove-permission` | `label` | |
+| `get-cost-estimate` | | Monthly cost, explained |
+| `costs` | | Monthly cost as JSON, for Monk's billing |
+
+```bash
+monk do aws-sns-example/notifications/publish message="hello" subject="greeting"
+```
+
+## Subscription
 
 ```yaml
-namespace: my-app
-
-secure-notifications:
-  defines: aws-sns/sns-topic
+queue-subscription:
+  defines: aws-sns/sns-subscription
   region: us-east-1
-  topic_name: secure-notifications
-  display_name: Secure Notifications
-  kms_master_key_id: alias/aws/sns
-  tags:
-    Environment: production
-    Security: high
+  topic_arn: <- connection-target("topic") entity-state get-member("topic_arn")
+  protocol: sqs
+  endpoint: <- connection-target("queue") entity-state get-member("queue_arn")
+  raw_message_delivery: true
+  filter_policy: '{"event_type":["order"]}'
+  connections:
+    topic:
+      runnable: aws-sns-example/notifications
+      service: topic
+    queue:
+      runnable: aws-sns-example/notifications-queue
+      service: queue
+  depends:
+    wait-for:
+      runnables: [aws-sns-example/notifications, aws-sns-example/notifications-queue]
+      timeout: 120
+  permissions:
+    cloud: [aws]
 ```
 
-## Usage
+| Field | Required | Description |
+|-------|----------|-------------|
+| `region` | yes | AWS region |
+| `topic_arn` | yes | Topic to subscribe to |
+| `protocol` | yes | `sqs`, `lambda`, `http`, `https`, `email`, `email-json`, `sms`, `application` or `firehose` |
+| `endpoint` | yes | Queue ARN, function ARN, URL, address, phone number, ... |
+| `filter_policy` | no | Message filter policy (JSON) |
+| `delivery_policy` | no | HTTP/HTTPS retry policy (JSON) |
+| `redrive_policy` | no | Dead-letter queue (JSON with `deadLetterTargetArn`) |
+| `raw_message_delivery` | no | Deliver the message as published, without the SNS envelope (SQS, HTTP/S, Firehose) |
+| `attributes` | no | Other subscription attributes, e.g. `FilterPolicyScope`, `SubscriptionRoleArn` |
+| `wait_for_confirmation` | no | Be ready only once the endpoint has confirmed |
 
-### Load the entity
+State: `subscription_arn`, `pending_confirmation`, `protocol`, `endpoint`, `topic_arn`, `existing`.
 
-```bash
-monk load MANIFEST
-```
+- SQS and Lambda subscriptions are confirmed at once. For SQS, the queue's policy must let SNS
+  send to it (`sqs:SendMessage` for `sns.amazonaws.com`, see `example.yaml`).
+- Email and HTTP/HTTPS subscriptions stay pending until the endpoint confirms (an HTTP endpoint can
+  pass its token to the `confirm-subscription` action). Monk asks SNS for the subscription's ARN
+  even while pending, so `subscription_arn` is always a real ARN and `pending_confirmation` says
+  whether it is confirmed; readiness refreshes it. A pending subscription is ready, unless
+  `wait_for_confirmation` is set.
+- SNS refuses to unsubscribe a pending subscription: deleting one leaves it for SNS to expire after
+  a few days (even when its topic is deleted), and says so.
+- Attributes of a pending subscription can't be set; `monk update` sets them once it is confirmed.
+  Changing `topic_arn`, `protocol` or `endpoint` replaces the subscription.
+- A confirmed subscription of the same endpoint that exists already is adopted
+  (`existing: true`) and left in place on delete.
 
-### Deploy a topic
+Actions: `get-attributes`, `set-filter-policy` (`filter_policy`), `set-redrive-policy`
+(`redrive_policy`), `confirm-subscription` (`token`).
 
-```bash
-monk load example.yaml
-monk update aws-sns-example/notifications
-```
+## Costs
 
-### Check status
+SNS has no fixed cost. `get-cost-estimate` and `costs` price a topic's usage over a month:
 
-```bash
-monk describe aws-sns-example/notifications
-monk ps -a
-```
+- Publishes: `NumberOfMessagesPublished` from CloudWatch over the last 30 days, or
+  `estimated_monthly_messages`; standard and FIFO topics have their own rates.
+- Deliveries: `NumberOfNotificationsDelivered`, split evenly among the topic's confirmed
+  subscriptions (CloudWatch doesn't count them per protocol), each priced by its protocol:
+  HTTP/HTTPS, email, Firehose and mobile push are billed; SQS and Lambda are free (FIFO topics bill
+  deliveries to SQS); SMS, priced per destination country, is not estimated.
+- Prices come from the AWS Price List API for the topic's region (`regionCode` filter); when it
+  can't be reached, us-east-1 list prices (December 2026) are used and the estimate says so.
+- Free tiers (1M publishes, 100K HTTP and 1K email deliveries a month per account) are not
+  subtracted, and per-GB payload and filtering charges are not included.
 
-### Use custom actions
+## Testing
 
-```bash
-# Get topic attributes
-monk do aws-sns-example/notifications/get-attributes
-
-# Subscribe an email
-monk do aws-sns-example/notifications/subscribe protocol=email endpoint=alerts@example.com
-
-# Publish a message
-monk do aws-sns-example/notifications/publish message="System alert" subject="Alert"
-
-# List subscriptions
-monk do aws-sns-example/notifications/list-subscriptions
-```
-
-### Delete a topic
-
-```bash
-monk delete --force aws-sns-example/notifications
-```
-
-## AWS Credentials
-
-This entity uses the built-in AWS module for authentication. AWS credentials should be configured via environment variables or AWS credential files:
-
-- `AWS_ACCESS_KEY_ID`
-- `AWS_SECRET_ACCESS_KEY`
-- `AWS_SESSION_TOKEN` (optional, for temporary credentials)
-
-For testing, create a `.env` file in the `test/` directory with your credentials.
-
-## IAM Permissions
-
-The following IAM permissions are required:
-
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Effect": "Allow",
-      "Action": [
-        "sns:CreateTopic",
-        "sns:DeleteTopic",
-        "sns:GetTopicAttributes",
-        "sns:SetTopicAttributes",
-        "sns:ListTopics",
-        "sns:ListSubscriptionsByTopic",
-        "sns:Subscribe",
-        "sns:Unsubscribe",
-        "sns:Publish",
-        "sns:AddPermission",
-        "sns:RemovePermission",
-        "sns:TagResource",
-        "sns:UntagResource",
-        "sns:ListTagsForResource"
-      ],
-      "Resource": "*"
-    }
-  ]
-}
-```
-
-For encrypted topics, additional KMS permissions are required:
-
-```json
-{
-  "Effect": "Allow",
-  "Action": [
-    "kms:Decrypt",
-    "kms:GenerateDataKey"
-  ],
-  "Resource": "arn:aws:kms:*:*:key/*"
-}
-```
-
-## FIFO Topics
-
-FIFO (First-In-First-Out) topics provide:
-
-- Message ordering within message groups
-- Exactly-once message delivery
-- High throughput (up to 300 publishes/second)
-
-**Important:** 
-- FIFO topic names must end with `.fifo`
-- When publishing to FIFO topics, you must provide a `message_group_id`
-- If not using content-based deduplication, you must provide a `message_deduplication_id`
-
-## Troubleshooting
-
-### Topic creation fails
-
-- Verify AWS credentials are correctly configured
-- Check IAM permissions for SNS operations
-- Ensure topic name follows naming rules (alphanumeric, hyphens, underscores only)
-
-### Email subscription not working
-
-- Email subscriptions require confirmation
-- Check the subscriber's inbox (including spam folder)
-- The subscription will remain in "PendingConfirmation" state until confirmed
-
-### FIFO topic issues
-
-- Ensure topic name ends with `.fifo`
-- Provide `message_group_id` when publishing
-- If not using content-based deduplication, provide `message_deduplication_id`
-
-### Encrypted topic access denied
-
-- Verify KMS key permissions
-- Ensure the IAM role has `kms:Decrypt` and `kms:GenerateDataKey` permissions
-- Check that the KMS key policy allows SNS to use the key
-
-## References
-
-- [AWS SNS Documentation](https://docs.aws.amazon.com/sns/)
-- [AWS SNS API Reference](https://docs.aws.amazon.com/sns/latest/api/)
-- [AWS SNS FIFO Topics](https://docs.aws.amazon.com/sns/latest/dg/sns-fifo-topics.html)
-- [Monk Documentation](../../doc/)
-
+- Offline: `monk entity test src/aws-sns` runs `test/topic.test.ts` and `test/subscription.test.ts`
+  against the fake SNS in `test/fake-sns.ts`, and `test/recorded.test.ts` from recordings of real
+  SNS; `monk entity test --explore src/aws-sns` reruns them with faults injected (accepted outcomes
+  in `test/faults.snap`). The comment at the top of `test/recorded.test.ts` says how to record again.
+- End-to-end: `test/fanout.e2e.ts` runs `test/e2e/fanout.yaml` on a Monk cluster: a topic, an SQS
+  queue and the queue's subscription, a message published and read from the queue. It needs the
+  aws-sqs package loaded first (see the comment at its top); then
+  `monk entity test --e2e src/aws-sns`.
+- `test/stack-template.yaml` is an example stack to run by hand.

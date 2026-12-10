@@ -1,38 +1,12 @@
 /**
- * Parse SNS error from response
- */
-export function parseSNSError(response: any): string {
-    if (!response.body) {
-        return `HTTP ${response.statusCode}: ${response.error || "Unknown error"}`;
-    }
-
-    // Try to extract error message from XML response
-    const errorCodeMatch = /<Code>([^<]+)<\/Code>/.exec(response.body);
-    const errorMessageMatch = /<Message>([^<]+)<\/Message>/.exec(response.body);
-
-    if (errorCodeMatch && errorMessageMatch) {
-        return `${errorCodeMatch[1]}: ${errorMessageMatch[1]}`;
-    }
-
-    if (errorMessageMatch) {
-        return errorMessageMatch[1];
-    }
-
-    return `HTTP ${response.statusCode}: ${response.body.substring(0, 200)}`;
-}
-
-/**
- * Validate SNS topic name format
- * Topic names must be made up of only uppercase and lowercase ASCII letters, numbers, hyphens, underscores, and periods (for .fifo suffix)
- * Must be between 1 and 256 characters long
- * FIFO topics must end with .fifo
+ * Whether name is a valid SNS topic name: 1-256 ASCII letters, digits,
+ * hyphens and underscores, with an optional .fifo suffix for FIFO topics.
  */
 export function validateTopicName(name: string): boolean {
     if (!name || name.length < 1 || name.length > 256) {
         return false;
     }
-    // Allow alphanumeric, hyphens, underscores, and periods (for .fifo suffix)
-    return /^[a-zA-Z0-9_.-]+$/.test(name);
+    return /^[a-zA-Z0-9_-]+(\.fifo)?$/.test(name);
 }
 
 /**
@@ -44,12 +18,20 @@ export function validateDisplayName(name: string): boolean {
 }
 
 /**
- * Parse topic ARN to extract topic name
+ * The topic name of a topic ARN (arn:aws:sns:region:account-id:topic-name).
  */
 export function parseTopicArn(arn: string): string | undefined {
-    // ARN format: arn:aws:sns:region:account-id:topic-name
     const parts = arn.split(":");
     return parts.length >= 6 ? parts[5] : undefined;
+}
+
+/**
+ * Whether a subscription ARN as SNS reports it is a real ARN, not the
+ * "PendingConfirmation" / "pending confirmation" placeholder SNS gives for a
+ * subscription that is not confirmed yet.
+ */
+export function isSubscriptionArn(arn: string | undefined): boolean {
+    return typeof arn === "string" && arn.startsWith("arn:");
 }
 
 /**
@@ -74,4 +56,3 @@ export const TopicAttributes = {
  * SNS message attribute data types
  */
 export type MessageAttributeDataType = "String" | "Number" | "Binary" | "String.Array" | "Number.Array" | "Binary.Array";
-
