@@ -1,0 +1,1054 @@
+{
+  "interactions": [
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cListHostedZonesByNameResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cHostedZones/\u003e\u003cDNSName\u003emonk-entities-test-r53rec.com.\u003c/DNSName\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cMaxItems\u003e100\u003c/MaxItems\u003e\u003c/ListHostedZonesByNameResponse\u003e",
+      "status": 200,
+      "step": "hosted-zone-1 create",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzonesbyname?dnsname=monk-entities-test-r53rec.com.\u0026maxitems=100"
+    },
+    {
+      "body": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cCreateHostedZoneRequest xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\n  \u003cName\u003emonk-entities-test-r53rec.com.\u003c/Name\u003e\n  \u003cCallerReference\u003emonk-0807eb8be150f7d5-mxhqmuo3hwc0\u003c/CallerReference\u003e\n  \u003cHostedZoneConfig\u003e\n    \u003cComment\u003emonk-entities recorded test\u003c/Comment\u003e\n  \u003c/HostedZoneConfig\u003e\n\u003c/CreateHostedZoneRequest\u003e",
+      "headers": {
+        "Content-Type": "text/xml",
+        "Location": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cCreateHostedZoneResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cHostedZone\u003e\u003cId\u003e/hostedzone/Z07520802CN1GL1QH4QUX\u003c/Id\u003e\u003cName\u003emonk-entities-test-r53rec.com.\u003c/Name\u003e\u003cCallerReference\u003emonk-0807eb8be150f7d5-mxhqmuo3hwc0\u003c/CallerReference\u003e\u003cConfig\u003e\u003cComment\u003emonk-entities recorded test\u003c/Comment\u003e\u003cPrivateZone\u003efalse\u003c/PrivateZone\u003e\u003cHostedZoneTier\u003eSTANDARD\u003c/HostedZoneTier\u003e\u003c/Config\u003e\u003cResourceRecordSetCount\u003e2\u003c/ResourceRecordSetCount\u003e\u003cFeatures\u003e\u003cAcceleratedRecoveryStatus\u003eDISABLED\u003c/AcceleratedRecoveryStatus\u003e\u003cChangeHistory\u003e\u003cStatus\u003eDISABLED\u003c/Status\u003e\u003c/ChangeHistory\u003e\u003cChangeGuardrails\u003e\u003cChangeGuardrail\u003e\u003cName\u003eNS_OCCLUSION_CHECK\u003c/Name\u003e\u003cStatus\u003eDISABLED\u003c/Status\u003e\u003c/ChangeGuardrail\u003e\u003cChangeGuardrail\u003e\u003cName\u003eNS_DELEGATION_AUTHORITY_CHECK\u003c/Name\u003e\u003cStatus\u003eENABLED\u003c/Status\u003e\u003c/ChangeGuardrail\u003e\u003cChangeGuardrail\u003e\u003cName\u003eNS_FORMAT_CHECK\u003c/Name\u003e\u003cStatus\u003eENABLED\u003c/Status\u003e\u003c/ChangeGuardrail\u003e\u003cChangeGuardrail\u003e\u003cName\u003eALIAS_TARGET_CHECK\u003c/Name\u003e\u003cStatus\u003eDISABLED\u003c/Status\u003e\u003c/ChangeGuardrail\u003e\u003cChangeGuardrail\u003e\u003cName\u003eACTIVE_RECORD_CHECK\u003c/Name\u003e\u003cStatus\u003eDISABLED\u003c/Status\u003e\u003c/ChangeGuardrail\u003e\u003cChangeGuardrail\u003e\u003cName\u003eACTIVE_DELEGATION_CHECK\u003c/Name\u003e\u003cStatus\u003eDISABLED\u003c/Status\u003e\u003c/ChangeGuardrail\u003e\u003c/ChangeGuardrails\u003e\u003c/Features\u003e\u003c/HostedZone\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C06153952GDVJYDYGGDUS\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:54:49.008Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003cDelegationSet\u003e\u003cNameServers\u003e\u003cNameServer\u003ens-1071.awsdns-05.org\u003c/NameServer\u003e\u003cNameServer\u003ens-1019.awsdns-63.net\u003c/NameServer\u003e\u003cNameServer\u003ens-1923.awsdns-48.co.uk\u003c/NameServer\u003e\u003cNameServer\u003ens-386.awsdns-48.com\u003c/NameServer\u003e\u003c/NameServers\u003e\u003c/DelegationSet\u003e\u003c/CreateHostedZoneResponse\u003e",
+      "status": 201,
+      "step": "hosted-zone-1 create",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cListTagsForResourceResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cResourceTagSet\u003e\u003cResourceType\u003ehostedzone\u003c/ResourceType\u003e\u003cResourceId\u003eZ07520802CN1GL1QH4QUX\u003c/ResourceId\u003e\u003cTags/\u003e\u003c/ResourceTagSet\u003e\u003c/ListTagsForResourceResponse\u003e",
+      "status": 200,
+      "step": "hosted-zone-1 create",
+      "url": "https://route53.amazonaws.com/2013-04-01/tags/hostedzone/Z07520802CN1GL1QH4QUX"
+    },
+    {
+      "body": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cChangeTagsForResourceRequest xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\n  \u003cAddTags\u003e\n    \u003cTag\u003e\u003cKey\u003epurpose\u003c/Key\u003e\u003cValue\u003emonk-entities-test\u003c/Value\u003e\u003c/Tag\u003e\n  \u003c/AddTags\u003e\n\u003c/ChangeTagsForResourceRequest\u003e",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cChangeTagsForResourceResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003c/ChangeTagsForResourceResponse\u003e",
+      "status": 200,
+      "step": "hosted-zone-1 create",
+      "url": "https://route53.amazonaws.com/2013-04-01/tags/hostedzone/Z07520802CN1GL1QH4QUX"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C06153952GDVJYDYGGDUS\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:54:49.008Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "hosted-zone-1 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C06153952GDVJYDYGGDUS"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C06153952GDVJYDYGGDUS\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:54:49.008Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "hosted-zone-1 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C06153952GDVJYDYGGDUS"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C06153952GDVJYDYGGDUS\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:54:49.008Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "hosted-zone-1 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C06153952GDVJYDYGGDUS"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C06153952GDVJYDYGGDUS\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:54:49.008Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "hosted-zone-1 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C06153952GDVJYDYGGDUS"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C06153952GDVJYDYGGDUS\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:54:49.008Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "hosted-zone-1 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C06153952GDVJYDYGGDUS"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C06153952GDVJYDYGGDUS\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:54:49.008Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "hosted-zone-1 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C06153952GDVJYDYGGDUS"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C06153952GDVJYDYGGDUS\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:54:49.008Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "hosted-zone-1 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C06153952GDVJYDYGGDUS"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C06153952GDVJYDYGGDUS\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:54:49.008Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "hosted-zone-1 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C06153952GDVJYDYGGDUS"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C06153952GDVJYDYGGDUS\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:54:49.008Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "hosted-zone-1 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C06153952GDVJYDYGGDUS"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C06153952GDVJYDYGGDUS\u003c/Id\u003e\u003cStatus\u003eINSYNC\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:54:49.008Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "hosted-zone-1 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C06153952GDVJYDYGGDUS"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetHostedZoneResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cHostedZone\u003e\u003cId\u003e/hostedzone/Z07520802CN1GL1QH4QUX\u003c/Id\u003e\u003cName\u003emonk-entities-test-r53rec.com.\u003c/Name\u003e\u003cCallerReference\u003emonk-0807eb8be150f7d5-mxhqmuo3hwc0\u003c/CallerReference\u003e\u003cConfig\u003e\u003cComment\u003emonk-entities recorded test\u003c/Comment\u003e\u003cPrivateZone\u003efalse\u003c/PrivateZone\u003e\u003cHostedZoneTier\u003eSTANDARD\u003c/HostedZoneTier\u003e\u003c/Config\u003e\u003cResourceRecordSetCount\u003e2\u003c/ResourceRecordSetCount\u003e\u003cFeatures\u003e\u003cAcceleratedRecoveryStatus\u003eDISABLED\u003c/AcceleratedRecoveryStatus\u003e\u003cChangeHistory\u003e\u003cStatus\u003eDISABLED\u003c/Status\u003e\u003c/ChangeHistory\u003e\u003cChangeGuardrails\u003e\u003cChangeGuardrail\u003e\u003cName\u003eNS_OCCLUSION_CHECK\u003c/Name\u003e\u003cStatus\u003eDISABLED\u003c/Status\u003e\u003c/ChangeGuardrail\u003e\u003cChangeGuardrail\u003e\u003cName\u003eNS_DELEGATION_AUTHORITY_CHECK\u003c/Name\u003e\u003cStatus\u003eENABLED\u003c/Status\u003e\u003c/ChangeGuardrail\u003e\u003cChangeGuardrail\u003e\u003cName\u003eNS_FORMAT_CHECK\u003c/Name\u003e\u003cStatus\u003eENABLED\u003c/Status\u003e\u003c/ChangeGuardrail\u003e\u003cChangeGuardrail\u003e\u003cName\u003eALIAS_TARGET_CHECK\u003c/Name\u003e\u003cStatus\u003eDISABLED\u003c/Status\u003e\u003c/ChangeGuardrail\u003e\u003cChangeGuardrail\u003e\u003cName\u003eACTIVE_RECORD_CHECK\u003c/Name\u003e\u003cStatus\u003eDISABLED\u003c/Status\u003e\u003c/ChangeGuardrail\u003e\u003cChangeGuardrail\u003e\u003cName\u003eACTIVE_DELEGATION_CHECK\u003c/Name\u003e\u003cStatus\u003eDISABLED\u003c/Status\u003e\u003c/ChangeGuardrail\u003e\u003c/ChangeGuardrails\u003e\u003c/Features\u003e\u003c/HostedZone\u003e\u003cDelegationSet\u003e\u003cNameServers\u003e\u003cNameServer\u003ens-1071.awsdns-05.org\u003c/NameServer\u003e\u003cNameServer\u003ens-1019.awsdns-63.net\u003c/NameServer\u003e\u003cNameServer\u003ens-1923.awsdns-48.co.uk\u003c/NameServer\u003e\u003cNameServer\u003ens-386.awsdns-48.com\u003c/NameServer\u003e\u003c/NameServers\u003e\u003c/DelegationSet\u003e\u003cHostedZoneDeletionProtectionEnabled\u003efalse\u003c/HostedZoneDeletionProtectionEnabled\u003e\u003c/GetHostedZoneResponse\u003e",
+      "status": 200,
+      "step": "hosted-zone-1 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cListResourceRecordSetsResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cResourceRecordSets/\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cMaxItems\u003e100\u003c/MaxItems\u003e\u003c/ListResourceRecordSetsResponse\u003e",
+      "status": 200,
+      "step": "record-2 create",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX/rrset?maxitems=100\u0026name=www.monk-entities-test-r53rec.com.\u0026type=A"
+    },
+    {
+      "body": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cChangeResourceRecordSetsRequest xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\n  \u003cChangeBatch\u003e\n    \u003cChanges\u003e\n      \u003cChange\u003e\n        \u003cAction\u003eUPSERT\u003c/Action\u003e\n        \u003cResourceRecordSet\u003e\n          \u003cName\u003ewww.monk-entities-test-r53rec.com.\u003c/Name\u003e\n          \u003cType\u003eA\u003c/Type\u003e\n          \u003cTTL\u003e300\u003c/TTL\u003e\n          \u003cResourceRecords\u003e\n            \u003cResourceRecord\u003e\u003cValue\u003e192.0.2.10\u003c/Value\u003e\u003c/ResourceRecord\u003e\n          \u003c/ResourceRecords\u003e\n        \u003c/ResourceRecordSet\u003e\n      \u003c/Change\u003e\n    \u003c/Changes\u003e\n  \u003c/ChangeBatch\u003e\n\u003c/ChangeResourceRecordSetsRequest\u003e",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cChangeResourceRecordSetsResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C03362982T5CRSCTHR9V3\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:55:31.498Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/ChangeResourceRecordSetsResponse\u003e",
+      "status": 200,
+      "step": "record-2 create",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX/rrset"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cListResourceRecordSetsResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cResourceRecordSets\u003e\u003cResourceRecordSet\u003e\u003cName\u003ewww.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eA\u003c/Type\u003e\u003cTTL\u003e300\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.10\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003c/ResourceRecordSets\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cMaxItems\u003e100\u003c/MaxItems\u003e\u003c/ListResourceRecordSetsResponse\u003e",
+      "status": 200,
+      "step": "record-3 create",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX/rrset?maxitems=100\u0026name=%2A.apps.monk-entities-test-r53rec.com.\u0026type=A"
+    },
+    {
+      "body": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cChangeResourceRecordSetsRequest xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\n  \u003cChangeBatch\u003e\n    \u003cChanges\u003e\n      \u003cChange\u003e\n        \u003cAction\u003eUPSERT\u003c/Action\u003e\n        \u003cResourceRecordSet\u003e\n          \u003cName\u003e*.apps.monk-entities-test-r53rec.com.\u003c/Name\u003e\n          \u003cType\u003eA\u003c/Type\u003e\n          \u003cTTL\u003e60\u003c/TTL\u003e\n          \u003cResourceRecords\u003e\n            \u003cResourceRecord\u003e\u003cValue\u003e192.0.2.20\u003c/Value\u003e\u003c/ResourceRecord\u003e\n            \u003cResourceRecord\u003e\u003cValue\u003e192.0.2.21\u003c/Value\u003e\u003c/ResourceRecord\u003e\n          \u003c/ResourceRecords\u003e\n        \u003c/ResourceRecordSet\u003e\n      \u003c/Change\u003e\n    \u003c/Changes\u003e\n  \u003c/ChangeBatch\u003e\n\u003c/ChangeResourceRecordSetsRequest\u003e",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cChangeResourceRecordSetsResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C0735480R4HHEF026EHD\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:55:31.902Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/ChangeResourceRecordSetsResponse\u003e",
+      "status": 200,
+      "step": "record-3 create",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX/rrset"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cListResourceRecordSetsResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cResourceRecordSets\u003e\u003cResourceRecordSet\u003e\u003cName\u003e\\052.apps.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eA\u003c/Type\u003e\u003cTTL\u003e60\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.20\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.21\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003cResourceRecordSet\u003e\u003cName\u003ewww.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eA\u003c/Type\u003e\u003cTTL\u003e300\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.10\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003c/ResourceRecordSets\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cMaxItems\u003e100\u003c/MaxItems\u003e\u003c/ListResourceRecordSetsResponse\u003e",
+      "status": 200,
+      "step": "record-4 create",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX/rrset?maxitems=100\u0026name=api.monk-entities-test-r53rec.com.\u0026type=CNAME"
+    },
+    {
+      "body": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cChangeResourceRecordSetsRequest xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\n  \u003cChangeBatch\u003e\n    \u003cChanges\u003e\n      \u003cChange\u003e\n        \u003cAction\u003eUPSERT\u003c/Action\u003e\n        \u003cResourceRecordSet\u003e\n          \u003cName\u003eapi.monk-entities-test-r53rec.com.\u003c/Name\u003e\n          \u003cType\u003eCNAME\u003c/Type\u003e\n          \u003cTTL\u003e300\u003c/TTL\u003e\n          \u003cResourceRecords\u003e\n            \u003cResourceRecord\u003e\u003cValue\u003ewww.monk-entities-test-r53rec.com\u003c/Value\u003e\u003c/ResourceRecord\u003e\n          \u003c/ResourceRecords\u003e\n        \u003c/ResourceRecordSet\u003e\n      \u003c/Change\u003e\n    \u003c/Changes\u003e\n  \u003c/ChangeBatch\u003e\n\u003c/ChangeResourceRecordSetsRequest\u003e",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cChangeResourceRecordSetsResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C033622718573XSUXIII0\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:55:32.258Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/ChangeResourceRecordSetsResponse\u003e",
+      "status": 200,
+      "step": "record-4 create",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX/rrset"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cListResourceRecordSetsResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cResourceRecordSets\u003e\u003cResourceRecordSet\u003e\u003cName\u003eapi.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eCNAME\u003c/Type\u003e\u003cTTL\u003e300\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003ewww.monk-entities-test-r53rec.com\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003cResourceRecordSet\u003e\u003cName\u003e\\052.apps.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eA\u003c/Type\u003e\u003cTTL\u003e60\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.20\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.21\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003cResourceRecordSet\u003e\u003cName\u003ewww.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eA\u003c/Type\u003e\u003cTTL\u003e300\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.10\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003c/ResourceRecordSets\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cMaxItems\u003e100\u003c/MaxItems\u003e\u003c/ListResourceRecordSetsResponse\u003e",
+      "status": 200,
+      "step": "record-5 create",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX/rrset?maxitems=100\u0026name=monk-entities-test-r53rec.com.\u0026type=TXT"
+    },
+    {
+      "body": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cChangeResourceRecordSetsRequest xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\n  \u003cChangeBatch\u003e\n    \u003cChanges\u003e\n      \u003cChange\u003e\n        \u003cAction\u003eUPSERT\u003c/Action\u003e\n        \u003cResourceRecordSet\u003e\n          \u003cName\u003emonk-entities-test-r53rec.com.\u003c/Name\u003e\n          \u003cType\u003eTXT\u003c/Type\u003e\n          \u003cTTL\u003e300\u003c/TTL\u003e\n          \u003cResourceRecords\u003e\n            \u003cResourceRecord\u003e\u003cValue\u003e\u0026quot;v=spf1 -all\u0026quot;\u003c/Value\u003e\u003c/ResourceRecord\u003e\n            \u003cResourceRecord\u003e\u003cValue\u003e\u0026quot;monk-entities-test\u0026quot;\u003c/Value\u003e\u003c/ResourceRecord\u003e\n          \u003c/ResourceRecords\u003e\n        \u003c/ResourceRecordSet\u003e\n      \u003c/Change\u003e\n    \u003c/Changes\u003e\n  \u003c/ChangeBatch\u003e\n\u003c/ChangeResourceRecordSetsRequest\u003e",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cChangeResourceRecordSetsResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C03360252PPAJSWUUPN4G\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:55:32.566Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/ChangeResourceRecordSetsResponse\u003e",
+      "status": 200,
+      "step": "record-5 create",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX/rrset"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C03360252PPAJSWUUPN4G\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:55:32.566Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-5 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C03360252PPAJSWUUPN4G"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C03360252PPAJSWUUPN4G\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:55:32.566Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-5 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C03360252PPAJSWUUPN4G"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C03360252PPAJSWUUPN4G\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:55:32.566Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-5 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C03360252PPAJSWUUPN4G"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C03360252PPAJSWUUPN4G\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:55:32.566Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-5 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C03360252PPAJSWUUPN4G"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C03360252PPAJSWUUPN4G\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:55:32.566Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-5 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C03360252PPAJSWUUPN4G"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C03360252PPAJSWUUPN4G\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:55:32.566Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-5 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C03360252PPAJSWUUPN4G"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C03360252PPAJSWUUPN4G\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:55:32.566Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-5 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C03360252PPAJSWUUPN4G"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C03360252PPAJSWUUPN4G\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:55:32.566Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-5 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C03360252PPAJSWUUPN4G"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C03360252PPAJSWUUPN4G\u003c/Id\u003e\u003cStatus\u003eINSYNC\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:55:32.566Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-5 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C03360252PPAJSWUUPN4G"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cListResourceRecordSetsResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cResourceRecordSets\u003e\u003cResourceRecordSet\u003e\u003cName\u003emonk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eTXT\u003c/Type\u003e\u003cTTL\u003e300\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e\u0026quot;v=spf1 -all\u0026quot;\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003cResourceRecord\u003e\u003cValue\u003e\u0026quot;monk-entities-test\u0026quot;\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003cResourceRecordSet\u003e\u003cName\u003eapi.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eCNAME\u003c/Type\u003e\u003cTTL\u003e300\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003ewww.monk-entities-test-r53rec.com\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003cResourceRecordSet\u003e\u003cName\u003e\\052.apps.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eA\u003c/Type\u003e\u003cTTL\u003e60\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.20\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.21\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003cResourceRecordSet\u003e\u003cName\u003ewww.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eA\u003c/Type\u003e\u003cTTL\u003e300\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.10\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003c/ResourceRecordSets\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cMaxItems\u003e100\u003c/MaxItems\u003e\u003c/ListResourceRecordSetsResponse\u003e",
+      "status": 200,
+      "step": "record-5 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX/rrset?maxitems=100\u0026name=monk-entities-test-r53rec.com.\u0026type=TXT"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C03362982T5CRSCTHR9V3\u003c/Id\u003e\u003cStatus\u003eINSYNC\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:55:31.498Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-2 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C03362982T5CRSCTHR9V3"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cListResourceRecordSetsResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cResourceRecordSets\u003e\u003cResourceRecordSet\u003e\u003cName\u003ewww.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eA\u003c/Type\u003e\u003cTTL\u003e300\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.10\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003c/ResourceRecordSets\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cMaxItems\u003e100\u003c/MaxItems\u003e\u003c/ListResourceRecordSetsResponse\u003e",
+      "status": 200,
+      "step": "record-2 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX/rrset?maxitems=100\u0026name=www.monk-entities-test-r53rec.com.\u0026type=A"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C0735480R4HHEF026EHD\u003c/Id\u003e\u003cStatus\u003eINSYNC\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:55:31.902Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-3 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C0735480R4HHEF026EHD"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cListResourceRecordSetsResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cResourceRecordSets\u003e\u003cResourceRecordSet\u003e\u003cName\u003e\\052.apps.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eA\u003c/Type\u003e\u003cTTL\u003e60\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.20\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.21\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003cResourceRecordSet\u003e\u003cName\u003ewww.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eA\u003c/Type\u003e\u003cTTL\u003e300\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.10\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003c/ResourceRecordSets\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cMaxItems\u003e100\u003c/MaxItems\u003e\u003c/ListResourceRecordSetsResponse\u003e",
+      "status": 200,
+      "step": "record-3 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX/rrset?maxitems=100\u0026name=%2A.apps.monk-entities-test-r53rec.com.\u0026type=A"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C033622718573XSUXIII0\u003c/Id\u003e\u003cStatus\u003eINSYNC\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:55:32.258Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-4 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C033622718573XSUXIII0"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cListResourceRecordSetsResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cResourceRecordSets\u003e\u003cResourceRecordSet\u003e\u003cName\u003eapi.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eCNAME\u003c/Type\u003e\u003cTTL\u003e300\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003ewww.monk-entities-test-r53rec.com\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003cResourceRecordSet\u003e\u003cName\u003e\\052.apps.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eA\u003c/Type\u003e\u003cTTL\u003e60\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.20\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.21\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003cResourceRecordSet\u003e\u003cName\u003ewww.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eA\u003c/Type\u003e\u003cTTL\u003e300\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.10\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003c/ResourceRecordSets\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cMaxItems\u003e100\u003c/MaxItems\u003e\u003c/ListResourceRecordSetsResponse\u003e",
+      "status": 200,
+      "step": "record-4 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX/rrset?maxitems=100\u0026name=api.monk-entities-test-r53rec.com.\u0026type=CNAME"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cListResourceRecordSetsResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cResourceRecordSets\u003e\u003cResourceRecordSet\u003e\u003cName\u003ewww.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eA\u003c/Type\u003e\u003cTTL\u003e300\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.10\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003c/ResourceRecordSets\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cMaxItems\u003e100\u003c/MaxItems\u003e\u003c/ListResourceRecordSetsResponse\u003e",
+      "status": 200,
+      "step": "record-6 create",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX/rrset?maxitems=100\u0026name=www.monk-entities-test-r53rec.com.\u0026type=A"
+    },
+    {
+      "body": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cChangeResourceRecordSetsRequest xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\n  \u003cChangeBatch\u003e\n    \u003cChanges\u003e\n      \u003cChange\u003e\n        \u003cAction\u003eUPSERT\u003c/Action\u003e\n        \u003cResourceRecordSet\u003e\n          \u003cName\u003ewww.monk-entities-test-r53rec.com.\u003c/Name\u003e\n          \u003cType\u003eA\u003c/Type\u003e\n          \u003cTTL\u003e120\u003c/TTL\u003e\n          \u003cResourceRecords\u003e\n            \u003cResourceRecord\u003e\u003cValue\u003e192.0.2.11\u003c/Value\u003e\u003c/ResourceRecord\u003e\n          \u003c/ResourceRecords\u003e\n        \u003c/ResourceRecordSet\u003e\n      \u003c/Change\u003e\n    \u003c/Changes\u003e\n  \u003c/ChangeBatch\u003e\n\u003c/ChangeResourceRecordSetsRequest\u003e",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cChangeResourceRecordSetsResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C09656662AMBI6ZKDM5YH\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:56:10.468Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/ChangeResourceRecordSetsResponse\u003e",
+      "status": 200,
+      "step": "record-2 update",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX/rrset"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C09656662AMBI6ZKDM5YH\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:56:10.468Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-2 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C09656662AMBI6ZKDM5YH"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C09656662AMBI6ZKDM5YH\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:56:10.468Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-2 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C09656662AMBI6ZKDM5YH"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C09656662AMBI6ZKDM5YH\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:56:10.468Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-2 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C09656662AMBI6ZKDM5YH"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C09656662AMBI6ZKDM5YH\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:56:10.468Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-2 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C09656662AMBI6ZKDM5YH"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C09656662AMBI6ZKDM5YH\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:56:10.468Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-2 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C09656662AMBI6ZKDM5YH"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C09656662AMBI6ZKDM5YH\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:56:10.468Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-2 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C09656662AMBI6ZKDM5YH"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C09656662AMBI6ZKDM5YH\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:56:10.468Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-2 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C09656662AMBI6ZKDM5YH"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C09656662AMBI6ZKDM5YH\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:56:10.468Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-2 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C09656662AMBI6ZKDM5YH"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C09656662AMBI6ZKDM5YH\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:56:10.468Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-2 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C09656662AMBI6ZKDM5YH"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C09656662AMBI6ZKDM5YH\u003c/Id\u003e\u003cStatus\u003eINSYNC\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:56:10.468Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-2 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C09656662AMBI6ZKDM5YH"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cListResourceRecordSetsResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cResourceRecordSets\u003e\u003cResourceRecordSet\u003e\u003cName\u003ewww.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eA\u003c/Type\u003e\u003cTTL\u003e120\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.11\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003c/ResourceRecordSets\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cMaxItems\u003e100\u003c/MaxItems\u003e\u003c/ListResourceRecordSetsResponse\u003e",
+      "status": 200,
+      "step": "record-2 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX/rrset?maxitems=100\u0026name=www.monk-entities-test-r53rec.com.\u0026type=A"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cListResourceRecordSetsResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cResourceRecordSets\u003e\u003cResourceRecordSet\u003e\u003cName\u003ewww.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eA\u003c/Type\u003e\u003cTTL\u003e120\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.11\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003c/ResourceRecordSets\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cMaxItems\u003e100\u003c/MaxItems\u003e\u003c/ListResourceRecordSetsResponse\u003e",
+      "status": 200,
+      "step": "record-2 get-record-info",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX/rrset?maxitems=100\u0026name=www.monk-entities-test-r53rec.com.\u0026type=A"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C09656662AMBI6ZKDM5YH\u003c/Id\u003e\u003cStatus\u003eINSYNC\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:56:10.468Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-2 get-record-info",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C09656662AMBI6ZKDM5YH"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cListResourceRecordSetsResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cResourceRecordSets\u003e\u003cResourceRecordSet\u003e\u003cName\u003emonk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eNS\u003c/Type\u003e\u003cTTL\u003e172800\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003ens-1071.awsdns-05.org.\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003cResourceRecord\u003e\u003cValue\u003ens-1019.awsdns-63.net.\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003cResourceRecord\u003e\u003cValue\u003ens-1923.awsdns-48.co.uk.\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003cResourceRecord\u003e\u003cValue\u003ens-386.awsdns-48.com.\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003cResourceRecordSet\u003e\u003cName\u003emonk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eSOA\u003c/Type\u003e\u003cTTL\u003e900\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003ens-1071.awsdns-05.org. awsdns-hostmaster.amazon.com. 1 7200 900 1209600 86400\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003cResourceRecordSet\u003e\u003cName\u003emonk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eTXT\u003c/Type\u003e\u003cTTL\u003e300\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e\u0026quot;v=spf1 -all\u0026quot;\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003cResourceRecord\u003e\u003cValue\u003e\u0026quot;monk-entities-test\u0026quot;\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003cResourceRecordSet\u003e\u003cName\u003eapi.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eCNAME\u003c/Type\u003e\u003cTTL\u003e300\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003ewww.monk-entities-test-r53rec.com\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003cResourceRecordSet\u003e\u003cName\u003e\\052.apps.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eA\u003c/Type\u003e\u003cTTL\u003e60\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.20\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.21\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003cResourceRecordSet\u003e\u003cName\u003ewww.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eA\u003c/Type\u003e\u003cTTL\u003e120\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.11\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003c/ResourceRecordSets\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cMaxItems\u003e300\u003c/MaxItems\u003e\u003c/ListResourceRecordSetsResponse\u003e",
+      "status": 200,
+      "step": "hosted-zone-1 list-records",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX/rrset?maxitems=300"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetHostedZoneResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cHostedZone\u003e\u003cId\u003e/hostedzone/Z07520802CN1GL1QH4QUX\u003c/Id\u003e\u003cName\u003emonk-entities-test-r53rec.com.\u003c/Name\u003e\u003cCallerReference\u003emonk-0807eb8be150f7d5-mxhqmuo3hwc0\u003c/CallerReference\u003e\u003cConfig\u003e\u003cComment\u003emonk-entities recorded test\u003c/Comment\u003e\u003cPrivateZone\u003efalse\u003c/PrivateZone\u003e\u003cHostedZoneTier\u003eSTANDARD\u003c/HostedZoneTier\u003e\u003c/Config\u003e\u003cResourceRecordSetCount\u003e6\u003c/ResourceRecordSetCount\u003e\u003cFeatures\u003e\u003cAcceleratedRecoveryStatus\u003eDISABLED\u003c/AcceleratedRecoveryStatus\u003e\u003cChangeHistory\u003e\u003cStatus\u003eDISABLED\u003c/Status\u003e\u003c/ChangeHistory\u003e\u003cChangeGuardrails\u003e\u003cChangeGuardrail\u003e\u003cName\u003eNS_OCCLUSION_CHECK\u003c/Name\u003e\u003cStatus\u003eDISABLED\u003c/Status\u003e\u003c/ChangeGuardrail\u003e\u003cChangeGuardrail\u003e\u003cName\u003eNS_DELEGATION_AUTHORITY_CHECK\u003c/Name\u003e\u003cStatus\u003eENABLED\u003c/Status\u003e\u003c/ChangeGuardrail\u003e\u003cChangeGuardrail\u003e\u003cName\u003eNS_FORMAT_CHECK\u003c/Name\u003e\u003cStatus\u003eENABLED\u003c/Status\u003e\u003c/ChangeGuardrail\u003e\u003cChangeGuardrail\u003e\u003cName\u003eALIAS_TARGET_CHECK\u003c/Name\u003e\u003cStatus\u003eDISABLED\u003c/Status\u003e\u003c/ChangeGuardrail\u003e\u003cChangeGuardrail\u003e\u003cName\u003eACTIVE_RECORD_CHECK\u003c/Name\u003e\u003cStatus\u003eDISABLED\u003c/Status\u003e\u003c/ChangeGuardrail\u003e\u003cChangeGuardrail\u003e\u003cName\u003eACTIVE_DELEGATION_CHECK\u003c/Name\u003e\u003cStatus\u003eDISABLED\u003c/Status\u003e\u003c/ChangeGuardrail\u003e\u003c/ChangeGuardrails\u003e\u003c/Features\u003e\u003c/HostedZone\u003e\u003cDelegationSet\u003e\u003cNameServers\u003e\u003cNameServer\u003ens-1071.awsdns-05.org\u003c/NameServer\u003e\u003cNameServer\u003ens-1019.awsdns-63.net\u003c/NameServer\u003e\u003cNameServer\u003ens-1923.awsdns-48.co.uk\u003c/NameServer\u003e\u003cNameServer\u003ens-386.awsdns-48.com\u003c/NameServer\u003e\u003c/NameServers\u003e\u003c/DelegationSet\u003e\u003cHostedZoneDeletionProtectionEnabled\u003efalse\u003c/HostedZoneDeletionProtectionEnabled\u003e\u003c/GetHostedZoneResponse\u003e",
+      "status": 200,
+      "step": "hosted-zone-1 get-zone-info",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX"
+    },
+    {
+      "body": {
+        "Filters": [
+          {
+            "Field": "usagetype",
+            "Type": "TERM_MATCH",
+            "Value": "HostedZone"
+          }
+        ],
+        "MaxResults": 10,
+        "ServiceCode": "AmazonRoute53"
+      },
+      "call": "AWSPriceListService.GetProducts",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "FormatVersion": "aws_v1",
+        "PriceList": [
+          "{\"product\":{\"productFamily\":\"DNS Zone\",\"attributes\":{\"regionCode\":\"\",\"servicecode\":\"AmazonRoute53\",\"usagetype\":\"HostedZone\",\"description\":\"Route53 Hosted Zone\",\"locationType\":\"AWS Region\",\"location\":\"Any\",\"servicename\":\"Amazon Route 53\",\"operation\":\"\"},\"sku\":\"KVPGEJE88UW8S779\"},\"serviceCode\":\"AmazonRoute53\",\"terms\":{\"OnDemand\":{\"KVPGEJE88UW8S779.JRTCKXETXF\":{\"priceDimensions\":{\"KVPGEJE88UW8S779.JRTCKXETXF.G2A93NZ7DT\":{\"unit\":\"HostedZone\",\"endRange\":\"25\",\"description\":\"$0.50 per Hosted Zone for the first 25 Hosted Zones\",\"appliesTo\":[],\"rateCode\":\"KVPGEJE88UW8S779.JRTCKXETXF.G2A93NZ7DT\",\"beginRange\":\"0\",\"pricePerUnit\":{\"USD\":\"0.5000000000\"}},\"KVPGEJE88UW8S779.JRTCKXETXF.VYAP54KATQ\":{\"unit\":\"HostedZone\",\"endRange\":\"Inf\",\"description\":\"$0.10 per Hosted Zone for additional Hosted Zones\",\"appliesTo\":[],\"rateCode\":\"KVPGEJE88UW8S779.JRTCKXETXF.VYAP54KATQ\",\"beginRange\":\"25\",\"pricePerUnit\":{\"USD\":\"0.1000000000\"}}},\"sku\":\"KVPGEJE88UW8S779\",\"effectiveDate\":\"2026-12-01T00:00:00Z\",\"offerTermCode\":\"JRTCKXETXF\",\"termAttributes\":{}}}},\"version\":\"20261204183658\",\"publicationDate\":\"2026-12-04T18:36:58Z\"}"
+        ]
+      },
+      "status": 200,
+      "step": "hosted-zone-1 costs",
+      "url": "https://api.pricing.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "Filters": [
+          {
+            "Field": "usagetype",
+            "Type": "TERM_MATCH",
+            "Value": "DNS-Queries"
+          }
+        ],
+        "MaxResults": 10,
+        "ServiceCode": "AmazonRoute53"
+      },
+      "call": "AWSPriceListService.GetProducts",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "FormatVersion": "aws_v1",
+        "PriceList": [
+          "{\"product\":{\"productFamily\":\"DNS Query\",\"attributes\":{\"regionCode\":\"\",\"routingTarget\":\"External\",\"servicecode\":\"AmazonRoute53\",\"routingType\":\"Standard\",\"usagetype\":\"DNS-Queries\",\"locationType\":\"Other\",\"location\":\"Any\",\"servicename\":\"Amazon Route 53\",\"operation\":\"\"},\"sku\":\"JHRA6QBEDT9FZVT5\"},\"serviceCode\":\"AmazonRoute53\",\"terms\":{\"OnDemand\":{\"JHRA6QBEDT9FZVT5.JRTCKXETXF\":{\"priceDimensions\":{\"JHRA6QBEDT9FZVT5.JRTCKXETXF.ZN357FEBCK\":{\"unit\":\"Queries\",\"endRange\":\"1000000000\",\"description\":\"$0.40 per 1,000,000 queries for the first 1 Billion queries\",\"appliesTo\":[],\"rateCode\":\"JHRA6QBEDT9FZVT5.JRTCKXETXF.ZN357FEBCK\",\"beginRange\":\"0\",\"pricePerUnit\":{\"USD\":\"0.0000004000\"}},\"JHRA6QBEDT9FZVT5.JRTCKXETXF.AGD8ADSNTG\":{\"unit\":\"Queries\",\"endRange\":\"Inf\",\"description\":\"$0.20 per 1,000,000 queries over 1 Billion queries\",\"appliesTo\":[],\"rateCode\":\"JHRA6QBEDT9FZVT5.JRTCKXETXF.AGD8ADSNTG\",\"beginRange\":\"1000000000\",\"pricePerUnit\":{\"USD\":\"0.0000002000\"}}},\"sku\":\"JHRA6QBEDT9FZVT5\",\"effectiveDate\":\"2026-12-01T00:00:00Z\",\"offerTermCode\":\"JRTCKXETXF\",\"termAttributes\":{}}}},\"version\":\"20261204183658\",\"publicationDate\":\"2026-12-04T18:36:58Z\"}"
+        ]
+      },
+      "status": 200,
+      "step": "hosted-zone-1 costs",
+      "url": "https://api.pricing.us-east-1.amazonaws.com/"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003cGetMetricStatisticsResponse xmlns=\"http://monitoring.amazonaws.com/doc/2010-08-01/\"\u003e\n  \u003cGetMetricStatisticsResult\u003e\n    \u003cDatapoints/\u003e\n    \u003cLabel\u003eDNSQueries\u003c/Label\u003e\n  \u003c/GetMetricStatisticsResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e28182de4-0ece-4c81-8244-cec6c5504c8d\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/GetMetricStatisticsResponse\u003e\n",
+      "status": 200,
+      "step": "hosted-zone-1 costs",
+      "url": "https://monitoring.us-east-1.amazonaws.com/?Action=GetMetricStatistics\u0026Dimensions.member.1.Name=HostedZoneId\u0026Dimensions.member.1.Value=Z07520802CN1GL1QH4QUX\u0026EndTime=2026-12-10T00%3A00%3A00.000Z\u0026MetricName=DNSQueries\u0026Namespace=AWS%2FRoute53\u0026Period=86400\u0026StartTime=2026-11-10T00%3A00%3A00.000Z\u0026Statistics.member.1=Sum\u0026Version=2010-08-01"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cListHealthChecksResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cHealthChecks/\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cMaxItems\u003e1000\u003c/MaxItems\u003e\u003c/ListHealthChecksResponse\u003e",
+      "status": 200,
+      "step": "health-check-7 create",
+      "url": "https://route53.amazonaws.com/2013-04-01/healthcheck?maxitems=1000"
+    },
+    {
+      "body": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cCreateHealthCheckRequest xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\n  \u003cCallerReference\u003emonk-47cd7b54022a76fe-0\u003c/CallerReference\u003e\n  \u003cHealthCheckConfig\u003e\n    \u003cPort\u003e80\u003c/Port\u003e\n    \u003cType\u003eHTTP\u003c/Type\u003e\n    \u003cResourcePath\u003e/\u003c/ResourcePath\u003e\n    \u003cFullyQualifiedDomainName\u003eexample.com\u003c/FullyQualifiedDomainName\u003e\n    \u003cRequestInterval\u003e30\u003c/RequestInterval\u003e\n    \u003cFailureThreshold\u003e3\u003c/FailureThreshold\u003e\n  \u003c/HealthCheckConfig\u003e\n\u003c/CreateHealthCheckRequest\u003e",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cErrorResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cError\u003e\u003cType\u003eSender\u003c/Type\u003e\u003cCode\u003eHealthCheckAlreadyExists\u003c/Code\u003e\u003cMessage\u003eA different health check has already been created with the specified caller reference. If that health check has been deleted, Route 53 will still maintain the caller reference for a number of days.\u003c/Message\u003e\u003c/Error\u003e\u003cRequestId\u003ed0e3fe01-7af3-4665-8d30-484c9cc802ac\u003c/RequestId\u003e\u003c/ErrorResponse\u003e",
+      "status": 409,
+      "step": "health-check-7 create",
+      "url": "https://route53.amazonaws.com/2013-04-01/healthcheck"
+    },
+    {
+      "body": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cCreateHealthCheckRequest xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\n  \u003cCallerReference\u003emonk-47cd7b54022a76fe-1\u003c/CallerReference\u003e\n  \u003cHealthCheckConfig\u003e\n    \u003cPort\u003e80\u003c/Port\u003e\n    \u003cType\u003eHTTP\u003c/Type\u003e\n    \u003cResourcePath\u003e/\u003c/ResourcePath\u003e\n    \u003cFullyQualifiedDomainName\u003eexample.com\u003c/FullyQualifiedDomainName\u003e\n    \u003cRequestInterval\u003e30\u003c/RequestInterval\u003e\n    \u003cFailureThreshold\u003e3\u003c/FailureThreshold\u003e\n  \u003c/HealthCheckConfig\u003e\n\u003c/CreateHealthCheckRequest\u003e",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cErrorResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cError\u003e\u003cType\u003eSender\u003c/Type\u003e\u003cCode\u003eHealthCheckAlreadyExists\u003c/Code\u003e\u003cMessage\u003eA different health check has already been created with the specified caller reference. If that health check has been deleted, Route 53 will still maintain the caller reference for a number of days.\u003c/Message\u003e\u003c/Error\u003e\u003cRequestId\u003ec043286a-3ea0-48cc-910b-091b942eae6e\u003c/RequestId\u003e\u003c/ErrorResponse\u003e",
+      "status": 409,
+      "step": "health-check-7 create",
+      "url": "https://route53.amazonaws.com/2013-04-01/healthcheck"
+    },
+    {
+      "body": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cCreateHealthCheckRequest xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\n  \u003cCallerReference\u003emonk-47cd7b54022a76fe-2\u003c/CallerReference\u003e\n  \u003cHealthCheckConfig\u003e\n    \u003cPort\u003e80\u003c/Port\u003e\n    \u003cType\u003eHTTP\u003c/Type\u003e\n    \u003cResourcePath\u003e/\u003c/ResourcePath\u003e\n    \u003cFullyQualifiedDomainName\u003eexample.com\u003c/FullyQualifiedDomainName\u003e\n    \u003cRequestInterval\u003e30\u003c/RequestInterval\u003e\n    \u003cFailureThreshold\u003e3\u003c/FailureThreshold\u003e\n  \u003c/HealthCheckConfig\u003e\n\u003c/CreateHealthCheckRequest\u003e",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cErrorResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cError\u003e\u003cType\u003eSender\u003c/Type\u003e\u003cCode\u003eHealthCheckAlreadyExists\u003c/Code\u003e\u003cMessage\u003eA different health check has already been created with the specified caller reference. If that health check has been deleted, Route 53 will still maintain the caller reference for a number of days.\u003c/Message\u003e\u003c/Error\u003e\u003cRequestId\u003e42806399-ce87-4ef9-8386-111b44b4de61\u003c/RequestId\u003e\u003c/ErrorResponse\u003e",
+      "status": 409,
+      "step": "health-check-7 create",
+      "url": "https://route53.amazonaws.com/2013-04-01/healthcheck"
+    },
+    {
+      "body": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cCreateHealthCheckRequest xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\n  \u003cCallerReference\u003emonk-47cd7b54022a76fe-3\u003c/CallerReference\u003e\n  \u003cHealthCheckConfig\u003e\n    \u003cPort\u003e80\u003c/Port\u003e\n    \u003cType\u003eHTTP\u003c/Type\u003e\n    \u003cResourcePath\u003e/\u003c/ResourcePath\u003e\n    \u003cFullyQualifiedDomainName\u003eexample.com\u003c/FullyQualifiedDomainName\u003e\n    \u003cRequestInterval\u003e30\u003c/RequestInterval\u003e\n    \u003cFailureThreshold\u003e3\u003c/FailureThreshold\u003e\n  \u003c/HealthCheckConfig\u003e\n\u003c/CreateHealthCheckRequest\u003e",
+      "headers": {
+        "Content-Type": "text/xml",
+        "Location": "https://route53.amazonaws.com/2013-04-01/healthcheck/21a260ac-03ce-5102-09e7-53f7bb8f5ced"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cCreateHealthCheckResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cHealthCheck\u003e\u003cId\u003e21a260ac-03ce-5102-09e7-53f7bb8f5ced\u003c/Id\u003e\u003cCallerReference\u003emonk-47cd7b54022a76fe-3\u003c/CallerReference\u003e\u003cHealthCheckConfig\u003e\u003cPort\u003e80\u003c/Port\u003e\u003cType\u003eHTTP\u003c/Type\u003e\u003cResourcePath\u003e/\u003c/ResourcePath\u003e\u003cFullyQualifiedDomainName\u003eexample.com\u003c/FullyQualifiedDomainName\u003e\u003cRequestInterval\u003e30\u003c/RequestInterval\u003e\u003cFailureThreshold\u003e3\u003c/FailureThreshold\u003e\u003cMeasureLatency\u003efalse\u003c/MeasureLatency\u003e\u003cInverted\u003efalse\u003c/Inverted\u003e\u003cDisabled\u003efalse\u003c/Disabled\u003e\u003cEnableSNI\u003efalse\u003c/EnableSNI\u003e\u003c/HealthCheckConfig\u003e\u003cHealthCheckVersion\u003e1\u003c/HealthCheckVersion\u003e\u003c/HealthCheck\u003e\u003c/CreateHealthCheckResponse\u003e",
+      "status": 201,
+      "step": "health-check-7 create",
+      "url": "https://route53.amazonaws.com/2013-04-01/healthcheck"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cListTagsForResourceResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cResourceTagSet\u003e\u003cResourceType\u003ehealthcheck\u003c/ResourceType\u003e\u003cResourceId\u003e21a260ac-03ce-5102-09e7-53f7bb8f5ced\u003c/ResourceId\u003e\u003cTags/\u003e\u003c/ResourceTagSet\u003e\u003c/ListTagsForResourceResponse\u003e",
+      "status": 200,
+      "step": "health-check-7 create",
+      "url": "https://route53.amazonaws.com/2013-04-01/tags/healthcheck/21a260ac-03ce-5102-09e7-53f7bb8f5ced"
+    },
+    {
+      "body": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cChangeTagsForResourceRequest xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\n  \u003cAddTags\u003e\n    \u003cTag\u003e\u003cKey\u003epurpose\u003c/Key\u003e\u003cValue\u003emonk-entities-test\u003c/Value\u003e\u003c/Tag\u003e\n  \u003c/AddTags\u003e\n\u003c/ChangeTagsForResourceRequest\u003e",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cChangeTagsForResourceResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003c/ChangeTagsForResourceResponse\u003e",
+      "status": 200,
+      "step": "health-check-7 create",
+      "url": "https://route53.amazonaws.com/2013-04-01/tags/healthcheck/21a260ac-03ce-5102-09e7-53f7bb8f5ced"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetHealthCheckResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cHealthCheck\u003e\u003cId\u003e21a260ac-03ce-5102-09e7-53f7bb8f5ced\u003c/Id\u003e\u003cCallerReference\u003emonk-47cd7b54022a76fe-3\u003c/CallerReference\u003e\u003cHealthCheckConfig\u003e\u003cPort\u003e80\u003c/Port\u003e\u003cType\u003eHTTP\u003c/Type\u003e\u003cResourcePath\u003e/\u003c/ResourcePath\u003e\u003cFullyQualifiedDomainName\u003eexample.com\u003c/FullyQualifiedDomainName\u003e\u003cRequestInterval\u003e30\u003c/RequestInterval\u003e\u003cFailureThreshold\u003e3\u003c/FailureThreshold\u003e\u003cMeasureLatency\u003efalse\u003c/MeasureLatency\u003e\u003cInverted\u003efalse\u003c/Inverted\u003e\u003cDisabled\u003efalse\u003c/Disabled\u003e\u003cEnableSNI\u003efalse\u003c/EnableSNI\u003e\u003c/HealthCheckConfig\u003e\u003cHealthCheckVersion\u003e1\u003c/HealthCheckVersion\u003e\u003c/HealthCheck\u003e\u003c/GetHealthCheckResponse\u003e",
+      "status": 200,
+      "step": "health-check-7 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/healthcheck/21a260ac-03ce-5102-09e7-53f7bb8f5ced"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetHealthCheckResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cHealthCheck\u003e\u003cId\u003e21a260ac-03ce-5102-09e7-53f7bb8f5ced\u003c/Id\u003e\u003cCallerReference\u003emonk-47cd7b54022a76fe-3\u003c/CallerReference\u003e\u003cHealthCheckConfig\u003e\u003cPort\u003e80\u003c/Port\u003e\u003cType\u003eHTTP\u003c/Type\u003e\u003cResourcePath\u003e/\u003c/ResourcePath\u003e\u003cFullyQualifiedDomainName\u003eexample.com\u003c/FullyQualifiedDomainName\u003e\u003cRequestInterval\u003e30\u003c/RequestInterval\u003e\u003cFailureThreshold\u003e3\u003c/FailureThreshold\u003e\u003cMeasureLatency\u003efalse\u003c/MeasureLatency\u003e\u003cInverted\u003efalse\u003c/Inverted\u003e\u003cDisabled\u003efalse\u003c/Disabled\u003e\u003cEnableSNI\u003efalse\u003c/EnableSNI\u003e\u003c/HealthCheckConfig\u003e\u003cHealthCheckVersion\u003e1\u003c/HealthCheckVersion\u003e\u003c/HealthCheck\u003e\u003c/GetHealthCheckResponse\u003e",
+      "status": 200,
+      "step": "health-check-7 update",
+      "url": "https://route53.amazonaws.com/2013-04-01/healthcheck/21a260ac-03ce-5102-09e7-53f7bb8f5ced"
+    },
+    {
+      "body": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cUpdateHealthCheckRequest xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\n  \u003cPort\u003e80\u003c/Port\u003e\n  \u003cResourcePath\u003e/\u003c/ResourcePath\u003e\n  \u003cFullyQualifiedDomainName\u003eexample.com\u003c/FullyQualifiedDomainName\u003e\n  \u003cFailureThreshold\u003e2\u003c/FailureThreshold\u003e\n\u003c/UpdateHealthCheckRequest\u003e",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cUpdateHealthCheckResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cHealthCheck\u003e\u003cId\u003e21a260ac-03ce-5102-09e7-53f7bb8f5ced\u003c/Id\u003e\u003cCallerReference\u003emonk-47cd7b54022a76fe-3\u003c/CallerReference\u003e\u003cHealthCheckConfig\u003e\u003cPort\u003e80\u003c/Port\u003e\u003cType\u003eHTTP\u003c/Type\u003e\u003cResourcePath\u003e/\u003c/ResourcePath\u003e\u003cFullyQualifiedDomainName\u003eexample.com\u003c/FullyQualifiedDomainName\u003e\u003cRequestInterval\u003e30\u003c/RequestInterval\u003e\u003cFailureThreshold\u003e2\u003c/FailureThreshold\u003e\u003cMeasureLatency\u003efalse\u003c/MeasureLatency\u003e\u003cInverted\u003efalse\u003c/Inverted\u003e\u003cDisabled\u003efalse\u003c/Disabled\u003e\u003cEnableSNI\u003efalse\u003c/EnableSNI\u003e\u003c/HealthCheckConfig\u003e\u003cHealthCheckVersion\u003e2\u003c/HealthCheckVersion\u003e\u003c/HealthCheck\u003e\u003c/UpdateHealthCheckResponse\u003e",
+      "status": 200,
+      "step": "health-check-7 update",
+      "url": "https://route53.amazonaws.com/2013-04-01/healthcheck/21a260ac-03ce-5102-09e7-53f7bb8f5ced"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cListTagsForResourceResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cResourceTagSet\u003e\u003cResourceType\u003ehealthcheck\u003c/ResourceType\u003e\u003cResourceId\u003e21a260ac-03ce-5102-09e7-53f7bb8f5ced\u003c/ResourceId\u003e\u003cTags\u003e\u003cTag\u003e\u003cKey\u003epurpose\u003c/Key\u003e\u003cValue\u003emonk-entities-test\u003c/Value\u003e\u003c/Tag\u003e\u003c/Tags\u003e\u003c/ResourceTagSet\u003e\u003c/ListTagsForResourceResponse\u003e",
+      "status": 200,
+      "step": "health-check-7 update",
+      "url": "https://route53.amazonaws.com/2013-04-01/tags/healthcheck/21a260ac-03ce-5102-09e7-53f7bb8f5ced"
+    },
+    {
+      "body": {
+        "Filters": [
+          {
+            "Field": "usagetype",
+            "Type": "TERM_MATCH",
+            "Value": "Health-Check-Non-AWS"
+          }
+        ],
+        "MaxResults": 10,
+        "ServiceCode": "AmazonRoute53"
+      },
+      "call": "AWSPriceListService.GetProducts",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "FormatVersion": "aws_v1",
+        "PriceList": [
+          "{\"product\":{\"productFamily\":\"DNS Health Check\",\"attributes\":{\"regionCode\":\"\",\"servicecode\":\"AmazonRoute53\",\"resourceEndpoint\":\"External (Non-AWS)\",\"groupDescription\":\"Basic Health checks\",\"usagetype\":\"Health-Check-Non-AWS\",\"locationType\":\"Other\",\"location\":\"Any\",\"servicename\":\"Amazon Route 53\",\"operation\":\"\",\"group\":\"Route53-Basic\"},\"sku\":\"EYUFFNGJ6B6EEPX3\"},\"serviceCode\":\"AmazonRoute53\",\"terms\":{\"OnDemand\":{\"EYUFFNGJ6B6EEPX3.JRTCKXETXF\":{\"priceDimensions\":{\"EYUFFNGJ6B6EEPX3.JRTCKXETXF.6YS6EN2CT7\":{\"unit\":\"Mo\",\"endRange\":\"Inf\",\"description\":\"$0.75 per Health Check for Health Checks of non-AWS endpoints\",\"appliesTo\":[],\"rateCode\":\"EYUFFNGJ6B6EEPX3.JRTCKXETXF.6YS6EN2CT7\",\"beginRange\":\"0\",\"pricePerUnit\":{\"USD\":\"0.7500000000\"}}},\"sku\":\"EYUFFNGJ6B6EEPX3\",\"effectiveDate\":\"2026-12-01T00:00:00Z\",\"offerTermCode\":\"JRTCKXETXF\",\"termAttributes\":{}}}},\"version\":\"20261204183658\",\"publicationDate\":\"2026-12-04T18:36:58Z\"}"
+        ]
+      },
+      "status": 200,
+      "step": "health-check-7 costs",
+      "url": "https://api.pricing.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "Filters": [
+          {
+            "Field": "usagetype",
+            "Type": "TERM_MATCH",
+            "Value": "Health-Check-Option-Non-AWS"
+          }
+        ],
+        "MaxResults": 10,
+        "ServiceCode": "AmazonRoute53"
+      },
+      "call": "AWSPriceListService.GetProducts",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "FormatVersion": "aws_v1",
+        "PriceList": [
+          "{\"product\":{\"productFamily\":\"DNS Health Check\",\"attributes\":{\"regionCode\":\"\",\"servicecode\":\"AmazonRoute53\",\"resourceEndpoint\":\"External (Non-AWS)\",\"groupDescription\":\"Optional Health Check Features\",\"usagetype\":\"Health-Check-Option-Non-AWS\",\"locationType\":\"Other\",\"location\":\"Any\",\"servicename\":\"Amazon Route 53\",\"operation\":\"\",\"group\":\"Route53-Optional\"},\"sku\":\"MBK2VE4BV4W7GVGK\"},\"serviceCode\":\"AmazonRoute53\",\"terms\":{\"OnDemand\":{\"MBK2VE4BV4W7GVGK.JRTCKXETXF\":{\"priceDimensions\":{\"MBK2VE4BV4W7GVGK.JRTCKXETXF.6YS6EN2CT7\":{\"unit\":\"Mo\",\"endRange\":\"Inf\",\"description\":\"$2.00 per optional feature for Health Checks of non-AWS endpoints\",\"appliesTo\":[],\"rateCode\":\"MBK2VE4BV4W7GVGK.JRTCKXETXF.6YS6EN2CT7\",\"beginRange\":\"0\",\"pricePerUnit\":{\"USD\":\"2.0000000000\"}}},\"sku\":\"MBK2VE4BV4W7GVGK\",\"effectiveDate\":\"2026-12-01T00:00:00Z\",\"offerTermCode\":\"JRTCKXETXF\",\"termAttributes\":{}}}},\"version\":\"20261204183658\",\"publicationDate\":\"2026-12-04T18:36:58Z\"}"
+        ]
+      },
+      "status": 200,
+      "step": "health-check-7 costs",
+      "url": "https://api.pricing.us-east-1.amazonaws.com/"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cListResourceRecordSetsResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cResourceRecordSets\u003e\u003cResourceRecordSet\u003e\u003cName\u003ewww.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eA\u003c/Type\u003e\u003cTTL\u003e120\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.11\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003c/ResourceRecordSets\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cMaxItems\u003e100\u003c/MaxItems\u003e\u003c/ListResourceRecordSetsResponse\u003e",
+      "status": 200,
+      "step": "record-8 create",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX/rrset?identifier=primary\u0026maxitems=100\u0026name=lb.monk-entities-test-r53rec.com.\u0026type=A"
+    },
+    {
+      "body": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cChangeResourceRecordSetsRequest xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\n  \u003cChangeBatch\u003e\n    \u003cChanges\u003e\n      \u003cChange\u003e\n        \u003cAction\u003eUPSERT\u003c/Action\u003e\n        \u003cResourceRecordSet\u003e\n          \u003cName\u003elb.monk-entities-test-r53rec.com.\u003c/Name\u003e\n          \u003cType\u003eA\u003c/Type\u003e\n          \u003cSetIdentifier\u003eprimary\u003c/SetIdentifier\u003e\n          \u003cWeight\u003e100\u003c/Weight\u003e\n          \u003cTTL\u003e60\u003c/TTL\u003e\n          \u003cResourceRecords\u003e\n            \u003cResourceRecord\u003e\u003cValue\u003e192.0.2.30\u003c/Value\u003e\u003c/ResourceRecord\u003e\n          \u003c/ResourceRecords\u003e\n          \u003cHealthCheckId\u003e21a260ac-03ce-5102-09e7-53f7bb8f5ced\u003c/HealthCheckId\u003e\n        \u003c/ResourceRecordSet\u003e\n      \u003c/Change\u003e\n    \u003c/Changes\u003e\n  \u003c/ChangeBatch\u003e\n\u003c/ChangeResourceRecordSetsRequest\u003e",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cChangeResourceRecordSetsResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C037499911QO6DGTQH46M\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:56:57.592Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/ChangeResourceRecordSetsResponse\u003e",
+      "status": 200,
+      "step": "record-8 create",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX/rrset"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C037499911QO6DGTQH46M\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:56:57.592Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-8 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C037499911QO6DGTQH46M"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C037499911QO6DGTQH46M\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:56:57.592Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-8 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C037499911QO6DGTQH46M"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C037499911QO6DGTQH46M\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:56:57.592Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-8 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C037499911QO6DGTQH46M"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C037499911QO6DGTQH46M\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:56:57.592Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-8 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C037499911QO6DGTQH46M"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C037499911QO6DGTQH46M\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:56:57.592Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-8 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C037499911QO6DGTQH46M"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C037499911QO6DGTQH46M\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:56:57.592Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-8 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C037499911QO6DGTQH46M"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C037499911QO6DGTQH46M\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:56:57.592Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-8 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C037499911QO6DGTQH46M"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C037499911QO6DGTQH46M\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:56:57.592Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-8 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C037499911QO6DGTQH46M"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cGetChangeResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C037499911QO6DGTQH46M\u003c/Id\u003e\u003cStatus\u003eINSYNC\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:56:57.592Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/GetChangeResponse\u003e",
+      "status": 200,
+      "step": "record-8 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/change/C037499911QO6DGTQH46M"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cListResourceRecordSetsResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cResourceRecordSets\u003e\u003cResourceRecordSet\u003e\u003cName\u003elb.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eA\u003c/Type\u003e\u003cSetIdentifier\u003eprimary\u003c/SetIdentifier\u003e\u003cWeight\u003e100\u003c/Weight\u003e\u003cTTL\u003e60\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.30\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003cHealthCheckId\u003e21a260ac-03ce-5102-09e7-53f7bb8f5ced\u003c/HealthCheckId\u003e\u003c/ResourceRecordSet\u003e\u003cResourceRecordSet\u003e\u003cName\u003ewww.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eA\u003c/Type\u003e\u003cTTL\u003e120\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.11\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003c/ResourceRecordSets\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cMaxItems\u003e100\u003c/MaxItems\u003e\u003c/ListResourceRecordSetsResponse\u003e",
+      "status": 200,
+      "step": "record-8 check-readiness",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX/rrset?identifier=primary\u0026maxitems=100\u0026name=lb.monk-entities-test-r53rec.com.\u0026type=A"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cListResourceRecordSetsResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cResourceRecordSets\u003e\u003cResourceRecordSet\u003e\u003cName\u003elb.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eA\u003c/Type\u003e\u003cSetIdentifier\u003eprimary\u003c/SetIdentifier\u003e\u003cWeight\u003e100\u003c/Weight\u003e\u003cTTL\u003e60\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.30\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003cHealthCheckId\u003e21a260ac-03ce-5102-09e7-53f7bb8f5ced\u003c/HealthCheckId\u003e\u003c/ResourceRecordSet\u003e\u003cResourceRecordSet\u003e\u003cName\u003ewww.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eA\u003c/Type\u003e\u003cTTL\u003e120\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.11\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003c/ResourceRecordSets\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cMaxItems\u003e100\u003c/MaxItems\u003e\u003c/ListResourceRecordSetsResponse\u003e",
+      "status": 200,
+      "step": "record-8 purge",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX/rrset?identifier=primary\u0026maxitems=100\u0026name=lb.monk-entities-test-r53rec.com.\u0026type=A"
+    },
+    {
+      "body": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cChangeResourceRecordSetsRequest xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\n  \u003cChangeBatch\u003e\n    \u003cChanges\u003e\n      \u003cChange\u003e\u003cAction\u003eDELETE\u003c/Action\u003e\u003cResourceRecordSet\u003e\u003cName\u003elb.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eA\u003c/Type\u003e\u003cSetIdentifier\u003eprimary\u003c/SetIdentifier\u003e\u003cWeight\u003e100\u003c/Weight\u003e\u003cTTL\u003e60\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.30\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003cHealthCheckId\u003e21a260ac-03ce-5102-09e7-53f7bb8f5ced\u003c/HealthCheckId\u003e\u003c/ResourceRecordSet\u003e\u003c/Change\u003e\n    \u003c/Changes\u003e\n  \u003c/ChangeBatch\u003e\n\u003c/ChangeResourceRecordSetsRequest\u003e",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cChangeResourceRecordSetsResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C09948873I3UGPVT0B57M\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:57:34.655Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/ChangeResourceRecordSetsResponse\u003e",
+      "status": 200,
+      "step": "record-8 purge",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX/rrset"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "DELETE",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cDeleteHealthCheckResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003c/DeleteHealthCheckResponse\u003e",
+      "status": 200,
+      "step": "health-check-7 purge",
+      "url": "https://route53.amazonaws.com/2013-04-01/healthcheck/21a260ac-03ce-5102-09e7-53f7bb8f5ced"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cListResourceRecordSetsResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cResourceRecordSets\u003e\u003cResourceRecordSet\u003e\u003cName\u003ewww.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eA\u003c/Type\u003e\u003cTTL\u003e120\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.11\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003c/ResourceRecordSets\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cMaxItems\u003e100\u003c/MaxItems\u003e\u003c/ListResourceRecordSetsResponse\u003e",
+      "status": 200,
+      "step": "record-2 purge",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX/rrset?maxitems=100\u0026name=www.monk-entities-test-r53rec.com.\u0026type=A"
+    },
+    {
+      "body": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cChangeResourceRecordSetsRequest xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\n  \u003cChangeBatch\u003e\n    \u003cChanges\u003e\n      \u003cChange\u003e\u003cAction\u003eDELETE\u003c/Action\u003e\u003cResourceRecordSet\u003e\u003cName\u003ewww.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eA\u003c/Type\u003e\u003cTTL\u003e120\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.11\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003c/Change\u003e\n    \u003c/Changes\u003e\n  \u003c/ChangeBatch\u003e\n\u003c/ChangeResourceRecordSetsRequest\u003e",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cChangeResourceRecordSetsResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C09608302G26KLHGO239J\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:57:35.190Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/ChangeResourceRecordSetsResponse\u003e",
+      "status": 200,
+      "step": "record-2 purge",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX/rrset"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cListResourceRecordSetsResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cResourceRecordSets\u003e\u003cResourceRecordSet\u003e\u003cName\u003eapi.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eCNAME\u003c/Type\u003e\u003cTTL\u003e300\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003ewww.monk-entities-test-r53rec.com\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003cResourceRecordSet\u003e\u003cName\u003e\\052.apps.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eA\u003c/Type\u003e\u003cTTL\u003e60\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.20\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.21\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003c/ResourceRecordSets\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cMaxItems\u003e100\u003c/MaxItems\u003e\u003c/ListResourceRecordSetsResponse\u003e",
+      "status": 200,
+      "step": "record-4 purge",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX/rrset?maxitems=100\u0026name=api.monk-entities-test-r53rec.com.\u0026type=CNAME"
+    },
+    {
+      "body": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cChangeResourceRecordSetsRequest xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\n  \u003cChangeBatch\u003e\n    \u003cChanges\u003e\n      \u003cChange\u003e\u003cAction\u003eDELETE\u003c/Action\u003e\u003cResourceRecordSet\u003e\u003cName\u003eapi.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eCNAME\u003c/Type\u003e\u003cTTL\u003e300\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003ewww.monk-entities-test-r53rec.com\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003c/Change\u003e\n    \u003c/Changes\u003e\n  \u003c/ChangeBatch\u003e\n\u003c/ChangeResourceRecordSetsRequest\u003e",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cChangeResourceRecordSetsResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C099175636ZSO93TXLYYG\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:57:35.587Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/ChangeResourceRecordSetsResponse\u003e",
+      "status": 200,
+      "step": "record-4 purge",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX/rrset"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cListResourceRecordSetsResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cResourceRecordSets\u003e\u003cResourceRecordSet\u003e\u003cName\u003e\\052.apps.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eA\u003c/Type\u003e\u003cTTL\u003e60\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.20\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.21\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003c/ResourceRecordSets\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cMaxItems\u003e100\u003c/MaxItems\u003e\u003c/ListResourceRecordSetsResponse\u003e",
+      "status": 200,
+      "step": "record-3 purge",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX/rrset?maxitems=100\u0026name=%2A.apps.monk-entities-test-r53rec.com.\u0026type=A"
+    },
+    {
+      "body": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cChangeResourceRecordSetsRequest xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\n  \u003cChangeBatch\u003e\n    \u003cChanges\u003e\n      \u003cChange\u003e\u003cAction\u003eDELETE\u003c/Action\u003e\u003cResourceRecordSet\u003e\u003cName\u003e\\052.apps.monk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eA\u003c/Type\u003e\u003cTTL\u003e60\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.20\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003cResourceRecord\u003e\u003cValue\u003e192.0.2.21\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003c/Change\u003e\n    \u003c/Changes\u003e\n  \u003c/ChangeBatch\u003e\n\u003c/ChangeResourceRecordSetsRequest\u003e",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cChangeResourceRecordSetsResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C0999103YCXHBRMFF9J2\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:57:35.911Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/ChangeResourceRecordSetsResponse\u003e",
+      "status": 200,
+      "step": "record-3 purge",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX/rrset"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cListResourceRecordSetsResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cResourceRecordSets\u003e\u003cResourceRecordSet\u003e\u003cName\u003emonk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eNS\u003c/Type\u003e\u003cTTL\u003e172800\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003ens-1071.awsdns-05.org.\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003cResourceRecord\u003e\u003cValue\u003ens-1019.awsdns-63.net.\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003cResourceRecord\u003e\u003cValue\u003ens-1923.awsdns-48.co.uk.\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003cResourceRecord\u003e\u003cValue\u003ens-386.awsdns-48.com.\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003cResourceRecordSet\u003e\u003cName\u003emonk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eSOA\u003c/Type\u003e\u003cTTL\u003e900\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003ens-1071.awsdns-05.org. awsdns-hostmaster.amazon.com. 1 7200 900 1209600 86400\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003cResourceRecordSet\u003e\u003cName\u003emonk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eTXT\u003c/Type\u003e\u003cTTL\u003e300\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e\u0026quot;v=spf1 -all\u0026quot;\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003cResourceRecord\u003e\u003cValue\u003e\u0026quot;monk-entities-test\u0026quot;\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003c/ResourceRecordSets\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cMaxItems\u003e300\u003c/MaxItems\u003e\u003c/ListResourceRecordSetsResponse\u003e",
+      "status": 200,
+      "step": "hosted-zone-1 purge",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX/rrset?maxitems=300"
+    },
+    {
+      "body": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cChangeResourceRecordSetsRequest xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\n  \u003cChangeBatch\u003e\n    \u003cChanges\u003e\n      \u003cChange\u003e\u003cAction\u003eDELETE\u003c/Action\u003e\u003cResourceRecordSet\u003e\u003cName\u003emonk-entities-test-r53rec.com.\u003c/Name\u003e\u003cType\u003eTXT\u003c/Type\u003e\u003cTTL\u003e300\u003c/TTL\u003e\u003cResourceRecords\u003e\u003cResourceRecord\u003e\u003cValue\u003e\u0026quot;v=spf1 -all\u0026quot;\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003cResourceRecord\u003e\u003cValue\u003e\u0026quot;monk-entities-test\u0026quot;\u003c/Value\u003e\u003c/ResourceRecord\u003e\u003c/ResourceRecords\u003e\u003c/ResourceRecordSet\u003e\u003c/Change\u003e\n    \u003c/Changes\u003e\n  \u003c/ChangeBatch\u003e\n\u003c/ChangeResourceRecordSetsRequest\u003e",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cChangeResourceRecordSetsResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C039124927DGWZ88JCTBN\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:57:36.218Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/ChangeResourceRecordSetsResponse\u003e",
+      "status": 200,
+      "step": "hosted-zone-1 purge",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX/rrset"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "DELETE",
+      "response": "\u003c?xml version=\"1.0\"?\u003e\n\u003cDeleteHostedZoneResponse xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"\u003e\u003cChangeInfo\u003e\u003cId\u003e/change/C05299681WV8KR31T21W4\u003c/Id\u003e\u003cStatus\u003ePENDING\u003c/Status\u003e\u003cSubmittedAt\u003e2026-12-10T15:57:36.370Z\u003c/SubmittedAt\u003e\u003c/ChangeInfo\u003e\u003c/DeleteHostedZoneResponse\u003e",
+      "status": 200,
+      "step": "hosted-zone-1 purge",
+      "url": "https://route53.amazonaws.com/2013-04-01/hostedzone/Z07520802CN1GL1QH4QUX"
+    }
+  ],
+  "recorded": "2026-12-10T15:54:48Z"
+}
