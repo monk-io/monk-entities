@@ -1,0 +1,3 @@
+REPO monkec-ts
+VERSION 0.1.0
+DESCRIPTION The shared entity library for TypeScript entities that Monk 4 runs as written. Its modules are the same sources monkec compiles for Monk 3, under a name of their own.
