@@ -305,8 +305,12 @@ export class DigitalOceanMonitoring extends MonkEntity<DigitalOceanMonitoringDef
             clearPending(this.state);
         }
         if (!this.state.uuid) return false;
+        const path = `${ALERTS}/${this.state.uuid}`;
         try {
-            request("GET", `${ALERTS}/${this.state.uuid}`);
+            // Kept in state as read: this also clears the Slack webhook URLs
+            // older versions kept there (an update, which would too, is
+            // skipped while the definition is unchanged).
+            this.remember(field(request("GET", path), "policy", "GET", path));
             return true;
         } catch (e) {
             if (httpFailure(e)?.status === 404) throw new Error(`alert policy ${this.state.uuid} not found`);

@@ -201,3 +201,15 @@ test("a list longer than 100 pages fails rather than being cut short", (t) => {
     expect(() => alert(t).create()).toThrow(/more than 100 pages/);
     expect(api.state.policies.size).toBe(0);
 }, { explore: false }); // injects its own answers
+
+test("the readiness check keeps state as it reads the policy, so what an older version kept is cleared", (t) => {
+    // State can't be seeded here, so older versions' slack_channels (Slack
+    // webhook URLs, cleared by remember) can't be: this checks that the
+    // read goes through remember, by a change made outside.
+    const api = fake(t);
+    const a = alert(t);
+    a.create();
+    api.state.policies.get(a.state.uuid!)!.enabled = false;
+    a.checkReadiness();
+    expect(a.state.enabled).toBe(false);
+}, { explore: false }); // one read; its faults are covered by the lifecycle test
