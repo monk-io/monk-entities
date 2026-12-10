@@ -140,6 +140,14 @@ cleanup:
 INPUT_DIR=./src/your-entity/ OUTPUT_DIR=./dist/your-entity/ ./monkec.sh compile
 ```
 
+Then register the package so it is built into `dist/` and published:
+
+- add it to `build.sh`: `monkec_modules`, or `monk4_modules` if it builds only
+  with `monk entity build`;
+- add `dist/your-entity` to the DIRS line of the top-level `MANIFEST`.
+
+`CHECK_ONLY=1 ./build.sh` confirms both; pull requests fail without them.
+
 ## 6) Load and Run Manually
 
 ```bash

@@ -22,6 +22,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # A package missing from build.sh, or from the MANIFEST's DIRS, is never
+      # built into dist/ or published, and nothing else would notice.
+      - name: Every package is built and published
+        run: CHECK_ONLY=1 ./build.sh
+
       - name: Install monk (nightly)
         run: |
           mkdir -p "$RUNNER_TEMP/monk"

@@ -1,1 +1,5 @@
-LOAD essentials-subscription.yaml pro-subscription.yaml essentials-database.yaml pro-database.yaml 
+REPO redis-cloud
+LOAD essentials-subscription.yaml pro-subscription.yaml essentials-database.yaml pro-database.yaml
+DESCRIPTION Redis Cloud subscriptions and databases, Essentials and Pro, via the Redis Cloud API.
+HOSTING managed
+TAGS redis,cache,database,redis-cloud

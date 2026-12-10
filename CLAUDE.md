@@ -60,6 +60,7 @@ Use these skills for the full integration development pipeline:
 
 ## Critical conventions
 
+- **Every package is built and published**: a new package under `src/` must be added to `build.sh` (`monkec_modules`, or `monk4_modules` if it builds only with `monk entity build`) and as `dist/<package>` to the top-level `MANIFEST`'s DIRS, in the same pull request. Otherwise it never reaches `dist/` or the catalog. `CHECK_ONLY=1 ./build.sh` checks this, and pull requests run it.
 - **MANIFEST REPO line**: must be just the package name (e.g., `REPO aws-route53`), not a URL
 - **Reserved property names**: never use `description` or `type` in Definition/State interfaces
 - **Offline tests**: every package should have `test/*.test.ts` (see `doc/entity-test.md`). Prefer a recorded live run (`t.recorded`) plus failure cases built on it with handlers; commit `test/faults.snap` from `--explore --update`. Pull requests type-check every package and run these tests.
