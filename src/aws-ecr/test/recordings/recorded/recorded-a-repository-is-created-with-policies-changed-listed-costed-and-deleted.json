@@ -1,0 +1,689 @@
+{
+  "interactions": [
+    {
+      "body": {
+        "repositoryNames": [
+          "monk-entities-test/ecr-recorded"
+        ]
+      },
+      "call": "AmazonEC2ContainerRegistry_V20150921.DescribeRepositories",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "__type": "RepositoryNotFoundException",
+        "message": "The repository with name 'monk-entities-test/ecr-recorded' does not exist in the registry with id '123456789012'"
+      },
+      "status": 400,
+      "step": "repository-1 create",
+      "url": "https://api.ecr.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "encryptionConfiguration": {
+          "encryptionType": "AES256"
+        },
+        "imageScanningConfiguration": {
+          "scanOnPush": true
+        },
+        "imageTagMutability": "MUTABLE",
+        "repositoryName": "monk-entities-test/ecr-recorded",
+        "tags": [
+          {
+            "Key": "purpose",
+            "Value": "monk-entities-test"
+          },
+          {
+            "Key": "monk.io/owner",
+            "Value": "templates/local/enttest/repository-1"
+          }
+        ]
+      },
+      "call": "AmazonEC2ContainerRegistry_V20150921.CreateRepository",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "repository": {
+          "createdAt": 1796939705.074,
+          "encryptionConfiguration": {
+            "encryptionType": "AES256"
+          },
+          "imageScanningConfiguration": {
+            "scanOnPush": true
+          },
+          "imageTagMutability": "MUTABLE",
+          "registryId": "123456789012",
+          "repositoryArn": "arn:aws:ecr:us-east-1:123456789012:repository/monk-entities-test/ecr-recorded",
+          "repositoryName": "monk-entities-test/ecr-recorded",
+          "repositoryUri": "123456789012.dkr.ecr.us-east-1.amazonaws.com/monk-entities-test/ecr-recorded"
+        }
+      },
+      "status": 200,
+      "step": "repository-1 create",
+      "url": "https://api.ecr.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "lifecyclePolicyText": "{\"rules\":[{\"action\":{\"type\":\"expire\"},\"description\":\"expire untagged images after a day\",\"rulePriority\":1,\"selection\":{\"countNumber\":1,\"countType\":\"sinceImagePushed\",\"countUnit\":\"days\",\"tagStatus\":\"untagged\"}}]}",
+        "repositoryName": "monk-entities-test/ecr-recorded"
+      },
+      "call": "AmazonEC2ContainerRegistry_V20150921.PutLifecyclePolicy",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "lifecyclePolicyText": "{\"rules\":[{\"rulePriority\":1,\"description\":\"expire untagged images after a day\",\"selection\":{\"tagStatus\":\"untagged\",\"countType\":\"sinceImagePushed\",\"countUnit\":\"days\",\"countNumber\":1},\"action\":{\"type\":\"expire\"}}]}",
+        "registryId": "123456789012",
+        "repositoryName": "monk-entities-test/ecr-recorded"
+      },
+      "status": 200,
+      "step": "repository-1 create",
+      "url": "https://api.ecr.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "policyText": "{\"Statement\":[{\"Action\":[\"ecr:BatchGetImage\",\"ecr:GetDownloadUrlForLayer\"],\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"lambda.amazonaws.com\"},\"Sid\":\"LambdaPull\"}],\"Version\":\"2012-10-17\"}",
+        "repositoryName": "monk-entities-test/ecr-recorded"
+      },
+      "call": "AmazonEC2ContainerRegistry_V20150921.SetRepositoryPolicy",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "policyText": "{\n  \"Version\" : \"2012-10-17\",\n  \"Statement\" : [ {\n    \"Sid\" : \"LambdaPull\",\n    \"Effect\" : \"Allow\",\n    \"Principal\" : {\n      \"Service\" : \"lambda.amazonaws.com\"\n    },\n    \"Action\" : [ \"ecr:BatchGetImage\", \"ecr:GetDownloadUrlForLayer\" ]\n  } ]\n}",
+        "registryId": "123456789012",
+        "repositoryName": "monk-entities-test/ecr-recorded"
+      },
+      "status": 200,
+      "step": "repository-1 create",
+      "url": "https://api.ecr.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "repositoryNames": [
+          "monk-entities-test/ecr-recorded"
+        ]
+      },
+      "call": "AmazonEC2ContainerRegistry_V20150921.DescribeRepositories",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "repositories": [
+          {
+            "createdAt": 1796939705.074,
+            "encryptionConfiguration": {
+              "encryptionType": "AES256"
+            },
+            "imageScanningConfiguration": {
+              "scanOnPush": true
+            },
+            "imageTagMutability": "MUTABLE",
+            "registryId": "123456789012",
+            "repositoryArn": "arn:aws:ecr:us-east-1:123456789012:repository/monk-entities-test/ecr-recorded",
+            "repositoryName": "monk-entities-test/ecr-recorded",
+            "repositoryUri": "123456789012.dkr.ecr.us-east-1.amazonaws.com/monk-entities-test/ecr-recorded"
+          }
+        ]
+      },
+      "status": 200,
+      "step": "repository-1 check-readiness",
+      "url": "https://api.ecr.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "repositoryNames": [
+          "monk-entities-test/ecr-recorded"
+        ]
+      },
+      "call": "AmazonEC2ContainerRegistry_V20150921.DescribeRepositories",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "repositories": [
+          {
+            "createdAt": 1796939705.074,
+            "encryptionConfiguration": {
+              "encryptionType": "AES256"
+            },
+            "imageScanningConfiguration": {
+              "scanOnPush": true
+            },
+            "imageTagMutability": "MUTABLE",
+            "registryId": "123456789012",
+            "repositoryArn": "arn:aws:ecr:us-east-1:123456789012:repository/monk-entities-test/ecr-recorded",
+            "repositoryName": "monk-entities-test/ecr-recorded",
+            "repositoryUri": "123456789012.dkr.ecr.us-east-1.amazonaws.com/monk-entities-test/ecr-recorded"
+          }
+        ]
+      },
+      "status": 200,
+      "step": "repository-1 update",
+      "url": "https://api.ecr.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "imageTagMutability": "IMMUTABLE",
+        "repositoryName": "monk-entities-test/ecr-recorded"
+      },
+      "call": "AmazonEC2ContainerRegistry_V20150921.PutImageTagMutability",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "imageTagMutability": "IMMUTABLE",
+        "registryId": "123456789012",
+        "repositoryName": "monk-entities-test/ecr-recorded"
+      },
+      "status": 200,
+      "step": "repository-1 update",
+      "url": "https://api.ecr.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "imageScanningConfiguration": {
+          "scanOnPush": false
+        },
+        "repositoryName": "monk-entities-test/ecr-recorded"
+      },
+      "call": "AmazonEC2ContainerRegistry_V20150921.PutImageScanningConfiguration",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "imageScanningConfiguration": {
+          "scanOnPush": false
+        },
+        "registryId": "123456789012",
+        "repositoryName": "monk-entities-test/ecr-recorded"
+      },
+      "status": 200,
+      "step": "repository-1 update",
+      "url": "https://api.ecr.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "repositoryName": "monk-entities-test/ecr-recorded"
+      },
+      "call": "AmazonEC2ContainerRegistry_V20150921.GetLifecyclePolicy",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "lastEvaluatedAt": 0,
+        "lifecyclePolicyText": "{\"rules\":[{\"rulePriority\":1,\"description\":\"expire untagged images after a day\",\"selection\":{\"tagStatus\":\"untagged\",\"countType\":\"sinceImagePushed\",\"countUnit\":\"days\",\"countNumber\":1},\"action\":{\"type\":\"expire\"}}]}",
+        "registryId": "123456789012",
+        "repositoryName": "monk-entities-test/ecr-recorded"
+      },
+      "status": 200,
+      "step": "repository-1 update",
+      "url": "https://api.ecr.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "lifecyclePolicyText": "{\"rules\":[{\"action\":{\"type\":\"expire\"},\"description\":\"keep the 10 newest images\",\"rulePriority\":1,\"selection\":{\"countNumber\":10,\"countType\":\"imageCountMoreThan\",\"tagStatus\":\"any\"}}]}",
+        "repositoryName": "monk-entities-test/ecr-recorded"
+      },
+      "call": "AmazonEC2ContainerRegistry_V20150921.PutLifecyclePolicy",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "lifecyclePolicyText": "{\"rules\":[{\"rulePriority\":1,\"description\":\"keep the 10 newest images\",\"selection\":{\"tagStatus\":\"any\",\"countType\":\"imageCountMoreThan\",\"countNumber\":10},\"action\":{\"type\":\"expire\"}}]}",
+        "registryId": "123456789012",
+        "repositoryName": "monk-entities-test/ecr-recorded"
+      },
+      "status": 200,
+      "step": "repository-1 update",
+      "url": "https://api.ecr.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "repositoryName": "monk-entities-test/ecr-recorded"
+      },
+      "call": "AmazonEC2ContainerRegistry_V20150921.GetRepositoryPolicy",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "policyText": "{\n  \"Version\" : \"2012-10-17\",\n  \"Statement\" : [ {\n    \"Sid\" : \"LambdaPull\",\n    \"Effect\" : \"Allow\",\n    \"Principal\" : {\n      \"Service\" : \"lambda.amazonaws.com\"\n    },\n    \"Action\" : [ \"ecr:BatchGetImage\", \"ecr:GetDownloadUrlForLayer\" ]\n  } ]\n}",
+        "registryId": "123456789012",
+        "repositoryName": "monk-entities-test/ecr-recorded"
+      },
+      "status": 200,
+      "step": "repository-1 update",
+      "url": "https://api.ecr.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "resourceArn": "arn:aws:ecr:us-east-1:123456789012:repository/monk-entities-test/ecr-recorded"
+      },
+      "call": "AmazonEC2ContainerRegistry_V20150921.ListTagsForResource",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "tags": [
+          {
+            "Key": "purpose",
+            "Value": "monk-entities-test"
+          },
+          {
+            "Key": "monk.io/owner",
+            "Value": "templates/local/enttest/repository-1"
+          }
+        ]
+      },
+      "status": 200,
+      "step": "repository-1 update",
+      "url": "https://api.ecr.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "resourceArn": "arn:aws:ecr:us-east-1:123456789012:repository/monk-entities-test/ecr-recorded",
+        "tags": [
+          {
+            "Key": "step",
+            "Value": "updated"
+          }
+        ]
+      },
+      "call": "AmazonEC2ContainerRegistry_V20150921.TagResource",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {},
+      "status": 200,
+      "step": "repository-1 update",
+      "url": "https://api.ecr.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "repositoryNames": [
+          "monk-entities-test/ecr-recorded"
+        ]
+      },
+      "call": "AmazonEC2ContainerRegistry_V20150921.DescribeRepositories",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "repositories": [
+          {
+            "createdAt": 1796939705.074,
+            "encryptionConfiguration": {
+              "encryptionType": "AES256"
+            },
+            "imageScanningConfiguration": {
+              "scanOnPush": false
+            },
+            "imageTagMutability": "IMMUTABLE",
+            "registryId": "123456789012",
+            "repositoryArn": "arn:aws:ecr:us-east-1:123456789012:repository/monk-entities-test/ecr-recorded",
+            "repositoryName": "monk-entities-test/ecr-recorded",
+            "repositoryUri": "123456789012.dkr.ecr.us-east-1.amazonaws.com/monk-entities-test/ecr-recorded"
+          }
+        ]
+      },
+      "status": 200,
+      "step": "repository-1 update",
+      "url": "https://api.ecr.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "repositoryName": "monk-entities-test/ecr-recorded"
+      },
+      "call": "AmazonEC2ContainerRegistry_V20150921.GetLifecyclePolicy",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "lastEvaluatedAt": 0,
+        "lifecyclePolicyText": "{\"rules\":[{\"rulePriority\":1,\"description\":\"keep the 10 newest images\",\"selection\":{\"tagStatus\":\"any\",\"countType\":\"imageCountMoreThan\",\"countNumber\":10},\"action\":{\"type\":\"expire\"}}]}",
+        "registryId": "123456789012",
+        "repositoryName": "monk-entities-test/ecr-recorded"
+      },
+      "status": 200,
+      "step": "repository-1 update",
+      "url": "https://api.ecr.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "repositoryName": "monk-entities-test/ecr-recorded"
+      },
+      "call": "AmazonEC2ContainerRegistry_V20150921.GetRepositoryPolicy",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "policyText": "{\n  \"Version\" : \"2012-10-17\",\n  \"Statement\" : [ {\n    \"Sid\" : \"LambdaPull\",\n    \"Effect\" : \"Allow\",\n    \"Principal\" : {\n      \"Service\" : \"lambda.amazonaws.com\"\n    },\n    \"Action\" : [ \"ecr:BatchGetImage\", \"ecr:GetDownloadUrlForLayer\" ]\n  } ]\n}",
+        "registryId": "123456789012",
+        "repositoryName": "monk-entities-test/ecr-recorded"
+      },
+      "status": 200,
+      "step": "repository-1 update",
+      "url": "https://api.ecr.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "resourceArn": "arn:aws:ecr:us-east-1:123456789012:repository/monk-entities-test/ecr-recorded"
+      },
+      "call": "AmazonEC2ContainerRegistry_V20150921.ListTagsForResource",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "tags": [
+          {
+            "Key": "purpose",
+            "Value": "monk-entities-test"
+          },
+          {
+            "Key": "step",
+            "Value": "updated"
+          },
+          {
+            "Key": "monk.io/owner",
+            "Value": "templates/local/enttest/repository-1"
+          }
+        ]
+      },
+      "status": 200,
+      "step": "repository-1 update",
+      "url": "https://api.ecr.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "repositoryNames": [
+          "monk-entities-test/ecr-recorded"
+        ]
+      },
+      "call": "AmazonEC2ContainerRegistry_V20150921.DescribeRepositories",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "repositories": [
+          {
+            "createdAt": 1796939705.074,
+            "encryptionConfiguration": {
+              "encryptionType": "AES256"
+            },
+            "imageScanningConfiguration": {
+              "scanOnPush": false
+            },
+            "imageTagMutability": "IMMUTABLE",
+            "registryId": "123456789012",
+            "repositoryArn": "arn:aws:ecr:us-east-1:123456789012:repository/monk-entities-test/ecr-recorded",
+            "repositoryName": "monk-entities-test/ecr-recorded",
+            "repositoryUri": "123456789012.dkr.ecr.us-east-1.amazonaws.com/monk-entities-test/ecr-recorded"
+          }
+        ]
+      },
+      "status": 200,
+      "step": "repository-1 update",
+      "url": "https://api.ecr.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "repositoryName": "monk-entities-test/ecr-recorded"
+      },
+      "call": "AmazonEC2ContainerRegistry_V20150921.GetLifecyclePolicy",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "lastEvaluatedAt": 0,
+        "lifecyclePolicyText": "{\"rules\":[{\"rulePriority\":1,\"description\":\"keep the 10 newest images\",\"selection\":{\"tagStatus\":\"any\",\"countType\":\"imageCountMoreThan\",\"countNumber\":10},\"action\":{\"type\":\"expire\"}}]}",
+        "registryId": "123456789012",
+        "repositoryName": "monk-entities-test/ecr-recorded"
+      },
+      "status": 200,
+      "step": "repository-1 update",
+      "url": "https://api.ecr.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "repositoryName": "monk-entities-test/ecr-recorded"
+      },
+      "call": "AmazonEC2ContainerRegistry_V20150921.DeleteLifecyclePolicy",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "lastEvaluatedAt": 0,
+        "lifecyclePolicyText": "{\"rules\":[{\"rulePriority\":1,\"description\":\"keep the 10 newest images\",\"selection\":{\"tagStatus\":\"any\",\"countType\":\"imageCountMoreThan\",\"countNumber\":10},\"action\":{\"type\":\"expire\"}}]}",
+        "registryId": "123456789012",
+        "repositoryName": "monk-entities-test/ecr-recorded"
+      },
+      "status": 200,
+      "step": "repository-1 update",
+      "url": "https://api.ecr.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "repositoryName": "monk-entities-test/ecr-recorded"
+      },
+      "call": "AmazonEC2ContainerRegistry_V20150921.GetRepositoryPolicy",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "policyText": "{\n  \"Version\" : \"2012-10-17\",\n  \"Statement\" : [ {\n    \"Sid\" : \"LambdaPull\",\n    \"Effect\" : \"Allow\",\n    \"Principal\" : {\n      \"Service\" : \"lambda.amazonaws.com\"\n    },\n    \"Action\" : [ \"ecr:BatchGetImage\", \"ecr:GetDownloadUrlForLayer\" ]\n  } ]\n}",
+        "registryId": "123456789012",
+        "repositoryName": "monk-entities-test/ecr-recorded"
+      },
+      "status": 200,
+      "step": "repository-1 update",
+      "url": "https://api.ecr.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "repositoryName": "monk-entities-test/ecr-recorded"
+      },
+      "call": "AmazonEC2ContainerRegistry_V20150921.DeleteRepositoryPolicy",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "policyText": "{\n  \"Version\" : \"2012-10-17\",\n  \"Statement\" : [ {\n    \"Sid\" : \"LambdaPull\",\n    \"Effect\" : \"Allow\",\n    \"Principal\" : {\n      \"Service\" : \"lambda.amazonaws.com\"\n    },\n    \"Action\" : [ \"ecr:BatchGetImage\", \"ecr:GetDownloadUrlForLayer\" ]\n  } ]\n}",
+        "registryId": "123456789012",
+        "repositoryName": "monk-entities-test/ecr-recorded"
+      },
+      "status": 200,
+      "step": "repository-1 update",
+      "url": "https://api.ecr.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "resourceArn": "arn:aws:ecr:us-east-1:123456789012:repository/monk-entities-test/ecr-recorded"
+      },
+      "call": "AmazonEC2ContainerRegistry_V20150921.ListTagsForResource",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "tags": [
+          {
+            "Key": "purpose",
+            "Value": "monk-entities-test"
+          },
+          {
+            "Key": "step",
+            "Value": "updated"
+          },
+          {
+            "Key": "monk.io/owner",
+            "Value": "templates/local/enttest/repository-1"
+          }
+        ]
+      },
+      "status": 200,
+      "step": "repository-1 update",
+      "url": "https://api.ecr.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "maxResults": 1000,
+        "repositoryName": "monk-entities-test/ecr-recorded"
+      },
+      "call": "AmazonEC2ContainerRegistry_V20150921.DescribeImages",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "imageDetails": []
+      },
+      "status": 200,
+      "step": "repository-1 list-images",
+      "url": "https://api.ecr.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "maxResults": 1000,
+        "repositoryName": "monk-entities-test/ecr-recorded"
+      },
+      "call": "AmazonEC2ContainerRegistry_V20150921.DescribeImages",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "imageDetails": []
+      },
+      "status": 200,
+      "step": "repository-1 get-cost-estimate",
+      "url": "https://api.ecr.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "Filters": [
+          {
+            "Field": "regionCode",
+            "Type": "TERM_MATCH",
+            "Value": "us-east-1"
+          }
+        ],
+        "FormatVersion": "aws_v1",
+        "MaxResults": 100,
+        "ServiceCode": "AmazonECR"
+      },
+      "call": "AWSPriceListService.GetProducts",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "FormatVersion": "aws_v1",
+        "PriceList": [
+          "{\"product\":{\"productFamily\":\"EC2 Container Registry\",\"attributes\":{\"regionCode\":\"us-east-1\",\"servicecode\":\"AmazonECR\",\"usagetype\":\"USE1-AsyncActions-ImageSigning\",\"locationType\":\"AWS Region\",\"location\":\"US East (N. Virginia)\",\"servicename\":\"Amazon EC2 Container Registry (ECR)\",\"operation\":\"\"},\"sku\":\"3WTBBQ7F28GF3HND\"},\"serviceCode\":\"AmazonECR\",\"terms\":{\"OnDemand\":{\"3WTBBQ7F28GF3HND.JRTCKXETXF\":{\"priceDimensions\":{\"3WTBBQ7F28GF3HND.JRTCKXETXF.6YS6EN2CT7\":{\"unit\":\"Count\",\"endRange\":\"Inf\",\"description\":\"$0.02 per Count for AsyncActions-ImageSigning in US East (N. Virginia)\",\"appliesTo\":[],\"rateCode\":\"3WTBBQ7F28GF3HND.JRTCKXETXF.6YS6EN2CT7\",\"beginRange\":\"0\",\"pricePerUnit\":{\"USD\":\"0.0200000000\"}}},\"sku\":\"3WTBBQ7F28GF3HND\",\"effectiveDate\":\"2026-12-01T00:00:00Z\",\"offerTermCode\":\"JRTCKXETXF\",\"termAttributes\":{}}}},\"version\":\"20261210175457\",\"publicationDate\":\"2026-12-10T17:54:57Z\"}",
+          "{\"product\":{\"productFamily\":\"EC2 Container Registry\",\"attributes\":{\"regionCode\":\"us-east-1\",\"servicecode\":\"AmazonECR\",\"usagetype\":\"USE1-Retrieval-Archive\",\"locationType\":\"AWS Region\",\"location\":\"US East (N. Virginia)\",\"servicename\":\"Amazon EC2 Container Registry (ECR)\",\"operation\":\"\"},\"sku\":\"6M46VNSCC9YG2EZ8\"},\"serviceCode\":\"AmazonECR\",\"terms\":{\"OnDemand\":{\"6M46VNSCC9YG2EZ8.JRTCKXETXF\":{\"priceDimensions\":{\"6M46VNSCC9YG2EZ8.JRTCKXETXF.6YS6EN2CT7\":{\"unit\":\"GB\",\"endRange\":\"Inf\",\"description\":\"$0.03 per GB for Retrieval-Archive in US East (N. Virginia)\",\"appliesTo\":[],\"rateCode\":\"6M46VNSCC9YG2EZ8.JRTCKXETXF.6YS6EN2CT7\",\"beginRange\":\"0\",\"pricePerUnit\":{\"USD\":\"0.0300000000\"}}},\"sku\":\"6M46VNSCC9YG2EZ8\",\"effectiveDate\":\"2026-12-01T00:00:00Z\",\"offerTermCode\":\"JRTCKXETXF\",\"termAttributes\":{}}}},\"version\":\"20261210175457\",\"publicationDate\":\"2026-12-10T17:54:57Z\"}",
+          "{\"product\":{\"productFamily\":\"EC2 Container Registry\",\"attributes\":{\"regionCode\":\"us-east-1\",\"servicecode\":\"AmazonECR\",\"usagetype\":\"TimedStorage-ByteHrs\",\"locationType\":\"AWS Region\",\"storageType\":\"S3\",\"location\":\"US East (N. Virginia)\",\"servicename\":\"Amazon EC2 Container Registry (ECR)\",\"operation\":\"\"},\"sku\":\"KJC988R4J65BDMTQ\"},\"serviceCode\":\"AmazonECR\",\"terms\":{\"OnDemand\":{\"KJC988R4J65BDMTQ.JRTCKXETXF\":{\"priceDimensions\":{\"KJC988R4J65BDMTQ.JRTCKXETXF.6YS6EN2CT7\":{\"unit\":\"GB-Mo\",\"endRange\":\"Inf\",\"description\":\"$0.10 per GB-month of data storage\",\"appliesTo\":[],\"rateCode\":\"KJC988R4J65BDMTQ.JRTCKXETXF.6YS6EN2CT7\",\"beginRange\":\"0\",\"pricePerUnit\":{\"USD\":\"0.1000000000\"}}},\"sku\":\"KJC988R4J65BDMTQ\",\"effectiveDate\":\"2026-12-01T00:00:00Z\",\"offerTermCode\":\"JRTCKXETXF\",\"termAttributes\":{}}}},\"version\":\"20261210175457\",\"publicationDate\":\"2026-12-10T17:54:57Z\"}",
+          "{\"product\":{\"productFamily\":\"EC2 Container Registry\",\"attributes\":{\"regionCode\":\"us-east-1\",\"servicecode\":\"AmazonECR\",\"usagetype\":\"USE1-TimedStorage-Archive-ByteHrs\",\"locationType\":\"AWS Region\",\"location\":\"US East (N. Virginia)\",\"servicename\":\"Amazon EC2 Container Registry (ECR)\",\"operation\":\"\"},\"sku\":\"ZUU4FVFHKGJ8R8XF\"},\"serviceCode\":\"AmazonECR\",\"terms\":{\"OnDemand\":{\"ZUU4FVFHKGJ8R8XF.JRTCKXETXF\":{\"priceDimensions\":{\"ZUU4FVFHKGJ8R8XF.JRTCKXETXF.6YS6EN2CT7\":{\"unit\":\"GB-Mo\",\"endRange\":\"Inf\",\"description\":\"$0.04 per GB-Mo for TimedStorage-Archive-ByteHrs in US East (N. Virginia)\",\"appliesTo\":[],\"rateCode\":\"ZUU4FVFHKGJ8R8XF.JRTCKXETXF.6YS6EN2CT7\",\"beginRange\":\"0\",\"pricePerUnit\":{\"USD\":\"0.0400000000\"}}},\"sku\":\"ZUU4FVFHKGJ8R8XF\",\"effectiveDate\":\"2026-12-01T00:00:00Z\",\"offerTermCode\":\"JRTCKXETXF\",\"termAttributes\":{}}}},\"version\":\"20261210175457\",\"publicationDate\":\"2026-12-10T17:54:57Z\"}"
+        ]
+      },
+      "status": 200,
+      "step": "repository-1 get-cost-estimate",
+      "url": "https://api.pricing.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "maxResults": 1000,
+        "repositoryName": "monk-entities-test/ecr-recorded"
+      },
+      "call": "AmazonEC2ContainerRegistry_V20150921.DescribeImages",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "imageDetails": []
+      },
+      "status": 200,
+      "step": "repository-1 costs",
+      "url": "https://api.ecr.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "Filters": [
+          {
+            "Field": "regionCode",
+            "Type": "TERM_MATCH",
+            "Value": "us-east-1"
+          }
+        ],
+        "FormatVersion": "aws_v1",
+        "MaxResults": 100,
+        "ServiceCode": "AmazonECR"
+      },
+      "call": "AWSPriceListService.GetProducts",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "FormatVersion": "aws_v1",
+        "PriceList": [
+          "{\"product\":{\"productFamily\":\"EC2 Container Registry\",\"attributes\":{\"regionCode\":\"us-east-1\",\"servicecode\":\"AmazonECR\",\"usagetype\":\"USE1-AsyncActions-ImageSigning\",\"locationType\":\"AWS Region\",\"location\":\"US East (N. Virginia)\",\"servicename\":\"Amazon EC2 Container Registry (ECR)\",\"operation\":\"\"},\"sku\":\"3WTBBQ7F28GF3HND\"},\"serviceCode\":\"AmazonECR\",\"terms\":{\"OnDemand\":{\"3WTBBQ7F28GF3HND.JRTCKXETXF\":{\"priceDimensions\":{\"3WTBBQ7F28GF3HND.JRTCKXETXF.6YS6EN2CT7\":{\"unit\":\"Count\",\"endRange\":\"Inf\",\"description\":\"$0.02 per Count for AsyncActions-ImageSigning in US East (N. Virginia)\",\"appliesTo\":[],\"rateCode\":\"3WTBBQ7F28GF3HND.JRTCKXETXF.6YS6EN2CT7\",\"beginRange\":\"0\",\"pricePerUnit\":{\"USD\":\"0.0200000000\"}}},\"sku\":\"3WTBBQ7F28GF3HND\",\"effectiveDate\":\"2026-12-01T00:00:00Z\",\"offerTermCode\":\"JRTCKXETXF\",\"termAttributes\":{}}}},\"version\":\"20261210175457\",\"publicationDate\":\"2026-12-10T17:54:57Z\"}",
+          "{\"product\":{\"productFamily\":\"EC2 Container Registry\",\"attributes\":{\"regionCode\":\"us-east-1\",\"servicecode\":\"AmazonECR\",\"usagetype\":\"USE1-Retrieval-Archive\",\"locationType\":\"AWS Region\",\"location\":\"US East (N. Virginia)\",\"servicename\":\"Amazon EC2 Container Registry (ECR)\",\"operation\":\"\"},\"sku\":\"6M46VNSCC9YG2EZ8\"},\"serviceCode\":\"AmazonECR\",\"terms\":{\"OnDemand\":{\"6M46VNSCC9YG2EZ8.JRTCKXETXF\":{\"priceDimensions\":{\"6M46VNSCC9YG2EZ8.JRTCKXETXF.6YS6EN2CT7\":{\"unit\":\"GB\",\"endRange\":\"Inf\",\"description\":\"$0.03 per GB for Retrieval-Archive in US East (N. Virginia)\",\"appliesTo\":[],\"rateCode\":\"6M46VNSCC9YG2EZ8.JRTCKXETXF.6YS6EN2CT7\",\"beginRange\":\"0\",\"pricePerUnit\":{\"USD\":\"0.0300000000\"}}},\"sku\":\"6M46VNSCC9YG2EZ8\",\"effectiveDate\":\"2026-12-01T00:00:00Z\",\"offerTermCode\":\"JRTCKXETXF\",\"termAttributes\":{}}}},\"version\":\"20261210175457\",\"publicationDate\":\"2026-12-10T17:54:57Z\"}",
+          "{\"product\":{\"productFamily\":\"EC2 Container Registry\",\"attributes\":{\"regionCode\":\"us-east-1\",\"servicecode\":\"AmazonECR\",\"usagetype\":\"TimedStorage-ByteHrs\",\"locationType\":\"AWS Region\",\"storageType\":\"S3\",\"location\":\"US East (N. Virginia)\",\"servicename\":\"Amazon EC2 Container Registry (ECR)\",\"operation\":\"\"},\"sku\":\"KJC988R4J65BDMTQ\"},\"serviceCode\":\"AmazonECR\",\"terms\":{\"OnDemand\":{\"KJC988R4J65BDMTQ.JRTCKXETXF\":{\"priceDimensions\":{\"KJC988R4J65BDMTQ.JRTCKXETXF.6YS6EN2CT7\":{\"unit\":\"GB-Mo\",\"endRange\":\"Inf\",\"description\":\"$0.10 per GB-month of data storage\",\"appliesTo\":[],\"rateCode\":\"KJC988R4J65BDMTQ.JRTCKXETXF.6YS6EN2CT7\",\"beginRange\":\"0\",\"pricePerUnit\":{\"USD\":\"0.1000000000\"}}},\"sku\":\"KJC988R4J65BDMTQ\",\"effectiveDate\":\"2026-12-01T00:00:00Z\",\"offerTermCode\":\"JRTCKXETXF\",\"termAttributes\":{}}}},\"version\":\"20261210175457\",\"publicationDate\":\"2026-12-10T17:54:57Z\"}",
+          "{\"product\":{\"productFamily\":\"EC2 Container Registry\",\"attributes\":{\"regionCode\":\"us-east-1\",\"servicecode\":\"AmazonECR\",\"usagetype\":\"USE1-TimedStorage-Archive-ByteHrs\",\"locationType\":\"AWS Region\",\"location\":\"US East (N. Virginia)\",\"servicename\":\"Amazon EC2 Container Registry (ECR)\",\"operation\":\"\"},\"sku\":\"ZUU4FVFHKGJ8R8XF\"},\"serviceCode\":\"AmazonECR\",\"terms\":{\"OnDemand\":{\"ZUU4FVFHKGJ8R8XF.JRTCKXETXF\":{\"priceDimensions\":{\"ZUU4FVFHKGJ8R8XF.JRTCKXETXF.6YS6EN2CT7\":{\"unit\":\"GB-Mo\",\"endRange\":\"Inf\",\"description\":\"$0.04 per GB-Mo for TimedStorage-Archive-ByteHrs in US East (N. Virginia)\",\"appliesTo\":[],\"rateCode\":\"ZUU4FVFHKGJ8R8XF.JRTCKXETXF.6YS6EN2CT7\",\"beginRange\":\"0\",\"pricePerUnit\":{\"USD\":\"0.0400000000\"}}},\"sku\":\"ZUU4FVFHKGJ8R8XF\",\"effectiveDate\":\"2026-12-01T00:00:00Z\",\"offerTermCode\":\"JRTCKXETXF\",\"termAttributes\":{}}}},\"version\":\"20261210175457\",\"publicationDate\":\"2026-12-10T17:54:57Z\"}"
+        ]
+      },
+      "status": 200,
+      "step": "repository-1 costs",
+      "url": "https://api.pricing.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "force": false,
+        "repositoryName": "monk-entities-test/ecr-recorded"
+      },
+      "call": "AmazonEC2ContainerRegistry_V20150921.DeleteRepository",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "repository": {
+          "createdAt": 1796939705.074,
+          "imageTagMutability": "IMMUTABLE",
+          "registryId": "123456789012",
+          "repositoryArn": "arn:aws:ecr:us-east-1:123456789012:repository/monk-entities-test/ecr-recorded",
+          "repositoryName": "monk-entities-test/ecr-recorded",
+          "repositoryUri": "123456789012.dkr.ecr.us-east-1.amazonaws.com/monk-entities-test/ecr-recorded"
+        }
+      },
+      "status": 200,
+      "step": "repository-1 purge",
+      "url": "https://api.ecr.us-east-1.amazonaws.com/"
+    }
+  ],
+  "recorded": "2026-12-10T21:55:04Z"
+}

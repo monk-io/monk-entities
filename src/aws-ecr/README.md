@@ -4,11 +4,11 @@ Manages private container image repositories in Amazon Elastic Container
 Registry (ECR): tag mutability, scan on push, lifecycle and repository
 policies, and tags.
 
-> **Known limitation (Monk 4.0.2):** the Monk runtime signs requests to ECR
-> for the service `api.ecr`, and ECR only accepts `ecr`, so every call fails
-> with `InvalidSignatureException: Credential should be scoped to correct
-> service: 'ecr'`. The entity works once Monk signs `api.ecr` requests as
-> `ecr`. The offline tests don't depend on it.
+> **Needs a Monk with monk-io/monk#3489.** Monk 4.0.2 signs requests to
+> ECR for the service `api.ecr`, and ECR only accepts `ecr`, so every call
+> fails with `InvalidSignatureException: Credential should be scoped to
+> correct service: 'ecr'`. #3489 signs them as `ecr`; the recorded test was
+> recorded with it. The offline tests run on any Monk.
 
 ## Entity
 

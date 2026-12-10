@@ -1,10 +1,3 @@
-// NOT RUN YET: named .pending.ts, not .test.ts, because it has no recording.
-// Monk 4.0.2 can't sign ECR requests: the aws builtin signs for the
-// endpoint ID it resolves, "api.ecr", where ECR wants "ecr", and "ecr" itself
-// doesn't resolve, so every call fails with InvalidSignatureException. Once
-// Monk signs api.ecr requests as "ecr", rename this file to recorded.test.ts,
-// record it (below), and update test/faults.snap with --explore --update.
-//
 // A repository's life against the real ECR API, replayed from
 // test/recordings/ on plain runs: created with a lifecycle policy and a
 // policy letting Lambda pull, changed in place, updated again with nothing
