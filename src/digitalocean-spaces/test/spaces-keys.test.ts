@@ -293,3 +293,14 @@ test("deleting the second instance after the holder of the shared secrets works"
     expect(api.state.keys.size).toBe(0);
     expect(a.state.id ?? undefined).toBe(undefined);
 }, { explore: false });
+
+test("an update keeps a key with full access to all buckets and other grants, which DigitalOcean drops", (t) => {
+    const api = fake(t);
+    const k = keys(t, { name: "shop", grants: [{ bucket: "shop-assets", permission: "read" }, { bucket: "", permission: "fullaccess" }] });
+    k.create();
+    const first = k.state.access_key;
+    k.redefine({ ...k.definition, name: "shop-renamed" });
+    k.update();
+    expect(k.state.access_key).toBe(first);
+    expect(api.state.keys.size).toBe(1);
+}, { explore: false }); // the lifecycle test explores the same requests
