@@ -295,9 +295,19 @@ export class VectorDatabase extends MonkEntity<VectorDatabaseDefinition, VectorD
         const token = resp?.api_token;
         if (typeof token !== "string" || token === "") throw malformed("GET", path, { user_id: resp?.user_id }, `without "api_token"`);
         const name = this.secretName();
+        const old = this.state.api_token_secret;
         secret.set(name, token);
         this.state.api_token_secret = name;
         this.state.admin_user = typeof resp.user_id === "string" ? resp.user_id : undefined;
+        // api_token_secret_ref changed: the token moved, and isn't left in
+        // the secret it was in (which delete no longer knows of).
+        if (old && old !== name) {
+            try {
+                removeSecret(old);
+            } catch (e) {
+                cli.output(`${(e as Error).message.split("\n")[0]}; remove secret ${old} by hand`);
+            }
+        }
     }
 
     override checkReadiness(): boolean {
