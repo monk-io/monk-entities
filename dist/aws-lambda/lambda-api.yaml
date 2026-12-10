@@ -1,0 +1,7 @@
+namespace: aws-lambda
+
+lambda-api:
+  defines: module
+  metadata:
+    version-hash: 92268548b6ec
+  source: <<< lambda-api.js

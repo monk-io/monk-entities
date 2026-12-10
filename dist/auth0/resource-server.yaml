@@ -12,7 +12,7 @@ resource-server:
       ## State Fields for Composition
       - `state.resource_server_id` - Auth0-generated resource server ID
       - `state.identifier` - API identifier (audience), usable by `application` entities' grant configuration
-    version-hash: 9f81d0d91f42
+    version-hash: 62a7111c64cc
   schema:
     domain:
       type: string

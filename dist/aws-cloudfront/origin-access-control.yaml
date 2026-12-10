@@ -1,0 +1,82 @@
+namespace: aws-cloudfront
+origin-access-control:
+  defines: entity
+  metadata:
+    name: OriginAccessControl
+    description: |-
+      CloudFront origin access control (OAC).
+      Lets a CloudFront distribution read from a private S3 bucket (or another
+      supported origin) by signing its origin requests with SigV4. It replaces the
+      legacy origin access identity (OAI).
+
+      ## Secrets
+      - Reads: none (authenticated via the AWS provider)
+      - Writes: none
+
+      ## State Fields for Composition
+      - `state.id` - OAC ID, for a distribution origin's `origin_access_control_id`
+
+      ## Composing with Other Entities
+      Works with:
+      - `aws-cloudfront/cloud-front-distribution` - set `origin_access_control_id` on an S3 origin
+      - `aws-s3/bucket-policy` - allow `cloudfront.amazonaws.com` to read the bucket for that distribution
+    version-hash: a62c60b0b280
+  schema:
+    name:
+      type: string
+      description: Name of the origin access control; unique within the AWS account (1-64 characters)
+    comment:
+      type: string
+      description: Comment kept with the origin access control (CloudFront's Description field)
+    origin_type:
+      type: string
+      enum:
+        - s3
+        - mediastore
+        - mediapackagev2
+        - lambda
+      description: Kind of origin the OAC signs requests to
+      default: s3
+    signing_behavior:
+      type: string
+      enum:
+        - always
+        - never
+        - no-override
+      description: 'When CloudFront signs origin requests: always, never, or no-override (sign only requests without an Authorization header)'
+      default: always
+    signing_protocol:
+      type: string
+      const: sigv4
+      description: Signing protocol; sigv4 is the only one CloudFront supports
+      default: sigv4
+    required:
+      - name
+  state-schema:
+    id:
+      type: string
+      description: 'Origin access control ID, for a distribution origin''s origin_access_control_id'
+    name:
+      type: string
+      description: Name of the origin access control
+    etag:
+      type: string
+      description: ETag of the current configuration
+    existing:
+      type: boolean
+      description: Whether an OAC of this name existed before; such an OAC is left in place on delete and not changed
+  lifecycle:
+    sync: <<< origin-access-control-sync.js
+    get-info: ''
+  checks:
+    readiness:
+      period: 5
+      initialDelay: 1
+      attempts: 12
+    liveness:
+      period: 300
+  requires:
+    - monkec/base
+    - monkec/resilience
+    - cli
+    - aws-cloudfront/cloudfront-api

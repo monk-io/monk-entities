@@ -3,5 +3,5 @@ namespace: aws-s3
 common:
   defines: module
   metadata:
-    version-hash: 8260be63723a
+    version-hash: ad54b8d0ec25
   source: <<< common.js

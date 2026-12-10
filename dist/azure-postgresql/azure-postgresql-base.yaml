@@ -1,0 +1,7 @@
+namespace: azure-postgresql
+
+azure-postgresql-base:
+  defines: module
+  metadata:
+    version-hash: d027644a8940
+  source: <<< azure-postgresql-base.js

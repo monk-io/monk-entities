@@ -53,8 +53,34 @@ const apiGatewayBase = require("aws-api-gateway/api-gateway-base");
 const AWSAPIGatewayEntity = apiGatewayBase.AWSAPIGatewayEntity;
 const base = require("monkec/base");
 const action = base.action;
+const resilience = require("monkec/resilience");
+const ensureCreated = resilience.ensureCreated;
+const deleteIfExists = resilience.deleteIfExists;
+const httpFailure = resilience.httpFailure;
 const cli = require("cli");
 const aws = require("cloud/aws");
+var DEFAULT_IDENTITY_SOURCE = "$request.header.Authorization";
+var OWNER_TAG = "monk.io/owner";
+function sameSet(a, b, fold = false) {
+  const norm = /* @__PURE__ */ __name((l) => [...l ?? []].map((v) => fold ? String(v).toLowerCase() : String(v)).sort(), "norm");
+  const x = norm(a);
+  const y = norm(b);
+  return x.length === y.length && x.every((v, i) => v === y[i]);
+}
+__name(sameSet, "sameSet");
+function stringList(v) {
+  if (v === void 0 || v === null) return void 0;
+  if (Array.isArray(v)) return v.map((x) => String(x));
+  if (typeof v === "object") return Object.values(v).map((x) => String(x));
+  return [String(v)];
+}
+__name(stringList, "stringList");
+function parseFunctionArn(arn) {
+  const p = arn.split(":");
+  if (p.length < 7 || p[0] !== "arn" || p[2] !== "lambda" || p[5] !== "function") return null;
+  return { partition: p[1], region: p[3], account: p[4] };
+}
+__name(parseFunctionArn, "parseFunctionArn");
 var _costs_dec, _getCostEstimate_dec, _listRoutes_dec, _getEndpoint_dec, _syncRoutes_dec, _a, _init;
 var _APIGateway = class _APIGateway extends (_a = AWSAPIGatewayEntity, _syncRoutes_dec = [action("sync-routes")], _getEndpoint_dec = [action("get-endpoint")], _listRoutes_dec = [action("list-routes")], _getCostEstimate_dec = [action("get-cost-estimate")], _costs_dec = [action("costs")], _a) {
   constructor() {
@@ -63,6 +89,9 @@ var _APIGateway = class _APIGateway extends (_a = AWSAPIGatewayEntity, _syncRout
   }
   getApiName() {
     return this.definition.name;
+  }
+  isHttp() {
+    return String(this.definition.protocol_type).toUpperCase() !== "WEBSOCKET";
   }
   getConfiguredRoutes() {
     const defAny = this.definition;
@@ -81,186 +110,364 @@ var _APIGateway = class _APIGateway extends (_a = AWSAPIGatewayEntity, _syncRout
         list.push(defAny[k]);
       }
     }
-    if (list.length === 0) {
-      cli.output("[aws-api-gateway] routes not present in definition");
-      return [];
-    }
     const normalized = [];
     for (const item of list) {
       if (!item || typeof item !== "object") continue;
       const path = item.path ?? item.Path ?? item.route ?? item.Route ?? item.uri;
-      let method = item.method ?? item.Method ?? item.httpMethod ?? item.verb;
+      const method = item.method ?? item.Method ?? item.httpMethod ?? item.verb;
       const integration = item.integration ?? item.Integration ?? item.target;
       const integrationFunction = integration?.function ?? integration?.Function ?? integration?.lambdaArn ?? integration?.lambda ?? integration?.arn;
       if (typeof path === "string" && path && typeof method === "string" && integrationFunction) {
+        const authorizer = item.authorizer ?? item.authorizer_name;
+        const authType = item.authorization_type ?? item.authorizationType;
         normalized.push({
           path,
           method: String(method).toUpperCase(),
-          integration: { type: "lambda", function: String(integrationFunction) }
+          integration: { type: "lambda", function: String(integrationFunction) },
+          authorizer: authorizer ? String(authorizer) : void 0,
+          authorization_scopes: stringList(item.authorization_scopes ?? item.authorizationScopes),
+          authorization_type: authType ? String(authType).toUpperCase() : void 0
         });
       }
     }
-    cli.output(`[aws-api-gateway] normalized routes count: ${normalized.length}`);
+    cli.output(`[aws-api-gateway] configured routes count: ${normalized.length}`);
     return normalized;
   }
+  configuredAuthorizers() {
+    return this.definition.authorizers ?? [];
+  }
+  /** Refuses a definition the API would refuse, before anything is changed. */
+  validate(routes) {
+    const authorizers = this.configuredAuthorizers();
+    if (!this.isHttp()) {
+      if (this.definition.cors) throw new Error("cors is only supported for HTTP APIs");
+      if (authorizers.length > 0) throw new Error("JWT authorizers are only supported for HTTP APIs");
+    }
+    const names = /* @__PURE__ */ new Set();
+    for (const a of authorizers) {
+      if (!a.name) throw new Error("every authorizer needs a name");
+      if (names.has(a.name)) throw new Error(`authorizer ${a.name} is defined twice`);
+      names.add(a.name);
+      if (!a.issuer) throw new Error(`authorizer ${a.name} needs an issuer`);
+      if (!a.audience || a.audience.length === 0) throw new Error(`authorizer ${a.name} needs at least one audience`);
+    }
+    for (const r of routes) {
+      const key = `${r.method} ${r.path}`;
+      if (r.authorization_type && r.authorization_type !== "NONE" && r.authorization_type !== "JWT") {
+        throw new Error(`route ${key}: authorization_type must be NONE or JWT`);
+      }
+      if (r.authorization_type === "JWT" && !r.authorizer) {
+        throw new Error(`route ${key}: authorization_type JWT needs an authorizer`);
+      }
+      if (r.authorizer && r.authorization_type !== "NONE" && !names.has(r.authorizer)) {
+        throw new Error(`route ${key}: authorizer ${r.authorizer} is not in authorizers`);
+      }
+    }
+  }
   findApiByName(name) {
-    const res = this.makeV2Request("GET", "/v2/apis");
-    const items = res.items || res.Items || [];
-    const api = items.find((i) => (i.Name || i.name) === name);
-    return api?.ApiId || api?.apiId || null;
+    const items = this.v2List("/v2/apis");
+    return items.find((i) => (i.Name || i.name) === name) ?? null;
+  }
+  corsBody() {
+    const c = this.definition.cors;
+    if (!c) return void 0;
+    const body = {};
+    if (c.allow_origins) body.allowOrigins = [...c.allow_origins];
+    if (c.allow_methods) body.allowMethods = [...c.allow_methods];
+    if (c.allow_headers) body.allowHeaders = [...c.allow_headers];
+    if (c.expose_headers) body.exposeHeaders = [...c.expose_headers];
+    if (c.max_age !== void 0) body.maxAge = Number(c.max_age);
+    if (c.allow_credentials !== void 0) body.allowCredentials = !!c.allow_credentials;
+    return body;
   }
   createApi() {
-    const isWebSocket = String(this.definition.protocol_type).toUpperCase() === "WEBSOCKET";
     const body = {
       name: this.definition.name,
       protocolType: String(this.definition.protocol_type).toUpperCase()
     };
-    if (this.definition.tags) {
-      body.tags = this.definition.tags;
+    const tags = { ...this.definition.tags ?? {} };
+    if (this.path) tags[OWNER_TAG] = this.path;
+    if (Object.keys(tags).length > 0) {
+      body.tags = tags;
     }
-    if (isWebSocket) {
+    if (!this.isHttp()) {
       body.routeSelectionExpression = "$request.body.action";
     }
-    const res = this.makeV2Request("POST", "/v2/apis", body);
-    const rawId = res.ApiId ?? res.apiId;
-    const apiId = typeof rawId === "string" ? rawId : rawId ? String(rawId) : void 0;
-    if (!apiId) {
+    const cors = this.corsBody();
+    if (cors) body.corsConfiguration = cors;
+    const res = this.v2("POST", "/v2/apis", body);
+    if (!(res.ApiId ?? res.apiId)) {
       throw new Error("[aws-api-gateway] CreateApi did not return ApiId");
     }
-    const endpointVal = res.ApiEndpoint ?? res.apiEndpoint;
-    const endpoint = endpointVal ? String(endpointVal) : void 0;
-    return { apiId, endpoint };
+    return res;
   }
-  getIntegrationId(apiId, integrationUri) {
-    const res = this.makeV2Request("GET", `/v2/apis/${encodeURIComponent(apiId)}/integrations`);
-    const items = res.items || res.Items || [];
-    const match = items.find((i) => (i.IntegrationUri || i.integrationUri) === integrationUri);
-    const id = match ? match.IntegrationId || match.integrationId : void 0;
-    cli.output(`[aws-api-gateway] lookup integration: ${match ? "FOUND" : "NOT FOUND"}`);
-    return id ? String(id) : null;
-  }
-  routeExists(apiId, routeKey) {
-    const res = this.makeV2Request("GET", `/v2/apis/${encodeURIComponent(apiId)}/routes`);
-    const items = res.items || res.Items || [];
-    const exists = items.some((i) => (i.RouteKey || i.routeKey) === routeKey);
-    cli.output(`[aws-api-gateway] route check '${routeKey}': ${exists ? "EXISTS" : "MISSING"} (total: ${items.length})`);
-    return exists;
-  }
-  logExistingRoutes(apiId, context) {
-    try {
-      const res = this.makeV2Request("GET", `/v2/apis/${encodeURIComponent(apiId)}/routes`);
-      const items = res.items || res.Items || [];
-      const keys = items.map((i) => i.RouteKey || i.routeKey);
-      cli.output(`[aws-api-gateway] existing routes (${context}): ${items.length} -> ${JSON.stringify(keys)}`);
-    } catch (_e) {
-      cli.output(`[aws-api-gateway] failed to list routes (${context})`);
+  // ==================== CORS ====================
+  reconcileCors(apiId) {
+    const desired = this.corsBody();
+    if (desired) {
+      const api = this.v2("GET", `/v2/apis/${encodeURIComponent(apiId)}`);
+      const cur = api.corsConfiguration ?? api.CorsConfiguration ?? {};
+      const same = sameSet(cur.allowOrigins, desired.allowOrigins) && sameSet(cur.allowMethods, desired.allowMethods, true) && sameSet(cur.allowHeaders, desired.allowHeaders, true) && sameSet(cur.exposeHeaders, desired.exposeHeaders, true) && (cur.maxAge ?? void 0) === desired.maxAge && (cur.allowCredentials ?? void 0) === desired.allowCredentials;
+      if (!same) {
+        cli.output(`[aws-api-gateway] setting CORS configuration`);
+        this.v2("PATCH", `/v2/apis/${encodeURIComponent(apiId)}`, { corsConfiguration: desired });
+      }
+      this.state.cors_managed = true;
+    } else if (this.state.cors_managed) {
+      cli.output(`[aws-api-gateway] removing CORS configuration`);
+      deleteIfExists(() => {
+        this.v2("DELETE", `/v2/apis/${encodeURIComponent(apiId)}/cors`);
+      });
+      this.state.cors_managed = false;
     }
   }
-  ensureRouteAndIntegration(apiId, route) {
-    const routeKey = `${route.method.toUpperCase()} ${route.path}`;
-    const lambdaArn = route.integration.function;
-    const integrationUri = `arn:aws:apigateway:${this.definition.region}:lambda:path/2015-03-31/functions/${lambdaArn}/invocations`;
-    cli.output(`[aws-api-gateway] ensure route '${routeKey}' with integration URI: ${integrationUri}`);
-    let integrationId = null;
-    try {
-      cli.output(`[aws-api-gateway] creating integration...`);
-      const intRes = this.makeV2Request("POST", `/v2/apis/${encodeURIComponent(apiId)}/integrations`, {
+  // ==================== AUTHORIZERS ====================
+  authorizerBody(a) {
+    return {
+      name: a.name,
+      authorizerType: "JWT",
+      identitySource: [a.identity_source || DEFAULT_IDENTITY_SOURCE],
+      jwtConfiguration: { issuer: a.issuer, audience: [...a.audience] }
+    };
+  }
+  /** Creates or updates the configured authorizers; returns their IDs by name. */
+  ensureAuthorizers(apiId) {
+    const ids = /* @__PURE__ */ new Map();
+    const desired = this.configuredAuthorizers();
+    const path = `/v2/apis/${encodeURIComponent(apiId)}/authorizers`;
+    const refs = [];
+    if (desired.length > 0 || (this.state.authorizers ?? []).length > 0) {
+      const existing = this.v2List(path);
+      for (const a of desired) {
+        const body = this.authorizerBody(a);
+        const found = existing.find((i) => (i.name ?? i.Name) === a.name);
+        let id;
+        if (found) {
+          id = String(found.authorizerId ?? found.AuthorizerId);
+          const jwt = found.jwtConfiguration ?? found.JwtConfiguration ?? {};
+          const same = (found.authorizerType ?? found.AuthorizerType) === "JWT" && jwt.issuer === a.issuer && sameSet(jwt.audience, a.audience) && sameSet(found.identitySource ?? found.IdentitySource, body.identitySource);
+          if (!same) {
+            cli.output(`[aws-api-gateway] updating authorizer ${a.name}`);
+            this.v2("PATCH", `${path}/${encodeURIComponent(id)}`, body);
+          }
+        } else {
+          const { resource } = ensureCreated({
+            find: /* @__PURE__ */ __name(() => this.v2List(path).find((i) => (i.name ?? i.Name) === a.name), "find"),
+            create: /* @__PURE__ */ __name(() => this.v2("POST", path, body), "create"),
+            what: `authorizer ${a.name}`
+          });
+          id = String(resource.authorizerId ?? resource.AuthorizerId);
+          cli.output(`[aws-api-gateway] authorizer ${a.name}: ${id}`);
+        }
+        ids.set(a.name, id);
+        refs.push({ name: a.name, authorizer_id: id });
+      }
+    }
+    this.state.authorizers = refs;
+    return ids;
+  }
+  /** Deletes authorizers this entity made that are no longer configured. */
+  removeStaleAuthorizers(apiId, previous) {
+    const keep = new Set((this.state.authorizers ?? []).map((a) => a.authorizer_id));
+    for (const old of previous) {
+      if (keep.has(old.authorizer_id)) continue;
+      cli.output(`[aws-api-gateway] deleting authorizer ${old.name}`);
+      deleteIfExists(() => {
+        this.v2("DELETE", `/v2/apis/${encodeURIComponent(apiId)}/authorizers/${encodeURIComponent(old.authorizer_id)}`);
+      });
+    }
+  }
+  // ==================== ROUTES ====================
+  resolveFunctionArn(fn, cache) {
+    if (fn.startsWith("arn:")) return fn;
+    const hit = cache.get(fn);
+    if (hit) return hit;
+    const res = this.lambda("GET", `/2015-03-31/functions/${encodeURIComponent(fn)}`);
+    const arn = res?.Configuration?.FunctionArn ?? res?.FunctionArn;
+    if (!arn) throw new Error(`[aws-api-gateway] could not find the ARN of Lambda function ${fn}`);
+    cache.set(fn, String(arn));
+    return String(arn);
+  }
+  ensureIntegration(apiId, integrationUri, integrations) {
+    const path = `/v2/apis/${encodeURIComponent(apiId)}/integrations`;
+    const byUri = /* @__PURE__ */ __name((items) => items.find((i) => (i.IntegrationUri || i.integrationUri) === integrationUri), "byUri");
+    const found = byUri(integrations);
+    if (found) {
+      return String(found.IntegrationId || found.integrationId);
+    }
+    cli.output(`[aws-api-gateway] creating integration for ${integrationUri}`);
+    const { resource } = ensureCreated({
+      find: /* @__PURE__ */ __name(() => byUri(this.v2List(path)), "find"),
+      create: /* @__PURE__ */ __name(() => this.v2("POST", path, {
         integrationType: "AWS_PROXY",
         integrationUri,
         payloadFormatVersion: "2.0",
         integrationMethod: "POST"
-      });
-      integrationId = String(intRes.IntegrationId || intRes.integrationId);
-      cli.output(`[aws-api-gateway] integration created: ${integrationId}`);
-    } catch (e) {
-      const maybe = this.getIntegrationId(apiId, integrationUri);
-      if (!maybe) throw e;
-      integrationId = maybe;
-      cli.output(`[aws-api-gateway] integration reused: ${integrationId}`);
-    }
-    if (!this.routeExists(apiId, routeKey)) {
-      cli.output(`[aws-api-gateway] creating route '${routeKey}' -> integrations/${integrationId}`);
-      this.makeV2Request("POST", `/v2/apis/${encodeURIComponent(apiId)}/routes`, {
-        routeKey,
-        target: `integrations/${integrationId}`
-      });
-      cli.output(`[aws-api-gateway] route created: ${routeKey}`);
-    } else {
-      cli.output(`[aws-api-gateway] route already exists: ${routeKey}`);
-    }
+      }), "create"),
+      what: `integration ${integrationUri}`
+    });
+    integrations.push(resource);
+    return String(resource.IntegrationId || resource.integrationId);
   }
-  createDefaultStage(apiId) {
+  ensureRoute(apiId, route, integrationId, authorizerIds, routes) {
+    const routeKey = `${route.method} ${route.path}`;
+    const path = `/v2/apis/${encodeURIComponent(apiId)}/routes`;
+    const target = `integrations/${integrationId}`;
+    const jwt = route.authorizer !== void 0 && route.authorization_type !== "NONE";
+    const authorizerId = jwt ? authorizerIds.get(route.authorizer) : void 0;
+    const scopes = jwt ? route.authorization_scopes ?? [] : [];
+    const byKey = /* @__PURE__ */ __name((items) => items.find((i) => (i.RouteKey || i.routeKey) === routeKey), "byKey");
+    const found = byKey(routes);
+    if (!found) {
+      const body = { routeKey, target, authorizationType: jwt ? "JWT" : "NONE" };
+      if (jwt) {
+        body.authorizerId = authorizerId;
+        if (scopes.length > 0) body.authorizationScopes = scopes;
+      }
+      cli.output(`[aws-api-gateway] creating route '${routeKey}' -> ${target}${jwt ? ` (JWT ${route.authorizer})` : ""}`);
+      const { resource } = ensureCreated({
+        find: /* @__PURE__ */ __name(() => byKey(this.v2List(path)), "find"),
+        create: /* @__PURE__ */ __name(() => this.v2("POST", path, body), "create"),
+        what: `route ${routeKey}`
+      });
+      routes.push(resource);
+      return;
+    }
+    const routeId = String(found.RouteId ?? found.routeId);
+    const patch = {};
+    if ((found.target ?? found.Target) !== target) patch.target = target;
+    const curType = found.authorizationType ?? found.AuthorizationType ?? "NONE";
+    if (jwt) {
+      if (curType !== "JWT") patch.authorizationType = "JWT";
+      if ((found.authorizerId ?? found.AuthorizerId) !== authorizerId) patch.authorizerId = authorizerId;
+      if (!sameSet(found.authorizationScopes ?? found.AuthorizationScopes, scopes)) patch.authorizationScopes = scopes;
+      if (Object.keys(patch).some((k) => k !== "target")) {
+        patch.authorizationType = "JWT";
+        patch.authorizerId = authorizerId;
+      }
+    } else if (curType !== "NONE") {
+      patch.authorizationType = "NONE";
+      if ((found.authorizationScopes ?? found.AuthorizationScopes ?? []).length > 0) patch.authorizationScopes = [];
+    }
+    if (Object.keys(patch).length === 0) {
+      cli.output(`[aws-api-gateway] route already up to date: ${routeKey}`);
+      return;
+    }
+    cli.output(`[aws-api-gateway] updating route '${routeKey}': ${Object.keys(patch).join(", ")}`);
+    const updated = this.v2("PATCH", `${path}/${encodeURIComponent(routeId)}`, patch);
+    routes.splice(routes.indexOf(found), 1, { ...found, ...updated });
+  }
+  // ==================== LAMBDA PERMISSIONS ====================
+  statementId(apiId) {
+    return `monk-apigw-${apiId}`;
+  }
+  addLambdaPermission(apiId, functionArn) {
+    const arn = parseFunctionArn(functionArn);
+    if (!arn) throw new Error(`[aws-api-gateway] not a Lambda function ARN: ${functionArn}`);
+    const statementId = this.statementId(apiId);
+    const sourceArn = `arn:${arn.partition}:execute-api:${this.region}:${arn.account}:${apiId}/*/*`;
     try {
-      this.makeV2Request("POST", `/v2/apis/${encodeURIComponent(apiId)}/stages`, {
-        stageName: "$default",
-        autoDeploy: true
-      });
-    } catch (_e) {
+      this.lambda("POST", `/2015-03-31/functions/${encodeURIComponent(functionArn)}/policy`, {
+        StatementId: statementId,
+        Action: "lambda:InvokeFunction",
+        Principal: "apigateway.amazonaws.com",
+        SourceArn: sourceArn
+      }, true, arn.region);
+      cli.output(`[aws-api-gateway] allowed API Gateway to invoke ${functionArn}`);
+    } catch (err) {
+      if (httpFailure(err)?.status !== 409 || !/already exists/i.test(String(err.message))) throw err;
+      cli.output(`[aws-api-gateway] API Gateway may already invoke ${functionArn}`);
     }
+    return { function_arn: functionArn, statement_id: statementId };
   }
-  logDefinition() {
+  removeLambdaPermission(p) {
+    const arn = parseFunctionArn(p.function_arn);
+    const gone = !deleteIfExists(() => {
+      this.lambda("DELETE", `/2015-03-31/functions/${encodeURIComponent(p.function_arn)}/policy/${encodeURIComponent(p.statement_id)}`, void 0, false, arn?.region);
+    });
+    cli.output(`[aws-api-gateway] ${gone ? "permission already gone" : "removed permission"} ${p.statement_id} on ${p.function_arn}`);
+  }
+  reconcileLambdaPermissions(apiId, functionArns) {
+    const previous = this.state.lambda_permissions ?? [];
+    const manage = this.definition.manage_lambda_permissions !== false;
+    const current = [];
+    if (manage) {
+      for (const fn of functionArns) current.push(this.addLambdaPermission(apiId, fn));
+    }
+    const keep = new Set(current.map((p) => `${p.function_arn} ${p.statement_id}`));
+    for (const p of previous) {
+      if (!keep.has(`${p.function_arn} ${p.statement_id}`)) this.removeLambdaPermission(p);
+    }
+    this.state.lambda_permissions = current;
+  }
+  // ==================== STAGE ====================
+  ensureDefaultStage(apiId) {
+    const path = `/v2/apis/${encodeURIComponent(apiId)}/stages`;
+    const find = /* @__PURE__ */ __name(() => this.v2Find(`${path}/${encodeURIComponent("$default")}`), "find");
     try {
-      cli.output(`[aws-api-gateway] definition summary: ${JSON.stringify(this.definition)}`);
-    } catch (_e) {
+      ensureCreated({
+        find,
+        create: /* @__PURE__ */ __name(() => this.v2("POST", path, { stageName: "$default", autoDeploy: true }), "create"),
+        what: "stage $default"
+      });
+    } catch (err) {
+      if (httpFailure(err)?.status !== 409) throw err;
     }
   }
-  create() {
-    const existingId = this.findApiByName(this.getApiName());
-    this.logDefinition();
-    if (existingId) {
-      this.state.existing = true;
-      this.state.api_id = existingId;
-      this.state.name = this.definition.name;
-      this.state.protocol_type = this.definition.protocol_type;
-    } else {
-      const { apiId, endpoint } = this.createApi();
-      this.state.existing = false;
-      this.state.api_id = apiId;
-      this.state.api_endpoint = endpoint;
-      this.state.name = this.definition.name;
-      this.state.protocol_type = this.definition.protocol_type;
-    }
-    cli.output(`[aws-api-gateway] configured routes count: ${this.definition.routes ? this.definition.routes.length : 0}`);
+  // ==================== RECONCILE ====================
+  /** Brings the API's CORS, authorizers, routes, permissions and stage in line with the definition. */
+  reconcile(apiId, context) {
     const routes = this.getConfiguredRoutes();
-    cli.output(`[aws-api-gateway] configured routes count: ${routes.length}`);
+    this.validate(routes);
+    const previousAuthorizers = [...this.state.authorizers ?? []];
+    if (this.isHttp()) this.reconcileCors(apiId);
+    const authorizerIds = this.ensureAuthorizers(apiId);
+    const arns = /* @__PURE__ */ new Map();
+    const functionArns = [];
     if (routes.length > 0) {
+      const integrations = this.v2List(`/v2/apis/${encodeURIComponent(apiId)}/integrations`);
+      const existingRoutes = this.v2List(`/v2/apis/${encodeURIComponent(apiId)}/routes`);
       for (const r of routes) {
         if (r.integration.type !== "lambda") continue;
-        this.ensureRouteAndIntegration(this.state.api_id, r);
+        const fnArn = this.resolveFunctionArn(r.integration.function, arns);
+        if (functionArns.indexOf(fnArn) < 0) functionArns.push(fnArn);
+        const integrationUri = `arn:aws:apigateway:${this.definition.region}:lambda:path/2015-03-31/functions/${fnArn}/invocations`;
+        const integrationId = this.ensureIntegration(apiId, integrationUri, integrations);
+        this.ensureRoute(apiId, r, integrationId, authorizerIds, existingRoutes);
       }
+      cli.output(`[aws-api-gateway] routes (${context}): ${JSON.stringify(existingRoutes.map((i) => i.RouteKey || i.routeKey))}`);
     }
-    this.createDefaultStage(this.state.api_id);
-    this.logExistingRoutes(this.state.api_id, "after-create");
+    this.removeStaleAuthorizers(apiId, previousAuthorizers);
+    this.reconcileLambdaPermissions(apiId, functionArns);
+    this.ensureDefaultStage(apiId);
+  }
+  create() {
+    this.validate(this.getConfiguredRoutes());
+    const { resource, adopted } = ensureCreated({
+      find: /* @__PURE__ */ __name(() => this.findApiByName(this.getApiName()), "find"),
+      create: /* @__PURE__ */ __name(() => this.createApi(), "create"),
+      what: `API ${this.getApiName()}`
+    });
+    const tags = resource.tags ?? resource.Tags ?? {};
+    this.state.existing = adopted && !(this.path && tags[OWNER_TAG] === this.path);
+    this.state.api_id = String(resource.ApiId ?? resource.apiId);
+    const endpoint = resource.ApiEndpoint ?? resource.apiEndpoint;
+    if (endpoint) this.state.api_endpoint = String(endpoint);
+    this.state.name = this.definition.name;
+    this.state.protocol_type = this.definition.protocol_type;
+    this.reconcile(this.state.api_id, "after-create");
   }
   syncRoutes() {
     if (!this.state.api_id) {
       return;
     }
-    const routes = this.getConfiguredRoutes();
-    cli.output(`[aws-api-gateway] configured routes count: ${routes.length}`);
-    if (routes.length > 0) {
-      for (const r of routes) {
-        if (r.integration.type !== "lambda") continue;
-        this.ensureRouteAndIntegration(this.state.api_id, r);
-      }
-    }
-    this.createDefaultStage(this.state.api_id);
-    this.logExistingRoutes(this.state.api_id, "after-sync");
+    this.reconcile(this.state.api_id, "after-sync");
   }
   start() {
     if (!this.state.api_id) {
       return;
     }
-    const routes = this.getConfiguredRoutes();
-    cli.output(`[aws-api-gateway] configured routes count: ${routes.length}`);
-    if (routes.length > 0) {
-      for (const r of routes) {
-        if (r.integration.type !== "lambda") continue;
-        this.ensureRouteAndIntegration(this.state.api_id, r);
-      }
-    }
-    this.createDefaultStage(this.state.api_id);
-    this.logExistingRoutes(this.state.api_id, "after-start");
+    this.reconcile(this.state.api_id, "after-start");
   }
   stop() {
   }
@@ -269,33 +476,53 @@ var _APIGateway = class _APIGateway extends (_a = AWSAPIGatewayEntity, _syncRout
       this.create();
       return;
     }
-    const apiId = this.state.api_id;
-    const routes = this.getConfiguredRoutes();
-    cli.output(`[aws-api-gateway] configured routes count: ${routes.length}`);
-    if (routes.length > 0) {
-      for (const r of routes) {
-        if (r.integration.type !== "lambda") continue;
-        this.ensureRouteAndIntegration(apiId, r);
-      }
-    }
+    this.reconcile(this.state.api_id, "after-update");
   }
   delete() {
-    if (!this.state.api_id) return;
-    try {
-      this.makeV2Request("DELETE", `/v2/apis/${encodeURIComponent(this.state.api_id)}`);
-    } catch (_e) {
+    if (!this.state.api_id && !this.adoptOwnLeftover()) return;
+    for (const p of this.state.lambda_permissions ?? []) {
+      this.removeLambdaPermission(p);
+    }
+    this.state.lambda_permissions = [];
+    const apiId = this.state.api_id;
+    if (!deleteIfExists(() => {
+      this.v2("DELETE", `/v2/apis/${encodeURIComponent(apiId)}`);
+    })) {
+      cli.output(`[aws-api-gateway] API ${apiId} already deleted`);
     }
     this.state.api_id = void 0;
     this.state.api_endpoint = void 0;
     this.state.existing = false;
+    this.state.authorizers = [];
+    this.state.cors_managed = false;
+  }
+  /**
+   * A create that failed after making the API keeps no state, so delete
+   * would leave the API behind. This finds an API this entity made (its
+   * owner tag says so) by name, with the permissions it would have added.
+   */
+  adoptOwnLeftover() {
+    if (!this.path) return false;
+    const found = this.findApiByName(this.getApiName());
+    const tags = found?.tags ?? found?.Tags ?? {};
+    if (!found || tags[OWNER_TAG] !== this.path) return false;
+    const apiId = String(found.ApiId ?? found.apiId);
+    cli.output(`[aws-api-gateway] deleting API ${apiId}, left by a create that failed`);
+    this.state.api_id = apiId;
+    const arns = /* @__PURE__ */ new Set();
+    for (const r of this.getConfiguredRoutes()) {
+      if (r.integration.function.startsWith("arn:")) arns.add(r.integration.function);
+    }
+    this.state.lambda_permissions = [...arns].map((a) => ({ function_arn: a, statement_id: this.statementId(apiId) }));
+    return true;
   }
   checkReadiness() {
     if (!this.state.api_id) return false;
     try {
-      const res = this.makeV2Request("GET", `/v2/apis/${encodeURIComponent(this.state.api_id)}`);
-      const hasEndpoint = !!res.ApiEndpoint;
-      if (hasEndpoint) this.state.api_endpoint = res.ApiEndpoint;
-      return hasEndpoint;
+      const res = this.v2("GET", `/v2/apis/${encodeURIComponent(this.state.api_id)}`);
+      const endpoint = res.ApiEndpoint ?? res.apiEndpoint;
+      if (endpoint) this.state.api_endpoint = String(endpoint);
+      return !!endpoint;
     } catch (_e) {
       return false;
     }
@@ -305,7 +532,7 @@ var _APIGateway = class _APIGateway extends (_a = AWSAPIGatewayEntity, _syncRout
     if (!id) {
       throw new Error("API ID is missing");
     }
-    const res = this.makeV2Request("GET", `/v2/apis/${encodeURIComponent(id)}`);
+    const res = this.v2("GET", `/v2/apis/${encodeURIComponent(id)}`);
     const endpoint = res.ApiEndpoint ?? res.apiEndpoint;
     if (!endpoint) {
       throw new Error(`API ${id} has no endpoint yet`);
@@ -313,15 +540,22 @@ var _APIGateway = class _APIGateway extends (_a = AWSAPIGatewayEntity, _syncRout
     return true;
   }
   getEndpoint() {
+    cli.output(this.state.api_endpoint ?? "");
   }
   listRoutes() {
     if (!this.state.api_id) {
       cli.output("[aws-api-gateway] no api_id in state");
       return;
     }
-    const res = this.makeV2Request("GET", `/v2/apis/${encodeURIComponent(this.state.api_id)}/routes`);
-    const items = res.items || res.Items || [];
-    const keys = items.map((i) => i.RouteKey || i.routeKey);
+    const items = this.v2List(`/v2/apis/${encodeURIComponent(this.state.api_id)}/routes`);
+    const names = new Map((this.state.authorizers ?? []).map((a) => [a.authorizer_id, a.name]));
+    const keys = items.map((i) => {
+      const key = i.RouteKey || i.routeKey;
+      const type = i.authorizationType ?? i.AuthorizationType ?? "NONE";
+      if (type === "NONE") return key;
+      const id = i.authorizerId ?? i.AuthorizerId;
+      return `${key} [${type}${id ? ` ${names.get(id) ?? id}` : ""}]`;
+    });
     cli.output(`[aws-api-gateway] routes (${this.state.api_id}): ${items.length}`);
     cli.output(JSON.stringify(keys, null, 2));
   }

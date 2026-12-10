@@ -1,0 +1,144 @@
+namespace: aws-eks
+cluster:
+  defines: entity
+  metadata:
+    name: Cluster
+    description: |-
+      An Amazon EKS cluster.
+      Creates an EKS control plane with the Monk cluster's AWS credentials. Its
+      creator, that same AWS identity, gets cluster admin, so k8s entities reach
+      it with eks_cluster and eks_region and no kubeconfig. Nodes come from
+      aws-eks/node-group.
+
+      Creating a cluster takes 10 to 15 minutes; the entity is ready when it is
+      ACTIVE. Raising version upgrades it; endpoint access, logging, subnets
+      and security groups are updated in place. EKS runs one update at a time,
+      so the entity starts them one after another and is ready when the
+      cluster matches its definition.
+
+      Deleting the entity deletes the cluster once its node groups are gone,
+      and waits the minutes AWS takes to finish, so the VPC can go after it.
+
+      ## Secrets
+      - Reads: none (authenticated via AWS provider)
+      - Writes: none
+
+      ## State Fields for Composition
+      - `state.name`, `state.region` - for k8s/cluster's eks_cluster and eks_region
+      - `state.endpoint`, `state.ca` - the API server and its CA
+      - `state.oidc_issuer` - for IAM roles for service accounts
+      - `state.cluster_security_group_id`
+
+      ## Composing with Other Entities
+      Works with:
+      - `aws-ec2/subnet`, `aws-iam/iam-role` - what it runs in and as
+      - `aws-eks/node-group`, `aws-eks/addon`, `aws-eks/access-entry`
+      - `k8s/cluster` and every k8s entity - eks_cluster and eks_region
+    version-hash: 5549f64a1d99
+  schema:
+    region:
+      type: string
+      description: AWS region, e.g. us-east-1
+    name:
+      type: string
+      description: Cluster name, unique in the account and region
+    role_arn:
+      type: string
+      description: ARN of the IAM role EKS acts as (trusts eks.amazonaws.com, with AmazonEKSClusterPolicy)
+    subnet_ids:
+      type: array
+      items:
+        type: string
+      description: Subnets for the control plane's network interfaces, in at least two availability zones
+    security_group_ids:
+      type: array
+      items:
+        type: string
+      description: Security groups for the control plane's network interfaces, besides the one EKS makes
+    version:
+      type: string
+      description: 'Kubernetes version, e.g. 1.33 (default: EKS''s default). Raising it upgrades the cluster, one minor version at a time.'
+    endpoint_public_access:
+      type: boolean
+      description: Whether the API server is reachable from the internet (default true)
+    endpoint_private_access:
+      type: boolean
+      description: Whether the API server is reachable from inside the VPC (default false)
+    public_access_cidrs:
+      type: array
+      items:
+        type: string
+      description: CIDR blocks the public API server endpoint accepts (default 0.0.0.0/0)
+    authentication_mode:
+      type: string
+      description: 'How the cluster authenticates IAM principals: API (default) or API_AND_CONFIG_MAP'
+    logging:
+      type: array
+      items:
+        type: string
+      description: 'Control plane logs to send to CloudWatch: api, audit, authenticator, controllerManager, scheduler'
+    tags:
+      type: object
+      additionalProperties:
+        type: string
+      description: Resource tags
+    adopt:
+      type: boolean
+      description: Take over a cluster of this name that already exists; it is left in place when the entity is deleted
+    required:
+      - region
+      - name
+      - role_arn
+      - subnet_ids
+  state-schema:
+    name:
+      type: string
+      description: Cluster name, for k8s/cluster's eks_cluster
+    region:
+      type: string
+      description: Region, for k8s/cluster's eks_region
+    arn:
+      type: string
+      description: Cluster ARN
+    status:
+      type: string
+      description: CREATING, ACTIVE, UPDATING, DELETING or FAILED
+    endpoint:
+      type: string
+      description: API server URL
+    ca:
+      type: string
+      description: The API server's CA certificate, base64-encoded PEM
+    version:
+      type: string
+      description: Kubernetes version
+    platform_version:
+      type: string
+      description: EKS platform version
+    oidc_issuer:
+      type: string
+      description: OIDC issuer URL, for IAM roles for service accounts
+    cluster_security_group_id:
+      type: string
+      description: Security group EKS made for the control plane and nodes
+    vpc_id:
+      type: string
+      description: VPC of the cluster
+    adopted:
+      type: boolean
+      description: Whether the cluster existed before this entity managed it
+  lifecycle:
+    sync: <<< cluster.ts
+    status: ""
+  checks:
+    readiness:
+      period: 20
+      initialDelay: 30
+      attempts: 90
+    deletion:
+      period: 20
+      attempts: 90
+  requires:
+    - monkec/base
+    - cli
+    - aws-eks/eks-base

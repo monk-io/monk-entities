@@ -1,0 +1,129 @@
+namespace: aws-s3
+site-deployment:
+  defines: entity
+  metadata:
+    name: SiteDeployment
+    description: |-
+      Static site deployment to an S3 bucket.
+      Uploads a built static site (a blob, plus optional generated files) to a
+      bucket with the right Content-Type per file, removes files the previous
+      deployment had and the new one doesn't, and invalidates a CloudFront
+      distribution. Each create or update deploys again when the blob's content
+      or the settings changed, so `monk blobs store` followed by `monk update`
+      ships a new build.
+
+      ## Secrets
+      - Reads: none (authenticated via the AWS provider)
+      - Writes: none
+
+      ## Composing with Other Entities
+      Works with:
+      - `aws-s3/s3-bucket` - the bucket the site is uploaded to
+      - `aws-cloudfront/cloud-front-distribution` - invalidated after each deployment
+    version-hash: ad54b8d0ec25
+  schema:
+    region:
+      type: string
+      description: AWS region of the bucket
+    bucket_name:
+      type: string
+      description: Bucket to upload the site to
+    blob_name:
+      type: string
+      description: 'Blob holding the built site, stored with `monk blobs store <build-dir> --name <blob>`; its files are uploaded with their paths relative to the directory'
+    files:
+      type: array
+      items:
+        type: object
+        properties:
+          path:
+            type: string
+            description: 'Path in the site, e.g. config.json or assets/env.js'
+          content:
+            type: string
+            description: File content (text)
+          content_type:
+            type: string
+            description: Content-Type; guessed from the extension when not set
+        required:
+          - path
+          - content
+        additionalProperties: false
+      description: 'Extra text files to upload, e.g. a runtime config.json made from other entities'' state; they replace blob files of the same path'
+    prefix:
+      type: string
+      description: Key prefix the site is uploaded under (e.g. "app/"); the bucket root when empty
+    html_cache_control:
+      type: string
+      description: 'Cache-Control for HTML files, so viewers pick up new builds'
+      default: no-cache
+    cache_control:
+      type: string
+      description: 'Cache-Control for all other files (e.g. "public, max-age=31536000, immutable" for hashed assets); none when not set'
+    prune:
+      type: boolean
+      description: Delete files the previous deployment uploaded that the new one no longer has
+      default: true
+    delete_files_on_delete:
+      type: boolean
+      description: Delete the uploaded files when this entity is deleted
+      default: true
+    cloudfront_distribution_id:
+      type: string
+      description: CloudFront distribution to invalidate after each deployment (e.g. from aws-cloudfront/cloud-front-distribution state.distribution_id)
+    invalidation_paths:
+      type: array
+      items:
+        type: string
+      description: Paths to invalidate after each deployment
+      default:
+        - /*
+    required:
+      - region
+      - bucket_name
+  state-schema:
+    deployed_hash:
+      type: string
+      description: 'Hash of what was deployed last: the blob''s content and the settings'
+    blob_hash:
+      type: string
+      description: Hash of the blob deployed last
+    bucket_name:
+      type: string
+      description: Bucket the files were uploaded to
+    keys:
+      type: array
+      items:
+        type: string
+      description: Keys of the uploaded files
+    file_count:
+      type: number
+      description: Number of files deployed
+    total_bytes:
+      type: number
+      description: Bytes deployed
+    deployments:
+      type: number
+      description: Number of deployments made
+    invalidation_id:
+      type: string
+      description: ID of the last CloudFront invalidation
+    deployed_at:
+      type: string
+      description: When the last deployment finished (ISO 8601)
+  lifecycle:
+    sync: <<< site-deployment-sync.js
+    redeploy: ''
+    invalidate: ''
+    get-info: ''
+  checks:
+    readiness:
+      period: 5
+      initialDelay: 1
+      attempts: 12
+  requires:
+    - monkec/base
+    - cli
+    - crypto
+    - aws-s3/s3-objects
+    - aws-s3/site

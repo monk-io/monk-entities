@@ -3,5 +3,5 @@ namespace: auth0
 auth0-base:
   defines: module
   metadata:
-    version-hash: 9f81d0d91f42
+    version-hash: 62a7111c64cc
   source: <<< auth0-base.js

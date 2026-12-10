@@ -26,6 +26,7 @@ __export(common_exports, {
   formatDistributionState: () => formatDistributionState,
   generateCallerReference: () => generateCallerReference,
   parseCloudFrontError: () => parseCloudFrontError,
+  validateAcmCertificateArn: () => validateAcmCertificateArn,
   validateAlias: () => validateAlias,
   validateCallerReference: () => validateCallerReference,
   validateDistributionConfig: () => validateDistributionConfig,
@@ -45,6 +46,9 @@ function validateAlias(alias) {
   }
   const domainRegex = /^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
   return domainRegex.test(alias);
+}
+function validateAcmCertificateArn(arn) {
+  return /^arn:aws[a-z-]*:acm:us-east-1:\d{12}:certificate\/[A-Za-z0-9-]+$/.test(arn || "");
 }
 function validateOriginDomainName(domainName) {
   if (!domainName || domainName.length > 253) {
@@ -86,7 +90,7 @@ function buildDistributionConfig(definition) {
       originConfig.ConnectionAttempts = origin.connection_attempts !== void 0 ? origin.connection_attempts : 3;
       originConfig.ConnectionTimeout = origin.connection_timeout !== void 0 ? origin.connection_timeout : 10;
       originConfig.OriginShield = { Enabled: false };
-      originConfig.OriginAccessControlId = "";
+      originConfig.OriginAccessControlId = origin.origin_access_control_id || "";
       if (origin.custom_origin_config) {
         originConfig.CustomOriginConfig = {
           HTTPPort: origin.custom_origin_config.http_port || 80,
@@ -99,7 +103,11 @@ function buildDistributionConfig(definition) {
           OriginKeepaliveTimeout: origin.custom_origin_config.origin_keep_alive_timeout !== void 0 ? origin.custom_origin_config.origin_keep_alive_timeout : 5
         };
       }
-      if (origin.s3_origin_config) {
+      if (origin.origin_access_control_id) {
+        if (!origin.custom_origin_config) {
+          originConfig.S3OriginConfig = { OriginAccessIdentity: "" };
+        }
+      } else if (origin.s3_origin_config) {
         originConfig.S3OriginConfig = {
           OriginAccessIdentity: origin.s3_origin_config.origin_access_identity || ""
         };
@@ -211,27 +219,30 @@ function buildDistributionConfig(definition) {
   if (definition.default_root_object) {
     config.DefaultRootObject = definition.default_root_object;
   }
-  if (definition.viewer_certificate) {
-    config.ViewerCertificate = {};
-    const cert = definition.viewer_certificate;
-    if (cert.cloudfront_default_certificate) {
-      config.ViewerCertificate.CloudFrontDefaultCertificate = true;
+  const cert = definition.viewer_certificate || {};
+  const acmArn = definition.acm_certificate_arn || (!cert.cloudfront_default_certificate ? cert.acm_certificate_arn : void 0);
+  const iamId = !acmArn && !cert.cloudfront_default_certificate ? cert.iam_certificate_id : void 0;
+  if (acmArn || iamId) {
+    config.ViewerCertificate = {
+      CloudFrontDefaultCertificate: false,
+      SSLSupportMethod: definition.ssl_support_method || cert.ssl_support_method || "sni-only",
+      MinimumProtocolVersion: definition.minimum_protocol_version || cert.minimum_protocol_version || "TLSv1.2_2021"
+    };
+    if (acmArn) {
+      config.ViewerCertificate.ACMCertificateArn = acmArn;
     } else {
-      config.ViewerCertificate.CloudFrontDefaultCertificate = false;
-      if (cert.acm_certificate_arn) {
-        config.ViewerCertificate.ACMCertificateArn = cert.acm_certificate_arn;
-        config.ViewerCertificate.CertificateSource = "acm";
-      } else if (cert.iam_certificate_id) {
-        config.ViewerCertificate.IAMCertificateId = cert.iam_certificate_id;
-        config.ViewerCertificate.CertificateSource = "iam";
-      }
-      if (cert.ssl_support_method) {
-        config.ViewerCertificate.SSLSupportMethod = cert.ssl_support_method;
-      }
-      if (cert.minimum_protocol_version) {
-        config.ViewerCertificate.MinimumProtocolVersion = cert.minimum_protocol_version;
-      }
+      config.ViewerCertificate.IAMCertificateId = iamId;
     }
+  } else if (definition.viewer_certificate && !cert.cloudfront_default_certificate) {
+    config.ViewerCertificate = { CloudFrontDefaultCertificate: false };
+    if (cert.ssl_support_method) {
+      config.ViewerCertificate.SSLSupportMethod = cert.ssl_support_method;
+    }
+    if (cert.minimum_protocol_version) {
+      config.ViewerCertificate.MinimumProtocolVersion = cert.minimum_protocol_version;
+    }
+  } else if (definition.viewer_certificate) {
+    config.ViewerCertificate = { CloudFrontDefaultCertificate: true };
   } else {
     config.ViewerCertificate = {
       CloudFrontDefaultCertificate: true,
@@ -366,6 +377,23 @@ function validateDistributionConfig(definition) {
       }
     });
   }
+  if (Array.isArray(definition.origins)) {
+    definition.origins.forEach((origin, index) => {
+      if (origin && origin.origin_access_control_id && origin.s3_origin_config && origin.s3_origin_config.origin_access_identity) {
+        errors.push(`Origin ${index + 1}: set either origin_access_control_id or s3_origin_config.origin_access_identity, not both`);
+      }
+    });
+  }
+  const acmArns = [definition.acm_certificate_arn, definition.viewer_certificate && definition.viewer_certificate.acm_certificate_arn].filter((a) => !!a);
+  acmArns.forEach((arn) => {
+    if (!validateAcmCertificateArn(arn)) {
+      errors.push(`ACM certificate ${arn} must be an ACM certificate ARN in us-east-1 (arn:aws:acm:us-east-1:<account>:certificate/<id>); CloudFront takes certificates from no other region`);
+    }
+  });
+  const hasCertificate = acmArns.length > 0 || !!(definition.viewer_certificate && definition.viewer_certificate.iam_certificate_id);
+  if (Array.isArray(definition.aliases) && definition.aliases.length > 0 && !hasCertificate) {
+    errors.push("aliases need a certificate that covers them: set acm_certificate_arn (an ACM certificate in us-east-1)");
+  }
   if (definition.caller_reference && !validateCallerReference(definition.caller_reference)) {
     errors.push("Invalid caller reference format");
   }
@@ -379,6 +407,7 @@ function validateDistributionConfig(definition) {
   formatDistributionState,
   generateCallerReference,
   parseCloudFrontError,
+  validateAcmCertificateArn,
   validateAlias,
   validateCallerReference,
   validateDistributionConfig,

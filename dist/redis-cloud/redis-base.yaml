@@ -1,0 +1,7 @@
+namespace: redis-cloud
+
+redis-base:
+  defines: module
+  metadata:
+    version-hash: fdcc8d0812a1
+  source: <<< redis-base.js

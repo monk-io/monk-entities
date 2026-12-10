@@ -1,0 +1,7 @@
+REPO aws-secrets-manager
+VERSION_HASH 3349bcd1fc53
+DESCRIPTION Managed storage and rotation of secrets such as passwords and API keys.
+HOSTING managed
+TAGS aws,secrets,secrets-manager,security,credentials
+LOAD secret.yaml secrets-manager-base.yaml
+RESOURCES secrets-manager-base.js secret-sync.js

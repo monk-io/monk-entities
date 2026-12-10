@@ -1,0 +1,377 @@
+namespace: k8s
+deployment:
+  defines: entity
+  metadata:
+    name: Deployment
+    description: |-
+      A Deployment, with its Service, config files, variables and storage.
+      Runs a container as a Deployment without writing Kubernetes YAML. Ports
+      get a Service of the same name, config_files a ConfigMap, secret_env a
+      Secret filled from Monk secrets, and storage PersistentVolumeClaims.
+      Changing config files or secret values restarts the pods; after
+      changing a Monk secret, run the apply action to copy it over.
+
+      Storage is kept when the entity is deleted, as Monk keeps a runnable's
+      volumes, unless delete_volumes is set. With storage the Deployment
+      replaces its pods rather than rolling them, so a volume is never
+      mounted by two pods at once.
+
+      ## Secrets
+      - Reads: `kubeconfig_secret` or `token_secret`, and the secrets named in `secret_env`
+      - Writes: none
+
+      ## State Fields for Composition
+      - `state.name`, `state.namespace` - the Deployment and its Service
+      - `state.host`, `state.port`, `state.endpoint` - the best way in to the Service
+      - `state.cluster_ip`, `state.load_balancer`, `state.node_port`, `state.node_address`
+
+      ## Composing with Other Entities
+      Works with:
+      - `k8s/cluster` - wire the connection fields to its state
+      - `k8s/ingress` - `service: <- connection-target("web") entity-state get-member("name")`
+    version-hash: 3211c92939c9
+  schema:
+    kubeconfig_secret:
+      type: string
+      description: Name of a Monk secret holding a kubeconfig
+    context:
+      type: string
+      description: Kubeconfig context to use (defaults to its current context)
+    server:
+      type: string
+      description: API server URL, e.g. https://10.0.0.1:6443 (overrides the kubeconfig's)
+    token_secret:
+      type: string
+      description: Name of a Monk secret holding a bearer token for the API server
+    ca:
+      type: string
+      description: PEM certificate of the API server's CA (overrides the kubeconfig's)
+    insecure:
+      type: boolean
+      description: Skip verifying the API server's certificate
+    eks_cluster:
+      type: string
+      description: EKS cluster name, reached with the Monk cluster's AWS credentials
+    eks_region:
+      type: string
+      description: AWS region of the EKS cluster
+    gke_cluster:
+      type: string
+      description: GKE cluster name, reached with the Monk cluster's GCP credentials
+    gke_location:
+      type: string
+      description: GKE cluster location (region or zone)
+    gke_project:
+      type: string
+      description: GCP project of the GKE cluster (defaults to the credentials' project)
+    namespace:
+      type: string
+      description: Namespace for objects that name none (defaults to the context's, else "default")
+    mode:
+      type: string
+      description: 'manage (default): apply the objects and keep them as defined. observe: only map objects that exist; never apply, change or delete them'
+    adopt:
+      type: boolean
+      description: Take over objects that already exist and Monk did not create (default false)
+    on_delete:
+      type: string
+      description: 'What deleting this entity does to the objects: delete (default) or orphan. Adopted objects are always left in place.'
+    wait:
+      type: boolean
+      description: Wait for the objects to be ready before this entity is (default true)
+    field_manager:
+      type: string
+      description: Field manager for server-side apply (default monk)
+    node_address_type:
+      type: string
+      description: 'Which node address node_address is: ExternalIP, InternalIP or Hostname (default ExternalIP if nodes have one, else InternalIP)'
+    name:
+      type: string
+      description: Name of the object (defaults to this entity's name)
+    labels:
+      type: object
+      additionalProperties:
+        type: string
+      description: Labels added to the objects
+    standard_labels:
+      type: boolean
+      description: 'Add app.kubernetes.io/name and app.kubernetes.io/managed-by: monk to the objects'' labels (default true); false leaves the labels as given, as an imported object has them'
+    annotations:
+      type: object
+      additionalProperties:
+        type: string
+      description: Annotations added to the main object
+    override:
+      type: string
+      description: YAML merged into the main object, for fields this entity has no setting for; maps merge, lists and values replace
+    image:
+      type: string
+      description: Container image
+    container_name:
+      type: string
+      description: Name of the container (defaults to the object's name)
+    selector:
+      type: object
+      additionalProperties:
+        type: string
+      description: 'Labels that pick the pods (default app.kubernetes.io/name: the object''s name); the pods get them too'
+    command:
+      type: array
+      items:
+        type: string
+      description: Command to run instead of the image's entrypoint
+    args:
+      type: array
+      items:
+        type: string
+      description: Arguments to the command
+    script:
+      type: string
+      description: A shell script to run with /bin/sh -c, instead of command
+    env:
+      type: object
+      additionalProperties:
+        type: string
+      description: Environment variables
+    secret_env:
+      type: object
+      additionalProperties:
+        type: string
+      description: 'Environment variables from Monk secrets: variable name to secret name. The values are kept in a Kubernetes Secret; list the secrets in permitted-secrets.'
+    env_config_map:
+      type: string
+      description: ConfigMap whose keys all become environment variables, e.g. a k8s/config-map's name
+    env_secret:
+      type: string
+      description: Secret whose keys all become environment variables, e.g. a k8s/secret's name
+    ports:
+      type: array
+      items:
+        type:
+          - string
+          - number
+      description: 'Ports the container listens on: 8080, or 80:8080 to expose container port 8080 as port 80, with /udp for UDP; http=8080 names the port (default tcp-8080), =8080 leaves it unnamed'
+    service_type:
+      type: string
+      description: 'Service in front of the pods when there are ports: ClusterIP (default), NodePort, LoadBalancer, or none'
+    cpu:
+      type: string
+      description: CPU to reserve, e.g. 250m
+    memory:
+      type: string
+      description: Memory to reserve, e.g. 256Mi
+    cpu_limit:
+      type: string
+      description: Most CPU the container may use
+    memory_limit:
+      type: string
+      description: Most memory the container may use
+    config_files:
+      type: object
+      additionalProperties:
+        type: object
+        properties:
+          path:
+            type: string
+            description: Absolute path of the file in the container
+          contents:
+            type: string
+            description: What the file holds
+          mode:
+            type: number
+            description: File mode, e.g. 0755 (default 0644)
+        required:
+          - path
+          - contents
+        additionalProperties: false
+      description: Files in the container, by name (files and volumes are words Monk templates keep for runnables)
+    storage:
+      type: object
+      additionalProperties:
+        type: object
+        properties:
+          path:
+            type: string
+            description: Absolute path to mount the volume at
+          size:
+            type: string
+            description: Size of a new volume, e.g. 10Gi (default 1Gi)
+          storage_class:
+            type: string
+            description: 'Storage class of a new volume (default: the cluster''s default)'
+          claim:
+            type: string
+            description: Name of an existing PersistentVolumeClaim to mount instead, e.g. a k8s/volume's
+          temporary:
+            type: boolean
+            description: An empty directory that lives as long as the pod, instead of a volume
+          read_only:
+            type: boolean
+            description: Mount read-only
+        required:
+          - path
+        additionalProperties: false
+      description: Volumes in the container, by name
+    delete_volumes:
+      type: boolean
+      description: 'Delete the volumes this entity made when they are dropped or the entity is deleted (default false: they are kept, as Monk keeps a runnable''s volumes)'
+    readiness_path:
+      type: string
+      description: HTTP path that answers 2xx when the container is ready, e.g. /healthz
+    readiness_port:
+      type: number
+      description: Port for the readiness check (defaults to the first port); without readiness_path, a TCP check
+    readiness_command:
+      type: string
+      description: Shell command that succeeds when the container is ready
+    service_account:
+      type: string
+      description: Service account the pods run as
+    image_pull_secret:
+      type: string
+      description: Name of a Kubernetes Secret with registry credentials for pulling the image
+    node_selector:
+      type: object
+      additionalProperties:
+        type: string
+      description: Node labels the pods must run on
+    pod_annotations:
+      type: object
+      additionalProperties:
+        type: string
+      description: Annotations on the pods
+    replicas:
+      type: number
+      description: Number of pods (default 1)
+    required:
+      - image
+  state-schema:
+    objects:
+      type: array
+      items:
+        type: object
+        properties:
+          api_version:
+            type: string
+            description: API version, e.g. apps/v1
+          kind:
+            type: string
+            description: Kind, e.g. Deployment
+          name:
+            type: string
+            description: Name
+          namespace:
+            type: string
+            description: Namespace, for a namespaced kind
+          uid:
+            type: string
+            description: Kubernetes UID
+          adopted:
+            type: boolean
+            description: Whether it existed before Monk managed it
+          summary:
+            type: string
+            description: 'What was last seen of it: replicas and images, ports, keys'
+          gone:
+            type: boolean
+            description: Whether it was not found when last read
+        required:
+          - api_version
+          - kind
+          - name
+        additionalProperties: false
+      description: The objects this entity manages, in the order they are applied
+    ready:
+      type: boolean
+      description: Whether every object is ready
+    deleting:
+      type: array
+      items:
+        type: object
+        properties:
+          api_version:
+            type: string
+            description: API version, e.g. apps/v1
+          kind:
+            type: string
+            description: Kind, e.g. Deployment
+          name:
+            type: string
+            description: Name
+          namespace:
+            type: string
+            description: Namespace, for a namespaced kind
+          uid:
+            type: string
+            description: Kubernetes UID
+          adopted:
+            type: boolean
+            description: Whether it existed before Monk managed it
+          summary:
+            type: string
+            description: 'What was last seen of it: replicas and images, ports, keys'
+          gone:
+            type: boolean
+            description: Whether it was not found when last read
+        required:
+          - api_version
+          - kind
+          - name
+        additionalProperties: false
+      description: The objects a delete removed, until the cluster has let go of them
+    changes:
+      type: array
+      items:
+        type: string
+      description: 'Changes seen to the objects, newest last: when, what, from what to what'
+    cluster_ip:
+      type: string
+      description: Cluster IP of the first Service
+    load_balancer:
+      type: string
+      description: External address (hostname or IP) of the first LoadBalancer Service
+    node_port:
+      type: number
+      description: Node port of the first Service's first port, for NodePort and LoadBalancer Services
+    node_address:
+      type: string
+      description: Address of a ready node, where node_port is reachable
+    host:
+      type: string
+      description: 'Host to reach the first Service at from outside the cluster when it can be: its load balancer, else a node (with node_port), else its cluster IP'
+    port:
+      type: number
+      description: Port that goes with host
+    endpoint:
+      type: string
+      description: host:port
+    name:
+      type: string
+      description: Name of the main object
+    namespace:
+      type: string
+      description: Namespace of the main object
+    secret_env_changed:
+      type: string
+      description: When the values of secret_env last changed, which restarts the pods
+    ready_replicas:
+      type: number
+      description: Pods that are ready, as last seen
+  lifecycle:
+    sync: <<< deployment.ts
+    apply: ""
+    refresh: ""
+    status: ""
+    get: ""
+    restart: ""
+  checks:
+    readiness:
+      period: 5
+      initialDelay: 2
+      attempts: 60
+    deletion:
+      period: 5
+      attempts: 120
+  requires:
+    - k8s/workload
+    - k8s/builders

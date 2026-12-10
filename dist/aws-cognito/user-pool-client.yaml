@@ -1,0 +1,214 @@
+namespace: aws-cognito
+user-pool-client:
+  defines: entity
+  metadata:
+    name: UserPoolClient
+    description: |-
+      AWS Cognito User Pool Client entity.
+      Creates and manages app clients for Cognito User Pools: public web/mobile clients,
+      and confidential machine-to-machine clients using client_credentials.
+
+      ## Secrets
+      - Reads: none (authenticated via AWS provider)
+      - Writes: the generated client secret (when `generate_secret` is true) to the Monk secret
+        named by `client_secret_ref` (default `<client_name>-client-secret`)
+
+      ## State Fields for Composition
+      - `state.client_id` - App client ID for SDK configuration
+      - `state.client_secret_ref` - Name of the Monk secret holding the client secret (if any)
+
+      A client that already exists with the same name in the pool is adopted as is: it is
+      neither changed nor deleted by this entity (its secret is still written to client_secret_ref).
+
+      ## Composing with Other Entities
+      Works with:
+      - `aws-cognito/user-pool` - The parent user pool
+      - `aws-cognito/resource-server` - Custom scopes for allowed_oauth_scopes
+      - `aws-cognito/user-pool-domain` - Hosted UI / token endpoint for OAuth flows
+    version-hash: 86f10fbc36e8
+  schema:
+    region:
+      type: string
+      description: AWS region where the Cognito resources will be managed
+    user_pool_id:
+      type: string
+      description: ID of the User Pool the client belongs to
+    client_name:
+      type: string
+      description: Name of the app client
+    generate_secret:
+      type: boolean
+      description: |-
+        Whether Cognito generates a client secret (confidential client). Required for
+        client_credentials. Cannot be changed after creation. The secret is stored in the Monk secret
+        named by client_secret_ref, never in state.
+    client_secret_ref:
+      type: string
+      description: |-
+        Name of the Monk secret the generated client secret is written to
+        (default: <client_name>-client-secret)
+    refresh_token_validity:
+      type: number
+      description: 'Refresh token validity, in token_validity_units.RefreshToken (default days)'
+    access_token_validity:
+      type: number
+      description: 'Access token validity, in token_validity_units.AccessToken (default hours)'
+    id_token_validity:
+      type: number
+      description: 'ID token validity, in token_validity_units.IdToken (default hours)'
+    token_validity_units:
+      type: object
+      properties:
+        AccessToken:
+          type: string
+          enum:
+            - seconds
+            - minutes
+            - hours
+            - days
+        IdToken:
+          type: string
+          enum:
+            - seconds
+            - minutes
+            - hours
+            - days
+        RefreshToken:
+          type: string
+          enum:
+            - seconds
+            - minutes
+            - hours
+            - days
+      additionalProperties: false
+      description: Units of the token validities
+    explicit_auth_flows:
+      type: array
+      items:
+        type: string
+      description: 'Authentication flows, e.g. ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH'
+    read_attributes:
+      type: array
+      items:
+        type: string
+      description: User attributes the client can read
+    write_attributes:
+      type: array
+      items:
+        type: string
+      description: User attributes the client can write
+    supported_identity_providers:
+      type: array
+      items:
+        type: string
+      description: 'Identity providers the client can use, e.g. COGNITO, Google'
+    callback_urls:
+      type: array
+      items:
+        type: string
+      description: Allowed redirect URLs after sign-in
+    logout_urls:
+      type: array
+      items:
+        type: string
+      description: Allowed redirect URLs after sign-out
+    default_redirect_uri:
+      type: string
+      description: Default redirect URI; must be one of callback_urls
+    allowed_oauth_flows:
+      type: array
+      items:
+        type: string
+      description: |-
+        OAuth flows: code, implicit, or client_credentials (machine-to-machine;
+        cannot be combined with the others and needs generate_secret)
+    allowed_oauth_scopes:
+      type: array
+      items:
+        type: string
+      description: |-
+        OAuth scopes: openid, email, phone, profile, aws.cognito.signin.user.admin,
+        or a resource server's custom scopes as <identifier>/<scope_name>, e.g. api/read
+    allowed_oauth_flows_user_pool_client:
+      type: boolean
+      description: |-
+        Whether the client may use the OAuth flows; defaults to true when
+        allowed_oauth_flows is set
+    analytics_configuration:
+      type: object
+      properties:
+        ApplicationId:
+          type: string
+        ApplicationArn:
+          type: string
+        RoleArn:
+          type: string
+        ExternalId:
+          type: string
+        UserDataShared:
+          type: boolean
+      additionalProperties: false
+      description: Amazon Pinpoint analytics configuration
+    prevent_user_existence_errors:
+      type: string
+      enum:
+        - LEGACY
+        - ENABLED
+      description: Whether sign-in errors hide whether a user exists
+    enable_token_revocation:
+      type: boolean
+      description: Whether refresh tokens can be revoked
+    enable_propagate_additional_user_context_data:
+      type: boolean
+      description: Whether additional user context data is propagated
+    auth_session_validity:
+      type: number
+      description: Authentication session validity in minutes (3-15)
+    estimated_monthly_token_requests:
+      type: number
+      description: |-
+        Expected successful client_credentials token requests a month, for the cost
+        actions of machine-to-machine clients
+    required:
+      - region
+      - user_pool_id
+      - client_name
+  state-schema:
+    existing:
+      type: boolean
+      description: Indicates if the resource pre-existed before this entity managed it
+    client_id:
+      type: string
+      description: App client ID
+    user_pool_id:
+      type: string
+      description: User Pool the client belongs to
+    client_secret_ref:
+      type: string
+      description: Name of the Monk secret holding the client secret; unset for clients without a secret
+    creation_date:
+      type: string
+      description: Creation timestamp
+    last_modified_date:
+      type: string
+      description: Last modification timestamp
+  lifecycle:
+    sync: <<< user-pool-client-sync.js
+    get-cost-estimate: ''
+    costs: ''
+    get-client-info: ''
+    get-oauth-config: ''
+    test-auth-config: ''
+  checks:
+    readiness:
+      period: 5
+      initialDelay: 2
+      attempts: 10
+    liveness:
+      period: 300
+  requires:
+    - aws-cognito/cognito-base
+    - monkec/base
+    - monkec/resilience
+    - cli
+    - secret

@@ -1,0 +1,421 @@
+namespace: aws-cognito
+user-pool:
+  defines: entity
+  metadata:
+    name: UserPool
+    description: |-
+      AWS Cognito User Pool entity.
+      Creates and manages Amazon Cognito User Pools for user authentication and management.
+      Supports MFA, password policies, custom attributes, and federated identity providers.
+
+      ## Secrets
+      - Reads: none (authenticated via AWS provider)
+      - Writes: none
+
+      ## State Fields for Composition
+      - `state.user_pool_id` - User Pool ID for SDK operations and client configuration
+      - `state.user_pool_arn` - User Pool ARN for IAM policies
+      - `state.user_pool_name` - User Pool display name
+      - `state.issuer_url` - OIDC issuer (https://cognito-idp.<region>.amazonaws.com/<pool id>) for JWT authorizers
+      - `state.jwks_uri` - JWKS URL for verifying tokens
+
+      ## Lambda triggers
+      `lambda_config` sets the pool's triggers. Each function must also allow Cognito to invoke
+      it (lambda:InvokeFunction for principal cognito-idp.amazonaws.com, source ARN the pool's
+      `user_pool_arn`), e.g. with an `aws-lambda/permission` entity.
+
+      A pool that already exists with the same name is adopted as is: it is neither changed
+      nor deleted by this entity.
+
+      ## Composing with Other Entities
+      Works with:
+      - `aws-cognito/resource-server` - OAuth resource servers and custom scopes
+      - `aws-cognito/user-pool-client` - Create app clients for web/mobile applications
+      - `aws-cognito/user-pool-domain` - Configure hosted UI domain
+      - `aws-cognito/identity-provider` - Add social or SAML identity providers
+      - `aws-api-gateway/api-gateway` - Protect APIs with Cognito authorizers
+    version-hash: 86f10fbc36e8
+  schema:
+    region:
+      type: string
+      description: AWS region where the Cognito resources will be managed
+    pool_name:
+      type: string
+      description: Name of the User Pool
+    mfa_configuration:
+      type: string
+      enum:
+        - 'OFF'
+        - 'ON'
+        - OPTIONAL
+      description: Multi-factor authentication configuration
+    schema:
+      type: array
+      items:
+        type: object
+        properties:
+          Name:
+            type: string
+          AttributeDataType:
+            type: string
+            enum:
+              - String
+              - Number
+              - DateTime
+              - Boolean
+          Required:
+            type: boolean
+          Mutable:
+            type: boolean
+          DeveloperOnlyAttribute:
+            type: boolean
+          StringAttributeConstraints:
+            type: object
+            properties:
+              MinLength:
+                type: string
+              MaxLength:
+                type: string
+            additionalProperties: false
+          NumberAttributeConstraints:
+            type: object
+            properties:
+              MinValue:
+                type: string
+              MaxValue:
+                type: string
+            additionalProperties: false
+        required:
+          - Name
+          - AttributeDataType
+        additionalProperties: false
+      description: Custom attributes for user profiles
+    password_policy:
+      type: object
+      properties:
+        MinimumLength:
+          type: number
+        RequireUppercase:
+          type: boolean
+        RequireLowercase:
+          type: boolean
+        RequireNumbers:
+          type: boolean
+        RequireSymbols:
+          type: boolean
+        TemporaryPasswordValidityDays:
+          type: number
+      additionalProperties: false
+      description: Password policy settings
+    admin_create_user_config:
+      type: object
+      properties:
+        AllowAdminCreateUserOnly:
+          type: boolean
+        UnusedAccountValidityDays:
+          type: number
+      additionalProperties: false
+      description: |-
+        Admin create user configuration. UnusedAccountValidityDays applies only
+        without password_policy (whose TemporaryPasswordValidityDays supersedes it).
+    device_configuration:
+      type: object
+      properties:
+        ChallengeRequiredOnNewDevice:
+          type: boolean
+        DeviceOnlyRememberedOnUserPrompt:
+          type: boolean
+      additionalProperties: false
+      description: Device configuration settings
+    email_configuration:
+      type: object
+      properties:
+        EmailSendingAccount:
+          type: string
+          enum:
+            - COGNITO_DEFAULT
+            - DEVELOPER
+        SourceArn:
+          type: string
+        ReplyToEmailAddress:
+          type: string
+        ConfigurationSet:
+          type: string
+        From:
+          type: string
+      additionalProperties: false
+      description: Email configuration for user communications
+    sms_configuration:
+      type: object
+      properties:
+        SnsCallerArn:
+          type: string
+        ExternalId:
+          type: string
+        SnsRegion:
+          type: string
+      required:
+        - SnsCallerArn
+      additionalProperties: false
+      description: SMS configuration for user communications
+    auto_verified_attributes:
+      type: array
+      items:
+        type: string
+        enum:
+          - email
+          - phone_number
+      description: Auto-verified attributes
+    alias_attributes:
+      type: array
+      items:
+        type: string
+        enum:
+          - email
+          - phone_number
+          - preferred_username
+      description: Alias attributes for sign-in
+    username_attributes:
+      type: array
+      items:
+        type: string
+        enum:
+          - email
+          - phone_number
+      description: Username attributes for sign-in
+    verification_message_template:
+      type: object
+      properties:
+        SmsMessage:
+          type: string
+        EmailMessage:
+          type: string
+        EmailSubject:
+          type: string
+        EmailMessageByLink:
+          type: string
+        EmailSubjectByLink:
+          type: string
+        DefaultEmailOption:
+          type: string
+          enum:
+            - CONFIRM_WITH_LINK
+            - CONFIRM_WITH_CODE
+      additionalProperties: false
+      description: Custom verification message templates
+    account_recovery_setting:
+      type: object
+      properties:
+        RecoveryMechanisms:
+          type: array
+          items:
+            type: object
+            properties:
+              Priority:
+                type: number
+                enum:
+                  - 1
+                  - 2
+              Name:
+                type: string
+                enum:
+                  - verified_email
+                  - verified_phone_number
+                  - admin_only
+            required:
+              - Priority
+              - Name
+            additionalProperties: false
+      required:
+        - RecoveryMechanisms
+      additionalProperties: false
+      description: Account recovery settings
+    username_configuration:
+      type: object
+      properties:
+        CaseSensitive:
+          type: boolean
+      additionalProperties: false
+      description: Username configuration
+    user_pool_add_ons:
+      type: object
+      properties:
+        AdvancedSecurityMode:
+          type: string
+          enum:
+            - 'OFF'
+            - AUDIT
+            - ENFORCED
+      additionalProperties: false
+      description: User pool add-ons
+    user_attribute_update_settings:
+      type: object
+      properties:
+        AttributesRequireVerificationBeforeUpdate:
+          type: array
+          items:
+            type: string
+            enum:
+              - email
+              - phone_number
+      additionalProperties: false
+      description: User attribute update settings
+    lambda_config:
+      type: object
+      properties:
+        pre_sign_up:
+          type: string
+          description: Pre sign-up trigger (PreSignUp)
+        custom_message:
+          type: string
+          description: 'Custom message trigger (CustomMessage), e.g. to customize verification and invitation messages'
+        post_confirmation:
+          type: string
+          description: Post confirmation trigger (PostConfirmation)
+        pre_authentication:
+          type: string
+          description: Pre authentication trigger (PreAuthentication)
+        post_authentication:
+          type: string
+          description: Post authentication trigger (PostAuthentication)
+        define_auth_challenge:
+          type: string
+          description: Define auth challenge trigger (DefineAuthChallenge)
+        create_auth_challenge:
+          type: string
+          description: Create auth challenge trigger (CreateAuthChallenge)
+        verify_auth_challenge_response:
+          type: string
+          description: Verify auth challenge response trigger (VerifyAuthChallengeResponse)
+        pre_token_generation:
+          type: string
+          description: 'Pre token generation trigger, V1_0 events (PreTokenGeneration); use pre_token_generation_config for V2_0/V3_0'
+        pre_token_generation_config:
+          type: object
+          properties:
+            lambda_arn:
+              type: string
+              description: ARN of the Lambda function
+            lambda_version:
+              type: string
+              description: 'Event version the function is sent: V1_0, V2_0 or V3_0 for pre token generation; V1_0 for custom senders'
+          required:
+            - lambda_arn
+          additionalProperties: false
+          description: Pre token generation trigger with an event version (PreTokenGenerationConfig)
+        user_migration:
+          type: string
+          description: User migration trigger (UserMigration)
+        custom_sms_sender:
+          type: object
+          properties:
+            lambda_arn:
+              type: string
+              description: ARN of the Lambda function
+            lambda_version:
+              type: string
+              description: 'Event version the function is sent: V1_0, V2_0 or V3_0 for pre token generation; V1_0 for custom senders'
+          required:
+            - lambda_arn
+          additionalProperties: false
+          description: Custom SMS sender trigger (CustomSMSSender); requires kms_key_id
+        custom_email_sender:
+          type: object
+          properties:
+            lambda_arn:
+              type: string
+              description: ARN of the Lambda function
+            lambda_version:
+              type: string
+              description: 'Event version the function is sent: V1_0, V2_0 or V3_0 for pre token generation; V1_0 for custom senders'
+          required:
+            - lambda_arn
+          additionalProperties: false
+          description: Custom email sender trigger (CustomEmailSender); requires kms_key_id
+        kms_key_id:
+          type: string
+          description: ARN of the KMS key Cognito encrypts codes and passwords with for custom senders (KMSKeyID)
+      additionalProperties: false
+      description: |-
+        Lambda triggers invoked by the User Pool (Cognito LambdaConfig).
+        Each value is the ARN of a Lambda function. Cognito must also be allowed to invoke
+        each function: add a lambda:InvokeFunction permission for principal
+        cognito-idp.amazonaws.com with source_arn set to this pool's user_pool_arn
+        (see aws-lambda/permission). Removing a key removes the trigger.
+    estimated_monthly_active_users:
+      type: number
+      description: |-
+        Expected monthly active users signing in directly or with social providers,
+        for the cost actions. Without it they assume every user in the pool is active (an upper bound).
+    estimated_monthly_federated_users:
+      type: number
+      description: |-
+        Expected monthly active users signing in through SAML or OIDC identity providers,
+        for the cost actions (billed at the SAML/OIDC rate on the Lite tier)
+    apply_free_tier:
+      type: boolean
+      description: |-
+        Whether the cost actions deduct Cognito's free tier (default true). The free tier
+        is per AWS account, not per pool: set false for all but one pool to avoid counting it twice.
+    tags:
+      type: object
+      additionalProperties:
+        type: string
+        description: Tags to apply to the User Pool
+      description: Tags to apply to the User Pool
+    required:
+      - region
+      - pool_name
+  state-schema:
+    existing:
+      type: boolean
+      description: Indicates if the resource pre-existed before this entity managed it
+    user_pool_id:
+      type: string
+      description: User Pool ID assigned by AWS
+    user_pool_arn:
+      type: string
+      description: User Pool ARN
+    issuer_url:
+      type: string
+      description: 'OIDC issuer URL of the User Pool, https://cognito-idp.<region>.amazonaws.com/<user_pool_id>'
+    jwks_uri:
+      type: string
+      description: JSON Web Key Set URL for verifying the pool's tokens
+    user_pool_name:
+      type: string
+      description: User Pool name
+    user_pool_status:
+      type: string
+      description: Current status of the User Pool
+    creation_date:
+      type: string
+      description: Creation timestamp
+    last_modified_date:
+      type: string
+      description: Last modification timestamp
+    mfa_configuration:
+      type: string
+      description: Current MFA configuration
+    estimated_number_of_users:
+      type: number
+      description: Estimated number of users
+  lifecycle:
+    sync: <<< user-pool-sync.js
+    get-pool-info: ''
+    list-users: ''
+    create-user: ''
+    get-cost-estimate: ''
+    costs: ''
+  checks:
+    readiness:
+      period: 5
+      initialDelay: 2
+      attempts: 10
+    liveness:
+      period: 300
+  requires:
+    - monkec/base
+    - cli
+    - monkec/resilience
+    - aws-cognito/cognito-base

@@ -34,11 +34,26 @@ __export(s3_base_exports, {
 });
 module.exports = __toCommonJS(s3_base_exports);
 var import_base = require("monkec/base");
+var import_aws2 = __toESM(require("cloud/aws"));
+var import_resilience2 = require("monkec/resilience");
+
+// input/aws-s3/s3Objects.ts
 var import_aws = __toESM(require("cloud/aws"));
+var import_resilience = require("monkec/resilience");
+function requestFailure(message, kind, status, method, url, body, headers) {
+  const err = new Error(message);
+  err.kind = kind;
+  err.status = status;
+  err.method = method;
+  err.url = url;
+  err.body = body;
+  err.headers = headers;
+  return err;
+}
 
 // input/aws-s3/common.ts
 function parseS3Error(response) {
-  if (response.error) {
+  if (response.error && !(response.body && /<Code>/.test(response.body))) {
     return response.error;
   }
   if (response.body) {
@@ -71,16 +86,12 @@ var AWSS3Entity = class extends import_base.MonkEntity {
     return `https://${bucketName}.s3.${this.region}.amazonaws.com${basePath}`;
   }
   bucketExists(bucketName) {
-    try {
-      const response = this.headBucket(bucketName);
-      return response.statusCode === 200;
-    } catch (error) {
-      return false;
-    }
+    const response = this.headBucket(bucketName);
+    return response.statusCode === 200;
   }
   headBucket(bucketName) {
     const url = this.getBucketUrl(bucketName);
-    const response = import_aws.default.do(url, {
+    const response = import_aws2.default.do(url, {
       method: "HEAD",
       service: "s3",
       region: this.region
@@ -91,31 +102,9 @@ var AWSS3Entity = class extends import_base.MonkEntity {
     }
     return response;
   }
-  createBucket(bucketName) {
-    const url = this.getBucketUrl(bucketName);
-    let body = "";
-    if (this.region !== "us-east-1") {
-      body = `<CreateBucketConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
-                <LocationConstraint>${this.region}</LocationConstraint>
-            </CreateBucketConfiguration>`;
-    }
-    const response = import_aws.default.put(url, {
-      service: "s3",
-      region: this.region,
-      headers: {
-        "Content-Type": "application/xml"
-      },
-      body
-    });
-    if (response.statusCode !== 200) {
-      const error = parseS3Error(response);
-      throw new Error(`Failed to create bucket: ${error}`);
-    }
-    return response;
-  }
   deleteBucket(bucketName) {
     const url = this.getBucketUrl(bucketName);
-    const response = import_aws.default.delete(url, {
+    const response = import_aws2.default.delete(url, {
       service: "s3",
       region: this.region
     });
@@ -127,7 +116,7 @@ var AWSS3Entity = class extends import_base.MonkEntity {
   }
   getBucketLocation(bucketName) {
     const url = this.getBucketUrl(bucketName, "?location");
-    const response = import_aws.default.get(url, {
+    const response = import_aws2.default.get(url, {
       service: "s3",
       region: this.region
     });
@@ -140,24 +129,31 @@ var AWSS3Entity = class extends import_base.MonkEntity {
       LocationConstraint: locationMatch ? locationMatch[1] : void 0
     };
   }
+  /**
+   * PUTs a bucket configuration (?versioning, ?cors, ...), retrying the
+   * failures that allow it: the same PUT again sets the same thing.
+   */
+  putBucketConfig(url, contentType, body, what) {
+    return (0, import_resilience2.retry)(() => {
+      const response = import_aws2.default.put(url, { service: "s3", region: this.region, headers: { "Content-Type": contentType }, body });
+      if (!response || !response.statusCode) {
+        throw requestFailure(`Failed to ${what}: ${response?.error ?? "no response"}`, "transport", 0, "PUT", url, "", {});
+      }
+      if (response.statusCode >= 300) {
+        const err = requestFailure(`Failed to ${what}: ${parseS3Error(response)}`, "status", response.statusCode, "PUT", url, response.body ?? "", response.headers ?? {});
+        const code = /<Code>([^<]*)<\/Code>/.exec(response.body ?? "")?.[1];
+        if (code) err.code = code;
+        throw err;
+      }
+      return response;
+    }, { when: (e) => (0, import_resilience2.isRetryable)(e, "PUT"), what, budgetMs: 3e4 });
+  }
   setBucketVersioning(bucketName, enabled) {
     const url = this.getBucketUrl(bucketName, "?versioning");
     const versioningConfig = `<VersioningConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
             <Status>${enabled ? "Enabled" : "Suspended"}</Status>
         </VersioningConfiguration>`;
-    const response = import_aws.default.put(url, {
-      service: "s3",
-      region: this.region,
-      headers: {
-        "Content-Type": "application/xml"
-      },
-      body: versioningConfig
-    });
-    if (response.statusCode !== 200) {
-      const error = parseS3Error(response);
-      throw new Error(`Failed to set bucket versioning: ${error}`);
-    }
-    return response;
+    return this.putBucketConfig(url, "application/xml", versioningConfig, "set bucket versioning");
   }
   setBucketPublicAccessBlock(bucketName, publicReadAccess, publicWriteAccess) {
     const url = this.getBucketUrl(bucketName, "?publicAccessBlock");
@@ -167,19 +163,7 @@ var AWSS3Entity = class extends import_base.MonkEntity {
             <BlockPublicPolicy>${!publicReadAccess}</BlockPublicPolicy>
             <RestrictPublicBuckets>${!publicReadAccess}</RestrictPublicBuckets>
         </PublicAccessBlockConfiguration>`;
-    const response = import_aws.default.put(url, {
-      service: "s3",
-      region: this.region,
-      headers: {
-        "Content-Type": "application/xml"
-      },
-      body: publicAccessBlockConfig
-    });
-    if (response.statusCode !== 200) {
-      const error = parseS3Error(response);
-      throw new Error(`Failed to set bucket public access block: ${error}`);
-    }
-    return response;
+    return this.putBucketConfig(url, "application/xml", publicAccessBlockConfig, "set bucket public access block");
   }
   setBucketCors(bucketName, corsRules) {
     const url = this.getBucketUrl(bucketName, "?cors");
@@ -195,19 +179,7 @@ var AWSS3Entity = class extends import_base.MonkEntity {
     const corsConfig = `<CORSConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
             ${corsRulesXml}
         </CORSConfiguration>`;
-    const response = import_aws.default.put(url, {
-      service: "s3",
-      region: this.region,
-      headers: {
-        "Content-Type": "application/xml"
-      },
-      body: corsConfig
-    });
-    if (response.statusCode !== 200) {
-      const error = parseS3Error(response);
-      throw new Error(`Failed to set bucket CORS: ${error}`);
-    }
-    return response;
+    return this.putBucketConfig(url, "application/xml", corsConfig, "set bucket CORS");
   }
   setBucketTags(bucketName, tags) {
     const url = this.getBucketUrl(bucketName, "?tagging");
@@ -222,19 +194,7 @@ var AWSS3Entity = class extends import_base.MonkEntity {
                 ${tagsXml}
             </TagSet>
         </Tagging>`;
-    const response = import_aws.default.put(url, {
-      service: "s3",
-      region: this.region,
-      headers: {
-        "Content-Type": "application/xml"
-      },
-      body: taggingConfig
-    });
-    if (response.statusCode !== 200) {
-      const error = parseS3Error(response);
-      throw new Error(`Failed to set bucket tags: ${error}`);
-    }
-    return response;
+    return this.putBucketConfig(url, "application/xml", taggingConfig, "set bucket tags");
   }
   setBucketWebsite(bucketName, indexDocument, errorDocument) {
     const url = this.getBucketUrl(bucketName, "?website");
@@ -244,19 +204,7 @@ var AWSS3Entity = class extends import_base.MonkEntity {
             </IndexDocument>
             ${errorDocument ? `<ErrorDocument><Key>${errorDocument}</Key></ErrorDocument>` : ""}
         </WebsiteConfiguration>`;
-    const response = import_aws.default.put(url, {
-      service: "s3",
-      region: this.region,
-      headers: {
-        "Content-Type": "application/xml"
-      },
-      body: websiteConfig
-    });
-    if (response.statusCode !== 200) {
-      const error = parseS3Error(response);
-      throw new Error(`Failed to set bucket website configuration: ${error}`);
-    }
-    return response;
+    return this.putBucketConfig(url, "application/xml", websiteConfig, "set bucket website configuration");
   }
   setBucketPolicy(bucketName, policy) {
     const url = this.getBucketUrl(bucketName, "?policy");
@@ -277,23 +225,11 @@ var AWSS3Entity = class extends import_base.MonkEntity {
     } else {
       policyDocument = policy;
     }
-    const response = import_aws.default.put(url, {
-      service: "s3",
-      region: this.region,
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: policyDocument
-    });
-    if (response.statusCode !== 204) {
-      const error = parseS3Error(response);
-      throw new Error(`Failed to set bucket policy: ${error}`);
-    }
-    return response;
+    return this.putBucketConfig(url, "application/json", policyDocument, "set bucket policy");
   }
   getBucketWebsite(bucketName) {
     const url = this.getBucketUrl(bucketName, "?website");
-    const response = import_aws.default.get(url, {
+    const response = import_aws2.default.get(url, {
       service: "s3",
       region: this.region
     });

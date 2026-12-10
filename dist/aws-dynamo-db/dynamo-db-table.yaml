@@ -16,12 +16,13 @@ dynamo-db-table:
       - `state.table_name` - Table name for SDK operations
       - `state.table_arn` - Table ARN for IAM policies and cross-service access
       - `state.table_status` - Current table status (ACTIVE, CREATING, etc.)
+      - `state.ttl_status` - Time to Live status (ENABLED, DISABLED, ...), with `state.ttl_attribute_name`
 
       ## Composing with Other Entities
       Works with:
       - `aws-iam/role` - Grant table access to Lambda functions or other services
       - `aws-lambda/function` - Read/write data from serverless functions
-    version-hash: 089f830bc013
+    version-hash: 1067f8dc9f2e
   schema:
     region:
       type: string
@@ -238,6 +239,22 @@ dynamo-db-table:
         type: string
         description: Resource tags
       description: Resource tags
+    time_to_live:
+      type: object
+      properties:
+        attribute_name:
+          type: string
+          description: 'Attribute that holds each item''s expiry time, in epoch seconds'
+        enabled:
+          type: boolean
+          description: Whether TTL is enabled (true when left out); false disables it
+      required:
+        - attribute_name
+      additionalProperties: false
+      description: |-
+        Time to Live: DynamoDB deletes items once the epoch-seconds
+        timestamp in attribute_name has passed. Applied once the table is ACTIVE
+        and on every update; leave it out to leave the table's TTL as it is.
     required:
       - region
       - table_name
@@ -254,6 +271,12 @@ dynamo-db-table:
     table_status:
       type: string
       description: 'Current table status (e.g., ACTIVE)'
+    ttl_status:
+      type: string
+      description: 'Time to Live status as DynamoDB reports it (ENABLED, ENABLING, DISABLED, DISABLING)'
+    ttl_attribute_name:
+      type: string
+      description: Attribute Time to Live reads expiry times from
   lifecycle:
     sync: <<< dynamo-db-table-sync.js
     get-table-details: ''
@@ -281,5 +304,6 @@ dynamo-db-table:
   requires:
     - aws-dynamo-db/dynamo-db-base
     - cli
+    - monkec/resilience
     - cloud/aws
     - aws-dynamo-db/common

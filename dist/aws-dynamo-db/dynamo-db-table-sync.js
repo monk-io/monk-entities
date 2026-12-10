@@ -54,6 +54,10 @@ const dynamoDbBase = require("aws-dynamo-db/dynamo-db-base");
 const AWSDynamoDBEntity = dynamoDbBase.AWSDynamoDBEntity;
 const action = dynamoDbBase.action;
 const cli = require("cli");
+const resilience = require("monkec/resilience");
+const ensureCreated = resilience.ensureCreated;
+const retry = resilience.retry;
+const isRetryable = resilience.isRetryable;
 const aws = require("cloud/aws");
 const common = require("aws-dynamo-db/common");
 const validateTableName = common.validateTableName;
@@ -190,28 +194,23 @@ var _DynamoDBTable = class _DynamoDBTable extends (_a = AWSDynamoDBEntity, _getT
   }
   create() {
     this.validateDefinition();
-    const existingTable = super.getTableInfo(this.definition.table_name);
-    if (existingTable) {
-      this.state = {
-        table_name: existingTable.TableName,
-        table_arn: existingTable.TableArn,
-        table_status: existingTable.TableStatus,
-        existing: true
-      };
-      return;
-    }
-    const tableSchema = this.buildTableSchema();
-    const response = this.makeDynamoDBRequest("CreateTable", tableSchema);
-    if (response.TableDescription) {
-      this.state = {
-        table_name: response.TableDescription.TableName,
-        table_arn: response.TableDescription.TableArn,
-        table_status: response.TableDescription.TableStatus,
-        existing: false
-      };
-    } else {
-      throw new Error("Unexpected response from CreateTable API");
-    }
+    const { resource: table, adopted } = ensureCreated({
+      find: /* @__PURE__ */ __name(() => super.getTableInfo(this.definition.table_name), "find"),
+      create: /* @__PURE__ */ __name(() => {
+        const response = this.makeDynamoDBRequest("CreateTable", this.buildTableSchema());
+        if (!response.TableDescription) {
+          throw new Error("Unexpected response from CreateTable API");
+        }
+        return response.TableDescription;
+      }, "create"),
+      what: `DynamoDB table ${this.definition.table_name}`
+    });
+    this.state = {
+      table_name: table.TableName,
+      table_arn: table.TableArn,
+      table_status: table.TableStatus,
+      existing: adopted
+    };
   }
   checkReadiness() {
     if (!this.state.table_name) {
@@ -224,6 +223,9 @@ var _DynamoDBTable = class _DynamoDBTable extends (_a = AWSDynamoDBEntity, _getT
       }
       const isReady = tableInfo.TableStatus === "ACTIVE";
       this.state.table_status = tableInfo.TableStatus;
+      if (isReady && !this.timeToLiveInSync()) {
+        this.reconcileTimeToLive();
+      }
       return isReady;
     } catch (error) {
       return false;
@@ -252,26 +254,34 @@ var _DynamoDBTable = class _DynamoDBTable extends (_a = AWSDynamoDBEntity, _getT
       TableName: this.state.table_name
     };
     let hasChanges = false;
-    if (this.definition.billing_mode && currentTable.BillingModeSummary?.BillingMode !== this.definition.billing_mode) {
+    if (this.definition.billing_mode && (currentTable.BillingModeSummary?.BillingMode ?? "PROVISIONED") !== this.definition.billing_mode) {
       updateParams.BillingMode = this.definition.billing_mode;
       if (this.definition.billing_mode === "PROVISIONED" && this.definition.provisioned_throughput) {
         updateParams.ProvisionedThroughput = this.definition.provisioned_throughput;
       }
       hasChanges = true;
     }
-    if (this.definition.stream_specification) {
-      updateParams.StreamSpecification = this.definition.stream_specification;
-      hasChanges = true;
+    const stream = this.definition.stream_specification;
+    if (stream) {
+      const cur = currentTable.StreamSpecification;
+      const curEnabled = cur?.StreamEnabled === true;
+      if (stream.StreamEnabled !== curEnabled || stream.StreamEnabled && stream.StreamViewType && stream.StreamViewType !== cur?.StreamViewType) {
+        updateParams.StreamSpecification = stream;
+        hasChanges = true;
+      }
     }
-    if (this.definition.sse_specification) {
-      updateParams.SSESpecification = this.definition.sse_specification;
-      hasChanges = true;
+    const sse = this.definition.sse_specification;
+    if (sse) {
+      const status = currentTable.SSEDescription?.Status;
+      const curEnabled = status === "ENABLED" || status === "ENABLING" || status === "UPDATING";
+      const wantEnabled = sse.Enabled === true;
+      const typeDiffers = wantEnabled && sse.SSEType !== void 0 && sse.SSEType !== currentTable.SSEDescription?.SSEType;
+      if (wantEnabled !== curEnabled || typeDiffers) {
+        updateParams.SSESpecification = sse;
+        hasChanges = true;
+      }
     }
-    if (this.definition.table_class) {
-      updateParams.TableClass = this.definition.table_class;
-      hasChanges = true;
-    }
-    if (this.definition.deletion_protection_enabled !== void 0) {
+    if (this.definition.deletion_protection_enabled !== void 0 && this.definition.deletion_protection_enabled !== (currentTable.DeletionProtectionEnabled === true)) {
       updateParams.DeletionProtectionEnabled = this.definition.deletion_protection_enabled;
       hasChanges = true;
     }
@@ -280,7 +290,17 @@ var _DynamoDBTable = class _DynamoDBTable extends (_a = AWSDynamoDBEntity, _getT
       if (response.TableDescription) {
         this.state.table_status = response.TableDescription.TableStatus;
       }
-    } else {
+    }
+    const tableClass = this.definition.table_class;
+    if (tableClass && tableClass !== (currentTable.TableClassSummary?.TableClass ?? "STANDARD")) {
+      if (hasChanges) {
+        cli.output(`table class of ${this.state.table_name} changes to ${tableClass} once the other changes are done`);
+      } else {
+        const response = this.makeDynamoDBRequest("UpdateTable", { TableName: this.state.table_name, TableClass: tableClass });
+        if (response.TableDescription) {
+          this.state.table_status = response.TableDescription.TableStatus;
+        }
+      }
     }
     if (this.definition.point_in_time_recovery_enabled !== void 0) {
       this.updatePointInTimeRecovery();
@@ -288,6 +308,7 @@ var _DynamoDBTable = class _DynamoDBTable extends (_a = AWSDynamoDBEntity, _getT
     if (this.definition.tags) {
       this.updateTags();
     }
+    this.reconcileTimeToLive();
   }
   delete() {
     if (!this.state.table_name) {
@@ -296,13 +317,20 @@ var _DynamoDBTable = class _DynamoDBTable extends (_a = AWSDynamoDBEntity, _getT
     if (this.state.existing) {
       return;
     }
+    const beingDeleted = /* @__PURE__ */ __name((e) => e instanceof Error && /being deleted/i.test(e.message), "beingDeleted");
     try {
-      this.makeDynamoDBRequest("DeleteTable", {
-        TableName: this.state.table_name
+      retry(() => this.makeDynamoDBRequest("DeleteTable", { TableName: this.state.table_name }), {
+        when: /* @__PURE__ */ __name((e) => isRetryable(e, "DELETE") || e?.code === "ResourceInUseException" && !beingDeleted(e), "when"),
+        what: `deleting DynamoDB table ${this.state.table_name}`,
+        budgetMs: 6e4
       });
       this.state.table_status = "DELETING";
     } catch (error) {
       if (error instanceof Error && error.message.includes("ResourceNotFoundException")) {
+        return;
+      }
+      if (beingDeleted(error)) {
+        this.state.table_status = "DELETING";
         return;
       }
       throw error;
@@ -766,13 +794,83 @@ var _DynamoDBTable = class _DynamoDBTable extends (_a = AWSDynamoDBEntity, _getT
     if (!this.state.table_name) {
       return;
     }
-    const params = {
-      TableName: this.state.table_name,
-      PointInTimeRecoverySpecification: {
-        PointInTimeRecoveryEnabled: this.definition.point_in_time_recovery_enabled
+    const want = this.definition.point_in_time_recovery_enabled === true;
+    try {
+      const current = this.makeDynamoDBRequest("DescribeContinuousBackups", { TableName: this.state.table_name });
+      const status = current?.ContinuousBackupsDescription?.PointInTimeRecoveryDescription?.PointInTimeRecoveryStatus;
+      if (status === "ENABLED" === want) return;
+      this.makeDynamoDBRequest("UpdateContinuousBackups", {
+        TableName: this.state.table_name,
+        PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: want }
+      });
+    } catch (error) {
+      if (error?.code !== "ContinuousBackupsUnavailableException") throw error;
+      cli.output(`point-in-time recovery on ${this.state.table_name} not changed yet: continuous backups are still being enabled`);
+    }
+  }
+  /**
+   * Whether the TTL last seen on the table is what the definition asks
+   * for, so readiness checks don't describe it again.
+   */
+  timeToLiveInSync() {
+    const want = this.definition.time_to_live;
+    if (!want?.attribute_name) return true;
+    const enabled = want.enabled !== false;
+    const status = this.state.ttl_status;
+    if (!enabled) return status === "DISABLED" || status === "DISABLING";
+    return (status === "ENABLED" || status === "ENABLING") && this.state.ttl_attribute_name === want.attribute_name;
+  }
+  describeTimeToLive() {
+    const res = this.makeDynamoDBRequest("DescribeTimeToLive", { TableName: this.state.table_name });
+    const d = res?.TimeToLiveDescription ?? {};
+    const out = { status: d.TimeToLiveStatus ?? "DISABLED", attribute: d.AttributeName };
+    this.state.ttl_status = out.status;
+    this.state.ttl_attribute_name = out.attribute;
+    return out;
+  }
+  /**
+   * Brings the table's Time to Live to what the definition asks for.
+   * DynamoDB refuses a change within about an hour of the last one, and
+   * refuses enabling what is enabled (or disabling what is disabled) with
+   * a ValidationException; neither fails the step: the change is reported
+   * and tried again by a later readiness check or update.
+   */
+  reconcileTimeToLive() {
+    const want = this.definition.time_to_live;
+    if (!want?.attribute_name || !this.state.table_name) return;
+    const enabled = want.enabled !== false;
+    const live = this.describeTimeToLive();
+    let spec;
+    if (enabled) {
+      if ((live.status === "ENABLED" || live.status === "ENABLING") && live.attribute === want.attribute_name) return;
+      if (live.status === "ENABLING" || live.status === "DISABLING") {
+        cli.output(`Time to Live on ${this.state.table_name} is ${live.status}; it is changed once that is done`);
+        return;
       }
-    };
-    this.makeDynamoDBRequest("UpdateContinuousBackups", params);
+      spec = live.status === "ENABLED" && live.attribute ? { Enabled: false, AttributeName: live.attribute } : { Enabled: true, AttributeName: want.attribute_name };
+    } else {
+      if (live.status === "DISABLED" || live.status === "DISABLING") return;
+      if (live.status === "ENABLING") {
+        cli.output(`Time to Live on ${this.state.table_name} is ENABLING; it is disabled once that is done`);
+        return;
+      }
+      spec = { Enabled: false, AttributeName: live.attribute ?? want.attribute_name };
+    }
+    try {
+      const res = this.makeDynamoDBRequest("UpdateTimeToLive", {
+        TableName: this.state.table_name,
+        TimeToLiveSpecification: spec
+      });
+      const applied = res?.TimeToLiveSpecification ?? spec;
+      this.state.ttl_status = applied.Enabled ? "ENABLING" : "DISABLING";
+      this.state.ttl_attribute_name = applied.AttributeName;
+      cli.output(`Time to Live on ${this.state.table_name}: ${applied.Enabled ? "enabling" : "disabling"} on ${applied.AttributeName}`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (message.indexOf("ValidationException") < 0 && message.indexOf("ResourceInUseException") < 0) throw error;
+      cli.output(`Time to Live on ${this.state.table_name} not changed yet: ${message}`);
+      this.describeTimeToLive();
+    }
   }
   updateTags() {
     if (!this.state.table_arn || !this.definition.tags) {

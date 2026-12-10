@@ -1,0 +1,7 @@
+REPO helm
+VERSION_HASH 29bfe84bcf8e
+DESCRIPTION Helm charts rendered by Monk, for entities that apply the result.
+HOSTING managed
+TAGS helm,kubernetes,charts
+LOAD template.yaml render.yaml
+RESOURCES render.ts template.ts

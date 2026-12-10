@@ -1,0 +1,6 @@
+namespace: k8s
+builders:
+  defines: module
+  metadata:
+    version-hash: 3211c92939c9
+  source: <<< builders.ts

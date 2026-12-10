@@ -6,7 +6,9 @@ api-gateway:
     description: |-
       AWS API Gateway entity.
       Creates and manages Amazon API Gateway HTTP APIs and WebSocket APIs.
-      Supports Lambda integrations with automatic route configuration and auto-deploy stages.
+      Supports Lambda integrations with automatic route configuration and auto-deploy stages,
+      JWT authorizers (e.g. Cognito user pools) per route, CORS, and the Lambda permissions
+      API Gateway needs to invoke the routes' functions.
 
       ## Secrets
       - Reads: none (authenticated via AWS provider)
@@ -19,25 +21,95 @@ api-gateway:
 
       ## Composing with Other Entities
       Works with:
-      - `aws-lambda/function` - Backend integrations for API routes
-      - `aws-cognito/user-pool` - JWT authorizers for authentication
+      - `aws-lambda/lambda-function` - Backend integrations for API routes
+      - `aws-cognito/user-pool` - JWT authorizers for authentication (issuer + app client IDs)
       - `aws-iam/role` - IAM authorization for API access
-    version-hash: 31c7a22b803e
+    version-hash: 7640cc0fc8ee
   schema:
     region:
       type: string
     name:
       type: string
+      description: API name; an existing API with this name is used rather than a new one created
     protocol_type:
       type: string
       enum:
         - HTTP
         - WEBSOCKET
-    routes: {}
+      description: Protocol type
+    routes:
+      description: |-
+        Routes, each `{ path, method, integration: { type: lambda, function: <function ARN> } }`,
+        optionally with `authorizer` (name of an entry in `authorizers`), `authorization_scopes` (list of scopes
+        the token must have one of) and `authorization_type` (`NONE` keeps the route public, `JWT` needs `authorizer`).
+        Routes without an authorizer are public.
     tags:
       type: object
       additionalProperties:
         type: string
+        description: Tags for the API
+      description: Tags for the API
+    authorizers:
+      type: array
+      items:
+        type: object
+        properties:
+          name:
+            type: string
+            description: 'Authorizer name, unique within the API; routes refer to it by this name'
+          issuer:
+            type: string
+            description: 'Token issuer URL, e.g. https://cognito-idp.us-east-1.amazonaws.com/us-east-1_AbCdEf123'
+          audience:
+            type: array
+            items:
+              type: string
+            description: 'Accepted audiences: a token passes if its `aud` (or Cognito access token `client_id`) claim is one of these, e.g. Cognito app client IDs'
+          identity_source:
+            type: string
+            description: Where the token is read from
+            default: $request.header.Authorization
+        required:
+          - name
+          - issuer
+          - audience
+        additionalProperties: false
+      description: JWT authorizers (HTTP APIs only). Routes use one by naming it in their `authorizer` field.
+    cors:
+      type: object
+      properties:
+        allow_origins:
+          type: array
+          items:
+            type: string
+          description: 'Allowed origins, e.g. https://app.example.com; "*" allows any'
+        allow_methods:
+          type: array
+          items:
+            type: string
+          description: 'Allowed methods, e.g. GET, POST; "*" allows any'
+        allow_headers:
+          type: array
+          items:
+            type: string
+          description: 'Allowed request headers, including custom ones such as Idempotency-Key; "*" allows any'
+        expose_headers:
+          type: array
+          items:
+            type: string
+          description: Response headers the browser may read
+        max_age:
+          type: number
+          description: 'How long, in seconds, browsers may cache a preflight response'
+        allow_credentials:
+          type: boolean
+          description: 'Whether requests may carry credentials (cookies, Authorization); not allowed with origin "*"'
+      additionalProperties: false
+      description: CORS configuration (HTTP APIs only). Removing it later removes the API's CORS configuration.
+    manage_lambda_permissions:
+      type: boolean
+      description: 'Whether to allow API Gateway to invoke the routes'' Lambda functions (adds a resource policy statement to each function, removed on delete)'
+      default: true
     required:
       - region
       - name
@@ -55,6 +127,41 @@ api-gateway:
     protocol_type:
       type: string
       description: Protocol type (HTTP or WEBSOCKET)
+    authorizers:
+      type: array
+      items:
+        type: object
+        properties:
+          name:
+            type: string
+            description: Authorizer name
+          authorizer_id:
+            type: string
+            description: Authorizer ID
+        required:
+          - name
+          - authorizer_id
+        additionalProperties: false
+      description: JWT authorizers managed by this entity
+    cors_managed:
+      type: boolean
+      description: Whether this entity set the API's CORS configuration
+    lambda_permissions:
+      type: array
+      items:
+        type: object
+        properties:
+          function_arn:
+            type: string
+            description: Function ARN
+          statement_id:
+            type: string
+            description: Statement ID in the function's resource policy
+        required:
+          - function_arn
+          - statement_id
+        additionalProperties: false
+      description: Lambda permissions added so that API Gateway may invoke the routes' functions
   lifecycle:
     sync: <<< api-gateway-sync.js
     sync-routes: ''
@@ -72,5 +179,6 @@ api-gateway:
   requires:
     - aws-api-gateway/api-gateway-base
     - monkec/base
+    - monkec/resilience
     - cli
     - cloud/aws

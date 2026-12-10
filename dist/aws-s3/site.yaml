@@ -1,0 +1,7 @@
+namespace: aws-s3
+
+site:
+  defines: module
+  metadata:
+    version-hash: ad54b8d0ec25
+  source: <<< site.js

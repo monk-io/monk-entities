@@ -1,0 +1,7 @@
+namespace: aws-acm
+
+acm-base:
+  defines: module
+  metadata:
+    version-hash: a2724aacd5f4
+  source: <<< acm-base.js

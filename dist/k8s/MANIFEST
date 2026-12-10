@@ -1,0 +1,7 @@
+REPO k8s
+VERSION_HASH 3211c92939c9
+DESCRIPTION Kubernetes objects managed next to the rest of a stack, on any cluster: kind, k3s, on-prem, EKS, GKE or AKS.
+HOSTING managed
+TAGS kubernetes,k8s,containers
+LOAD branch.yaml cluster.yaml config-map.yaml deployment.yaml ingress.yaml inventory.yaml job.yaml kube-namespace.yaml lookup.yaml resource.yaml secret.yaml service.yaml stateful-set.yaml volume.yaml branch-copy.yaml builders.yaml k8s-base.yaml manifest.yaml named.yaml objects.yaml readiness.yaml typed-import.yaml workload.yaml
+RESOURCES branch-copy.ts branch.ts builders.ts cluster.ts config-map.ts deployment.ts ingress.ts inventory.ts job.ts k8s-base.ts kube-namespace.ts lookup.ts manifest.ts named.ts objects.ts readiness.ts resource.ts secret.ts service.ts stateful-set.ts typed-import.ts volume.ts workload.ts

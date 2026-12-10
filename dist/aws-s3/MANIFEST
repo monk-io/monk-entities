@@ -1,7 +1,7 @@
 REPO aws-s3
-VERSION_HASH 8260be63723a
-DESCRIPTION Object storage on AWS.
+VERSION_HASH ad54b8d0ec25
+DESCRIPTION Object storage on AWS: buckets, bucket policies and static site deployments.
 HOSTING managed
-TAGS aws,storage,s3,object-storage
-LOAD common.yaml s3-bucket.yaml s3-base.yaml
-RESOURCES common.js s3-base.js s3-bucket-sync.js
+TAGS aws,storage,s3,object-storage,static-site
+LOAD bucket-policy.yaml site-deployment.yaml common.yaml s3-bucket.yaml s3-base.yaml s3-objects.yaml site.yaml
+RESOURCES common.js site-deployment-sync.js s3-base.js s3-objects.js s3-bucket-sync.js site.js bucket-policy-sync.js

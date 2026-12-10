@@ -32,12 +32,94 @@ var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "sy
 // input/aws-api-gateway/apiGatewayBase.ts
 var api_gateway_base_exports = {};
 __export(api_gateway_base_exports, {
-  AWSAPIGatewayEntity: () => AWSAPIGatewayEntity
+  AWSAPIGatewayEntity: () => AWSAPIGatewayEntity,
+  awsErrorType: () => awsErrorType,
+  isNotFound: () => isNotFound
 });
 module.exports = __toCommonJS(api_gateway_base_exports);
 var import_base = require("monkec/base");
+var import_resilience = require("monkec/resilience");
 var import_aws = __toESM(require("cloud/aws"));
 var import_cli = __toESM(require("cli"));
+function awsErrorType(err) {
+  const code = err?.code;
+  return typeof code === "string" ? code : void 0;
+}
+function isNotFound(err) {
+  return (0, import_resilience.httpFailure)(err)?.status === 404 || awsErrorType(err) === "NotFoundException" || awsErrorType(err) === "ResourceNotFoundException";
+}
+function failure(message, kind, status, method, url, body, headers, code) {
+  const err = new Error(message);
+  err.kind = kind;
+  err.status = status;
+  err.method = method;
+  err.url = url;
+  err.body = body;
+  err.headers = headers;
+  if (code) err.code = code;
+  return err;
+}
+function headerValue(headers, name) {
+  for (const k of Object.keys(headers ?? {})) if (k.toLowerCase() === name) return headers[k];
+  return void 0;
+}
+function awsJsonRequest(label, service, region, method, path, body) {
+  const host = service === "apigateway" ? `apigateway.${region}.amazonaws.com` : `${service}.${region}.amazonaws.com`;
+  const url = `https://${host}${path}`;
+  const options = { service, region, headers: {}, timeout: 3e4 };
+  if (body !== void 0) {
+    options.headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(body);
+  }
+  let response;
+  if (method === "GET") {
+    response = import_aws.default.get(url, options);
+  } else if (method === "POST") {
+    response = import_aws.default.post(url, options);
+  } else if (method === "PUT") {
+    response = import_aws.default.put(url, options);
+  } else if (method === "DELETE") {
+    response = import_aws.default.delete(url, options);
+  } else if (method === "PATCH") {
+    response = import_aws.default.do(url, { ...options, method: "PATCH" });
+  } else {
+    throw new Error(`Unsupported HTTP method: ${method}`);
+  }
+  if (!response || !response.statusCode) {
+    throw failure(`${label} ${method} ${path} failed: ${response?.error ?? "no response"}`, "transport", 0, method, url, "", {});
+  }
+  const headers = response.headers ?? {};
+  if (response.statusCode >= 300) {
+    let message = "";
+    let type = headerValue(headers, "x-amzn-errortype")?.split(":")[0];
+    try {
+      const parsed = JSON.parse(response.body || "{}");
+      message = parsed.message ?? parsed.Message ?? "";
+      type = type || parsed.__type || parsed.Type;
+    } catch (_e) {
+      message = `Raw response: ${(response.body || "").slice(0, 200)}`;
+    }
+    if (type && type.indexOf("#") >= 0) type = type.split("#").pop();
+    throw failure(
+      `${label} error: ${response.statusCode} ${response.status ?? ""}${message ? ` - ${message}` : ""}${type ? ` (${type})` : ""}`,
+      "status",
+      response.statusCode,
+      method,
+      url,
+      response.body ?? "",
+      headers,
+      type
+    );
+  }
+  if (!response.body) return {};
+  try {
+    const parsed = JSON.parse(response.body);
+    if (parsed === null || typeof parsed !== "object") throw new Error("not an object");
+    return parsed;
+  } catch (_e) {
+    throw failure(`${label} ${method} ${path} answered with a body that is not JSON`, "malformed", response.statusCode, method, url, response.body, headers);
+  }
+}
 var AWSAPIGatewayEntity = class extends import_base.MonkEntity {
   constructor() {
     super(...arguments);
@@ -46,62 +128,69 @@ var AWSAPIGatewayEntity = class extends import_base.MonkEntity {
   before() {
     this.region = this.definition.region;
   }
+  /** Sends one request to the API Gateway V2 API. */
   makeV2Request(method, path, body) {
-    const url = `https://apigateway.${this.region}.amazonaws.com${path}`;
-    const options = {
-      service: "apigateway",
-      region: this.region,
-      headers: {},
-      timeout: 3e4
-    };
+    import_cli.default.output(`[aws-api-gateway] request ${method} ${path}`);
     if (body !== void 0) {
-      options.headers["Content-Type"] = "application/json";
-      options.body = JSON.stringify(body);
+      import_cli.default.output(`[aws-api-gateway] body: ${JSON.stringify(body)}`);
     }
+    return awsJsonRequest("AWS API Gateway V2 API", "apigateway", this.region, method, path, body);
+  }
+  /**
+   * Sends a request to the API Gateway V2 API, retrying what is safe to
+   * send again. idempotent marks a POST that is harmless to repeat.
+   */
+  v2(method, path, body, idempotent = false) {
+    const as = idempotent ? "PUT" : method;
+    return (0, import_resilience.retry)(() => this.makeV2Request(method, path, body), {
+      when: (e) => (0, import_resilience.isRetryable)(e, as),
+      what: `${method} ${path}`,
+      budgetMs: 3e4
+    });
+  }
+  /** GETs a V2 path; null when it is not found. */
+  v2Find(path) {
     try {
-      const printableBody = options.body ? options.body.toString() : "";
-      import_cli.default.output(`[aws-api-gateway] request ${method} ${path}`);
-      if (printableBody && printableBody.length > 0) {
-        import_cli.default.output(`[aws-api-gateway] body: ${printableBody}`);
+      return this.v2("GET", path);
+    } catch (err) {
+      if (isNotFound(err)) return null;
+      throw err;
+    }
+  }
+  /** All items of a paginated V2 list. */
+  v2List(path) {
+    const out = [];
+    let token;
+    for (let page = 0; page < 50; page++) {
+      const sep = path.indexOf("?") >= 0 ? "&" : "?";
+      const res = this.v2("GET", token ? `${path}${sep}nextToken=${encodeURIComponent(token)}` : path);
+      const items = res.items || res.Items || [];
+      if (!Array.isArray(items)) {
+        throw failure(`GET ${path} answered without a list of items`, "malformed", 200, "GET", path, "", {});
       }
-    } catch (_e) {
+      out.push(...items);
+      token = res.nextToken || res.NextToken;
+      if (!token) break;
     }
-    let response;
-    if (method === "GET") {
-      response = import_aws.default.get(url, options);
-    } else if (method === "POST") {
-      response = import_aws.default.post(url, options);
-    } else if (method === "PUT") {
-      response = import_aws.default.put(url, options);
-    } else if (method === "DELETE") {
-      response = import_aws.default.delete(url, options);
-    } else if (method === "PATCH") {
-      response = import_aws.default.do(url, { ...options, method: "PATCH" });
-    } else {
-      throw new Error(`Unsupported HTTP method: ${method}`);
-    }
-    if (response.statusCode >= 400) {
-      let errorMessage = `AWS API Gateway V2 API error: ${response.statusCode} ${response.status}`;
-      try {
-        const parsed = JSON.parse(response.body);
-        if (parsed.message) errorMessage += ` - ${parsed.message}`;
-        if (parsed.__type) errorMessage += ` (${parsed.__type})`;
-      } catch (_e) {
-        errorMessage += ` - Raw response: ${response.body}`;
-      }
-      throw new Error(errorMessage);
-    }
-    if (!response.body) {
-      return response;
-    }
-    try {
-      return JSON.parse(response.body);
-    } catch (e) {
-      throw new Error(`Failed to parse API Gateway response: ${e instanceof Error ? e.message : "Unknown error"}`);
-    }
+    return out;
+  }
+  /**
+   * Sends a request to the Lambda API, retrying what is safe to send
+   * again. idempotent marks a POST that is harmless to repeat. region
+   * defaults to the API's.
+   */
+  lambda(method, path, body, idempotent = false, region) {
+    const as = idempotent ? "PUT" : method;
+    return (0, import_resilience.retry)(() => awsJsonRequest("AWS Lambda API", "lambda", region || this.region, method, path, body), {
+      when: (e) => (0, import_resilience.isRetryable)(e, as),
+      what: `Lambda ${method} ${path}`,
+      budgetMs: 3e4
+    });
   }
 };
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
-  AWSAPIGatewayEntity
+  AWSAPIGatewayEntity,
+  awsErrorType,
+  isNotFound
 });

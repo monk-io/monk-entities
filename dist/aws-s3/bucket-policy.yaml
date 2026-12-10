@@ -1,0 +1,66 @@
+namespace: aws-s3
+bucket-policy:
+  defines: entity
+  metadata:
+    name: BucketPolicy
+    description: |-
+      S3 bucket policy.
+      Sets the policy of an existing bucket (PutBucketPolicy) and removes it when
+      deleted (DeleteBucketPolicy). Kept apart from aws-s3/s3-bucket so a policy
+      can name resources made after the bucket, such as the CloudFront
+      distribution that serves it, without a dependency cycle.
+
+      ## Secrets
+      - Reads: none (authenticated via the AWS provider)
+      - Writes: none
+
+      ## Composing with Other Entities
+      Works with:
+      - `aws-s3/s3-bucket` - the bucket the policy is set on
+      - `aws-cloudfront/cloud-front-distribution` - `cloudfront_distribution_arn` from its `state.distribution_arn`
+      - `aws-cloudfront/origin-access-control` - the OAC the distribution signs bucket requests with
+    version-hash: ad54b8d0ec25
+  schema:
+    region:
+      type: string
+      description: AWS region of the bucket
+    bucket_name:
+      type: string
+      description: Name of the bucket the policy is set on
+    policy:
+      type: string
+      description: Policy document as a JSON string. Statements generated from cloudfront_distribution_arn are added to it
+    cloudfront_distribution_arn:
+      type: string
+      description: 'ARN of a CloudFront distribution that may read the bucket''s objects through an origin access control (adds an s3:GetObject statement for cloudfront.amazonaws.com conditioned on AWS:SourceArn)'
+    cloudfront_key_pattern:
+      type: string
+      description: 'Object keys the CloudFront distribution may read, as a pattern under the bucket ARN'
+      default: '*'
+    required:
+      - region
+      - bucket_name
+  state-schema:
+    applied:
+      type: boolean
+      description: Whether this entity has set the policy
+    bucket_name:
+      type: string
+      description: Bucket the policy was set on
+    policy_hash:
+      type: string
+      description: SHA-256 of the policy document last set
+  lifecycle:
+    sync: <<< bucket-policy-sync.js
+    get-policy: ''
+  checks:
+    readiness:
+      period: 5
+      initialDelay: 1
+      attempts: 12
+  requires:
+    - monkec/base
+    - cli
+    - crypto
+    - aws-s3/s3-objects
+    - aws-s3/site

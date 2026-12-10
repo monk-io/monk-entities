@@ -38,6 +38,18 @@ module.exports = __toCommonJS(lambda_base_exports);
 var import_base = require("monkec/base");
 var import_aws = __toESM(require("cloud/aws"));
 var import_blobs = __toESM(require("blobs"));
+var import_crypto = __toESM(require("crypto"));
+var import_resilience = require("monkec/resilience");
+function requestFailure(message, kind, status, method, url, body, headers) {
+  const err = new Error(message);
+  err.kind = kind;
+  err.status = status;
+  err.method = method;
+  err.url = url;
+  err.body = body;
+  err.headers = headers;
+  return err;
+}
 var AWSLambdaEntity = class extends import_base.MonkEntity {
   constructor() {
     super(...arguments);
@@ -50,9 +62,31 @@ var AWSLambdaEntity = class extends import_base.MonkEntity {
   before() {
     this.region = this.definition.region;
   }
-  getLambdaZipFromBlob() {
+  /**
+   * What the code would be made from now: the image URI, the hash of
+   * zip_file, or the blob's name and content hash.
+   */
+  getCodeSource(packageType) {
+    if (packageType === "Image") return `image:${this.definition.image_uri ?? ""}`;
+    if (this.definition.zip_file) return `zip:${import_crypto.default.sha256(this.definition.zip_file)}`;
     if (!this.definition.blob_name) {
-      throw new Error("blob_name is required for ZIP package deployments");
+      throw new Error("blob_name or zip_file is required for ZIP package deployments");
+    }
+    let meta;
+    try {
+      meta = import_blobs.default.get(this.definition.blob_name);
+    } catch (error) {
+      throw new Error(`Failed to read blob ${this.definition.blob_name}: ${error instanceof Error ? error.message : "Unknown error"}`);
+    }
+    if (!meta) throw new Error(`Blob not found: ${this.definition.blob_name}`);
+    return `blob:${this.definition.blob_name}:${meta.hash}`;
+  }
+  getLambdaZipFromBlob() {
+    if (this.definition.zip_file) {
+      return this.definition.zip_file;
+    }
+    if (!this.definition.blob_name) {
+      throw new Error("blob_name or zip_file is required for ZIP package deployments");
     }
     try {
       const blobMeta = import_blobs.default.get(this.definition.blob_name);
@@ -68,7 +102,19 @@ var AWSLambdaEntity = class extends import_base.MonkEntity {
       throw new Error(`Failed to retrieve Lambda code from blob ${this.definition.blob_name}: ${error instanceof Error ? error.message : "Unknown error"}`);
     }
   }
+  /**
+   * Sends a request to the Lambda API, retrying what is safe to send
+   * again: refusals (429, 503) always, and failures that may have gone
+   * through only for GET, PUT and DELETE.
+   */
   makeAWSRequest(method, path, body) {
+    return (0, import_resilience.retry)(() => this.makeAWSRequestOnce(method, path, body), {
+      when: (e) => (0, import_resilience.isRetryable)(e, method),
+      what: `Lambda ${method} ${path.split("?")[0]}`,
+      budgetMs: 3e4
+    });
+  }
+  makeAWSRequestOnce(method, path, body) {
     const url = `https://lambda.${this.region}.amazonaws.com${path}`;
     const options = {
       service: "lambda",
@@ -92,6 +138,9 @@ var AWSLambdaEntity = class extends import_base.MonkEntity {
         response = import_aws.default.delete(url, options);
       } else {
         throw new Error(`Unsupported HTTP method: ${method}`);
+      }
+      if (!response || !response.statusCode) {
+        throw requestFailure(`no response from AWS Lambda: ${response?.error ?? "unknown error"}`, "transport", 0, method, url, "", {});
       }
       if (response.statusCode >= 400) {
         let errorMessage = `AWS Lambda API error: ${response.statusCode} ${response.status}`;
@@ -203,25 +252,30 @@ var AWSLambdaEntity = class extends import_base.MonkEntity {
           errorMessage += `
    Request Body: ${JSON.stringify(body, null, 2)}`;
         }
-        throw new Error(errorMessage);
+        throw requestFailure(errorMessage, "status", response.statusCode, method, url, response.body ?? "", response.headers ?? {});
       }
       if (response.body) {
         try {
           return JSON.parse(response.body);
         } catch (error) {
-          throw new Error(`Failed to parse AWS Lambda API response: ${error instanceof Error ? error.message : "Unknown error"}`);
+          throw requestFailure(`Failed to parse AWS Lambda API response: ${error instanceof Error ? error.message : "Unknown error"}`, "malformed", response.statusCode, method, url, response.body, response.headers ?? {});
         }
       }
       return response;
     } catch (error) {
-      throw new Error(`AWS Lambda API request failed: ${error instanceof Error ? error.message : "Unknown error"}`);
+      const message = `AWS Lambda API request failed: ${error instanceof Error ? error.message : "Unknown error"}`;
+      if ((0, import_resilience.httpFailure)(error) && error instanceof Error) {
+        error.message = message;
+        throw error;
+      }
+      throw new Error(message);
     }
   }
   checkFunctionExists(functionName) {
     try {
       return this.makeAWSRequest("GET", `/2015-03-31/functions/${encodeURIComponent(functionName)}`);
     } catch (error) {
-      if (error instanceof Error && error.message.includes("404")) {
+      if ((0, import_resilience.httpFailure)(error)?.status === 404) {
         return null;
       }
       throw error;
@@ -234,6 +288,9 @@ var AWSLambdaEntity = class extends import_base.MonkEntity {
     try {
       this.makeAWSRequest("DELETE", `/2015-03-31/functions/${encodeURIComponent(functionName)}`);
     } catch (error) {
+      if ((0, import_resilience.httpFailure)(error)?.status === 404) {
+        return;
+      }
       throw new Error(`Failed to delete Lambda function ${functionName}: ${error instanceof Error ? error.message : "Unknown error"}`);
     }
   }

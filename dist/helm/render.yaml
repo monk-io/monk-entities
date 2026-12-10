@@ -1,0 +1,6 @@
+namespace: helm
+render:
+  defines: module
+  metadata:
+    version-hash: 29bfe84bcf8e
+  source: <<< render.ts

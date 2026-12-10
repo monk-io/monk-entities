@@ -1,5 +1,5 @@
 REPO aws-api-gateway
-VERSION_HASH 31c7a22b803e
+VERSION_HASH 7640cc0fc8ee
 DESCRIPTION API management for building and securing APIs.
 HOSTING managed
 TAGS aws,api,gateway

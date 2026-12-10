@@ -1,0 +1,99 @@
+namespace: aws-lambda
+invocation:
+  defines: entity
+  metadata:
+    name: Invocation
+    description: |-
+      AWS Lambda Invocation entity.
+      Invokes a Lambda function once with a JSON payload when it is created, and again only when
+      its definition (payload, function, qualifier, trigger) changes. The result (status code,
+      function error, response payload) is kept in state. Useful for migrations, seeding and
+      other one-off deploy steps. Deleting it changes nothing in AWS.
+
+      A failure that may have run the function (a timeout, a lost response) is not retried
+      within the step; the next reconcile invokes it again, so handlers should be idempotent.
+
+      ## Secrets
+      - Reads: none (authenticated via AWS provider)
+      - Writes: none
+
+      ## State Fields for Composition
+      - `state.status_code` - HTTP status of the invoke call
+      - `state.function_error` - Function error type, if it failed
+      - `state.response_payload` - The function's response
+
+      ## Composing with Other Entities
+      Works with:
+      - `aws-lambda/lambda-function` - The function to invoke (wire `function_name` from its state)
+    version-hash: 92268548b6ec
+  schema:
+    region:
+      type: string
+      description: AWS region of the function
+    function_name:
+      type: string
+      description: 'Function name or ARN, e.g. from the function entity''s state'
+    payload:
+      type: string
+      description: JSON event sent to the function
+      default: '{}'
+    qualifier:
+      type: string
+      description: Version or alias to invoke
+    invocation_type:
+      type: string
+      enum:
+        - RequestResponse
+        - Event
+      description: RequestResponse waits for the function and keeps its response; Event only queues it
+      default: RequestResponse
+    fail_on_error:
+      type: boolean
+      description: Whether a function error fails the deploy
+      default: true
+    trigger:
+      type: string
+      description: 'Any value; changing it invokes the function again (e.g. the function''s code_sha256, to run after every code change)'
+    timeout_seconds:
+      type: number
+      description: 'How long to wait for the function, in seconds'
+      default: 300
+    required:
+      - region
+      - function_name
+  state-schema:
+    function_name:
+      type: string
+      description: Function invoked
+    status_code:
+      type: number
+      description: 'HTTP status of the invoke call (200, or 202 for Event)'
+    function_error:
+      type: string
+      description: 'Set when the function failed, e.g. Unhandled'
+    response_payload:
+      type: string
+      description: What the function returned (truncated to 32 KiB)
+    executed_version:
+      type: string
+      description: Function version that ran
+    invoked_at:
+      type: string
+      description: When the function was invoked (ISO 8601)
+    input_hash:
+      type: string
+      description: Hash of what was invoked; the function is invoked again only when it changes
+  lifecycle:
+    sync: <<< invocation-sync.js
+    invoke: ''
+    get-result: ''
+  checks:
+    readiness:
+      period: 5
+      initialDelay: 1
+      attempts: 6
+  requires:
+    - monkec/base
+    - cli
+    - crypto
+    - aws-lambda/lambda-api

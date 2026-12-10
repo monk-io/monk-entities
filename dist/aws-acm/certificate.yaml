@@ -1,0 +1,150 @@
+namespace: aws-acm
+certificate:
+  defines: entity
+  metadata:
+    name: Certificate
+    description: |-
+      AWS Certificate Manager public certificate.
+      Requests a certificate, exposes the DNS records that validate it, and is
+      ready once ACM has issued it. With hosted_zone_id it puts the validation
+      records in that Route 53 zone itself and removes them on delete.
+
+      ## Secrets
+      - Reads: none (authenticated via AWS provider)
+      - Writes: none
+
+      ## State Fields for Composition
+      - `state.certificate_arn` - for CloudFront, load balancers and API Gateway
+      - `state.status` - ISSUED once usable
+      - `state.validation_record_name`, `state.validation_record_type`, `state.validation_record_value` - the record to create when DNS is elsewhere
+
+      ## Composing with Other Entities
+      Works with:
+      - `aws-route53/hosted-zone` - wire its `zone_id` into hosted_zone_id
+      - `aws-cloudfront/cloudfront-distribution` - use certificate_arn (request in us-east-1)
+    version-hash: a2724aacd5f4
+  schema:
+    region:
+      type: string
+      description: 'AWS region (us-east-1 when left out, the region CloudFront takes certificates from)'
+    domain_name:
+      type: string
+      minLength: 1
+      maxLength: 253
+      description: 'Domain name the certificate is for, e.g. example.com or *.example.com'
+    subject_alternative_names:
+      type: array
+      items:
+        type: string
+      description: 'Other names the certificate covers, e.g. www.example.com'
+    validation_method:
+      type: string
+      enum:
+        - DNS
+        - EMAIL
+      description: 'How domain ownership is proven: DNS (records in state, put in Route 53 when hosted_zone_id is set) or EMAIL'
+    key_algorithm:
+      type: string
+      description: 'Key algorithm, e.g. RSA_2048 (the default), EC_prime256v1, EC_secp384r1'
+    hosted_zone_id:
+      type: string
+      description: Route 53 hosted zone to put the DNS validation records in; they are removed when the certificate is deleted
+    tags:
+      type: object
+      additionalProperties:
+        type: string
+        description: Tags for the certificate
+      description: Tags for the certificate
+    required:
+      - domain_name
+  state-schema:
+    certificate_arn:
+      type: string
+      description: Certificate ARN
+    status:
+      type: string
+      description: 'PENDING_VALIDATION, ISSUED, FAILED, ...'
+    domain_name:
+      type: string
+      description: Domain name
+    validation_records:
+      type: array
+      items:
+        type: object
+        properties:
+          domain_name:
+            type: string
+            description: Name being validated
+          name:
+            type: string
+            description: Record name
+          record_type:
+            type: string
+            description: Record type (CNAME)
+          value:
+            type: string
+            description: Record value
+          validation_status:
+            type: string
+            description: 'PENDING_VALIDATION, SUCCESS or FAILED'
+        required:
+          - domain_name
+          - name
+          - record_type
+          - value
+        additionalProperties: false
+      description: 'DNS validation records, one per distinct record'
+    validation_record_name:
+      type: string
+      description: Name of the validation record for domain_name
+    validation_record_type:
+      type: string
+      description: Type of the validation record for domain_name (CNAME)
+    validation_record_value:
+      type: string
+      description: Value of the validation record for domain_name
+    route53_zone_id:
+      type: string
+      description: Hosted zone the validation records were put in
+    route53_records:
+      type: array
+      items:
+        type: object
+        properties:
+          name:
+            type: string
+            description: 'Record name, e.g. _abc.example.com.'
+          record_type:
+            type: string
+            description: Record type (CNAME)
+          value:
+            type: string
+            description: 'Record value, e.g. _def.acm-validations.aws.'
+        required:
+          - name
+          - record_type
+          - value
+        additionalProperties: false
+      description: Validation records put in route53_zone_id by this entity
+    not_after:
+      type: string
+      description: When the certificate expires
+    failure_reason:
+      type: string
+      description: 'Why the certificate failed, if it did'
+  lifecycle:
+    sync: <<< certificate-sync.js
+    get-validation-records: ''
+    get-info: ''
+    get-cost-estimate: ''
+    costs: ''
+  checks:
+    readiness:
+      period: 15
+      initialDelay: 10
+      attempts: 120
+  requires:
+    - monkec/base
+    - monkec/resilience
+    - cli
+    - aws-acm/acm-base

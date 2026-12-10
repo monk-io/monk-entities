@@ -1,0 +1,146 @@
+namespace: k8s
+cluster:
+  defines: entity
+  metadata:
+    name: Cluster
+    description: |-
+      Kubernetes cluster.
+      Checks that Monk can reach a cluster and keeps how to reach it, so the
+      k8s/resource entities of a stack can wire to one place instead of each
+      repeating the connection.
+
+      ## Secrets
+      - Reads: `kubeconfig_secret` (a kubeconfig) or `token_secret` (a bearer token), when set
+      - Writes: none
+
+      ## State Fields for Composition
+      - `state.version` - Kubernetes version of the API server
+      - `state.default_namespace` - namespace objects that name none go to
+      - `state.nodes`, `state.node_address` - the nodes, and an address to reach node ports at
+      - `state.kubeconfig_secret`, `state.server`, `state.eks_cluster`, ... - the connection, as given
+
+      ## Composing with Other Entities
+      Works with:
+      - `k8s/resource` - wire its connection fields to this cluster's state with
+        `connection-target("cluster") entity-state get-member("kubeconfig_secret")`
+    version-hash: 3211c92939c9
+  schema:
+    kubeconfig_secret:
+      type: string
+      description: Name of a Monk secret holding a kubeconfig
+    context:
+      type: string
+      description: Kubeconfig context to use (defaults to its current context)
+    server:
+      type: string
+      description: API server URL, e.g. https://10.0.0.1:6443 (overrides the kubeconfig's)
+    token_secret:
+      type: string
+      description: Name of a Monk secret holding a bearer token for the API server
+    ca:
+      type: string
+      description: PEM certificate of the API server's CA (overrides the kubeconfig's)
+    insecure:
+      type: boolean
+      description: Skip verifying the API server's certificate
+    eks_cluster:
+      type: string
+      description: EKS cluster name, reached with the Monk cluster's AWS credentials
+    eks_region:
+      type: string
+      description: AWS region of the EKS cluster
+    gke_cluster:
+      type: string
+      description: GKE cluster name, reached with the Monk cluster's GCP credentials
+    gke_location:
+      type: string
+      description: GKE cluster location (region or zone)
+    gke_project:
+      type: string
+      description: GCP project of the GKE cluster (defaults to the credentials' project)
+    namespace:
+      type: string
+      description: Namespace for objects that name none (defaults to the context's, else "default")
+  state-schema:
+    version:
+      type: string
+      description: Kubernetes version the API server reports
+    platform:
+      type: string
+      description: Platform the API server reports, e.g. linux/amd64
+    default_namespace:
+      type: string
+      description: Namespace objects that name none go to
+    nodes:
+      type: array
+      items:
+        type: object
+        properties:
+          name:
+            type: string
+          ready:
+            type: boolean
+          internal_ip:
+            type: string
+          external_ip:
+            type: string
+          hostname:
+            type: string
+        required:
+          - name
+          - ready
+        additionalProperties: false
+      description: The nodes and their addresses (empty when the credentials may not list nodes)
+    node_address:
+      type: string
+      description: 'Address of a ready node: its ExternalIP if nodes have one, else its InternalIP'
+    kubeconfig_secret:
+      type: string
+      description: 'Connection: secret holding the kubeconfig'
+    context:
+      type: string
+      description: 'Connection: kubeconfig context'
+    server:
+      type: string
+      description: 'Connection: API server URL'
+    token_secret:
+      type: string
+      description: 'Connection: secret holding the bearer token'
+    ca:
+      type: string
+      description: 'Connection: API server CA'
+    insecure:
+      type: boolean
+      description: 'Connection: skip server certificate verification'
+    eks_cluster:
+      type: string
+      description: 'Connection: EKS cluster name'
+    eks_region:
+      type: string
+      description: 'Connection: EKS region'
+    gke_cluster:
+      type: string
+      description: 'Connection: GKE cluster name'
+    gke_location:
+      type: string
+      description: 'Connection: GKE location'
+    gke_project:
+      type: string
+      description: 'Connection: GKE project'
+    namespace:
+      type: string
+      description: 'Connection: namespace'
+  lifecycle:
+    sync: <<< cluster.ts
+    namespaces: ""
+    kinds: ""
+  checks:
+    readiness:
+      period: 5
+      initialDelay: 2
+      attempts: 10
+  requires:
+    - monkec/base
+    - k8s
+    - cli
+    - k8s/k8s-base

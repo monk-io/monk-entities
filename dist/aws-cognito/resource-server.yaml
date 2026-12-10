@@ -1,0 +1,95 @@
+namespace: aws-cognito
+resource-server:
+  defines: entity
+  metadata:
+    name: ResourceServer
+    description: |-
+      AWS Cognito Resource Server entity.
+      Defines an OAuth 2.0 resource server and its custom scopes in a User Pool,
+      e.g. for machine-to-machine clients using the client_credentials flow.
+
+      ## Secrets
+      - Reads: none (authenticated via AWS provider)
+      - Writes: none
+
+      ## State Fields for Composition
+      - `state.identifier` - Resource server identifier (scope prefix)
+      - `state.scope_identifiers` - Full scope names, e.g. `api/read`, for a client's allowed_oauth_scopes
+
+      A resource server that already exists with the same identifier is adopted as is:
+      it is neither changed nor deleted by this entity.
+
+      ## Composing with Other Entities
+      Works with:
+      - `aws-cognito/user-pool` - The parent user pool
+      - `aws-cognito/user-pool-client` - Clients allowed to request the scopes
+    version-hash: 86f10fbc36e8
+  schema:
+    region:
+      type: string
+      description: AWS region where the Cognito resources will be managed
+    user_pool_id:
+      type: string
+      description: ID of the User Pool the resource server belongs to
+    identifier:
+      type: string
+      description: |-
+        Unique identifier of the resource server, used as the prefix of its scopes
+        (often the API's URL). Cannot be changed after creation.
+    name:
+      type: string
+      description: Friendly name of the resource server
+    scopes:
+      type: array
+      items:
+        type: object
+        properties:
+          scope_name:
+            type: string
+            description: Name of the scope; clients ask for it as <identifier>/<scope_name>
+          scope_description:
+            type: string
+            description: What the scope grants
+        required:
+          - scope_name
+          - scope_description
+        additionalProperties: false
+      description: Custom scopes the resource server defines (at most 100)
+    required:
+      - region
+      - user_pool_id
+      - identifier
+      - name
+  state-schema:
+    existing:
+      type: boolean
+      description: Indicates if the resource pre-existed before this entity managed it
+    user_pool_id:
+      type: string
+      description: ID of the User Pool the resource server belongs to
+    identifier:
+      type: string
+      description: Identifier of the resource server
+    name:
+      type: string
+      description: Name of the resource server
+    scope_identifiers:
+      type: array
+      items:
+        type: string
+      description: 'Full scope names clients ask for, <identifier>/<scope_name>'
+  lifecycle:
+    sync: <<< resource-server-sync.js
+    get-resource-server: ''
+  checks:
+    readiness:
+      period: 5
+      initialDelay: 2
+      attempts: 10
+    liveness:
+      period: 300
+  requires:
+    - monkec/base
+    - monkec/resilience
+    - cli
+    - aws-cognito/cognito-base

@@ -1,0 +1,98 @@
+namespace: helm
+template:
+  defines: entity
+  metadata:
+    name: Template
+    description: |-
+      Renders a Helm chart (helm template) in a container that Monk
+      runs to completion, and keeps the manifest in its state, for another entity
+      to apply: `manifest: <- connection-target("chart") entity-state get-member("manifest")`.
+
+      Nothing is installed: no release, no cluster access. A change to the
+      chart, version or values renders again on update.
+
+      Needs `permissions: tasks: {max: 1}`, and the registry secret in
+      `permissions: secrets`.
+    version-hash: 29bfe84bcf8e
+  schema:
+    chart:
+      type: string
+      description: 'The chart: an oci:// reference (oci://ghcr.io/org/charts/app), a chart name in repo, or a URL of a packaged chart. Or give chart_blob.'
+    chart_blob:
+      type: string
+      description: 'A blob with the chart''s directory, as a MANIFEST''s `BLOBS chart/app` loads it with the stack: `chart_blob: blobs://chart/app`. Each version of the chart is its own blob.'
+    repo:
+      type: string
+      description: A chart repository URL, for a chart given by name
+    version:
+      type: string
+      description: The chart's version; the latest when left out
+    release:
+      type: string
+      description: The release name the chart is rendered with, which most charts build object names from
+    namespace:
+      type: string
+      description: The namespace the objects are rendered for
+    values:
+      type: object
+      additionalProperties: {}
+      description: Values for the chart, as a values file would give them
+    registry_secret:
+      type: string
+      description: 'Secret with credentials for the chart''s OCI registry: "user:password", or a token alone (as for ghcr.io)'
+    pin_images:
+      type: array
+      items:
+        type: string
+      description: 'Images to pin to the digest their tag points at when rendered, as patterns where * matches anything (e.g. ["ghcr.io/acme/*"]): `app:main` becomes `app:main@sha256:...`, so a new image under the same tag changes the manifest, and an unchanged one doesn''t'
+    registry_secrets:
+      type: object
+      additionalProperties:
+        type: string
+      description: 'Secrets with credentials per registry host, for pinning images in private registries: {"ghcr.io": "ghcr-token"}. Each value is "user:password", or a token alone'
+    kube_version:
+      type: string
+      description: Kubernetes version the chart is rendered for (helm's --kube-version)
+    image:
+      type: string
+      description: Image with helm in it; alpine/helm by default
+    required:
+      - release
+      - namespace
+  state-schema:
+    manifest:
+      type: string
+      description: 'The manifest to apply: the render, with pin_images pinned to digests'
+    rendered:
+      type: string
+      description: What helm template gave, before pinning
+    digests:
+      type: object
+      additionalProperties:
+        type: string
+      description: The digest each pinned image's tag pointed at
+    inputs:
+      type: string
+      description: Hash of the inputs it was rendered from
+    started:
+      type: string
+      description: Hash of the inputs of the render an update started last
+    rendered_at:
+      type: string
+      description: When it was rendered
+  lifecycle:
+    sync: <<< template.ts
+  checks:
+    readiness:
+      period: 3
+      initialDelay: 1
+      attempts: 200
+  requires:
+    - monkec/base
+    - tasks
+    - http
+    - k8s
+    - secret
+    - cli
+    - crypto
+    - helm/render

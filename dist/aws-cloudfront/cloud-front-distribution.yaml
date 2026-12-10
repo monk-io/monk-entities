@@ -22,7 +22,7 @@ cloud-front-distribution:
       Works with:
       - `aws-s3/bucket` - S3 bucket as origin for static content
       - `aws-lambda/function` - Lambda@Edge for request/response customization
-    version-hash: 563f74625af6
+    version-hash: a62c60b0b280
   schema:
     region:
       type: string
@@ -86,9 +86,12 @@ cloud-front-distribution:
             properties:
               origin_access_identity:
                 type: string
-                description: Origin access identity
+                description: Legacy origin access identity (origin-access-identity/cloudfront/ID); leave empty when using origin_access_control_id
             additionalProperties: false
             description: S3 origin configuration
+          origin_access_control_id:
+            type: string
+            description: 'Origin access control ID (e.g. from aws-cloudfront/origin-access-control state.id). For an S3 origin, an empty S3OriginConfig is sent with it'
           origin_path:
             type: string
             description: Origin path
@@ -267,7 +270,31 @@ cloud-front-distribution:
       type: array
       items:
         type: string
-      description: Aliases (CNAMEs)
+      description: 'Aliases (CNAMEs), e.g. www.example.com; need a certificate that covers them (acm_certificate_arn)'
+    acm_certificate_arn:
+      type: string
+      description: ACM certificate ARN for the aliases; CloudFront only accepts certificates from us-east-1. Takes precedence over viewer_certificate.acm_certificate_arn
+    ssl_support_method:
+      type: string
+      enum:
+        - sni-only
+        - vip
+        - static-ip
+      description: How CloudFront serves HTTPS for the aliases when a certificate is set (vip costs extra)
+      default: sni-only
+    minimum_protocol_version:
+      type: string
+      enum:
+        - SSLv3
+        - TLSv1
+        - TLSv1_2016
+        - TLSv1.1_2016
+        - TLSv1.2_2018
+        - TLSv1.2_2019
+        - TLSv1.2_2021
+        - TLSv1.3_2025
+      description: Minimum TLS version for viewers when a certificate is set
+      default: TLSv1.2_2021
     viewer_certificate:
       type: object
       properties:
@@ -305,7 +332,7 @@ cloud-front-distribution:
             - iam
           description: Certificate source
       additionalProperties: false
-      description: Viewer certificate configuration
+      description: 'Viewer certificate configuration (the top-level acm_certificate_arn, ssl_support_method and minimum_protocol_version are simpler)'
     web_acl_id:
       type: string
       description: Web ACL ID
@@ -380,8 +407,10 @@ cloud-front-distribution:
       - existing
   lifecycle:
     sync: <<< cloud-front-distribution-sync.js
+    wait-deployed: ''
     get-distribution-info: ''
     get-distribution-config: ''
+    invalidate: ''
     create-invalidation: ''
     list-invalidations: ''
     get-cost-estimate: ''
@@ -399,3 +428,5 @@ cloud-front-distribution:
     - cli
     - cloud/aws
     - aws-cloudfront/common
+    - aws-cloudfront/cloudfront-api
+    - monkec/resilience

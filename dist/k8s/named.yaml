@@ -1,0 +1,6 @@
+namespace: k8s
+named:
+  defines: module
+  metadata:
+    version-hash: 3211c92939c9
+  source: <<< named.ts

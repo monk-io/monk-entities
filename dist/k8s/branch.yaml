@@ -1,0 +1,238 @@
+namespace: k8s
+branch:
+  defines: entity
+  metadata:
+    name: Branch
+    description: |-
+      A copy of a Kubernetes namespace, data included, in a new
+      namespace on the same cluster: a branch of production to test against.
+
+      Each bound PersistentVolumeClaim of the source namespace on a GCE
+      Persistent Disk (the PD CSI driver, as on GKE) gets a clone of its disk,
+      made by GCE in seconds whatever its size, and a claim of the same name in
+      the branch bound to it, so a copied StatefulSet takes its pods' claims
+      over by name and starts on the source's data. Deployments, StatefulSets,
+      Services, ConfigMaps, Secrets and ServiceAccounts are copied, with
+      `<svc>.<source>.svc` names rewritten to the branch's namespace; Services
+      lose their node ports and load balancers unless `expose`.
+
+      The branch is sealed off with a NetworkPolicy unless `isolate: false`:
+      cloned databases remember their original peers' addresses and would
+      otherwise reach them.
+
+      The clones are crash-consistent, as if the source's nodes had lost
+      power: a database recovers them as it would after a crash. `before_clone`
+      runs a Job first (a flush, a checkpoint) to make that recovery short.
+
+      Deleting the branch deletes its namespace, then its volumes and disks.
+      The source namespace is only read, apart from the before_clone Job.
+    version-hash: 3211c92939c9
+  schema:
+    kubeconfig_secret:
+      type: string
+      description: Name of a Monk secret holding a kubeconfig
+    context:
+      type: string
+      description: Kubeconfig context to use (defaults to its current context)
+    server:
+      type: string
+      description: API server URL, e.g. https://10.0.0.1:6443 (overrides the kubeconfig's)
+    token_secret:
+      type: string
+      description: Name of a Monk secret holding a bearer token for the API server
+    ca:
+      type: string
+      description: PEM certificate of the API server's CA (overrides the kubeconfig's)
+    insecure:
+      type: boolean
+      description: Skip verifying the API server's certificate
+    eks_cluster:
+      type: string
+      description: EKS cluster name, reached with the Monk cluster's AWS credentials
+    eks_region:
+      type: string
+      description: AWS region of the EKS cluster
+    gke_cluster:
+      type: string
+      description: GKE cluster name, reached with the Monk cluster's GCP credentials
+    gke_location:
+      type: string
+      description: GKE cluster location (region or zone)
+    gke_project:
+      type: string
+      description: GCP project of the GKE cluster (defaults to the credentials' project)
+    namespace:
+      type: string
+      description: Namespace for objects that name none (defaults to the context's, else "default")
+    source_namespace:
+      type: string
+      description: 'Namespace to copy: its workloads, Services, ConfigMaps and Secrets, and the data on its volumes'
+    replicas:
+      type: object
+      additionalProperties:
+        type: number
+      description: 'Replicas per Deployment or StatefulSet name in the branch, e.g. {loadgen: 0} to leave a writer out'
+    expose:
+      type: boolean
+      description: Keep LoadBalancer and NodePort Services as they are; by default the branch's are ClusterIP, reachable only inside the cluster
+    isolate:
+      type: boolean
+      description: 'Seal the branch off with a NetworkPolicy: its pods talk only to each other and to the cluster''s DNS (default true). Needs a cluster that enforces NetworkPolicies (GKE Dataplane V2, Calico, Cilium)'
+    allow_egress:
+      type: array
+      items:
+        type: string
+      description: CIDRs the branch's pods may still reach when isolated, e.g. ["0.0.0.0/0"] for the internet (which includes the source's pods unless their CIDR is excluded elsewhere)
+    disk_type:
+      type: string
+      description: Disk type for the cloned disks, e.g. pd-balanced; defaults to each source disk's type
+    before_clone:
+      type: object
+      properties:
+        image:
+          type: string
+        command:
+          type: array
+          items:
+            type: string
+        args:
+          type: array
+          items:
+            type: string
+        env:
+          type: object
+          additionalProperties:
+            type: string
+      required:
+        - image
+      additionalProperties: false
+      description: 'A Job to run in the source namespace before the disks are cloned, e.g. to flush a database to disk. Its container: {image, command, args, env}. The clones wait until it completes.'
+    other_claims:
+      type: string
+      enum:
+        - fail
+        - empty
+      description: 'What to do with a claim whose volume can''t be cloned (not a zonal GCE Persistent Disk, e.g. NFS or Filestore): "fail" (default) refuses to branch; "empty" gives the branch a new, empty claim of the same name, class and size'
+    keep_disks:
+      type: boolean
+      description: 'Keep the cloned disks when the branch is deleted (default false: they are deleted with it)'
+    manifest:
+      type: string
+      description: The objects to run in the branch, as rendered YAML (e.g. helm template's output, from a helm/template entity), instead of copies of the source's. The source's volumes these objects claim are still cloned. An update with a new manifest applies it in place, on the same clones.
+    copy_secrets:
+      type: array
+      items:
+        type: string
+      description: 'With manifest: Secrets of the source namespace to copy as they are, e.g. an image pull secret the chart doesn''t make'
+    required:
+      - source_namespace
+  state-schema:
+    namespace:
+      type: string
+      description: The branch's namespace
+    source_namespace:
+      type: string
+      description: Namespace it was copied from
+    claims:
+      type: array
+      items:
+        type: object
+        properties:
+          claim:
+            type: string
+            description: The claim's name, in both namespaces
+          source_disk:
+            type: string
+            description: The source disk, projects/P/zones/Z/disks/D
+          disk:
+            type: string
+            description: The clone's GCE name
+          project:
+            type: string
+            description: GCP project
+          zone:
+            type: string
+            description: Zone
+          capacity:
+            type: string
+            description: Size, as the source's PersistentVolume states it, e.g. 30Gi
+          disk_type:
+            type: string
+            description: GCE disk type of the clone
+          storage_class:
+            type: string
+            description: Storage class of the source claim
+          access_modes:
+            type: array
+            items:
+              type: string
+            description: Access modes of the source claim
+          fs_type:
+            type: string
+            description: Filesystem type of the source volume
+          empty:
+            type: boolean
+            description: 'Not cloned (other_claims: empty): the branch gets a new, empty claim'
+        required:
+          - claim
+          - source_disk
+          - disk
+          - project
+          - zone
+          - capacity
+          - access_modes
+        additionalProperties: false
+      description: The claims cloned
+    before_clone_job:
+      type: string
+      description: Whether a before_clone Job was started
+    requested_at:
+      type: string
+      description: When the branch was asked for (create)
+    applied_at:
+      type: string
+      description: When the last cloned disk was READY and the objects were applied
+    ready_at:
+      type: string
+      description: When every workload in the branch was ready
+    clone_seconds:
+      type: number
+      description: Seconds from requested_at to applied_at
+    ready_seconds:
+      type: number
+      description: Seconds from requested_at to ready_at
+    objects:
+      type: array
+      items:
+        type: string
+      description: Objects copied or applied, as Kind/name
+    manifest_hash:
+      type: string
+      description: 'With manifest: the hash of the manifest last applied'
+    isolated:
+      type: boolean
+      description: Whether the branch was made isolated; isolate can't change after
+    exposed:
+      type: boolean
+      description: Whether the branch is exposed; expose can be turned on by an update, not off
+  lifecycle:
+    sync: <<< branch.ts
+    status: ""
+  checks:
+    readiness:
+      period: 3
+      initialDelay: 1
+      attempts: 600
+    deletion:
+      period: 5
+      attempts: 180
+  requires:
+    - monkec/base
+    - k8s
+    - cloud/gcp
+    - cli
+    - crypto
+    - monkec/resilience
+    - k8s/k8s-base
+    - k8s/readiness
+    - k8s/branch-copy

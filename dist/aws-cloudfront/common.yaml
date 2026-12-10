@@ -3,5 +3,5 @@ namespace: aws-cloudfront
 common:
   defines: module
   metadata:
-    version-hash: 563f74625af6
+    version-hash: a62c60b0b280
   source: <<< common.js

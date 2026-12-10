@@ -3,5 +3,5 @@ namespace: aws-lambda
 common:
   defines: module
   metadata:
-    version-hash: 93ad1bc200a4
+    version-hash: 92268548b6ec
   source: <<< common.js

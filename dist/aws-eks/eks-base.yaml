@@ -1,0 +1,6 @@
+namespace: aws-eks
+eks-base:
+  defines: module
+  metadata:
+    version-hash: 5549f64a1d99
+  source: <<< eks-base.ts

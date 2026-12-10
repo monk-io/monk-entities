@@ -61,8 +61,15 @@ const validateDistributionConfig = common.validateDistributionConfig;
 const buildDistributionConfig = common.buildDistributionConfig;
 const formatDistributionState = common.formatDistributionState;
 const generateCallerReference = common.generateCallerReference;
-var _costs_dec, _getCostEstimate_dec, _listInvalidations_dec, _createInvalidation_dec, _getDistributionConfig_dec, _getDistributionInfo_dec, _a, _init;
-var _CloudFrontDistribution = class _CloudFrontDistribution extends (_a = AWSCloudFrontEntity, _getDistributionInfo_dec = [action("get-distribution-info")], _getDistributionConfig_dec = [action("get-distribution-config")], _createInvalidation_dec = [action("create-invalidation")], _listInvalidations_dec = [action("list-invalidations")], _getCostEstimate_dec = [action("get-cost-estimate")], _costs_dec = [action("costs")], _a) {
+const cloudfrontApi = require("aws-cloudfront/cloudfront-api");
+const cloudFrontSend = cloudfrontApi.cloudFrontSend;
+const invalidationBatchXml = cloudfrontApi.invalidationBatchXml;
+const parsePaths = cloudfrontApi.parsePaths;
+const resilience = require("monkec/resilience");
+const retry = resilience.retry;
+const isRetryable = resilience.isRetryable;
+var _costs_dec, _getCostEstimate_dec, _listInvalidations_dec, _createInvalidation_dec, _invalidate_dec, _getDistributionConfig_dec, _getDistributionInfo_dec, _waitDeployed_dec, _a, _init;
+var _CloudFrontDistribution = class _CloudFrontDistribution extends (_a = AWSCloudFrontEntity, _waitDeployed_dec = [action("wait-deployed")], _getDistributionInfo_dec = [action("get-distribution-info")], _getDistributionConfig_dec = [action("get-distribution-config")], _invalidate_dec = [action("invalidate")], _createInvalidation_dec = [action("create-invalidation")], _listInvalidations_dec = [action("list-invalidations")], _getCostEstimate_dec = [action("get-cost-estimate")], _costs_dec = [action("costs")], _a) {
   constructor() {
     super(...arguments);
     __runInitializers(_init, 5, this);
@@ -144,16 +151,26 @@ var _CloudFrontDistribution = class _CloudFrontDistribution extends (_a = AWSClo
     if (!this.state.distribution_id) {
       throw new Error("Distribution ID not available for update");
     }
-    if (!this.state.etag) {
-      throw new Error("ETag not available for update - cannot update without current ETag");
+    const processedDefinition = this.processNestedIndexedFields(this.definition);
+    const validationErrors = validateDistributionConfig(processedDefinition);
+    if (validationErrors.length > 0) {
+      throw new Error(`Invalid distribution configuration: ${validationErrors.join(", ")}`);
     }
     try {
-      const processedDefinition = this.processNestedIndexedFields(this.definition);
-      const distributionConfig = buildDistributionConfig(processedDefinition);
+      const current = this.getDistributionConfigForUpdate(this.state.distribution_id);
+      const callerReference = current.DistributionConfig?.CallerReference || processedDefinition.caller_reference;
+      const etag = current.ETag || this.state.etag;
+      if (!etag) {
+        throw new Error("ETag not available for update - cannot update without current ETag");
+      }
+      const distributionConfig = buildDistributionConfig({
+        ...processedDefinition,
+        caller_reference: callerReference
+      });
       const response = this.updateDistribution(
         this.state.distribution_id,
         { DistributionConfig: distributionConfig },
-        this.state.etag
+        etag
       );
       const updatedState = formatDistributionState(response.Distribution, response.ETag, this.state.existing);
       Object.assign(this.state, updatedState);
@@ -193,7 +210,13 @@ var _CloudFrontDistribution = class _CloudFrontDistribution extends (_a = AWSClo
         this.clearState();
         return;
       }
-      this.deleteDistribution(this.state.distribution_id, finalDistribution.ETag);
+      try {
+        this.deleteDistribution(this.state.distribution_id, finalDistribution.ETag);
+      } catch (error) {
+        if (error?.status !== 404) {
+          throw error;
+        }
+      }
       cli.output(`\u2705 CloudFront distribution deleted successfully`);
       this.clearState();
     } catch (error) {
@@ -290,6 +313,28 @@ var _CloudFrontDistribution = class _CloudFrontDistribution extends (_a = AWSClo
   checkLiveness() {
     return this.checkReadiness();
   }
+  waitDeployed(args) {
+    if (!this.state.distribution_id) {
+      throw new Error("Distribution not created yet");
+    }
+    const minutes = Number(args?.timeout_minutes ?? 25) || 25;
+    const deadline = Date.now() + minutes * 60 * 1e3;
+    for (; ; ) {
+      const current = this.checkDistributionExists(this.state.distribution_id);
+      if (!current) {
+        throw new Error(`Distribution ${this.state.distribution_id} not found`);
+      }
+      Object.assign(this.state, formatDistributionState(current.Distribution, current.ETag, this.state.existing));
+      if (this.state.distribution_status === "Deployed") {
+        cli.output(`Distribution ${this.state.distribution_id} is deployed (${this.state.domain_name})`);
+        return;
+      }
+      if (Date.now() + 3e4 > deadline) {
+        throw new Error(`Distribution ${this.state.distribution_id} is still ${this.state.distribution_status} after ${minutes} minutes`);
+      }
+      sleep(3e4);
+    }
+  }
   getDistributionInfo(_args) {
     if (!this.state.distribution_id) {
       cli.output("Distribution not created yet");
@@ -337,33 +382,28 @@ var _CloudFrontDistribution = class _CloudFrontDistribution extends (_a = AWSClo
       throw new Error(errorMsg);
     }
   }
+  invalidate(args) {
+    this.runInvalidation(args);
+  }
   createInvalidation(args) {
+    this.runInvalidation(args);
+  }
+  runInvalidation(args) {
     if (!this.state.distribution_id) {
       cli.output("Distribution not created yet");
       throw new Error("Distribution not created yet");
     }
-    const pathsArg = args?.paths;
-    const paths = Array.isArray(pathsArg) ? pathsArg : typeof pathsArg === "string" ? [pathsArg] : ["/*"];
-    const callerReference = args?.caller_reference || `invalidation-${Date.now()}`;
-    if (!Array.isArray(paths) || paths.length === 0) {
-      cli.output("At least one path is required for invalidation");
-      throw new Error("At least one path is required for invalidation");
-    }
-    try {
-      cli.output(`Creating invalidation for distribution ${this.state.distribution_id}`);
-      cli.output(`Paths: ${paths.join(", ")}`);
-      const invalidationResponse = this.createDistributionInvalidation(
-        this.state.distribution_id,
-        paths,
-        callerReference
-      );
-      cli.output("=== Invalidation Created ===");
-      cli.output(JSON.stringify(invalidationResponse, null, 2));
-    } catch (error) {
-      const errorMsg = `Failed to create invalidation: ${error instanceof Error ? error.message : "Unknown error"}`;
-      cli.output(errorMsg);
-      throw new Error(errorMsg);
-    }
+    const paths = parsePaths(args?.paths);
+    const callerReference = args?.caller_reference || `monk-invalidation-${Date.now()}`;
+    cli.output(`Creating invalidation for distribution ${this.state.distribution_id}`);
+    cli.output(`Paths: ${paths.join(", ")}`);
+    const invalidationResponse = this.createDistributionInvalidation(
+      this.state.distribution_id,
+      paths,
+      callerReference
+    );
+    cli.output(`Invalidation created: invalidation_id=${invalidationResponse.id} status=${invalidationResponse.status}`);
+    cli.output(JSON.stringify(invalidationResponse, null, 2));
   }
   listInvalidations(_args) {
     if (!this.state.distribution_id) {
@@ -382,17 +422,50 @@ var _CloudFrontDistribution = class _CloudFrontDistribution extends (_a = AWSClo
   }
   // Implementation of abstract methods from base class
   checkDistributionExists(distributionId) {
-    return this.makeCloudFrontRequest("GetDistribution", { Id: distributionId });
+    let response;
+    try {
+      response = this.makeCloudFrontRequest("GetDistribution", { Id: distributionId });
+    } catch (error) {
+      if (error?.status === 404) {
+        return null;
+      }
+      throw error;
+    }
+    if (!response || !response.Distribution || !response.Distribution.Id) {
+      throw new Error(`GetDistribution ${distributionId}: the answer holds no distribution`);
+    }
+    return response;
   }
   createDistribution(params) {
-    return this.makeCloudFrontRequest("CreateDistribution", params);
+    return retry(() => {
+      const response = this.makeCloudFrontRequest("CreateDistribution", params);
+      if (!response || !response.Distribution || !response.Distribution.Id) {
+        const err = new Error("CreateDistribution: the answer holds no distribution");
+        err.kind = "malformed";
+        err.status = 201;
+        err.method = "POST";
+        err.url = "";
+        err.body = "";
+        err.headers = {};
+        throw err;
+      }
+      return response;
+    }, {
+      when: /* @__PURE__ */ __name((e) => isRetryable(e, "PUT"), "when"),
+      what: "creating CloudFront distribution",
+      budgetMs: 3e4
+    });
   }
   updateDistribution(distributionId, params, etag) {
-    return this.makeCloudFrontRequest("UpdateDistribution", {
+    const response = this.makeCloudFrontRequest("UpdateDistribution", {
       Id: distributionId,
       IfMatch: etag,
       ...params
     });
+    if (!response || !response.Distribution || !response.Distribution.Id) {
+      throw new Error(`UpdateDistribution ${distributionId}: the answer holds no distribution`);
+    }
+    return response;
   }
   updateDistributionWithRawXML(distributionId, rawXml, etag) {
     const url = `https://cloudfront.amazonaws.com/2020-05-31/distribution/${distributionId}/config`;
@@ -419,20 +492,15 @@ var _CloudFrontDistribution = class _CloudFrontDistribution extends (_a = AWSClo
   }
   // Additional helper methods for custom actions
   createDistributionInvalidation(distributionId, paths, callerReference) {
-    const url = `https://cloudfront.amazonaws.com/2020-05-31/distribution/${distributionId}/invalidation`;
-    const invalidationXml = this.buildInvalidationXml(paths, callerReference);
-    const response = aws.post(url, {
-      service: "cloudfront",
-      region: "us-east-1",
-      headers: {
-        "Content-Type": "application/xml"
-      },
-      body: invalidationXml
-    });
-    if (response.statusCode >= 400) {
-      this.handleCloudFrontError(response, "CreateInvalidation");
-    }
-    return this.parseInvalidationResponse(response.body);
+    const answer = cloudFrontSend(
+      `invalidating ${paths.join(", ")} on distribution ${distributionId}`,
+      "POST",
+      `/distribution/${encodeURIComponent(distributionId)}/invalidation`,
+      invalidationBatchXml(paths, callerReference),
+      void 0,
+      true
+    );
+    return this.parseInvalidationResponse(answer.body);
   }
   listDistributionInvalidations(distributionId) {
     const url = `https://cloudfront.amazonaws.com/2020-05-31/distribution/${distributionId}/invalidation`;
@@ -445,22 +513,9 @@ var _CloudFrontDistribution = class _CloudFrontDistribution extends (_a = AWSClo
     }
     return this.parseInvalidationListResponse(response.body);
   }
-  buildInvalidationXml(paths, callerReference) {
-    const pathsXml = paths.map((path) => `      <member>${this.escapeXml(path)}</member>`).join("\n");
-    return `<?xml version="1.0" encoding="UTF-8"?>
-<InvalidationBatch xmlns="http://cloudfront.amazonaws.com/doc/2020-05-31/">
-  <Paths>
-    <Quantity>${paths.length}</Quantity>
-    <Items>
-${pathsXml}
-    </Items>
-  </Paths>
-  <CallerReference>${this.escapeXml(callerReference)}</CallerReference>
-</InvalidationBatch>`;
-  }
   parseInvalidationResponse(xmlBody) {
     const result = {};
-    const invalidationMatch = /<Invalidation>([\s\S]*?)<\/Invalidation>/.exec(xmlBody);
+    const invalidationMatch = /<Invalidation[^>]*>([\s\S]*?)<\/Invalidation>/.exec(xmlBody);
     if (invalidationMatch) {
       const invalidationXml = invalidationMatch[1];
       const idMatch = /<Id>(.*?)<\/Id>/.exec(invalidationXml);
@@ -821,8 +876,10 @@ ${"=".repeat(60)}`);
   }
 };
 _init = __decoratorStart(_a);
+__decorateElement(_init, 1, "waitDeployed", _waitDeployed_dec, _CloudFrontDistribution);
 __decorateElement(_init, 1, "getDistributionInfo", _getDistributionInfo_dec, _CloudFrontDistribution);
 __decorateElement(_init, 1, "getDistributionConfig", _getDistributionConfig_dec, _CloudFrontDistribution);
+__decorateElement(_init, 1, "invalidate", _invalidate_dec, _CloudFrontDistribution);
 __decorateElement(_init, 1, "createInvalidation", _createInvalidation_dec, _CloudFrontDistribution);
 __decorateElement(_init, 1, "listInvalidations", _listInvalidations_dec, _CloudFrontDistribution);
 __decorateElement(_init, 1, "getCostEstimate", _getCostEstimate_dec, _CloudFrontDistribution);

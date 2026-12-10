@@ -1,0 +1,72 @@
+namespace: aws-eks
+access-entry:
+  defines: entity
+  metadata:
+    name: AccessEntry
+    description: |-
+      Access to an Amazon EKS cluster for an IAM user or role.
+      Lets an IAM principal into the cluster with an EKS access policy, for the
+      whole cluster or some namespaces: a team's role with view access, a CI
+      role with edit access to its namespace. The AWS identity Monk created the
+      cluster with is an admin already.
+
+      ## Secrets
+      - Reads: none (authenticated via AWS provider)
+      - Writes: none
+
+      ## State Fields for Composition
+      - `state.username` - the principal's Kubernetes user name
+    version-hash: 5549f64a1d99
+  schema:
+    region:
+      type: string
+      description: AWS region, e.g. us-east-1
+    cluster_name:
+      type: string
+      description: Name of the EKS cluster
+    principal_arn:
+      type: string
+      description: ARN of the IAM user or role to let in
+    policy:
+      type: string
+      description: Access policy, by name (AmazonEKSClusterAdminPolicy, AmazonEKSAdminPolicy, AmazonEKSEditPolicy, AmazonEKSViewPolicy) or ARN (default AmazonEKSViewPolicy)
+    namespaces:
+      type: array
+      items:
+        type: string
+      description: 'Namespaces the policy applies to (default: the whole cluster)'
+    kubernetes_groups:
+      type: array
+      items:
+        type: string
+      description: Kubernetes groups the principal is in, for RBAC bindings of your own
+    required:
+      - region
+      - cluster_name
+      - principal_arn
+  state-schema:
+    arn:
+      type: string
+      description: Access entry ARN
+    username:
+      type: string
+      description: Kubernetes user name the principal is known by
+    policy_arn:
+      type: string
+      description: Access policy ARN
+    adopted:
+      type: boolean
+      description: Whether the entry existed before this entity managed it; it is left in place on delete
+  lifecycle:
+    sync: <<< access-entry.ts
+  checks:
+    readiness:
+      period: 5
+      initialDelay: 2
+      attempts: 10
+    deletion:
+      period: 10
+      attempts: 60
+  requires:
+    - cli
+    - aws-eks/eks-base

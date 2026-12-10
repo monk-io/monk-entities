@@ -1,0 +1,7 @@
+REPO redis-cloud
+VERSION_HASH fdcc8d0812a1
+DESCRIPTION Redis Cloud subscriptions and databases, Essentials and Pro, via the Redis Cloud API.
+HOSTING managed
+TAGS redis,cache,database,redis-cloud
+LOAD redis-base.yaml common.yaml essentials-subscription.yaml essentials-database.yaml pro-database.yaml pro-subscription.yaml
+RESOURCES redis-base.js common.js pro-database-sync.js essentials-subscription-sync.js pro-subscription-sync.js essentials-database-sync.js

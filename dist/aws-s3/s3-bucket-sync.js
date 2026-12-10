@@ -61,8 +61,21 @@ const DEFAULT_BUCKET_CONFIG = common.DEFAULT_BUCKET_CONFIG;
 const buildLifecycleConfigXml = common.buildLifecycleConfigXml;
 const buildEncryptionConfigXml = common.buildEncryptionConfigXml;
 const parseS3Error = common.parseS3Error;
-var _costs_dec, _getCostEstimate_dec, _getEncryptionConfig_dec, _getLifecycleConfig_dec, _getCorsConfig_dec, _getWebsiteInfo_dec, _getBucketStatistics_dec, _emptyBucket_dec, _generatePresignedUrl_dec, _listObjects_dec, _getBucketInfo_dec, _a, _init;
-var _S3Bucket = class _S3Bucket extends (_a = AWSS3Entity, _getBucketInfo_dec = [action()], _listObjects_dec = [action()], _generatePresignedUrl_dec = [action()], _emptyBucket_dec = [action()], _getBucketStatistics_dec = [action()], _getWebsiteInfo_dec = [action()], _getCorsConfig_dec = [action()], _getLifecycleConfig_dec = [action()], _getEncryptionConfig_dec = [action()], _getCostEstimate_dec = [action("get-cost-estimate")], _costs_dec = [action("costs")], _a) {
+const s3Objects = require("aws-s3/s3-objects");
+const BucketClient = s3Objects.BucketClient;
+const s3ErrorCode = s3Objects.s3ErrorCode;
+const resilience = require("monkec/resilience");
+const ensureCreated = resilience.ensureCreated;
+const httpFailure = resilience.httpFailure;
+const isRetryable = resilience.isRetryable;
+const retry = resilience.retry;
+const site = require("aws-s3/site");
+const deleteStale = site.deleteStale;
+const invalidateDistribution = site.invalidateDistribution;
+const readBlobFiles = site.readBlobFiles;
+const uploadFiles = site.uploadFiles;
+var _costs_dec, _getCostEstimate_dec, _getEncryptionConfig_dec, _getLifecycleConfig_dec, _getCorsConfig_dec, _getWebsiteInfo_dec, _syncSite_dec, _getObjectInfo_dec, _getBucketStatistics_dec, _emptyBucket_dec, _generatePresignedUrl_dec, _listObjects_dec, _getBucketInfo_dec, _a, _init;
+var _S3Bucket = class _S3Bucket extends (_a = AWSS3Entity, _getBucketInfo_dec = [action()], _listObjects_dec = [action()], _generatePresignedUrl_dec = [action()], _emptyBucket_dec = [action()], _getBucketStatistics_dec = [action()], _getObjectInfo_dec = [action("get-object-info")], _syncSite_dec = [action("sync-site")], _getWebsiteInfo_dec = [action()], _getCorsConfig_dec = [action()], _getLifecycleConfig_dec = [action()], _getEncryptionConfig_dec = [action()], _getCostEstimate_dec = [action("get-cost-estimate")], _costs_dec = [action("costs")], _a) {
   constructor() {
     super(...arguments);
     __runInitializers(_init, 5, this);
@@ -74,13 +87,25 @@ var _S3Bucket = class _S3Bucket extends (_a = AWSS3Entity, _getBucketInfo_dec = 
     if (!validateBucketName(this.getBucketName())) {
       throw new Error(`Invalid bucket name: ${this.getBucketName()}`);
     }
-    if (this.bucketExists(this.getBucketName())) {
-      cli.output(`Bucket ${this.getBucketName()} already exists, adopting it and applying configuration`);
+    const name = this.getBucketName();
+    if (this.state.bucket_name === name && this.state.existing === false) {
+      cli.output(`Configuring bucket ${name}, created earlier`);
+      this.configureBucket();
+      return;
+    }
+    const client = new BucketClient(this.region, name);
+    const { adopted } = ensureCreated({
+      find: /* @__PURE__ */ __name(() => this.findBucket(client), "find"),
+      create: /* @__PURE__ */ __name(() => this.createOwnBucket(client), "create"),
+      what: `bucket ${name}`
+    });
+    if (adopted) {
+      cli.output(`Bucket ${name} already exists, adopting it and applying configuration`);
       this.state.existing = true;
-      this.state.bucket_name = this.getBucketName();
+      this.state.bucket_name = name;
       this.state.region = this.region;
       try {
-        const location = this.getBucketLocation(this.getBucketName());
+        const location = this.getBucketLocation(name);
         this.state.location = location.LocationConstraint || this.region;
       } catch (error) {
         this.state.location = this.region;
@@ -88,8 +113,7 @@ var _S3Bucket = class _S3Bucket extends (_a = AWSS3Entity, _getBucketInfo_dec = 
       this.configureBucket();
       return;
     }
-    cli.output(`Creating new bucket: ${this.getBucketName()}`);
-    this.createBucket(this.getBucketName());
+    cli.output(`Created new bucket: ${name}`);
     this.state.existing = false;
     this.state.bucket_name = this.getBucketName();
     this.state.region = this.region;
@@ -100,8 +124,10 @@ var _S3Bucket = class _S3Bucket extends (_a = AWSS3Entity, _getBucketInfo_dec = 
   configureBucket() {
     const bucketName = this.getBucketName();
     const versioning = this.definition.versioning ?? DEFAULT_BUCKET_CONFIG.versioning;
-    if (versioning !== void 0) {
-      this.setBucketVersioning(bucketName, versioning);
+    if (versioning) {
+      this.setBucketVersioning(bucketName, true);
+    } else if (this.getBucketVersioningStatus(bucketName) === "Enabled") {
+      this.setBucketVersioning(bucketName, false);
     }
     const publicReadAccess = this.definition.public_read_access ?? DEFAULT_BUCKET_CONFIG.public_read_access;
     const publicWriteAccess = this.definition.public_write_access ?? DEFAULT_BUCKET_CONFIG.public_write_access;
@@ -123,9 +149,22 @@ var _S3Bucket = class _S3Bucket extends (_a = AWSS3Entity, _getBucketInfo_dec = 
       cli.output(`Website hosting configured successfully`);
     }
     if (this.definition.bucket_policy) {
-      cli.output(`Configuring bucket policy: ${this.definition.bucket_policy.policy}`);
-      this.setBucketPolicy(bucketName, this.definition.bucket_policy.policy);
+      const policy = this.definition.bucket_policy.policy;
+      if (policy !== "public-read") {
+        try {
+          JSON.parse(policy);
+        } catch (e) {
+          throw new Error(`bucket_policy.policy is not valid JSON: ${e.message}`);
+        }
+      }
+      cli.output(`Configuring bucket policy: ${policy}`);
+      this.setBucketPolicy(bucketName, policy);
+      this.state.bucket_policy_applied = true;
       cli.output(`Bucket policy configured successfully`);
+    } else if (this.state.bucket_policy_applied) {
+      new BucketClient(this.region, bucketName).deletePolicy();
+      this.state.bucket_policy_applied = false;
+      cli.output(`Removed the bucket policy this entity had set`);
     }
     if (this.definition.tags) {
       try {
@@ -136,10 +175,40 @@ var _S3Bucket = class _S3Bucket extends (_a = AWSS3Entity, _getBucketInfo_dec = 
       }
     }
   }
+  /** The bucket's versioning status: Enabled, Suspended, or "" when it never had versioning. */
+  getBucketVersioningStatus(bucketName) {
+    const answer = new BucketClient(this.region, bucketName).send(`reading the versioning of bucket ${bucketName}`, "GET", "?versioning");
+    const m = /<Status>([^<]*)<\/Status>/.exec(answer.body || "");
+    return m ? m[1] : "";
+  }
   start() {
     this.checkReadiness();
   }
   stop() {
+  }
+  /** true when the bucket exists (HEAD), null when S3 answers 404; other failures throw. */
+  findBucket(client) {
+    try {
+      client.send(`checking bucket ${client.bucket}`, "HEAD", "");
+      return true;
+    } catch (err) {
+      if (httpFailure(err)?.status === 404) return null;
+      throw err;
+    }
+  }
+  /** CreateBucket; outside us-east-1 S3 answers a repeat with BucketAlreadyOwnedByYou. */
+  createOwnBucket(client) {
+    const body = this.region === "us-east-1" ? "" : `<CreateBucketConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><LocationConstraint>${this.region}</LocationConstraint></CreateBucketConfiguration>`;
+    try {
+      retry(() => client.request("PUT", "", { "Content-Type": "application/xml" }, body), {
+        when: /* @__PURE__ */ __name((e) => isRetryable(e, "POST"), "when"),
+        what: `creating bucket ${client.bucket}`,
+        budgetMs: 3e4
+      });
+    } catch (err) {
+      if (s3ErrorCode(err) !== "BucketAlreadyOwnedByYou") throw err;
+    }
+    return true;
   }
   update() {
     if (!this.state.bucket_name) {
@@ -302,6 +371,56 @@ ${JSON.stringify(bucketInfo, null, 2)}`);
 ${JSON.stringify(statistics, null, 2)}`);
     } catch (error) {
       throw new Error(`Failed to get bucket statistics: ${error.message}`);
+    }
+  }
+  getObjectInfo(args) {
+    const key = args?.object_key;
+    if (!key) {
+      throw new Error("object_key parameter is required");
+    }
+    const headers = new BucketClient(this.region, this.getBucketName()).headObject(key);
+    if (!headers) {
+      throw new Error(`object ${key} not found in bucket ${this.getBucketName()}`);
+    }
+    cli.output(JSON.stringify({
+      key,
+      content_type: headers["Content-Type"] ?? headers["content-type"],
+      cache_control: headers["Cache-Control"] ?? headers["cache-control"],
+      content_length: headers["Content-Length"] ?? headers["content-length"],
+      etag: headers["Etag"] ?? headers["ETag"] ?? headers["etag"],
+      last_modified: headers["Last-Modified"] ?? headers["last-modified"]
+    }, null, 2));
+  }
+  syncSite(args) {
+    if (!this.state.bucket_name) {
+      throw new Error("Bucket not created yet");
+    }
+    const blobName = args?.blob;
+    if (!blobName) {
+      throw new Error("blob parameter is required (a blob stored with: monk blobs store <dir> --name <blob>)");
+    }
+    const prefix = args?.prefix || "";
+    const bucket = new BucketClient(this.region, this.getBucketName());
+    const { files } = readBlobFiles(blobName);
+    if (files.length === 0) {
+      throw new Error(`blob ${blobName} holds no files`);
+    }
+    const before = String(args?.delete) === "true" ? bucket.listKeys(prefix) : [];
+    cli.output(`Uploading ${files.length} files from blob ${blobName} to s3://${this.getBucketName()}/${prefix}`);
+    const uploaded = uploadFiles(bucket, files, {
+      prefix,
+      html_cache_control: args?.html_cache_control ?? "no-cache",
+      cache_control: args?.cache_control
+    });
+    cli.output(`Uploaded ${uploaded.keys.length} files (${uploaded.bytes} bytes)`);
+    if (before.length > 0) {
+      const deleted = deleteStale(bucket, before, uploaded.keys);
+      cli.output(`Deleted ${deleted} objects that are not in the blob`);
+    }
+    const distributionId = args?.distribution_id;
+    if (distributionId) {
+      const paths = typeof args?.paths === "string" && args.paths ? args.paths.split(",").map((p) => p.trim()).filter((p) => p).map((p) => p.startsWith("/") ? p : `/${p}`) : ["/*"];
+      invalidateDistribution(distributionId, paths, `monk-sync-${Date.now()}`);
     }
   }
   getWebsiteInfo(_args) {
@@ -508,36 +627,12 @@ ${JSON.stringify(costEstimate, null, 2)}`);
   setBucketLifecycle(bucketName, rules) {
     const url = this.getBucketUrl(bucketName, "?lifecycle");
     const lifecycleConfig = buildLifecycleConfigXml(rules);
-    const response = aws.put(url, {
-      service: "s3",
-      region: this.region,
-      headers: {
-        "Content-Type": "application/xml"
-      },
-      body: lifecycleConfig
-    });
-    if (response.statusCode !== 200) {
-      const error = parseS3Error(response);
-      throw new Error(`Failed to set bucket lifecycle: ${error}`);
-    }
-    return response;
+    return this.putBucketConfig(url, "application/xml", lifecycleConfig, "set bucket lifecycle");
   }
   setBucketEncryption(bucketName, rules) {
     const url = this.getBucketUrl(bucketName, "?encryption");
     const encryptionConfig = buildEncryptionConfigXml(rules);
-    const response = aws.put(url, {
-      service: "s3",
-      region: this.region,
-      headers: {
-        "Content-Type": "application/xml"
-      },
-      body: encryptionConfig
-    });
-    if (response.statusCode !== 200) {
-      const error = parseS3Error(response);
-      throw new Error(`Failed to set bucket encryption: ${error}`);
-    }
-    return response;
+    return this.putBucketConfig(url, "application/xml", encryptionConfig, "set bucket encryption");
   }
   parseObjectKeysFromResponse(xmlResponse) {
     const objectKeys = [];
@@ -1330,6 +1425,8 @@ __decorateElement(_init, 1, "listObjects", _listObjects_dec, _S3Bucket);
 __decorateElement(_init, 1, "generatePresignedUrl", _generatePresignedUrl_dec, _S3Bucket);
 __decorateElement(_init, 1, "emptyBucket", _emptyBucket_dec, _S3Bucket);
 __decorateElement(_init, 1, "getBucketStatistics", _getBucketStatistics_dec, _S3Bucket);
+__decorateElement(_init, 1, "getObjectInfo", _getObjectInfo_dec, _S3Bucket);
+__decorateElement(_init, 1, "syncSite", _syncSite_dec, _S3Bucket);
 __decorateElement(_init, 1, "getWebsiteInfo", _getWebsiteInfo_dec, _S3Bucket);
 __decorateElement(_init, 1, "getCorsConfig", _getCorsConfig_dec, _S3Bucket);
 __decorateElement(_init, 1, "getLifecycleConfig", _getLifecycleConfig_dec, _S3Bucket);

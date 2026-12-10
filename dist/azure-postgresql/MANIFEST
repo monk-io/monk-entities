@@ -1,0 +1,4 @@
+REPO azure-postgresql
+VERSION_HASH d027644a8940
+LOAD flexible-server.yaml azure-postgresql-base.yaml firewall-rule.yaml database.yaml access-list.yaml
+RESOURCES access-list-sync.js database-sync.js firewall-rule-sync.js flexible-server-sync.js azure-postgresql-base.js

@@ -56,6 +56,11 @@ const base = require("monkec/base");
 const action = base.action;
 const cli = require("cli");
 const aws = require("cloud/aws");
+const lambdaApi = require("aws-lambda/lambda-api");
+const invokeFunction = lambdaApi.invokeFunction;
+const resilience = require("monkec/resilience");
+const ensureCreated = resilience.ensureCreated;
+var OWNER_TAG = "monk.io/owner";
 var _costs_dec, _getCostEstimate_dec, _updateCode_dec, _getLogs_dec, _invoke_dec, _a, _init;
 var _LambdaFunction = class _LambdaFunction extends (_a = AWSLambdaEntity, _invoke_dec = [action("invoke")], _getLogs_dec = [action("get-logs")], _updateCode_dec = [action("update-code")], _getCostEstimate_dec = [action("get-cost-estimate")], _costs_dec = [action("costs")], _a) {
   constructor() {
@@ -142,8 +147,10 @@ The ECR repository must be in the same region as the Lambda function`
         Mode: this.definition.tracing_config.mode
       };
     }
-    if (this.definition.tags) {
-      request.Tags = this.definition.tags;
+    const tags = { ...this.definition.tags ?? {} };
+    if (this.path) tags[OWNER_TAG] = this.path;
+    if (Object.keys(tags).length > 0) {
+      request.Tags = tags;
     }
     if (this.definition.layers) {
       request.Layers = [...this.definition.layers];
@@ -297,21 +304,35 @@ The ECR repository must be in the same region as the Lambda function`
     };
   }
   create() {
-    const existingFunction = this.checkFunctionExists(this.definition.function_name);
-    if (existingFunction) {
-      cli.output(`Lambda function ${this.definition.function_name} already exists, marking as existing`);
-      this.updateStateFromResponse(existingFunction);
-      this.state.existing = true;
-      return;
-    }
-    const createRequest = this.buildCreateFunctionRequest();
+    const ours = /* @__PURE__ */ __name((fn) => !!this.path && (fn?.Tags ?? {})[OWNER_TAG] === this.path, "ours");
+    let result;
     try {
-      const response = this.makeAWSRequest("POST", "/2015-03-31/functions", createRequest);
-      this.updateStateFromResponse(response);
-      this.state.existing = false;
+      result = ensureCreated({
+        find: /* @__PURE__ */ __name(() => this.checkFunctionExists(this.definition.function_name), "find"),
+        create: /* @__PURE__ */ __name(() => this.makeAWSRequest("POST", "/2015-03-31/functions", this.buildCreateFunctionRequest()), "create"),
+        what: `Lambda function ${this.definition.function_name}`
+      });
     } catch (error) {
-      throw new Error(`Failed to create Lambda function ${this.definition.function_name}: ${error instanceof Error ? error.message : "Unknown error"}`);
+      const err = error instanceof Error ? error : new Error(String(error));
+      err.message = `Failed to create Lambda function ${this.definition.function_name}: ${err.message}`;
+      throw err;
     }
+    const existing = result.adopted && !ours(result.resource);
+    if (existing) {
+      cli.output(`Lambda function ${this.definition.function_name} already exists, marking as existing`);
+    }
+    this.updateStateFromResponse(result.resource);
+    this.state.existing = existing;
+    this.state.code_source = existing ? void 0 : this.getCodeSource(this.definition.package_type || "Zip");
+  }
+  buildUpdateCodeRequest(packageType) {
+    if (packageType === "Image") {
+      if (!this.definition.image_uri) {
+        throw new Error("image_uri is required for container image updates");
+      }
+      return { ImageUri: this.definition.image_uri };
+    }
+    return { ZipFile: this.getLambdaZipFromBlob() };
   }
   update() {
     if (!this.state.function_name) {
@@ -321,27 +342,19 @@ The ECR repository must be in the same region as the Lambda function`
     }
     try {
       const packageType = this.definition.package_type || "Zip";
-      let updateCodeRequest;
-      if (packageType === "Image") {
-        if (!this.definition.image_uri) {
-          throw new Error("image_uri is required for container image updates");
-        }
-        updateCodeRequest = {
-          ImageUri: this.definition.image_uri
-        };
+      const codeSource = this.getCodeSource(packageType);
+      if (this.state.code_source === codeSource) {
+        cli.output("Function code unchanged; not uploading it again");
       } else {
-        const zipContent = this.getLambdaZipFromBlob();
-        updateCodeRequest = {
-          ZipFile: zipContent
-        };
-      }
-      this.makeAWSRequest(
-        "PUT",
-        `/2015-03-31/functions/${encodeURIComponent(this.definition.function_name)}/code`,
-        updateCodeRequest
-      );
-      if (!this.waitForFunctionState(this.definition.function_name, "Active")) {
-        throw new Error("Function did not become active after code update");
+        const codeResponse = this.makeAWSRequest(
+          "PUT",
+          `/2015-03-31/functions/${encodeURIComponent(this.definition.function_name)}/code`,
+          this.buildUpdateCodeRequest(packageType)
+        );
+        this.updateStateFromResponse(codeResponse);
+        if (!this.waitForFunctionState(this.definition.function_name, "Active")) {
+          throw new Error("Function did not become active after code update");
+        }
       }
       const configRequest = this.buildUpdateConfigurationRequest();
       const maxRetries = 5;
@@ -369,6 +382,7 @@ The ECR repository must be in the same region as the Lambda function`
       if (configResponse) {
         this.updateStateFromResponse(configResponse);
       }
+      this.state.code_source = codeSource;
     } catch (error) {
       throw new Error(`Failed to update Lambda function ${this.definition.function_name}: ${error instanceof Error ? error.message : "Unknown error"}`);
     }
@@ -409,18 +423,30 @@ The ECR repository must be in the same region as the Lambda function`
       throw new Error("Function does not exist, cannot invoke");
     }
     const payload = args?.payload || "{}";
-    const invocationType = args?.invocationType || "RequestResponse";
+    const invocationType = args?.invocation_type || args?.invocationType || "RequestResponse";
     try {
-      const response = this.makeAWSRequest(
-        "POST",
-        `/2015-03-31/functions/${encodeURIComponent(this.definition.function_name)}/invocations?InvocationType=${invocationType}`,
-        payload
-      );
-      if (response && typeof response === "object") {
-        cli.output(`Response: ${JSON.stringify(response, null, 2)}`);
-      }
+      JSON.parse(payload);
+    } catch (e) {
+      throw new Error(`payload is not valid JSON: ${e.message}`);
+    }
+    let result;
+    try {
+      result = invokeFunction(this.region, this.definition.function_name, payload, {
+        invocationType,
+        qualifier: args?.qualifier || void 0
+      });
     } catch (error) {
       throw new Error(`Failed to invoke function: ${error instanceof Error ? error.message : "Unknown error"}`);
+    }
+    cli.output(`Status: ${result.status_code}${result.executed_version ? `, version ${result.executed_version}` : ""}`);
+    let shown = result.payload;
+    try {
+      shown = JSON.stringify(JSON.parse(result.payload), null, 2);
+    } catch (_e) {
+    }
+    if (result.payload) cli.output(`Response: ${shown}`);
+    if (result.function_error) {
+      throw new Error(`Function returned an error (${result.function_error}): ${result.payload}`);
     }
   }
   getLogs(_args) {
@@ -460,6 +486,7 @@ The ECR repository must be in the same region as the Lambda function`
         updateCodeRequest
       );
       this.updateStateFromResponse(response);
+      this.state.code_source = this.getCodeSource(packageType);
       cli.output("Function code updated successfully");
     } catch (error) {
       throw new Error(`Failed to update function code: ${error instanceof Error ? error.message : "Unknown error"}`);

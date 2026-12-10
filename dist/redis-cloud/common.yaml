@@ -1,0 +1,7 @@
+namespace: redis-cloud
+
+common:
+  defines: module
+  metadata:
+    version-hash: fdcc8d0812a1
+  source: <<< common.js

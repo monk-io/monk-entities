@@ -14,7 +14,7 @@ application:
       ## State Fields for Composition
       - `state.client_id` - OAuth client ID
       - `state.client_secret_secret` - secret name holding the current client secret
-    version-hash: 9f81d0d91f42
+    version-hash: 62a7111c64cc
   schema:
     domain:
       type: string

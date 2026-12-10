@@ -58,34 +58,51 @@ var AWSDynamoDBEntity = class extends import_base.MonkEntity {
       body: typeof body === "string" ? body : JSON.stringify(body),
       timeout: 30
     };
+    const fail = (message, kind, status, respBody, headers, code) => {
+      const err = new Error(`DynamoDB API request failed: ${message}`);
+      err.kind = kind;
+      err.status = status;
+      err.method = "POST";
+      err.url = url;
+      err.body = respBody;
+      err.headers = headers;
+      if (code) err.code = code;
+      return err;
+    };
+    let response;
     try {
-      const response = import_aws.default.post(url, options);
-      if (response.statusCode >= 400) {
-        let errorMessage = `DynamoDB API error: ${response.statusCode} ${response.status}`;
-        try {
-          const errorBody = JSON.parse(response.body);
-          if (errorBody.message) {
-            errorMessage += ` - ${errorBody.message}`;
-          }
-          if (errorBody.__type) {
-            errorMessage += ` - Type: ${errorBody.__type}`;
-          }
-        } catch (parseError) {
-          errorMessage += ` - Raw: ${response.body}`;
-        }
-        throw new Error(errorMessage);
-      }
-      if (response.body) {
-        try {
-          return JSON.parse(response.body);
-        } catch (error) {
-          throw new Error(`Failed to parse DynamoDB API response: ${error instanceof Error ? error.message : "Unknown error"}`);
-        }
-      }
-      return response;
+      response = import_aws.default.post(url, options);
     } catch (error) {
-      throw new Error(`DynamoDB API request failed: ${error instanceof Error ? error.message : "Unknown error"}`);
+      throw fail(error instanceof Error ? error.message : "Unknown error", "transport", 0, "", {});
     }
+    if (!response || !response.statusCode) {
+      throw fail(`no response to ${action2}${response?.error ? `: ${response.error}` : ""}`, "transport", 0, "", {});
+    }
+    if (response.statusCode >= 400) {
+      let errorMessage = `DynamoDB API error: ${response.statusCode} ${response.status}`;
+      let code;
+      try {
+        const errorBody = JSON.parse(response.body);
+        if (errorBody.message) {
+          errorMessage += ` - ${errorBody.message}`;
+        }
+        if (errorBody.__type) {
+          errorMessage += ` - Type: ${errorBody.__type}`;
+          code = errorBody.__type.split("#").pop();
+        }
+      } catch (parseError) {
+        errorMessage += ` - Raw: ${response.body}`;
+      }
+      throw fail(errorMessage, "status", response.statusCode, response.body ?? "", response.headers ?? {}, code);
+    }
+    if (response.body) {
+      try {
+        return JSON.parse(response.body);
+      } catch (error) {
+        throw fail(`Failed to parse DynamoDB API response: ${error instanceof Error ? error.message : "Unknown error"}`, "malformed", response.statusCode, response.body, response.headers ?? {});
+      }
+    }
+    return response;
   }
   waitForTableStatus(tableName, targetStatus, maxAttempts = 30, delaySeconds = 5) {
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {

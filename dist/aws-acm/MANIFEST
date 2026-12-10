@@ -1,0 +1,7 @@
+REPO aws-acm
+VERSION_HASH a2724aacd5f4
+DESCRIPTION Public TLS certificates from AWS Certificate Manager, validated by DNS.
+HOSTING managed
+TAGS aws,acm,certificates,tls,ssl,dns
+LOAD acm-base.yaml certificate.yaml
+RESOURCES acm-base.js certificate-sync.js

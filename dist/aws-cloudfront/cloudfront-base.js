@@ -36,7 +36,20 @@ __export(cloudfront_base_exports, {
 });
 module.exports = __toCommonJS(cloudfront_base_exports);
 var import_base = require("monkec/base");
+var import_aws2 = __toESM(require("cloud/aws"));
+
+// input/aws-cloudfront/cloudfrontApi.ts
 var import_aws = __toESM(require("cloud/aws"));
+var import_resilience = require("monkec/resilience");
+function headerValue(headers, name) {
+  const want = name.toLowerCase();
+  for (const k of Object.keys(headers ?? {})) {
+    if (k.toLowerCase() === want) return headers[k];
+  }
+  return void 0;
+}
+
+// input/aws-cloudfront/cloudfrontBase.ts
 var AWSCloudFrontEntity = class extends import_base.MonkEntity {
   constructor() {
     super(...arguments);
@@ -51,7 +64,7 @@ var AWSCloudFrontEntity = class extends import_base.MonkEntity {
     let requestUrl = url;
     if (action === "CreateDistribution") {
       const body = this.buildDistributionConfigXml(params.DistributionConfig);
-      response = import_aws.default.post(requestUrl, {
+      response = import_aws2.default.post(requestUrl, {
         service: "cloudfront",
         region: "us-east-1",
         // CloudFront is a global service but uses us-east-1
@@ -62,14 +75,14 @@ var AWSCloudFrontEntity = class extends import_base.MonkEntity {
       });
     } else if (action === "GetDistribution") {
       requestUrl = `${url}/${params.Id}`;
-      response = import_aws.default.get(requestUrl, {
+      response = import_aws2.default.get(requestUrl, {
         service: "cloudfront",
         region: "us-east-1"
       });
     } else if (action === "UpdateDistribution") {
-      requestUrl = `${url}/${params.Id}`;
+      requestUrl = `${url}/${params.Id}/config`;
       const body = this.buildDistributionConfigXml(params.DistributionConfig);
-      response = import_aws.default.put(requestUrl, {
+      response = import_aws2.default.put(requestUrl, {
         service: "cloudfront",
         region: "us-east-1",
         headers: {
@@ -80,7 +93,7 @@ var AWSCloudFrontEntity = class extends import_base.MonkEntity {
       });
     } else if (action === "DeleteDistribution") {
       requestUrl = `${url}/${params.Id}`;
-      response = import_aws.default.delete(requestUrl, {
+      response = import_aws2.default.delete(requestUrl, {
         service: "cloudfront",
         region: "us-east-1",
         headers: {
@@ -90,7 +103,7 @@ var AWSCloudFrontEntity = class extends import_base.MonkEntity {
     } else {
       throw new Error(`Unknown CloudFront action: ${action}`);
     }
-    if (response.statusCode >= 400) {
+    if (!response || !response.statusCode || response.statusCode >= 400) {
       this.handleCloudFrontError(response, action);
     }
     return this.parseCloudFrontResponse(response.body, response.headers);
@@ -115,7 +128,7 @@ var AWSCloudFrontEntity = class extends import_base.MonkEntity {
       xmlParts.push(`    <Quantity>${distributionConfig.Origins.length}</Quantity>`);
       xmlParts.push("    <Items>");
       distributionConfig.Origins.forEach((origin) => {
-        xmlParts.push("      <member>");
+        xmlParts.push("      <Origin>");
         xmlParts.push(`        <Id>${this.escapeXml(origin.Id)}</Id>`);
         xmlParts.push(`        <DomainName>${this.escapeXml(origin.DomainName)}</DomainName>`);
         xmlParts.push(`        <OriginPath>${this.escapeXml(origin.OriginPath || "")}</OriginPath>`);
@@ -133,7 +146,7 @@ var AWSCloudFrontEntity = class extends import_base.MonkEntity {
             xmlParts.push(`            <Quantity>${config.OriginSslProtocols.length}</Quantity>`);
             xmlParts.push("            <Items>");
             config.OriginSslProtocols.forEach((protocol) => {
-              xmlParts.push(`              <member>${protocol}</member>`);
+              xmlParts.push(`              <SslProtocol>${this.escapeXml(protocol)}</SslProtocol>`);
             });
             xmlParts.push("            </Items>");
             xmlParts.push("          </OriginSslProtocols>");
@@ -169,100 +182,15 @@ var AWSCloudFrontEntity = class extends import_base.MonkEntity {
           xmlParts.push("          <Enabled>false</Enabled>");
           xmlParts.push("        </OriginShield>");
         }
-        xmlParts.push(`        <OriginAccessControlId>${origin.OriginAccessControlId || ""}</OriginAccessControlId>`);
-        xmlParts.push("      </member>");
+        xmlParts.push(`        <OriginAccessControlId>${this.escapeXml(origin.OriginAccessControlId || "")}</OriginAccessControlId>`);
+        xmlParts.push("      </Origin>");
       });
       xmlParts.push("    </Items>");
       xmlParts.push("  </Origins>");
     }
     if (distributionConfig.DefaultCacheBehavior) {
       xmlParts.push("  <DefaultCacheBehavior>");
-      const behavior = distributionConfig.DefaultCacheBehavior;
-      xmlParts.push(`    <TargetOriginId>${this.escapeXml(behavior.TargetOriginId)}</TargetOriginId>`);
-      xmlParts.push(`    <ViewerProtocolPolicy>${behavior.ViewerProtocolPolicy}</ViewerProtocolPolicy>`);
-      if (behavior.AllowedMethods) {
-        xmlParts.push("    <AllowedMethods>");
-        xmlParts.push(`      <Quantity>${behavior.AllowedMethods.length}</Quantity>`);
-        xmlParts.push("      <Items>");
-        behavior.AllowedMethods.forEach((method) => {
-          xmlParts.push(`        <member>${method}</member>`);
-        });
-        xmlParts.push("      </Items>");
-        if (behavior.CachedMethods) {
-          xmlParts.push("      <CachedMethods>");
-          xmlParts.push(`        <Quantity>${behavior.CachedMethods.length}</Quantity>`);
-          xmlParts.push("        <Items>");
-          behavior.CachedMethods.forEach((method) => {
-            xmlParts.push(`          <member>${method}</member>`);
-          });
-          xmlParts.push("        </Items>");
-          xmlParts.push("      </CachedMethods>");
-        }
-        xmlParts.push("    </AllowedMethods>");
-      }
-      xmlParts.push("    <ForwardedValues>");
-      xmlParts.push(`      <QueryString>${behavior.QueryString ? "true" : "false"}</QueryString>`);
-      xmlParts.push("      <Cookies>");
-      xmlParts.push(`        <Forward>${behavior.CookiesForward || "none"}</Forward>`);
-      if (behavior.CookiesWhitelistedNames && behavior.CookiesWhitelistedNames.length > 0) {
-        xmlParts.push("        <WhitelistedNames>");
-        xmlParts.push(`          <Quantity>${behavior.CookiesWhitelistedNames.length}</Quantity>`);
-        xmlParts.push("          <Items>");
-        behavior.CookiesWhitelistedNames.forEach((name) => {
-          xmlParts.push(`            <member>${this.escapeXml(name)}</member>`);
-        });
-        xmlParts.push("          </Items>");
-        xmlParts.push("        </WhitelistedNames>");
-      }
-      xmlParts.push("      </Cookies>");
-      if (behavior.Headers && behavior.Headers.length > 0) {
-        xmlParts.push("      <Headers>");
-        xmlParts.push(`        <Quantity>${behavior.Headers.length}</Quantity>`);
-        xmlParts.push("        <Items>");
-        behavior.Headers.forEach((header) => {
-          xmlParts.push(`          <member>${this.escapeXml(header)}</member>`);
-        });
-        xmlParts.push("        </Items>");
-        xmlParts.push("      </Headers>");
-      }
-      xmlParts.push("    </ForwardedValues>");
-      if (behavior.MinTTL !== void 0) {
-        xmlParts.push(`    <MinTTL>${behavior.MinTTL}</MinTTL>`);
-      }
-      if (behavior.DefaultTTL !== void 0) {
-        xmlParts.push(`    <DefaultTTL>${behavior.DefaultTTL}</DefaultTTL>`);
-      }
-      if (behavior.MaxTTL !== void 0) {
-        xmlParts.push(`    <MaxTTL>${behavior.MaxTTL}</MaxTTL>`);
-      }
-      if (behavior.Compress !== void 0) {
-        xmlParts.push(`    <Compress>${behavior.Compress ? "true" : "false"}</Compress>`);
-      }
-      xmlParts.push(`    <SmoothStreaming>${behavior.SmoothStreaming ? "true" : "false"}</SmoothStreaming>`);
-      xmlParts.push("    <LambdaFunctionAssociations>");
-      xmlParts.push("      <Quantity>0</Quantity>");
-      xmlParts.push("    </LambdaFunctionAssociations>");
-      xmlParts.push("    <FunctionAssociations>");
-      xmlParts.push("      <Quantity>0</Quantity>");
-      xmlParts.push("    </FunctionAssociations>");
-      xmlParts.push(`    <FieldLevelEncryptionId>${behavior.FieldLevelEncryptionId || ""}</FieldLevelEncryptionId>`);
-      if (behavior.GrpcConfig) {
-        xmlParts.push("    <GrpcConfig>");
-        xmlParts.push(`      <Enabled>${behavior.GrpcConfig.Enabled ? "true" : "false"}</Enabled>`);
-        xmlParts.push("    </GrpcConfig>");
-      } else {
-        xmlParts.push("    <GrpcConfig>");
-        xmlParts.push("      <Enabled>false</Enabled>");
-        xmlParts.push("    </GrpcConfig>");
-      }
-      xmlParts.push("    <TrustedSigners>");
-      xmlParts.push("      <Enabled>false</Enabled>");
-      xmlParts.push("      <Quantity>0</Quantity>");
-      xmlParts.push("    </TrustedSigners>");
-      xmlParts.push("    <TrustedKeyGroups>");
-      xmlParts.push("      <Enabled>false</Enabled>");
-      xmlParts.push("      <Quantity>0</Quantity>");
-      xmlParts.push("    </TrustedKeyGroups>");
+      this.pushCacheBehaviorXml(xmlParts, distributionConfig.DefaultCacheBehavior);
       xmlParts.push("  </DefaultCacheBehavior>");
     }
     if (distributionConfig.PriceClass) {
@@ -273,18 +201,48 @@ var AWSCloudFrontEntity = class extends import_base.MonkEntity {
       xmlParts.push(`    <Quantity>${distributionConfig.Aliases.length}</Quantity>`);
       xmlParts.push("    <Items>");
       distributionConfig.Aliases.forEach((alias) => {
-        xmlParts.push(`      <member>${this.escapeXml(alias)}</member>`);
+        xmlParts.push(`      <CNAME>${this.escapeXml(alias)}</CNAME>`);
       });
       xmlParts.push("    </Items>");
     } else {
       xmlParts.push("    <Quantity>0</Quantity>");
     }
     xmlParts.push("  </Aliases>");
+    const cacheBehaviors = distributionConfig.CacheBehaviors || [];
     xmlParts.push("  <CacheBehaviors>");
-    xmlParts.push("    <Quantity>0</Quantity>");
+    xmlParts.push(`    <Quantity>${cacheBehaviors.length}</Quantity>`);
+    if (cacheBehaviors.length > 0) {
+      xmlParts.push("    <Items>");
+      cacheBehaviors.forEach((behavior) => {
+        xmlParts.push("      <CacheBehavior>");
+        xmlParts.push(`    <PathPattern>${this.escapeXml(behavior.PathPattern)}</PathPattern>`);
+        this.pushCacheBehaviorXml(xmlParts, behavior);
+        xmlParts.push("      </CacheBehavior>");
+      });
+      xmlParts.push("    </Items>");
+    }
     xmlParts.push("  </CacheBehaviors>");
+    const errorResponses = distributionConfig.CustomErrorResponses || [];
     xmlParts.push("  <CustomErrorResponses>");
-    xmlParts.push("    <Quantity>0</Quantity>");
+    xmlParts.push(`    <Quantity>${errorResponses.length}</Quantity>`);
+    if (errorResponses.length > 0) {
+      xmlParts.push("    <Items>");
+      errorResponses.forEach((er) => {
+        xmlParts.push("      <CustomErrorResponse>");
+        xmlParts.push(`        <ErrorCode>${er.ErrorCode}</ErrorCode>`);
+        if (er.ResponsePagePath) {
+          xmlParts.push(`        <ResponsePagePath>${this.escapeXml(er.ResponsePagePath)}</ResponsePagePath>`);
+        }
+        if (er.ResponseCode !== void 0) {
+          xmlParts.push(`        <ResponseCode>${er.ResponseCode}</ResponseCode>`);
+        }
+        if (er.ErrorCachingMinTTL !== void 0) {
+          xmlParts.push(`        <ErrorCachingMinTTL>${er.ErrorCachingMinTTL}</ErrorCachingMinTTL>`);
+        }
+        xmlParts.push("      </CustomErrorResponse>");
+      });
+      xmlParts.push("    </Items>");
+    }
     xmlParts.push("  </CustomErrorResponses>");
     xmlParts.push("  <Logging>");
     if (distributionConfig.Logging && distributionConfig.Logging.Enabled) {
@@ -300,9 +258,16 @@ var AWSCloudFrontEntity = class extends import_base.MonkEntity {
     }
     xmlParts.push("  </Logging>");
     if (distributionConfig.ViewerCertificate) {
+      const vc = distributionConfig.ViewerCertificate;
       xmlParts.push("  <ViewerCertificate>");
-      if (distributionConfig.ViewerCertificate.CloudFrontDefaultCertificate) {
-        xmlParts.push(`    <CloudFrontDefaultCertificate>${distributionConfig.ViewerCertificate.CloudFrontDefaultCertificate ? "true" : "false"}</CloudFrontDefaultCertificate>`);
+      if (vc.CloudFrontDefaultCertificate !== void 0) {
+        xmlParts.push(`    <CloudFrontDefaultCertificate>${vc.CloudFrontDefaultCertificate ? "true" : "false"}</CloudFrontDefaultCertificate>`);
+      }
+      if (vc.IAMCertificateId) {
+        xmlParts.push(`    <IAMCertificateId>${this.escapeXml(vc.IAMCertificateId)}</IAMCertificateId>`);
+      }
+      if (vc.ACMCertificateArn) {
+        xmlParts.push(`    <ACMCertificateArn>${this.escapeXml(vc.ACMCertificateArn)}</ACMCertificateArn>`);
       }
       if (distributionConfig.ViewerCertificate.SSLSupportMethod) {
         xmlParts.push(`    <SSLSupportMethod>${distributionConfig.ViewerCertificate.SSLSupportMethod}</SSLSupportMethod>`);
@@ -340,12 +305,12 @@ var AWSCloudFrontEntity = class extends import_base.MonkEntity {
   }
   parseCloudFrontResponse(xmlBody, headers) {
     const result = {};
-    if (headers && (headers.etag || headers.Etag)) {
-      const etag = headers.etag || headers.Etag;
+    if (headerValue(headers, "ETag")) {
+      const etag = headerValue(headers, "ETag");
       result.ETag = etag.replace(/"/g, "");
     }
-    if (headers && headers.location) {
-      result.Location = headers.location;
+    if (headerValue(headers, "Location")) {
+      result.Location = headerValue(headers, "Location");
     }
     const distributionMatch = /<Distribution[^>]*>([\s\S]*?)<\/Distribution>/.exec(xmlBody);
     if (distributionMatch) {
@@ -388,7 +353,17 @@ var AWSCloudFrontEntity = class extends import_base.MonkEntity {
     }
     return result;
   }
-  handleCloudFrontError(response, _action) {
+  handleCloudFrontError(response, action) {
+    if (!response || !response.statusCode) {
+      const err2 = new Error(`AWS CloudFront API error: ${action} got no response${response?.error ? ` (${response.error})` : ""}`);
+      err2.kind = "transport";
+      err2.status = 0;
+      err2.method = "";
+      err2.url = "";
+      err2.body = "";
+      err2.headers = {};
+      throw err2;
+    }
     let errorMessage = `AWS CloudFront API error: ${response.statusCode} ${response.status}`;
     try {
       const errorMatch = /<Message>(.*?)<\/Message>/.exec(response.body);
@@ -402,7 +377,105 @@ var AWSCloudFrontEntity = class extends import_base.MonkEntity {
     } catch (_parseError) {
       errorMessage += ` - Raw: ${response.body}`;
     }
-    throw new Error(errorMessage);
+    const err = new Error(errorMessage);
+    err.kind = "status";
+    err.status = response.statusCode;
+    err.method = "";
+    err.url = "";
+    err.body = response.body || "";
+    err.headers = response.headers || {};
+    const code = /<Code>(.*?)<\/Code>/.exec(response.body || "");
+    if (code) err.code = code[1];
+    throw err;
+  }
+  /** Appends the elements shared by DefaultCacheBehavior and CacheBehavior. */
+  pushCacheBehaviorXml(xmlParts, behavior) {
+    xmlParts.push(`    <TargetOriginId>${this.escapeXml(behavior.TargetOriginId)}</TargetOriginId>`);
+    xmlParts.push(`    <ViewerProtocolPolicy>${behavior.ViewerProtocolPolicy}</ViewerProtocolPolicy>`);
+    if (behavior.AllowedMethods) {
+      xmlParts.push("    <AllowedMethods>");
+      xmlParts.push(`      <Quantity>${behavior.AllowedMethods.length}</Quantity>`);
+      xmlParts.push("      <Items>");
+      behavior.AllowedMethods.forEach((method) => {
+        xmlParts.push(`        <Method>${method}</Method>`);
+      });
+      xmlParts.push("      </Items>");
+      if (behavior.CachedMethods) {
+        xmlParts.push("      <CachedMethods>");
+        xmlParts.push(`        <Quantity>${behavior.CachedMethods.length}</Quantity>`);
+        xmlParts.push("        <Items>");
+        behavior.CachedMethods.forEach((method) => {
+          xmlParts.push(`          <Method>${method}</Method>`);
+        });
+        xmlParts.push("        </Items>");
+        xmlParts.push("      </CachedMethods>");
+      }
+      xmlParts.push("    </AllowedMethods>");
+    }
+    xmlParts.push("    <ForwardedValues>");
+    xmlParts.push(`      <QueryString>${behavior.QueryString ? "true" : "false"}</QueryString>`);
+    xmlParts.push("      <Cookies>");
+    xmlParts.push(`        <Forward>${behavior.CookiesForward || "none"}</Forward>`);
+    if (behavior.CookiesWhitelistedNames && behavior.CookiesWhitelistedNames.length > 0) {
+      xmlParts.push("        <WhitelistedNames>");
+      xmlParts.push(`          <Quantity>${behavior.CookiesWhitelistedNames.length}</Quantity>`);
+      xmlParts.push("          <Items>");
+      behavior.CookiesWhitelistedNames.forEach((name) => {
+        xmlParts.push(`            <Name>${this.escapeXml(name)}</Name>`);
+      });
+      xmlParts.push("          </Items>");
+      xmlParts.push("        </WhitelistedNames>");
+    }
+    xmlParts.push("      </Cookies>");
+    if (behavior.Headers && behavior.Headers.length > 0) {
+      xmlParts.push("      <Headers>");
+      xmlParts.push(`        <Quantity>${behavior.Headers.length}</Quantity>`);
+      xmlParts.push("        <Items>");
+      behavior.Headers.forEach((header) => {
+        xmlParts.push(`          <Name>${this.escapeXml(header)}</Name>`);
+      });
+      xmlParts.push("        </Items>");
+      xmlParts.push("      </Headers>");
+    } else {
+      xmlParts.push("      <Headers>");
+      xmlParts.push("        <Quantity>0</Quantity>");
+      xmlParts.push("      </Headers>");
+    }
+    xmlParts.push("      <QueryStringCacheKeys>");
+    xmlParts.push("        <Quantity>0</Quantity>");
+    xmlParts.push("      </QueryStringCacheKeys>");
+    xmlParts.push("    </ForwardedValues>");
+    if (behavior.MinTTL !== void 0) {
+      xmlParts.push(`    <MinTTL>${behavior.MinTTL}</MinTTL>`);
+    }
+    if (behavior.DefaultTTL !== void 0) {
+      xmlParts.push(`    <DefaultTTL>${behavior.DefaultTTL}</DefaultTTL>`);
+    }
+    if (behavior.MaxTTL !== void 0) {
+      xmlParts.push(`    <MaxTTL>${behavior.MaxTTL}</MaxTTL>`);
+    }
+    if (behavior.Compress !== void 0) {
+      xmlParts.push(`    <Compress>${behavior.Compress ? "true" : "false"}</Compress>`);
+    }
+    xmlParts.push(`    <SmoothStreaming>${behavior.SmoothStreaming ? "true" : "false"}</SmoothStreaming>`);
+    xmlParts.push("    <LambdaFunctionAssociations>");
+    xmlParts.push("      <Quantity>0</Quantity>");
+    xmlParts.push("    </LambdaFunctionAssociations>");
+    xmlParts.push("    <FunctionAssociations>");
+    xmlParts.push("      <Quantity>0</Quantity>");
+    xmlParts.push("    </FunctionAssociations>");
+    xmlParts.push(`    <FieldLevelEncryptionId>${behavior.FieldLevelEncryptionId || ""}</FieldLevelEncryptionId>`);
+    xmlParts.push("    <GrpcConfig>");
+    xmlParts.push(`      <Enabled>${behavior.GrpcConfig && behavior.GrpcConfig.Enabled ? "true" : "false"}</Enabled>`);
+    xmlParts.push("    </GrpcConfig>");
+    xmlParts.push("    <TrustedSigners>");
+    xmlParts.push("      <Enabled>false</Enabled>");
+    xmlParts.push("      <Quantity>0</Quantity>");
+    xmlParts.push("    </TrustedSigners>");
+    xmlParts.push("    <TrustedKeyGroups>");
+    xmlParts.push("      <Enabled>false</Enabled>");
+    xmlParts.push("      <Quantity>0</Quantity>");
+    xmlParts.push("    </TrustedKeyGroups>");
   }
   escapeXml(unsafe) {
     return unsafe.replace(/[<>&'"]/g, function(c) {
@@ -424,22 +497,21 @@ var AWSCloudFrontEntity = class extends import_base.MonkEntity {
   }
   getDistributionConfigForUpdate(distributionId) {
     const url = `https://cloudfront.amazonaws.com/2020-05-31/distribution/${distributionId}/config`;
-    const response = import_aws.default.get(url, {
+    const response = import_aws2.default.get(url, {
       service: "cloudfront",
       region: "us-east-1"
       // CloudFront is global but uses us-east-1
     });
-    if (response.statusCode !== 200) {
-      const error = this.parseCloudFrontResponse(response.body);
-      throw new Error(`Failed to get distribution config: ${error.Error?.Code} - ${error.Error?.Message}`);
+    if (!response || response.statusCode !== 200) {
+      this.handleCloudFrontError(response, "GetDistributionConfig");
     }
     const result = this.parseDistributionConfigResponse(response.body, response.headers);
     return result;
   }
   parseDistributionConfigResponse(xmlBody, headers) {
     const result = {};
-    if (headers && (headers.etag || headers.Etag)) {
-      const etag = headers.etag || headers.Etag;
+    if (headerValue(headers, "ETag")) {
+      const etag = headerValue(headers, "ETag");
       result.ETag = etag.replace(/"/g, "");
     }
     const distributionConfigMatch = /<DistributionConfig[^>]*>([\s\S]*?)<\/DistributionConfig>/.exec(xmlBody);
@@ -453,10 +525,11 @@ var AWSCloudFrontEntity = class extends import_base.MonkEntity {
         result.DistributionConfig = {
           Enabled: isEnabled
         };
-        const callerRefMatch = /<CallerReference>(.*?)<\/CallerReference>/.exec(configXml);
-        if (callerRefMatch) {
-          result.DistributionConfig.CallerReference = callerRefMatch[1];
-        }
+      }
+      const callerRefMatch = /<CallerReference>(.*?)<\/CallerReference>/.exec(configXml);
+      if (callerRefMatch) {
+        result.DistributionConfig = result.DistributionConfig || {};
+        result.DistributionConfig.CallerReference = callerRefMatch[1];
       }
     }
     return result;

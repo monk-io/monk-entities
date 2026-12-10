@@ -1,0 +1,90 @@
+namespace: aws-lambda
+permission:
+  defines: entity
+  metadata:
+    name: Permission
+    description: |-
+      AWS Lambda Permission entity.
+      Adds one statement to a Lambda function's resource-based policy so that a service
+      (API Gateway, Cognito user pool triggers, S3, EventBridge, ...) or another account may
+      invoke the function. Removes the statement on delete.
+
+      ## Secrets
+      - Reads: none (authenticated via AWS provider)
+      - Writes: none
+
+      ## State Fields for Composition
+      - `state.statement_id` - Statement ID in the function's policy
+      - `state.statement` - The statement JSON
+
+      ## Composing with Other Entities
+      Works with:
+      - `aws-lambda/lambda-function` - The function whose policy is changed
+      - `aws-cognito/user-pool` - Lambda triggers need principal cognito-idp.amazonaws.com
+      - `aws-api-gateway/api-gateway` - Adds its own permissions automatically; use this for other APIs
+    version-hash: 92268548b6ec
+  schema:
+    region:
+      type: string
+      description: AWS region of the function
+    function_name:
+      type: string
+      description: Function name or ARN
+    statement_id:
+      type: string
+      description: 'Statement ID, unique within the function''s policy'
+    action:
+      type: string
+      description: Action allowed
+      default: 'lambda:InvokeFunction'
+    principal:
+      type: string
+      description: 'Who is allowed: a service principal (apigateway.amazonaws.com, cognito-idp.amazonaws.com, s3.amazonaws.com, ...) or an account ID / ARN'
+    source_arn:
+      type: string
+      description: 'Only allow calls on behalf of this resource, e.g. an API Gateway execute-api ARN or a Cognito user pool ARN'
+    source_account:
+      type: string
+      description: Only allow calls on behalf of resources in this account
+    qualifier:
+      type: string
+      description: Version or alias the permission applies to
+    principal_org_id:
+      type: string
+      description: Only allow principals in this AWS Organization
+    required:
+      - region
+      - function_name
+      - statement_id
+      - principal
+  state-schema:
+    existing:
+      type: boolean
+      description: 'Whether the statement existed before this entity, so it is left in place on delete'
+    function_name:
+      type: string
+      description: Function the statement belongs to
+    statement_id:
+      type: string
+      description: Statement ID
+    qualifier:
+      type: string
+      description: Version or alias the statement applies to
+    statement:
+      type: string
+      description: The statement as in the function's policy (JSON)
+  lifecycle:
+    sync: <<< permission-sync.js
+    get-policy: ''
+  checks:
+    readiness:
+      period: 5
+      initialDelay: 1
+      attempts: 12
+    liveness:
+      period: 300
+  requires:
+    - monkec/base
+    - monkec/resilience
+    - cli
+    - aws-lambda/lambda-api

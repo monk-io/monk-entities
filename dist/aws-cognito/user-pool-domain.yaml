@@ -1,0 +1,87 @@
+namespace: aws-cognito
+user-pool-domain:
+  defines: entity
+  metadata:
+    name: UserPoolDomain
+    description: |-
+      AWS Cognito User Pool Domain entity.
+      Creates and manages hosted UI domains for Cognito User Pools.
+      Supports Cognito prefix domains and custom branded domains.
+
+      ## Secrets
+      - Reads: none (authenticated via AWS provider)
+      - Writes: none
+
+      ## State Fields for Composition
+      - `state.domain` - Domain name (prefix or custom)
+      - `state.hosted_ui_base_url` - Base URL for hosted UI
+      - `state.cloudfront_distribution` - CloudFront distribution (for custom domains)
+
+      ## Composing with Other Entities
+      Works with:
+      - `aws-cognito/user-pool` - The parent user pool
+      - `aws-cognito/user-pool-client` - App clients using this domain for OAuth
+    version-hash: 86f10fbc36e8
+  schema:
+    region:
+      type: string
+      description: AWS region where the Cognito resources will be managed
+    user_pool_id:
+      type: string
+    domain:
+      type: string
+    custom_domain_config:
+      type: object
+      properties:
+        certificate_arn:
+          type: string
+        managed_login_version:
+          type: number
+      required:
+        - certificate_arn
+      additionalProperties: false
+    required:
+      - region
+      - user_pool_id
+      - domain
+  state-schema:
+    existing:
+      type: boolean
+    domain:
+      type: string
+    cloudfront_distribution:
+      type: string
+    cloudfront_distribution_arn:
+      type: string
+    status:
+      type: string
+    custom_domain_config:
+      type: object
+      additionalProperties: {}
+    creation_date:
+      type: string
+    is_custom_domain:
+      type: boolean
+    user_pool_id:
+      type: string
+      description: User Pool the domain belongs to
+    required:
+      - existing
+  lifecycle:
+    sync: <<< user-pool-domain-sync.js
+    get-domain-info: ''
+    get-hosted-ui-url: ''
+    debug-domain: ''
+    test-domain-access: ''
+  checks:
+    readiness:
+      period: 5
+      initialDelay: 2
+      attempts: 10
+    liveness:
+      period: 300
+  requires:
+    - monkec/resilience
+    - aws-cognito/cognito-base
+    - monkec/base
+    - cli

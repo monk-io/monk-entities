@@ -53,7 +53,7 @@ function validateBucketName(bucketName) {
   return true;
 }
 function parseS3Error(response) {
-  if (response.error) {
+  if (response.error && !(response.body && /<Code>/.test(response.body))) {
     return response.error;
   }
   if (response.body) {

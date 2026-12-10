@@ -1,0 +1,136 @@
+namespace: k8s
+lookup:
+  defines: entity
+  metadata:
+    name: Lookup
+    description: |-
+      Kubernetes lookup.
+      Reads an object Monk does not manage, by name or label selector, and
+      copies the fields asked for into state, for other entities to wire to:
+      an ingress controller's load balancer address, a Secret's name, a
+      ConfigMap's settings. It never changes the cluster.
+
+      The lookup is ready once the object exists (or, with wait_ready, once it
+      is ready by its kind's rules), and is read again on every readiness
+      check, so the values follow the cluster.
+
+      ## Secrets
+      - Reads: `kubeconfig_secret` (a kubeconfig) or `token_secret` (a bearer token), when set
+      - Writes: none
+
+      ## State Fields for Composition
+      - `state.values.<name>` - each field asked for, under its name
+      - `state.found`, `state.name`, `state.namespace`, `state.uid`
+
+      ## Composing with Other Entities
+      Works with:
+      - `k8s/cluster` - wire the connection fields to its state
+    version-hash: 3211c92939c9
+  schema:
+    kubeconfig_secret:
+      type: string
+      description: Name of a Monk secret holding a kubeconfig
+    context:
+      type: string
+      description: Kubeconfig context to use (defaults to its current context)
+    server:
+      type: string
+      description: API server URL, e.g. https://10.0.0.1:6443 (overrides the kubeconfig's)
+    token_secret:
+      type: string
+      description: Name of a Monk secret holding a bearer token for the API server
+    ca:
+      type: string
+      description: PEM certificate of the API server's CA (overrides the kubeconfig's)
+    insecure:
+      type: boolean
+      description: Skip verifying the API server's certificate
+    eks_cluster:
+      type: string
+      description: EKS cluster name, reached with the Monk cluster's AWS credentials
+    eks_region:
+      type: string
+      description: AWS region of the EKS cluster
+    gke_cluster:
+      type: string
+      description: GKE cluster name, reached with the Monk cluster's GCP credentials
+    gke_location:
+      type: string
+      description: GKE cluster location (region or zone)
+    gke_project:
+      type: string
+      description: GCP project of the GKE cluster (defaults to the credentials' project)
+    namespace:
+      type: string
+      description: Namespace for objects that name none (defaults to the context's, else "default")
+    api_version:
+      type: string
+      description: API version, e.g. v1 or apps/v1
+    kind:
+      type: string
+      description: Kind, e.g. Service
+    name:
+      type: string
+      description: Name of the object; or give label_selector to take the first match
+    label_selector:
+      type: string
+      description: Label selector, e.g. app.kubernetes.io/name=ingress-nginx
+    all_namespaces:
+      type: boolean
+      description: Look in every namespace (with label_selector)
+    fields:
+      type: array
+      items:
+        type: object
+        properties:
+          name:
+            type: string
+            description: State key to put the value under
+          path:
+            type: string
+            description: Dot path in the object, e.g. status.loadBalancer.ingress.0.ip; a key with dots in brackets, e.g. metadata.labels["app.kubernetes.io/name"]
+        required:
+          - name
+          - path
+        additionalProperties: false
+      description: Values to copy into state.values, each under its own name
+    wait_ready:
+      type: boolean
+      description: Ready only when the object is ready by its kind's rules, not just when it exists (default false)
+    required:
+      - api_version
+      - kind
+  state-schema:
+    found:
+      type: boolean
+      description: Whether the object exists
+    name:
+      type: string
+      description: Name of the object found
+    namespace:
+      type: string
+      description: Namespace of the object found
+    uid:
+      type: string
+      description: Kubernetes UID
+    matches:
+      type: number
+      description: How many objects matched label_selector
+    values:
+      type: object
+      additionalProperties: {}
+      description: The fields asked for, by name; objects and lists keep their shape
+  lifecycle:
+    sync: <<< lookup.ts
+    get: ""
+  checks:
+    readiness:
+      period: 5
+      initialDelay: 2
+      attempts: 10
+  requires:
+    - monkec/base
+    - k8s
+    - cli
+    - k8s/k8s-base
+    - k8s/readiness
