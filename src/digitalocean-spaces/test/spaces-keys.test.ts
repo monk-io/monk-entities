@@ -278,3 +278,18 @@ test("without permitted-secrets for its own secrets, update and delete work as b
     k.delete();
     expect(api.state.keys.size).toBe(0);
 });
+
+test("deleting the second instance after the holder of the shared secrets works", (t) => {
+    const api = fake(t);
+    const a = keys(t, { name: "a" });
+    const b = keys(t, { name: "b" });
+    a.create();
+    b.create();
+    // b wrote last, so the secrets hold b's key; b's delete removes them.
+    b.delete();
+    expect(keyInSecrets(t, "do-spaces-access-key", "do-spaces-secret-key")).toBe(undefined);
+    // a's secrets are gone already: its delete still deletes its key.
+    a.delete();
+    expect(api.state.keys.size).toBe(0);
+    expect(a.state.id ?? undefined).toBe(undefined);
+}, { explore: false });
