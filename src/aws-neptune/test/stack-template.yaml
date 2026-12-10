@@ -1,0 +1,111 @@
+# A Neptune cluster in its own subnet group with a parameter group, one
+# db.t4g.medium instance (about $0.09 an hour) and an access list.
+# Replace the subnet IDs with two of your VPC's, in different availability zones.
+namespace: aws-neptune-test
+
+subnet-group:
+  defines: aws-neptune/subnet-group
+  region: us-east-1
+  db_subnet_group_name: monk-entities-test-neptune
+  subnet_ids:
+    - subnet-aaaaaaaa
+    - subnet-bbbbbbbb
+  tags:
+    purpose: monk-entities-test
+  services:
+    data:
+      protocol: custom
+  permissions:
+    cloud: [aws]
+
+parameter-group:
+  defines: aws-neptune/cluster-parameter-group
+  region: us-east-1
+  db_cluster_parameter_group_name: monk-entities-test-neptune
+  db_parameter_group_family: neptune1.4
+  parameters:
+    neptune_query_timeout: "60000"
+  tags:
+    purpose: monk-entities-test
+  services:
+    data:
+      protocol: custom
+  permissions:
+    cloud: [aws]
+
+cluster:
+  defines: aws-neptune/cluster
+  region: us-east-1
+  db_cluster_identifier: monk-entities-test-neptune
+  engine_version: "1.4.8.0"
+  db_subnet_group_name: <- connection-target("subnets") entity-state get-member("db_subnet_group_name")
+  db_cluster_parameter_group_name: <- connection-target("params") entity-state get-member("db_cluster_parameter_group_name")
+  backup_retention_period: 1
+  skip_final_snapshot: true
+  tags:
+    purpose: monk-entities-test
+  services:
+    data:
+      protocol: custom
+  connections:
+    subnets:
+      runnable: aws-neptune-test/subnet-group
+      service: data
+    params:
+      runnable: aws-neptune-test/parameter-group
+      service: data
+  depends:
+    wait-for:
+      runnables: [aws-neptune-test/subnet-group, aws-neptune-test/parameter-group]
+      timeout: 300
+  permissions:
+    cloud: [aws]
+
+instance:
+  defines: aws-neptune/instance
+  region: us-east-1
+  db_instance_identifier: monk-entities-test-neptune-1
+  db_cluster_identifier: <- connection-target("cluster") entity-state get-member("db_cluster_identifier")
+  db_instance_class: db.t4g.medium
+  tags:
+    purpose: monk-entities-test
+  services:
+    data:
+      protocol: custom
+  connections:
+    cluster:
+      runnable: aws-neptune-test/cluster
+      service: data
+  depends:
+    wait-for:
+      runnables: [aws-neptune-test/cluster]
+      timeout: 1800
+  permissions:
+    cloud: [aws]
+
+access-list:
+  defines: aws-neptune/neptune-access-list
+  region: <- connection-target("cluster") entity get-member("region")
+  security_group_id: <- connection-target("cluster") entity-state get-member("created_security_group_id")
+  port: <- connection-target("cluster") entity-state get-member("port")
+  allowed_cidr_blocks:
+    - 10.0.0.0/16
+  connections:
+    cluster:
+      runnable: aws-neptune-test/cluster
+      service: data
+  depends:
+    wait-for:
+      runnables: [aws-neptune-test/cluster]
+      timeout: 1800
+  permissions:
+    cloud: [aws]
+
+stack:
+  defines: group
+  members:
+    - aws-neptune-test/subnet-group
+    - aws-neptune-test/parameter-group
+    - aws-neptune-test/cluster
+    - aws-neptune-test/instance
+    - aws-neptune-test/access-list
