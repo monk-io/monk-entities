@@ -1,0 +1,64 @@
+name: "AWS ACM Certificate Integration Test"
+description: "Requests a certificate validated in a Route 53 zone, waits for it to be issued, runs its actions, and deletes it"
+timeout: 2100000
+
+setup:
+  - name: "Load AWS ACM entity manifest"
+    action: "load"
+    target: "dist/input/aws-acm/MANIFEST"
+    expect:
+      exitCode: 0
+
+  - name: "Load test stack template"
+    action: "load"
+    target: "stack-template.yaml"
+    expect:
+      exitCode: 0
+
+tests:
+  - name: "Request the certificate"
+    action: "run"
+    target: "aws-acm-test/test-cert"
+    args:
+      tag: "local"
+    expect:
+      exitCode: 0
+
+  - name: "Wait for the certificate to be issued"
+    action: "wait"
+    target: "aws-acm-test/test-cert"
+    waitFor:
+      condition: "ready"
+      timeout: 1800000
+
+  - name: "Show validation records"
+    action: "action"
+    target: "aws-acm-test/test-cert"
+    actionName: "get-validation-records"
+    expect:
+      exitCode: 0
+
+  - name: "Get certificate info"
+    action: "action"
+    target: "aws-acm-test/test-cert"
+    actionName: "get-info"
+    expect:
+      exitCode: 0
+      output:
+        - "ISSUED"
+
+  - name: "Get costs"
+    action: "action"
+    target: "aws-acm-test/test-cert"
+    actionName: "costs"
+    expect:
+      exitCode: 0
+      output:
+        - "aws-acm-certificate"
+
+cleanup:
+  - name: "Delete the certificate"
+    action: "delete"
+    target: "aws-acm-test/test-cert"
+    expect:
+      exitCode: 0

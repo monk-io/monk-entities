@@ -1,0 +1,17 @@
+namespace: aws-acm-test
+
+# A certificate validated in a Route 53 zone you own: set ACM_TEST_DOMAIN
+# and ACM_TEST_ZONE_ID in test/.env (see env.example).
+test-cert:
+  defines: aws-acm/certificate
+  region: us-east-1
+  domain_name: $ACM_TEST_DOMAIN
+  hosted_zone_id: $ACM_TEST_ZONE_ID
+  tags:
+    Environment: test
+    Owner: integration-test
+
+stack:
+  defines: group
+  members:
+    - aws-acm-test/test-cert
