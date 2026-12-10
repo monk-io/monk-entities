@@ -120,6 +120,16 @@ export class SpacesBucket extends DOSpacesS3Entity<SpacesBucketDefinition, Space
     }
 
     /**
+     * A Space stays in the region it was made in: requests go there (a
+     * request to another region answers 404, and a delete would take that
+     * for a Space already gone).
+     */
+    protected override before(): void {
+        super.before();
+        if (this.state.bucket_name && this.state.region) this.region = this.state.region;
+    }
+
+    /**
      * How a create is found: by HEAD (a failed HEAD throws, and is never
      * taken as "absent"). A Space has no creation time in S3, so one found
      * while a create of it is pending is that create's.
@@ -184,6 +194,10 @@ export class SpacesBucket extends DOSpacesS3Entity<SpacesBucketDefinition, Space
             // Settings would go to a Space this entity didn't make, and the
             // old one would be left behind.
             throw new Error(`A Space can't be renamed (${this.state.bucket_name} to ${this.getBucketName()}); ` +
+                `delete this entity and make a new one`);
+        }
+        if (this.state.region && this.state.region !== this.definition.region) {
+            throw new Error(`A Space can't be moved (${this.state.region} to ${this.definition.region}); ` +
                 `delete this entity and make a new one`);
         }
         if (!this.state.endpoint) {
