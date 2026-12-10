@@ -1,5 +1,6 @@
 import { MonkEntity, action } from "monkec/base";
 import aws from "cloud/aws";
+import { retry, isRetryable } from "monkec/resilience";
 
 // Re-export action decorator to avoid duplicate 'base' variable in compiled output
 export { action };
@@ -155,9 +156,10 @@ export abstract class AWSDynamoDBEntity<
 
     protected getTableInfo(tableName: string): any {
         try {
-            const response = this.makeDynamoDBRequest("DescribeTable", {
+            // A read: safe to send again when it fails without an answer.
+            const response = retry(() => this.makeDynamoDBRequest("DescribeTable", {
                 TableName: tableName
-            });
+            }), { when: (e) => isRetryable(e, "GET"), what: `describing DynamoDB table ${tableName}`, budgetMs: 30000 });
             return response.Table;
         } catch (error) {
             if (error instanceof Error && error.message.includes("ResourceNotFoundException")) {

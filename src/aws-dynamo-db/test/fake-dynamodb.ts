@@ -11,6 +11,8 @@ export interface FakeTable {
     status: string;
     reads: number;
     ttl: { status: string; attribute?: string };
+    /** Point-in-time recovery: ENABLED or DISABLED. */
+    pitr: string;
 }
 
 export interface DynamoDBState {
@@ -49,7 +51,7 @@ function call(s: DynamoDBState, req: Request): Response {
     switch (action) {
         case "CreateTable": {
             if (t) return error("ResourceInUseException", `Table already exists: ${b.TableName}`);
-            const nt: FakeTable = { name: b.TableName, status: "CREATING", reads: 0, ttl: { status: "DISABLED" } };
+            const nt: FakeTable = { name: b.TableName, status: "CREATING", reads: 0, ttl: { status: "DISABLED" }, pitr: "DISABLED" };
             s.tables.set(nt.name, nt);
             return json(200, { TableDescription: describe(nt) });
         }
@@ -94,8 +96,13 @@ function call(s: DynamoDBState, req: Request): Response {
         }
         case "DescribeContinuousBackups":
             if (!t) return missing();
-            return json(200, { ContinuousBackupsDescription: { ContinuousBackupsStatus: "ENABLED", PointInTimeRecoveryDescription: { PointInTimeRecoveryStatus: "DISABLED" } } });
-        case "UpdateContinuousBackups":
+            return json(200, { ContinuousBackupsDescription: { ContinuousBackupsStatus: "ENABLED", PointInTimeRecoveryDescription: { PointInTimeRecoveryStatus: t.pitr } } });
+        case "UpdateContinuousBackups": {
+            if (!t) return missing();
+            if (t.status !== "ACTIVE") return error("ContinuousBackupsUnavailableException", "Backups are being enabled for the table");
+            t.pitr = b.PointInTimeRecoverySpecification?.PointInTimeRecoveryEnabled ? "ENABLED" : "DISABLED";
+            return json(200, { ContinuousBackupsDescription: { ContinuousBackupsStatus: "ENABLED", PointInTimeRecoveryDescription: { PointInTimeRecoveryStatus: t.pitr } } });
+        }
         case "UpdateTable":
             if (!t) return missing();
             return json(200, { TableDescription: describe(t) });
