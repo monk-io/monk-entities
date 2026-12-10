@@ -2,7 +2,7 @@
 // against the fake in fake-do-managed-agents.ts.
 import { test, expect, Test } from "monk/test";
 import { addConfig, ManagedAgentsState } from "./fake-do-managed-agents.ts";
-import { OPENAI, SLACK, MANIFEST, PERMITTED, DIGEST_KEY, fake, config, active, posts, secretThere, expectNoSecrets, expectUnset } from "./harness.ts";
+import { OPENAI, MANIFEST, PERMITTED, DIGEST_KEY, fake, config, active, posts, secretThere, expectNoSecrets, expectUnset } from "./harness.ts";
 import { MCP_KEY, PERMITTED as GATEWAY_PERMITTED } from "./gateway.ts";
 import { EnvironmentConfig } from "../environment-config.ts";
 import { McpServer } from "../mcp-server.ts";

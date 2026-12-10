@@ -76,7 +76,7 @@ export function addRecord(s: DNSState, domain: string, body: any): any {
 export const dns = fakeApi<DNSState>(DO, () => {
     const s: DNSState = { domains: new Map(), records: new Map(), nextId: 1000 };
     return { state: s, routes: {
-        "GET /domains": (req) => {
+        "GET /domains": (_req) => {
             return json(200, { domains: [...s.domains.values()], links: {}, meta: { total: s.domains.size } });
         },
         "POST /domains": (req) => {

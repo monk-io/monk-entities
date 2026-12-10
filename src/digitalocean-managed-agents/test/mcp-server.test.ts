@@ -1,9 +1,8 @@
 // Tests for the MCP server entity, run by `monk entity test src/digitalocean-managed-agents`
 // against the fake in fake-do-managed-agents.ts.
-import { test, expect, Test } from "monk/test";
-import { McpServer } from "../mcp-server.ts";
+import { test, expect } from "monk/test";
 import { addServer } from "./fake-do-managed-agents.ts";
-import { MCP_KEY, MCP_KEY_2, OAUTH_SECRET, PERMITTED, fake, server, routes, expectNoSecrets, expectUnset } from "./gateway.ts";
+import { MCP_KEY, MCP_KEY_2, OAUTH_SECRET, fake, server, routes, expectNoSecrets, expectUnset } from "./gateway.ts";
 
 // ------------------------------------------------------------ mcp-server
 

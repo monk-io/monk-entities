@@ -313,7 +313,7 @@ test("a create refused with a 4xx fails at once, and takes nothing", (t) => {
     expect(s.exists).toBe(false);
 }, { explore: false }); // expects the create to fail
 
-test("state from an older version (no created) is never emptied on delete", (t) => {
+test("state from an older version (no created) is never emptied on delete", (_t) => {
     // The test API can't seed state, so the decision is checked on its own.
     expect(deletePlan(undefined, true)).toBe("legacy");
     expect(deletePlan(null, true)).toBe("legacy");
