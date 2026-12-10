@@ -62,7 +62,9 @@ function randomMarker(): string {
 }
 
 function grantsKey(grants: any[]): string {
-    return JSON.stringify((grants || []).map((g) => `${g.bucket}:${g.permission}`).sort());
+    // DigitalOcean leaves bucket out of an all-buckets grant it answers
+    // with ([{ permission: "fullaccess" }]); it is sent as "".
+    return JSON.stringify((grants || []).map((g) => `${g.bucket ?? ""}:${g.permission}`).sort());
 }
 
 /**
