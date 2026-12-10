@@ -92,6 +92,26 @@ monk purge my-app/test-table
 | `sse_specification` | object | - | Server-side encryption configuration |
 | `stream_specification` | object | - | DynamoDB Streams configuration |
 | `tags` | object | - | Key-value tags for the table |
+| `time_to_live` | object | - | Time to Live: `attribute_name` (epoch-seconds expiry attribute) and `enabled` (default `true`) |
+
+### Time to Live
+
+```yaml
+time_to_live:
+  attribute_name: expires_at   # items expire once this epoch-seconds timestamp passes
+  enabled: true                # false disables TTL
+```
+
+TTL is applied with `UpdateTimeToLive` once the table is `ACTIVE`, and again on
+every `monk update`. The entity reads `DescribeTimeToLive` first and sends
+nothing when the table already matches. State reports `ttl_status`
+(`ENABLED`, `ENABLING`, `DISABLED`, `DISABLING`) and `ttl_attribute_name`.
+
+DynamoDB allows one TTL change per table about every hour, and moving TTL to
+another attribute takes two changes (disable, then enable). A change DynamoDB
+refuses for now does not fail the step: the entity reports it and tries again
+on a later readiness check or update. Leave `time_to_live` out to leave the
+table's TTL as it is.
 
 ### Indexed Array Format
 

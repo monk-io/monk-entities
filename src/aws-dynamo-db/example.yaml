@@ -40,6 +40,8 @@ user-posts-table:
     Enabled: true
     SSEType: AES256
   point_in_time_recovery_enabled: true
+  time_to_live:
+    attribute_name: expires_at
   tags:
     Environment: example
     Purpose: user-content

@@ -1,5 +1,6 @@
 import { AWSDynamoDBEntity, AWSDynamoDBDefinition, AWSDynamoDBState, action } from "./dynamo-db-base.ts";
 import cli from "cli";
+import { ensureCreated } from "monkec/resilience";
 import aws from "cloud/aws";
 
 import {
@@ -97,6 +98,29 @@ export interface DynamoDBTableDefinition extends AWSDynamoDBDefinition {
      * @description Resource tags
      */
     tags?: Record<string, string>;
+
+    /**
+     * @description Time to Live: DynamoDB deletes items once the epoch-seconds
+     * timestamp in attribute_name has passed. Applied once the table is ACTIVE
+     * and on every update; leave it out to leave the table's TTL as it is.
+     */
+    time_to_live?: TimeToLiveDefinition;
+}
+
+/**
+ * Time to Live settings for a table.
+ * @interface TimeToLiveDefinition
+ */
+export interface TimeToLiveDefinition {
+    /**
+     * @description Attribute that holds each item's expiry time, in epoch seconds
+     */
+    attribute_name: string;
+
+    /**
+     * @description Whether TTL is enabled (true when left out); false disables it
+     */
+    enabled?: boolean;
 }
 
 /**
@@ -113,6 +137,10 @@ export interface DynamoDBTableState extends AWSDynamoDBState {
     table_status?: string;
     /** @description Indicates if the table pre-existed before this entity managed it */
     existing?: boolean;
+    /** @description Time to Live status as DynamoDB reports it (ENABLED, ENABLING, DISABLED, DISABLING) */
+    ttl_status?: string;
+    /** @description Attribute Time to Live reads expiry times from */
+    ttl_attribute_name?: string;
 }
 
 /**
@@ -128,6 +156,7 @@ export interface DynamoDBTableState extends AWSDynamoDBState {
  * - `state.table_name` - Table name for SDK operations
  * - `state.table_arn` - Table ARN for IAM policies and cross-service access
  * - `state.table_status` - Current table status (ACTIVE, CREATING, etc.)
+ * - `state.ttl_status` - Time to Live status (ENABLED, DISABLED, ...), with `state.ttl_attribute_name`
  * 
  * ## Composing with Other Entities
  * Works with:
@@ -312,32 +341,25 @@ export class DynamoDBTable extends AWSDynamoDBEntity<DynamoDBTableDefinition, Dy
     override create(): void {
         this.validateDefinition();
         
-        // Check if table already exists
-        const existingTable = super.getTableInfo(this.definition.table_name);
-        if (existingTable) {
-            this.state = {
-                table_name: existingTable.TableName,
-                table_arn: existingTable.TableArn,
-                table_status: existingTable.TableStatus,
-                existing: true
-            };
-            return;
-        }
-
-        // Create the table
-        const tableSchema = this.buildTableSchema();
-        const response = this.makeDynamoDBRequest("CreateTable", tableSchema);
-        
-        if (response.TableDescription) {
-            this.state = {
-                table_name: response.TableDescription.TableName,
-                table_arn: response.TableDescription.TableArn,
-                table_status: response.TableDescription.TableStatus,
-                existing: false
-            };
-        } else {
-            throw new Error("Unexpected response from CreateTable API");
-        }
+        // Use the table if it exists already; if a create's answer is lost,
+        // look again before failing, so a table this step made is its own.
+        const { resource: table, adopted } = ensureCreated<any>({
+            find: () => super.getTableInfo(this.definition.table_name),
+            create: () => {
+                const response = this.makeDynamoDBRequest("CreateTable", this.buildTableSchema());
+                if (!response.TableDescription) {
+                    throw new Error("Unexpected response from CreateTable API");
+                }
+                return response.TableDescription;
+            },
+            what: `DynamoDB table ${this.definition.table_name}`,
+        });
+        this.state = {
+            table_name: table.TableName,
+            table_arn: table.TableArn,
+            table_status: table.TableStatus,
+            existing: adopted
+        };
     }
 
     override checkReadiness(): boolean {
@@ -355,6 +377,10 @@ export class DynamoDBTable extends AWSDynamoDBEntity<DynamoDBTableDefinition, Dy
             
             // Update state with current status
             this.state.table_status = tableInfo.TableStatus;
+
+            if (isReady && !this.timeToLiveInSync()) {
+                this.reconcileTimeToLive();
+            }
             
             return isReady;
         } catch (error) {
@@ -450,6 +476,8 @@ export class DynamoDBTable extends AWSDynamoDBEntity<DynamoDBTableDefinition, Dy
         if (this.definition.tags) {
             this.updateTags();
         }
+
+        this.reconcileTimeToLive();
     }
 
     override delete(): void {
@@ -1097,6 +1125,77 @@ export class DynamoDBTable extends AWSDynamoDBEntity<DynamoDBTableDefinition, Dy
         };
 
         this.makeDynamoDBRequest("UpdateContinuousBackups", params);
+    }
+
+    /**
+     * Whether the TTL last seen on the table is what the definition asks
+     * for, so readiness checks don't describe it again.
+     */
+    private timeToLiveInSync(): boolean {
+        const want = this.definition.time_to_live;
+        if (!want?.attribute_name) return true;
+        const enabled = want.enabled !== false;
+        const status = this.state.ttl_status;
+        if (!enabled) return status === "DISABLED" || status === "DISABLING";
+        return (status === "ENABLED" || status === "ENABLING") && this.state.ttl_attribute_name === want.attribute_name;
+    }
+
+    private describeTimeToLive(): { status: string; attribute?: string } {
+        const res = this.makeDynamoDBRequest("DescribeTimeToLive", { TableName: this.state.table_name });
+        const d = res?.TimeToLiveDescription ?? {};
+        const out = { status: d.TimeToLiveStatus ?? "DISABLED", attribute: d.AttributeName };
+        this.state.ttl_status = out.status;
+        this.state.ttl_attribute_name = out.attribute;
+        return out;
+    }
+
+    /**
+     * Brings the table's Time to Live to what the definition asks for.
+     * DynamoDB refuses a change within about an hour of the last one, and
+     * refuses enabling what is enabled (or disabling what is disabled) with
+     * a ValidationException; neither fails the step: the change is reported
+     * and tried again by a later readiness check or update.
+     */
+    private reconcileTimeToLive(): void {
+        const want = this.definition.time_to_live;
+        if (!want?.attribute_name || !this.state.table_name) return;
+        const enabled = want.enabled !== false;
+        const live = this.describeTimeToLive();
+        let spec: { Enabled: boolean; AttributeName: string } | undefined;
+        if (enabled) {
+            if ((live.status === "ENABLED" || live.status === "ENABLING") && live.attribute === want.attribute_name) return;
+            if (live.status === "ENABLING" || live.status === "DISABLING") {
+                cli.output(`Time to Live on ${this.state.table_name} is ${live.status}; it is changed once that is done`);
+                return;
+            }
+            // A different attribute: TTL must be disabled first, and enabled again later.
+            spec = live.status === "ENABLED" && live.attribute
+                ? { Enabled: false, AttributeName: live.attribute }
+                : { Enabled: true, AttributeName: want.attribute_name };
+        } else {
+            if (live.status === "DISABLED" || live.status === "DISABLING") return;
+            if (live.status === "ENABLING") {
+                cli.output(`Time to Live on ${this.state.table_name} is ENABLING; it is disabled once that is done`);
+                return;
+            }
+            spec = { Enabled: false, AttributeName: live.attribute ?? want.attribute_name };
+        }
+        try {
+            const res = this.makeDynamoDBRequest("UpdateTimeToLive", {
+                TableName: this.state.table_name,
+                TimeToLiveSpecification: spec,
+            });
+            const applied = res?.TimeToLiveSpecification ?? spec;
+            this.state.ttl_status = applied.Enabled ? "ENABLING" : "DISABLING";
+            this.state.ttl_attribute_name = applied.AttributeName;
+            cli.output(`Time to Live on ${this.state.table_name}: ${applied.Enabled ? "enabling" : "disabling"} on ${applied.AttributeName}`);
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            if (message.indexOf("ValidationException") < 0 && message.indexOf("ResourceInUseException") < 0) throw error;
+            // Refused for now: changed too recently, already in that state, or the table is busy.
+            cli.output(`Time to Live on ${this.state.table_name} not changed yet: ${message}`);
+            this.describeTimeToLive();
+        }
     }
 
     private updateTags(): void {
