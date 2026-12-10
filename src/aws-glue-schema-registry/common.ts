@@ -85,24 +85,48 @@ export interface Tag {
     Value: string;
 }
 
-/**
- * Validate registry name format
- * Must be 1-255 characters, alphanumeric with hyphens and underscores
- */
+/** The names AWS accepts for registries and schemas: 1-255 of letters, digits and - _ $ # . */
+const NAME = /^[a-zA-Z0-9\-_$#.]{1,255}$/;
+
+/** Validate a registry name. */
 export function validateRegistryName(name: string): boolean {
-    if (!name || name.length < 1 || name.length > 255) {
-        return false;
-    }
-    return /^[a-zA-Z0-9_-]+$/.test(name);
+    return typeof name === "string" && NAME.test(name);
+}
+
+/** Validate a schema name. */
+export function validateSchemaName(name: string): boolean {
+    return typeof name === "string" && NAME.test(name);
 }
 
 /**
- * Validate schema name format
- * Must be 1-255 characters, alphanumeric with hyphens, underscores, and dots
+ * Why a schema version metadata pair is refused, or undefined if it looks
+ * fine. AWS takes keys of 1-128 and values of 1-256 characters, without
+ * spaces (it refuses some other punctuation too).
  */
-export function validateSchemaName(name: string): boolean {
-    if (!name || name.length < 1 || name.length > 255) {
-        return false;
+export function metadataProblem(key: string, value: string): string | undefined {
+    if (!key || key.length > 128 || /\s/.test(key)) {
+        return `metadata key '${key}' must be 1-128 characters without spaces`;
     }
-    return /^[a-zA-Z0-9._-]+$/.test(name);
+    if (!value || value.length > 256 || /\s/.test(value)) {
+        return `metadata value '${value}' of key '${key}' must be 1-256 characters without spaces`;
+    }
+    return undefined;
 }
+
+/** At most this many metadata pairs per schema version, the owner marker included. */
+export const MAX_METADATA = 10;
+
+/** A whole-number action argument. */
+export function intArg(value: string, name: string): number {
+    const n = parseInt(String(value), 10);
+    if (isNaN(n)) throw new Error(`${name} must be a number, got ${value}`);
+    return n;
+}
+
+/** The compatibility modes Glue knows. */
+export const COMPATIBILITY_MODES: Compatibility[] = [
+    "NONE", "DISABLED", "BACKWARD", "BACKWARD_ALL", "FORWARD", "FORWARD_ALL", "FULL", "FULL_ALL",
+];
+
+/** The data formats Glue knows. */
+export const DATA_FORMATS: DataFormat[] = ["AVRO", "JSON", "PROTOBUF"];

@@ -1,4 +1,5 @@
 import { MonkEntity, action } from "monkec/base";
+import { retry, isRetryable } from "monkec/resilience";
 import aws from "cloud/aws";
 
 // Re-export action decorator to avoid duplicate 'base' variable in compiled output
@@ -9,7 +10,7 @@ export { action };
  * @interface AWSGlueSchemaRegistryDefinition
  */
 export interface AWSGlueSchemaRegistryDefinition {
-    /** @description AWS region for the Schema Registry */
+    /** @description AWS region for the Schema Registry, e.g. us-east-1 */
     region: string;
 }
 
@@ -18,116 +19,152 @@ export interface AWSGlueSchemaRegistryDefinition {
  * @interface AWSGlueSchemaRegistryState
  */
 export interface AWSGlueSchemaRegistryState {
-    /** @description Indicates if the resource pre-existed before this entity managed it */
+    /** @description The resource existed before this entity and was adopted; it is left in place on delete */
     existing?: boolean;
 }
 
-export interface GlueErrorResponse {
-    __type: string;
-    Message?: string;
-    message?: string;
+/** The tag (or, on schema versions, metadata key) that marks what an entity made. */
+export const OWNER_TAG = "monk.io/owner";
+
+/** The AWS error type of a failed Glue call, e.g. EntityNotFoundException. */
+export function glueErrorType(err: unknown): string | undefined {
+    const code = (err as any)?.code;
+    return typeof code === "string" ? code : undefined;
 }
 
+/** Whether err says the registry, schema, version or metadata does not exist. */
+export function isNotFound(err: unknown): boolean {
+    return glueErrorType(err) === "EntityNotFoundException";
+}
+
+/** Whether err says the thing being created exists already. */
+export function isAlreadyExists(err: unknown): boolean {
+    return glueErrorType(err) === "AlreadyExistsException";
+}
+
+/** AWS error types that say the call was refused for now, not carried out. */
+const REFUSED = ["ThrottlingException", "ConcurrentModificationException"];
+
 /**
- * Base class for AWS Glue Schema Registry entities.
- * Provides common HTTP client setup and request handling for Glue API.
+ * Base class for AWS Glue Schema Registry entities: calls to the Glue JSON
+ * API (X-Amz-Target: AWSGlue.<Action>, application/x-amz-json-1.1), signed
+ * with the Monk cluster's AWS credentials.
  */
 export abstract class AWSGlueSchemaRegistryEntity<
     TDefinition extends AWSGlueSchemaRegistryDefinition,
     TState extends AWSGlueSchemaRegistryState
 > extends MonkEntity<TDefinition, TState> {
-    
-    protected region!: string;
 
-    protected override before(): void {
-        // AWS credentials are already injected into the aws built-in module
-        this.region = this.definition.region;
+    protected get region(): string {
+        return this.definition.region;
     }
 
     /**
-     * Make a request to the AWS Glue API using JSON-RPC style
-     * @param action - The Glue API action (e.g., "CreateRegistry")
-     * @param body - The request body as an object
-     * @returns Parsed JSON response
+     * Sends one call and returns its JSON. A failure is thrown as an Error
+     * monkec/resilience understands, with the AWS error type as code.
      */
-    protected makeGlueRequest(action: string, body: Record<string, any>): any {
-        const url = `https://glue.${this.region}.amazonaws.com/`;
-        
-        const options = {
-            service: "glue",
-            region: this.region,
-            headers: {
-                "X-Amz-Target": `AWSGlue.${action}`,
-                "Content-Type": "application/x-amz-json-1.1"
-            },
-            body: JSON.stringify(body),
-            timeout: 30
-        };
-
+    protected call(action: string, body: Record<string, unknown>): any {
+        const region = this.region;
+        if (!region) throw new Error("region is required");
+        const url = `https://glue.${region}.amazonaws.com/`;
+        let resp;
         try {
-            const response = aws.post(url, options);
-
-            if (response.statusCode >= 400) {
-                let errorMessage = `Glue API error: ${response.statusCode} ${response.status}`;
-                
-                try {
-                    const errorBody: GlueErrorResponse = JSON.parse(response.body);
-                    const message = errorBody.Message || errorBody.message;
-                    if (message) {
-                        errorMessage += ` - ${message}`;
-                    }
-                    if (errorBody.__type) {
-                        // Extract just the exception name from the full type
-                        const exceptionName = errorBody.__type.split('#').pop() || errorBody.__type;
-                        errorMessage += ` (${exceptionName})`;
-                    }
-                } catch (_parseError) {
-                    errorMessage += ` - Raw: ${response.body}`;
-                }
-                throw new Error(errorMessage);
+            resp = aws.post(url, {
+                service: "glue",
+                region,
+                headers: {
+                    "X-Amz-Target": `AWSGlue.${action}`,
+                    "Content-Type": "application/x-amz-json-1.1",
+                },
+                body: JSON.stringify(body ?? {}),
+                timeout: 30,
+            });
+        } catch (e) {
+            throw failure(`Glue ${action} failed: ${e instanceof Error ? e.message : String(e)}`, "transport", 0, url, "", {});
+        }
+        if (!resp || !resp.statusCode) {
+            throw failure(`Glue ${action} failed: ${resp?.error ?? "no response"}`, "transport", 0, url, "", {});
+        }
+        if (resp.statusCode >= 300) {
+            let type: string | undefined;
+            let message = "";
+            try {
+                const parsed = JSON.parse(resp.body || "{}");
+                type = typeof parsed.__type === "string" ? parsed.__type.split("#").pop() : undefined;
+                message = parsed.Message ?? parsed.message ?? "";
+            } catch (_e) {
+                message = (resp.body || "").slice(0, 200);
             }
-
-            // Parse response body if present
-            if (response.body) {
-                try {
-                    return JSON.parse(response.body);
-                } catch (_error) {
-                    // Empty or non-JSON response is OK for some operations
-                    return {};
-                }
-            }
-
-            return {};
-        } catch (error) {
-            if (error instanceof Error && error.message.startsWith('Glue API error:')) {
-                throw error;
-            }
-            throw new Error(`Glue API request failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+            const err = failure(`Glue ${action} failed: ${resp.statusCode}${type ? ` ${type}` : ""}${message ? `: ${message}` : ""}`, "status", resp.statusCode, url, resp.body ?? "", resp.headers ?? {});
+            if (type) err.code = type;
+            throw err;
+        }
+        if (!resp.body) return {};
+        try {
+            const parsed = JSON.parse(resp.body);
+            if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("not an object");
+            return parsed;
+        } catch (_e) {
+            throw failure(`Glue ${action} answered with a body that is not JSON`, "malformed", resp.statusCode, url, resp.body, resp.headers ?? {});
         }
     }
 
     /**
-     * Check if an error indicates the resource was not found
+     * Sends a call, retrying what is safe to send again: anything refused
+     * for now and, when idempotent, calls that may have gone through.
+     * Creates are not idempotent; use ensureCreated for them.
      */
-    protected isNotFoundError(error: unknown): boolean {
-        if (error instanceof Error) {
-            return error.message.includes('EntityNotFoundException') ||
-                   error.message.includes('NotFoundException');
-        }
-        return false;
+    protected send(action: string, body: Record<string, unknown>, idempotent = true): any {
+        return retry(() => this.call(action, body), {
+            when: (e) => REFUSED.indexOf(glueErrorType(e) ?? "") >= 0 || isRetryable(e, idempotent ? "PUT" : "POST"),
+            what: `Glue ${action}`,
+            budgetMs: 20000,
+        });
     }
 
-    /**
-     * Check if an error indicates the resource already exists
-     */
-    protected isAlreadyExistsError(error: unknown): boolean {
-        if (error instanceof Error) {
-            return error.message.includes('AlreadyExistsException');
+    /** A Get* call's answer, or undefined if what it names does not exist. */
+    protected getOrNone(action: string, body: Record<string, unknown>): any {
+        try {
+            return this.send(action, body);
+        } catch (e) {
+            if (isNotFound(e)) return undefined;
+            throw e;
         }
-        return false;
     }
 
-    protected delay(seconds: number): void {
-        sleep(seconds * 1000);
+    /** The tags of the resource with arn. */
+    protected tagsOf(arn: string): Record<string, string> {
+        const res = this.send("GetTags", { ResourceArn: arn });
+        return (res.Tags ?? {}) as Record<string, string>;
     }
+
+    /** Brings arn's tags to want, leaving the owner tag alone. */
+    protected syncTags(arn: string, want: Record<string, string>): void {
+        const have = this.tagsOf(arn);
+        const remove = Object.keys(have).filter((k) => k !== OWNER_TAG && !(k in want));
+        const set: Record<string, string> = {};
+        for (const k of Object.keys(want)) if (have[k] !== want[k]) set[k] = want[k];
+        if (remove.length > 0) this.send("UntagResource", { ResourceArn: arn, TagsToRemove: remove });
+        if (Object.keys(set).length > 0) this.send("TagResource", { ResourceArn: arn, TagsToAdd: set });
+    }
+}
+
+/** A definition's tags as strings (YAML may give numbers or booleans). */
+export function flatTags(tags: Record<string, unknown> | undefined): Record<string, string> {
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(tags ?? {})) {
+        if (v !== undefined && v !== null) out[k] = String(v);
+    }
+    return out;
+}
+
+function failure(message: string, kind: string, status: number, url: string, body: string, headers: Record<string, string>): any {
+    const err: any = new Error(message);
+    err.kind = kind;
+    err.status = status;
+    err.method = "POST";
+    err.url = url;
+    err.body = body;
+    err.headers = headers;
+    return err;
 }
