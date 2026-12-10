@@ -1,10 +1,23 @@
 namespace: aws-api-gateway-test
 
+# An example stack: an HTTP API in front of a function, with a public route,
+# a route that needs a JWT, and CORS. test/MANIFEST stores hello-code/ as the
+# blob api-gw-hello-code; the aws-iam and aws-lambda packages must be loaded.
+#
+#   monk load src/aws-api-gateway/test/MANIFEST
+#   monk run -l aws-api-gateway-test/stack
+#   monk describe aws-api-gateway-test/http-api   # api_endpoint
+#   curl <api_endpoint>/hello                      # 200
+#   curl -X POST <api_endpoint>/orders             # 401: no token
+#   monk delete --force aws-api-gateway-test/stack
+#
+# test/http-api.e2e.ts runs a stack like this one on a cluster.
+
 hello-role:
   defines: aws-iam/iam-role
   region: us-east-1
   role_name: monk-api-gw-test-lambda-role
-  role_description: "Execution role for the API Gateway test function"
+  role_description: Execution role for the API Gateway test function
   assume_role_policy_document:
     Version: "2012-10-17"
     Statement:
@@ -17,6 +30,8 @@ hello-role:
   services:
     role:
       protocol: custom
+  permissions:
+    cloud: [aws]
 
 hello-function:
   defines: aws-lambda/lambda-function
@@ -40,15 +55,22 @@ hello-function:
       runnables:
         - aws-api-gateway-test/hello-role
       timeout: 120
+  permissions:
+    cloud: [aws]
+    blobs: [api-gw-hello-code]
 
 http-api:
   defines: aws-api-gateway/api-gateway
   region: us-east-1
   name: monk-api-gw-test
   protocol_type: HTTP
+  # AWS reads the issuer's OpenID configuration when the authorizer is made,
+  # so it must be a real issuer: a Cognito user pool's
+  # (https://cognito-idp.<region>.amazonaws.com/<pool id>, audience its app
+  # client IDs), or here Google's.
   authorizers:
-    - name: cognito
-      issuer: https://cognito-idp.us-east-1.amazonaws.com/us-east-1_MonkTest
+    - name: jwt
+      issuer: https://accounts.google.com
       audience:
         - monk-test-web-client
         - monk-test-mobile-client
@@ -75,7 +97,7 @@ http-api:
       integration:
         type: lambda
         function: <- connection-target("lambda") entity-state get-member("function_arn")
-      authorizer: cognito
+      authorizer: jwt
   services:
     api:
       protocol: custom
@@ -87,7 +109,9 @@ http-api:
     wait-for:
       runnables:
         - aws-api-gateway-test/hello-function
-      timeout: 180
+      timeout: 300
+  permissions:
+    cloud: [aws]
 
 stack:
   defines: group
