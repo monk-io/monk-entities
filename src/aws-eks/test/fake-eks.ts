@@ -29,6 +29,10 @@ function progress(s: EKSState, key: string, obj: any, after = 2): void {
     s.reads.set(key, reads);
     if (reads < after) return;
     if (obj.status === "CREATING" || obj.status === "UPDATING") obj.status = "ACTIVE";
+    if (obj.pendingLogging) {
+        obj.logging = obj.pendingLogging;
+        delete obj.pendingLogging;
+    }
 }
 
 /** Counts a read of a DELETING resource; true once it is gone. */
@@ -222,10 +226,16 @@ export const eks = fakeApi<EKSState>(EKS, () => {
             return json(200, { cluster: c });
         }),
         "* /clusters/:name": (req) => clusterRoute(st, req),
+        // 1.32 and 1.33 are past standard support, as on 2026-12-10.
+        "GET /cluster-versions": (req) => {
+            const v = String(req.query?.clusterVersions ?? "");
+            const status = ["1.32", "1.33", "1.34"].indexOf(v) >= 0 ? "EXTENDED_SUPPORT" : "STANDARD_SUPPORT";
+            return json(200, { clusterVersions: v ? [{ clusterVersion: v, versionStatus: status, clusterType: "eks" }] : [] });
+        },
         "POST /clusters/:name/updates": (req) => token(st, req, () => {
             const c = st.clusters.get(req.params.name);
             if (!c) return error(404, "ResourceNotFoundException", "no cluster");
-            if (c.status !== "ACTIVE") return error(409, "ResourceInUseException", "An update is in progress");
+            if (c.status !== "ACTIVE" || c.pendingLogging) return error(409, "ResourceInUseException", "An update is in progress");
             c.version = req.json().version;
             c.status = "UPDATING";
             st.reads.set(`cluster/${c.name}`, 0);
@@ -236,18 +246,20 @@ export const eks = fakeApi<EKSState>(EKS, () => {
         "POST /clusters/:name/update-config": (req) => token(st, req, () => {
             const c = st.clusters.get(req.params.name);
             if (!c) return error(404, "ResourceNotFoundException", "no cluster");
-            if (c.status !== "ACTIVE") return error(409, "ResourceInUseException", "An update is in progress");
+            if (c.status !== "ACTIVE" || c.pendingLogging) return error(409, "ResourceInUseException", "An update is in progress");
             const b = req.json();
             if (b.resourcesVpcConfig && b.logging) return error(400, "InvalidParameterException", "only one type of update can be allowed");
             if (b.resourcesVpcConfig) {
                 c.resourcesVpcConfig = { ...c.resourcesVpcConfig, ...b.resourcesVpcConfig };
                 st.updates.push(`cluster config ${Object.keys(b.resourcesVpcConfig).sort().join(",")}`);
             }
+            // A logging update leaves the cluster ACTIVE while it is applied, as on EKS.
             if (b.logging) {
-                c.logging = b.logging;
+                c.pendingLogging = b.logging;
                 st.updates.push("cluster logging");
+            } else {
+                c.status = "UPDATING";
             }
-            c.status = "UPDATING";
             st.reads.set(`cluster/${c.name}`, 0);
             return json(200, { update: { id: "u-2", status: "InProgress" } });
         }),

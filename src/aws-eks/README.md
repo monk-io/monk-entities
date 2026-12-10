@@ -4,7 +4,8 @@ Amazon EKS clusters, made by Monk with its own AWS credentials, so the k8s
 entities can use them straight away: no kubeconfig, no `aws eks
 update-kubeconfig`. The AWS identity that creates a cluster is its admin,
 and the k8s entities reach it as that identity with `eks_cluster` and
-`eks_region`.
+`eks_region`. A cluster can also write a kubeconfig to a Monk secret
+(`kubeconfig_secret`) for k8s entities that take one; it holds no token.
 
 The package runs on Monk's TypeScript runtime (paserati); it is not built
 with monkec.
@@ -13,10 +14,10 @@ with monkec.
 
 | Entity | What it does |
 |---|---|
-| `aws-eks/cluster` | The control plane. Ready when ACTIVE (10 to 15 minutes). Version upgrades and endpoint, network and logging changes are applied in place. Action: `status`. |
-| `aws-eks/node-group` | A managed node group. Size, labels and version change in place. Action: `status`. |
+| `aws-eks/cluster` | The control plane. Ready when ACTIVE (10 to 15 minutes). Version upgrades and endpoint, network and logging changes are applied in place. `kubeconfig_secret` names a Monk secret to write a kubeconfig to. Actions: `status`, `get-cost-estimate`, `costs`. |
+| `aws-eks/node-group` | A managed node group. Size, labels and version change in place. Actions: `status`, `get-cost-estimate`, `costs`. |
 | `aws-eks/addon` | An EKS add-on, e.g. `aws-ebs-csi-driver` for volumes. `service_account_roles` gives its service accounts IAM roles through EKS Pod Identity (with the `eks-pod-identity-agent` add-on); pods on managed nodes can not reach the node role. Add-ons that came with the cluster are left in place on delete. |
-| `aws-eks/access-entry` | Lets an IAM user or role in with an EKS access policy, cluster-wide or for some namespaces. |
+| `aws-eks/access-entry` | Lets an IAM user or role in with an EKS access policy, cluster-wide or for some namespaces. A principal that had an entry keeps its other policies and groups, and its entry on delete. |
 
 ## One stack, from VPC to app
 
@@ -68,7 +69,8 @@ that depend on it.
   groups are tagged `monk.io/owner` with the entity's path: one whose
   create response was lost is recognised as the entity's own. A cluster
   that exists and isn't the entity's is refused unless `adopt: true`; an
-  adopted cluster is left in place on delete.
+  adopted cluster is left as it is, whatever the definition says, and in
+  place on delete.
 - **Updates converge.** EKS runs one update at a time. The entity starts
   the first change the cluster or node group needs, and its readiness
   check starts the next one when that is done. The entity is ready when
@@ -79,15 +81,43 @@ that depend on it.
   refuses to delete a cluster while it has node groups; the cluster's
   delete is retried until they are gone. Anything that can't be deleted in
   time is kept and reported; run `monk delete` again later, or `monk delete --forget` to stop tracking it.
+  A cluster with `logging` leaves its CloudWatch log group
+  (`/aws/eks/<name>/cluster`) behind: AWS does not delete it with the
+  cluster.
 - **Versions are strings.** Quote them (`version: "1.30"`); YAML reads
   1.30 as the number 1.3.
 - **Tags and labels with slashes work.** Monk keeps a definition's maps as
   a tree, so `kubernetes.io/role/elb` comes back nested; the entities join
   it up again.
 
+## Costs
+
+- **Cluster**: the control plane's hourly price from the AWS Price List API
+  ($0.10 an hour, about $73 a month), plus extended support ($0.50 an hour
+  more) while the cluster's Kubernetes version is past standard support.
+  Nodes, load balancers, volumes and logs are not included.
+- **Node group**: the Linux on-demand price of its first instance type
+  times the nodes it runs now, plus their root volumes priced as gp3.
+  Spot nodes are priced at on-demand rates.
+- Without the Price List API, built-in us-east-1 prices of 2026-12-10 are
+  used, and the estimate says so.
+
 ## Testing
 
 ```bash
-monk entity test src/aws-eks             # against the fake EKS API in test/fake-eks.ts
-monk entity test --explore src/aws-eks   # with faults injected
+monk entity test src/aws-eks             # offline tests (fakes and a recording)
+monk entity test --explore src/aws-eks   # with faults injected; outcomes in test/faults.snap
+
+# Record the live test again: a real cluster, deleted at the end (about 20 minutes)
+set -a; . <file with AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY>; set +a
+EKS_ROLE_ARN=... EKS_VIEWER_ARN=... EKS_SUBNETS=subnet-...,subnet-... \
+  monk entity test --record --run recorded src/aws-eks
+
+# End-to-end on a Monk cluster with AWS credentials, with the k8s package loaded
+monk entity build -o dist src/k8s && monk load dist/k8s/MANIFEST
+EKS_ROLE_ARN=... EKS_SUBNET_A=subnet-... EKS_SUBNET_B=subnet-... monk entity test --e2e src/aws-eks
 ```
+
+- `test/eks.test.ts`, `test/costs.test.ts` - against the fakes in `test/fake-eks.ts` and `test/fake-pricing.ts`
+- `test/recorded.test.ts` - a cluster's life against real EKS, replayed from `test/recordings/`; the header says what it needs
+- `test/cluster.e2e.ts` - `test/e2e/cluster.yaml` run on a cluster: an EKS cluster, its kubeconfig in a Monk secret, and a k8s namespace made with it
