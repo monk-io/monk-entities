@@ -36,11 +36,28 @@ test("a Spaces key goes through its lifecycle", (t) => {
     expect(k.state.secret_key_secret).toBe("do-spaces-secret-key");
     for (const v of secrets(api.state)) expect((k.output.join("\n") + JSON.stringify(k.state)).includes(v)).toBe(false);
     k.waitReady();
+    // DigitalOcean answers the all-buckets grant without its bucket: an
+    // update that only renames keeps the key, it doesn't replace it.
+    const first = k.state.access_key;
+    k.redefine({ ...k.definition, name: "renamed" });
     k.update();
+    expect(k.state.access_key).toBe(first);
+    expect(k.state.name).toBe("renamed");
     expect(api.state.keys.size).toBe(1);
     k.delete();
     expect(api.state.keys.size).toBe(0);
 });
+
+test("an update keeps a key whose grants DigitalOcean answers in its own form", (t) => {
+    const api = fake(t);
+    const k = keys(t, { name: "shop", grants: [{ bucket: "shop-assets", permission: "readwrite" }, { bucket: "", permission: "read" }] });
+    k.create();
+    const first = k.state.access_key;
+    k.redefine({ ...k.definition, name: "shop-renamed" });
+    k.update();
+    expect(k.state.access_key).toBe(first);
+    expect(api.state.keys.size).toBe(1);
+}, { explore: false }); // the lifecycle test explores the same requests
 
 test("two instances write to their own secrets and keep their own keys", (t) => {
     const api = fake(t);

@@ -15,7 +15,10 @@ function notFound(): Response {
 }
 
 function shown(k: any): any {
-    return { name: k.name, access_key: k.access_key, grants: k.grants, created_at: k.created_at };
+    // An all-buckets grant (bucket "") comes back without its bucket, as
+    // DigitalOcean answers it: [{ permission: "fullaccess" }].
+    const grants = k.grants.map((g: any) => (g.bucket ? { bucket: g.bucket, permission: g.permission } : { permission: g.permission }));
+    return { name: k.name, access_key: k.access_key, grants, created_at: k.created_at };
 }
 
 export const spacesKeys = fakeApi<KeysState>(DO, () => {
