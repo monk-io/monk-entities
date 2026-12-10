@@ -1,0 +1,496 @@
+{
+  "interactions": [
+    {
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "GET",
+      "response": {
+        "message": "Email identity \u003cmonk-entities-test-ses.example\u003e does not exist."
+      },
+      "status": 404,
+      "step": "ses-domain-identity-1 create",
+      "url": "https://email.us-east-1.amazonaws.com/v2/email/identities/monk-entities-test-ses.example"
+    },
+    {
+      "body": {
+        "EmailIdentity": "monk-entities-test-ses.example",
+        "Tags": [
+          {
+            "Key": "monk.io/owner",
+            "Value": "templates/local/enttest/ses-domain-identity-1"
+          }
+        ]
+      },
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "POST",
+      "response": {
+        "DkimAttributes": {
+          "CurrentSigningKeyLength": "RSA_2048_BIT",
+          "LastKeyGenerationTimestamp": 1796919454.726,
+          "NextSigningKeyLength": "RSA_2048_BIT",
+          "SigningAttributesOrigin": "AWS_SES",
+          "SigningEnabled": true,
+          "SigningHostedZone": "dkim.amazonses.com",
+          "Status": "NOT_STARTED",
+          "Tokens": [
+            "redacted-1",
+            "redacted-2",
+            "redacted-3"
+          ]
+        },
+        "IdentityType": "DOMAIN",
+        "VerifiedForSendingStatus": false
+      },
+      "status": 200,
+      "step": "ses-domain-identity-1 create",
+      "url": "https://email.us-east-1.amazonaws.com/v2/email/identities"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "GET",
+      "response": {
+        "ConfigurationSetName": null,
+        "DkimAttributes": {
+          "CurrentSigningKeyLength": "RSA_2048_BIT",
+          "LastKeyGenerationTimestamp": 1796919454.726,
+          "NextSigningKeyLength": "RSA_2048_BIT",
+          "SigningAttributesOrigin": "AWS_SES",
+          "SigningEnabled": true,
+          "SigningHostedZone": "dkim.amazonses.com",
+          "Status": "PENDING",
+          "Tokens": [
+            "redacted-1",
+            "redacted-2",
+            "redacted-3"
+          ]
+        },
+        "FeedbackForwardingStatus": true,
+        "IdentityType": "DOMAIN",
+        "MailFromAttributes": {
+          "BehaviorOnMxFailure": "USE_DEFAULT_VALUE",
+          "MailFromDomain": null,
+          "MailFromDomainStatus": null
+        },
+        "Policies": {},
+        "Tags": [
+          {
+            "Key": "monk.io/owner",
+            "Value": "templates/local/enttest/ses-domain-identity-1"
+          }
+        ],
+        "VdmAttributes": null,
+        "VerificationInfo": {
+          "ErrorType": null,
+          "LastCheckedTimestamp": null,
+          "LastSuccessTimestamp": null,
+          "SOARecord": null
+        },
+        "VerificationStatus": "PENDING",
+        "VerifiedForSendingStatus": false
+      },
+      "status": 200,
+      "step": "ses-domain-identity-1 create",
+      "url": "https://email.us-east-1.amazonaws.com/v2/email/identities/monk-entities-test-ses.example"
+    },
+    {
+      "body": {
+        "BehaviorOnMxFailure": "USE_DEFAULT_VALUE",
+        "MailFromDomain": "mail.monk-entities-test-ses.example"
+      },
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "PUT",
+      "response": {},
+      "status": 200,
+      "step": "ses-domain-identity-1 create",
+      "url": "https://email.us-east-1.amazonaws.com/v2/email/identities/monk-entities-test-ses.example/mail-from"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "GET",
+      "response": {
+        "ConfigurationSetName": null,
+        "DkimAttributes": {
+          "CurrentSigningKeyLength": "RSA_2048_BIT",
+          "LastKeyGenerationTimestamp": 1796919454.726,
+          "NextSigningKeyLength": "RSA_2048_BIT",
+          "SigningAttributesOrigin": "AWS_SES",
+          "SigningEnabled": true,
+          "SigningHostedZone": "dkim.amazonses.com",
+          "Status": "PENDING",
+          "Tokens": [
+            "redacted-1",
+            "redacted-2",
+            "redacted-3"
+          ]
+        },
+        "FeedbackForwardingStatus": true,
+        "IdentityType": "DOMAIN",
+        "MailFromAttributes": {
+          "BehaviorOnMxFailure": "USE_DEFAULT_VALUE",
+          "MailFromDomain": "mail.monk-entities-test-ses.example",
+          "MailFromDomainStatus": "PENDING"
+        },
+        "Policies": {},
+        "Tags": [
+          {
+            "Key": "monk.io/owner",
+            "Value": "templates/local/enttest/ses-domain-identity-1"
+          }
+        ],
+        "VdmAttributes": null,
+        "VerificationInfo": {
+          "ErrorType": null,
+          "LastCheckedTimestamp": null,
+          "LastSuccessTimestamp": null,
+          "SOARecord": null
+        },
+        "VerificationStatus": "PENDING",
+        "VerifiedForSendingStatus": false
+      },
+      "status": 200,
+      "step": "ses-domain-identity-1 create",
+      "url": "https://email.us-east-1.amazonaws.com/v2/email/identities/monk-entities-test-ses.example"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "GET",
+      "response": {
+        "ConfigurationSetName": null,
+        "DkimAttributes": {
+          "CurrentSigningKeyLength": "RSA_2048_BIT",
+          "LastKeyGenerationTimestamp": 1796919454.726,
+          "NextSigningKeyLength": "RSA_2048_BIT",
+          "SigningAttributesOrigin": "AWS_SES",
+          "SigningEnabled": true,
+          "SigningHostedZone": "dkim.amazonses.com",
+          "Status": "PENDING",
+          "Tokens": [
+            "redacted-1",
+            "redacted-2",
+            "redacted-3"
+          ]
+        },
+        "FeedbackForwardingStatus": true,
+        "IdentityType": "DOMAIN",
+        "MailFromAttributes": {
+          "BehaviorOnMxFailure": "USE_DEFAULT_VALUE",
+          "MailFromDomain": "mail.monk-entities-test-ses.example",
+          "MailFromDomainStatus": "PENDING"
+        },
+        "Policies": {},
+        "Tags": [
+          {
+            "Key": "monk.io/owner",
+            "Value": "templates/local/enttest/ses-domain-identity-1"
+          }
+        ],
+        "VdmAttributes": null,
+        "VerificationInfo": {
+          "ErrorType": null,
+          "LastCheckedTimestamp": null,
+          "LastSuccessTimestamp": null,
+          "SOARecord": null
+        },
+        "VerificationStatus": "PENDING",
+        "VerifiedForSendingStatus": false
+      },
+      "status": 200,
+      "step": "ses-domain-identity-1 check-readiness",
+      "url": "https://email.us-east-1.amazonaws.com/v2/email/identities/monk-entities-test-ses.example"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "GET",
+      "response": {
+        "ConfigurationSetName": null,
+        "DkimAttributes": {
+          "CurrentSigningKeyLength": "RSA_2048_BIT",
+          "LastKeyGenerationTimestamp": 1796919454.726,
+          "NextSigningKeyLength": "RSA_2048_BIT",
+          "SigningAttributesOrigin": "AWS_SES",
+          "SigningEnabled": true,
+          "SigningHostedZone": "dkim.amazonses.com",
+          "Status": "PENDING",
+          "Tokens": [
+            "redacted-1",
+            "redacted-2",
+            "redacted-3"
+          ]
+        },
+        "FeedbackForwardingStatus": true,
+        "IdentityType": "DOMAIN",
+        "MailFromAttributes": {
+          "BehaviorOnMxFailure": "USE_DEFAULT_VALUE",
+          "MailFromDomain": "mail.monk-entities-test-ses.example",
+          "MailFromDomainStatus": "PENDING"
+        },
+        "Policies": {},
+        "Tags": [
+          {
+            "Key": "monk.io/owner",
+            "Value": "templates/local/enttest/ses-domain-identity-1"
+          }
+        ],
+        "VdmAttributes": null,
+        "VerificationInfo": {
+          "ErrorType": null,
+          "LastCheckedTimestamp": null,
+          "LastSuccessTimestamp": null,
+          "SOARecord": null
+        },
+        "VerificationStatus": "PENDING",
+        "VerifiedForSendingStatus": false
+      },
+      "status": 200,
+      "step": "ses-domain-identity-1 update",
+      "url": "https://email.us-east-1.amazonaws.com/v2/email/identities/monk-entities-test-ses.example"
+    },
+    {
+      "body": {
+        "SigningEnabled": false
+      },
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "PUT",
+      "response": {},
+      "status": 200,
+      "step": "ses-domain-identity-1 update",
+      "url": "https://email.us-east-1.amazonaws.com/v2/email/identities/monk-entities-test-ses.example/dkim"
+    },
+    {
+      "body": {
+        "BehaviorOnMxFailure": "REJECT_MESSAGE",
+        "MailFromDomain": "mail.monk-entities-test-ses.example"
+      },
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "PUT",
+      "response": {},
+      "status": 200,
+      "step": "ses-domain-identity-1 update",
+      "url": "https://email.us-east-1.amazonaws.com/v2/email/identities/monk-entities-test-ses.example/mail-from"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "GET",
+      "response": {
+        "ConfigurationSetName": null,
+        "DkimAttributes": {
+          "CurrentSigningKeyLength": "RSA_2048_BIT",
+          "LastKeyGenerationTimestamp": 1796919454.726,
+          "NextSigningKeyLength": "RSA_2048_BIT",
+          "SigningAttributesOrigin": "AWS_SES",
+          "SigningEnabled": false,
+          "SigningHostedZone": "dkim.amazonses.com",
+          "Status": "PENDING",
+          "Tokens": [
+            "redacted-1",
+            "redacted-2",
+            "redacted-3"
+          ]
+        },
+        "FeedbackForwardingStatus": true,
+        "IdentityType": "DOMAIN",
+        "MailFromAttributes": {
+          "BehaviorOnMxFailure": "REJECT_MESSAGE",
+          "MailFromDomain": "mail.monk-entities-test-ses.example",
+          "MailFromDomainStatus": "PENDING"
+        },
+        "Policies": {},
+        "Tags": [
+          {
+            "Key": "monk.io/owner",
+            "Value": "templates/local/enttest/ses-domain-identity-1"
+          }
+        ],
+        "VdmAttributes": null,
+        "VerificationInfo": {
+          "ErrorType": null,
+          "LastCheckedTimestamp": null,
+          "LastSuccessTimestamp": null,
+          "SOARecord": null
+        },
+        "VerificationStatus": "PENDING",
+        "VerifiedForSendingStatus": false
+      },
+      "status": 200,
+      "step": "ses-domain-identity-1 update",
+      "url": "https://email.us-east-1.amazonaws.com/v2/email/identities/monk-entities-test-ses.example"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "GET",
+      "response": {
+        "ConfigurationSetName": null,
+        "DkimAttributes": {
+          "CurrentSigningKeyLength": "RSA_2048_BIT",
+          "LastKeyGenerationTimestamp": 1796919454.726,
+          "NextSigningKeyLength": "RSA_2048_BIT",
+          "SigningAttributesOrigin": "AWS_SES",
+          "SigningEnabled": false,
+          "SigningHostedZone": "dkim.amazonses.com",
+          "Status": "PENDING",
+          "Tokens": [
+            "redacted-1",
+            "redacted-2",
+            "redacted-3"
+          ]
+        },
+        "FeedbackForwardingStatus": true,
+        "IdentityType": "DOMAIN",
+        "MailFromAttributes": {
+          "BehaviorOnMxFailure": "REJECT_MESSAGE",
+          "MailFromDomain": "mail.monk-entities-test-ses.example",
+          "MailFromDomainStatus": "PENDING"
+        },
+        "Policies": {},
+        "Tags": [
+          {
+            "Key": "monk.io/owner",
+            "Value": "templates/local/enttest/ses-domain-identity-1"
+          }
+        ],
+        "VdmAttributes": null,
+        "VerificationInfo": {
+          "ErrorType": null,
+          "LastCheckedTimestamp": null,
+          "LastSuccessTimestamp": null,
+          "SOARecord": null
+        },
+        "VerificationStatus": "PENDING",
+        "VerifiedForSendingStatus": false
+      },
+      "status": 200,
+      "step": "ses-domain-identity-1 get-verification-status",
+      "url": "https://email.us-east-1.amazonaws.com/v2/email/identities/monk-entities-test-ses.example"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "GET",
+      "response": {
+        "ConfigurationSetName": null,
+        "DkimAttributes": {
+          "CurrentSigningKeyLength": "RSA_2048_BIT",
+          "LastKeyGenerationTimestamp": 1796919454.726,
+          "NextSigningKeyLength": "RSA_2048_BIT",
+          "SigningAttributesOrigin": "AWS_SES",
+          "SigningEnabled": false,
+          "SigningHostedZone": "dkim.amazonses.com",
+          "Status": "PENDING",
+          "Tokens": [
+            "redacted-1",
+            "redacted-2",
+            "redacted-3"
+          ]
+        },
+        "FeedbackForwardingStatus": true,
+        "IdentityType": "DOMAIN",
+        "MailFromAttributes": {
+          "BehaviorOnMxFailure": "REJECT_MESSAGE",
+          "MailFromDomain": "mail.monk-entities-test-ses.example",
+          "MailFromDomainStatus": "PENDING"
+        },
+        "Policies": {},
+        "Tags": [
+          {
+            "Key": "monk.io/owner",
+            "Value": "templates/local/enttest/ses-domain-identity-1"
+          }
+        ],
+        "VdmAttributes": null,
+        "VerificationInfo": {
+          "ErrorType": null,
+          "LastCheckedTimestamp": null,
+          "LastSuccessTimestamp": null,
+          "SOARecord": null
+        },
+        "VerificationStatus": "PENDING",
+        "VerifiedForSendingStatus": false
+      },
+      "status": 200,
+      "step": "ses-domain-identity-1 get-dns-records",
+      "url": "https://email.us-east-1.amazonaws.com/v2/email/identities/monk-entities-test-ses.example"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "GET",
+      "response": {
+        "ConfigurationSetName": null,
+        "DkimAttributes": {
+          "CurrentSigningKeyLength": "RSA_2048_BIT",
+          "LastKeyGenerationTimestamp": 1796919454.726,
+          "NextSigningKeyLength": "RSA_2048_BIT",
+          "SigningAttributesOrigin": "AWS_SES",
+          "SigningEnabled": false,
+          "SigningHostedZone": "dkim.amazonses.com",
+          "Status": "PENDING",
+          "Tokens": [
+            "redacted-1",
+            "redacted-2",
+            "redacted-3"
+          ]
+        },
+        "FeedbackForwardingStatus": true,
+        "IdentityType": "DOMAIN",
+        "MailFromAttributes": {
+          "BehaviorOnMxFailure": "REJECT_MESSAGE",
+          "MailFromDomain": "mail.monk-entities-test-ses.example",
+          "MailFromDomainStatus": "PENDING"
+        },
+        "Policies": {},
+        "Tags": [
+          {
+            "Key": "monk.io/owner",
+            "Value": "templates/local/enttest/ses-domain-identity-1"
+          }
+        ],
+        "VdmAttributes": null,
+        "VerificationInfo": {
+          "ErrorType": null,
+          "LastCheckedTimestamp": null,
+          "LastSuccessTimestamp": null,
+          "SOARecord": null
+        },
+        "VerificationStatus": "PENDING",
+        "VerifiedForSendingStatus": false
+      },
+      "status": 200,
+      "step": "ses-domain-identity-1 send-test-email",
+      "url": "https://email.us-east-1.amazonaws.com/v2/email/identities/monk-entities-test-ses.example"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "DELETE",
+      "response": {},
+      "status": 200,
+      "step": "ses-domain-identity-1 purge",
+      "url": "https://email.us-east-1.amazonaws.com/v2/email/identities/monk-entities-test-ses.example"
+    }
+  ],
+  "recorded": "2026-12-10T16:17:34Z"
+}
