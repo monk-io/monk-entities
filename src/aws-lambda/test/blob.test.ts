@@ -1,8 +1,8 @@
 // Functions whose code comes from a blob, as a stack ships it, run by
 // `monk entity test src/aws-lambda` against the fake Lambda API.
-import { test, expect, Test } from "monk/test";
+import { test, expect, Test, json } from "monk/test";
 import { LambdaFunction } from "../function.ts";
-import { lambda } from "./fake-lambda.ts";
+import { lambda, LAMBDA } from "./fake-lambda.ts";
 
 const FN = {
     region: "us-east-1",
@@ -95,4 +95,23 @@ test("zip_file takes the place of a blob", (t) => {
     const f = t.entity(LambdaFunction, { ...FN, blob_name: undefined, zip_file: zip });
     f.create();
     expect(api.state.uploads[0].zip).toBe(zip);
+}, { explore: false });
+
+test("a function waits for a role that Lambda can't assume yet", (t) => {
+    aws(t);
+    const api = t.use(lambda);
+    t.blob("from-blob-code", V1);
+    // A role made moments before is refused until IAM has spread it.
+    let refusals = 2;
+    t.http.use(`POST ${LAMBDA}/2015-03-31/functions`, (_req, next) => {
+        if (refusals-- > 0) {
+            return json(400, { Type: "User", message: "The role defined for the function cannot be assumed by Lambda." });
+        }
+        return next();
+    });
+    const f = t.entity(LambdaFunction, FN);
+    f.create();
+    expect(refusals).toBe(-1);
+    expect(api.state.configs.has("from-blob")).toBe(true);
+    expect(f.state.existing).toBe(false);
 }, { explore: false });

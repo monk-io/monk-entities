@@ -7,7 +7,18 @@ import { action, Args } from "monkec/base";
 import cli from "cli";
 import aws from "cloud/aws";
 import { invokeFunction } from "./lambda-api.ts";
-import { ensureCreated } from "monkec/resilience";
+import { ensureCreated, retry, httpFailure } from "monkec/resilience";
+
+/**
+ * Whether Lambda refused a function because it can't assume its role yet:
+ * IAM is eventually consistent, so a new role is refused for a few seconds.
+ */
+function roleNotYetAssumable(err: unknown): boolean {
+    const f = httpFailure(err);
+    if (f === undefined || f.status !== 400) return false;
+    const text = `${f.body ?? ""} ${err instanceof Error ? err.message : ""}`;
+    return text.includes("cannot be assumed by Lambda");
+}
 
 /** The tag that says which Monk entity made a function. */
 const OWNER_TAG = "monk.io/owner";
@@ -529,7 +540,21 @@ export class LambdaFunction extends AWSLambdaEntity<LambdaFunctionDefinition, La
             // up again rather than sent twice.
             result = ensureCreated<any>({
                 find: () => this.checkFunctionExists(this.definition.function_name),
-                create: () => this.makeAWSRequest("POST", "/2015-03-31/functions", this.buildCreateFunctionRequest()),
+                create: () => {
+                    const request = this.buildCreateFunctionRequest();
+                    // A role made moments ago (by an aws-iam/iam-role entity
+                    // in the same stack) takes a few seconds to reach Lambda;
+                    // until then the create is refused with a 400, which
+                    // means nothing was created, so it is safe to send again.
+                    return retry(() => this.makeAWSRequest("POST", "/2015-03-31/functions", request), {
+                        when: roleNotYetAssumable,
+                        what: `Creating Lambda function ${this.definition.function_name} (waiting for its role)`,
+                        attempts: 8,
+                        delayMs: 2000,
+                        maxDelayMs: 15000,
+                        budgetMs: 90000,
+                    });
+                },
                 what: `Lambda function ${this.definition.function_name}`,
             });
         } catch (error) {
