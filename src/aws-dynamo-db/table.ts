@@ -1,6 +1,6 @@
 import { AWSDynamoDBEntity, AWSDynamoDBDefinition, AWSDynamoDBState, action } from "./dynamo-db-base.ts";
 import cli from "cli";
-import { ensureCreated } from "monkec/resilience";
+import { ensureCreated, retry, isRetryable } from "monkec/resilience";
 import aws from "cloud/aws";
 
 import {
@@ -424,7 +424,7 @@ export class DynamoDBTable extends AWSDynamoDBEntity<DynamoDBTableDefinition, Dy
 
         // Update billing mode and provisioned throughput
         if (this.definition.billing_mode && 
-            currentTable.BillingModeSummary?.BillingMode !== this.definition.billing_mode) {
+            (currentTable.BillingModeSummary?.BillingMode ?? "PROVISIONED") !== this.definition.billing_mode) {
             
             updateParams.BillingMode = this.definition.billing_mode;
             
@@ -435,26 +435,32 @@ export class DynamoDBTable extends AWSDynamoDBEntity<DynamoDBTableDefinition, Dy
             hasChanges = true;
         }
 
-        // Update stream specification
-        if (this.definition.stream_specification) {
-            updateParams.StreamSpecification = this.definition.stream_specification;
-            hasChanges = true;
+        // Only what differs from the table is sent: DynamoDB refuses
+        // "changes" to what is already so (an enabled stream, for one).
+        const stream = this.definition.stream_specification;
+        if (stream) {
+            const cur = currentTable.StreamSpecification;
+            const curEnabled = cur?.StreamEnabled === true;
+            if (stream.StreamEnabled !== curEnabled || (stream.StreamEnabled && stream.StreamViewType && stream.StreamViewType !== cur?.StreamViewType)) {
+                updateParams.StreamSpecification = stream;
+                hasChanges = true;
+            }
         }
 
-        // Update SSE specification
-        if (this.definition.sse_specification) {
-            updateParams.SSESpecification = this.definition.sse_specification;
-            hasChanges = true;
+        const sse = this.definition.sse_specification;
+        if (sse) {
+            const status = currentTable.SSEDescription?.Status;
+            const curEnabled = status === "ENABLED" || status === "ENABLING" || status === "UPDATING";
+            const wantEnabled = sse.Enabled === true;
+            const typeDiffers = wantEnabled && sse.SSEType !== undefined && sse.SSEType !== currentTable.SSEDescription?.SSEType;
+            if (wantEnabled !== curEnabled || typeDiffers) {
+                updateParams.SSESpecification = sse;
+                hasChanges = true;
+            }
         }
 
-        // Update table class
-        if (this.definition.table_class) {
-            updateParams.TableClass = this.definition.table_class;
-            hasChanges = true;
-        }
-
-        // Update deletion protection
-        if (this.definition.deletion_protection_enabled !== undefined) {
+        if (this.definition.deletion_protection_enabled !== undefined &&
+            this.definition.deletion_protection_enabled !== (currentTable.DeletionProtectionEnabled === true)) {
             updateParams.DeletionProtectionEnabled = this.definition.deletion_protection_enabled;
             hasChanges = true;
         }
@@ -464,7 +470,19 @@ export class DynamoDBTable extends AWSDynamoDBEntity<DynamoDBTableDefinition, Dy
             if (response.TableDescription) {
                 this.state.table_status = response.TableDescription.TableStatus;
             }
-        } else {
+        }
+
+        // DynamoDB takes a table class change only on its own.
+        const tableClass = this.definition.table_class;
+        if (tableClass && tableClass !== (currentTable.TableClassSummary?.TableClass ?? "STANDARD")) {
+            if (hasChanges) {
+                cli.output(`table class of ${this.state.table_name} changes to ${tableClass} once the other changes are done`);
+            } else {
+                const response = this.makeDynamoDBRequest("UpdateTable", { TableName: this.state.table_name, TableClass: tableClass });
+                if (response.TableDescription) {
+                    this.state.table_status = response.TableDescription.TableStatus;
+                }
+            }
         }
 
         // Update point-in-time recovery if specified
@@ -490,14 +508,22 @@ export class DynamoDBTable extends AWSDynamoDBEntity<DynamoDBTableDefinition, Dy
             return;
         }
 
+        const beingDeleted = (e: unknown) => e instanceof Error && /being deleted/i.test(e.message);
         try {
-            this.makeDynamoDBRequest("DeleteTable", {
-                TableName: this.state.table_name
+            // A table still being created or changed (tags, TTL, indexes)
+            // can't be deleted yet; wait for it within the step.
+            retry(() => this.makeDynamoDBRequest("DeleteTable", { TableName: this.state.table_name }), {
+                when: (e) => isRetryable(e, "DELETE") || ((e as any)?.code === "ResourceInUseException" && !beingDeleted(e)),
+                what: `deleting DynamoDB table ${this.state.table_name}`,
+                budgetMs: 60000,
             });
-            
             this.state.table_status = "DELETING";
         } catch (error) {
             if (error instanceof Error && error.message.includes("ResourceNotFoundException")) {
+                return;
+            }
+            if (beingDeleted(error)) {
+                this.state.table_status = "DELETING";
                 return;
             }
             throw error;
@@ -1117,14 +1143,21 @@ export class DynamoDBTable extends AWSDynamoDBEntity<DynamoDBTableDefinition, Dy
             return;
         }
 
-        const params = {
-            TableName: this.state.table_name,
-            PointInTimeRecoverySpecification: {
-                PointInTimeRecoveryEnabled: this.definition.point_in_time_recovery_enabled
-            }
-        };
+        const want = this.definition.point_in_time_recovery_enabled === true;
+        try {
+            const current = this.makeDynamoDBRequest("DescribeContinuousBackups", { TableName: this.state.table_name });
+            const status = current?.ContinuousBackupsDescription?.PointInTimeRecoveryDescription?.PointInTimeRecoveryStatus;
+            if ((status === "ENABLED") === want) return;
 
-        this.makeDynamoDBRequest("UpdateContinuousBackups", params);
+            this.makeDynamoDBRequest("UpdateContinuousBackups", {
+                TableName: this.state.table_name,
+                PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: want }
+            });
+        } catch (error) {
+            // Continuous backups are still being set up on a new table: change it on a later update.
+            if ((error as any)?.code !== "ContinuousBackupsUnavailableException") throw error;
+            cli.output(`point-in-time recovery on ${this.state.table_name} not changed yet: continuous backups are still being enabled`);
+        }
     }
 
     /**
