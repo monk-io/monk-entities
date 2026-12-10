@@ -1,0 +1,282 @@
+{
+  "interactions": [
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "data": {
+          "result": [
+            {
+              "metric": {},
+              "values": [
+                [
+                  1796320440,
+                  "95.16265974961793"
+                ],
+                [
+                  1796320560,
+                  "55.37912949109527"
+                ]
+              ]
+            }
+          ],
+          "resultType": "matrix"
+        },
+        "status": "success"
+      },
+      "status": 200,
+      "step": "digital-ocean-monitoring-1 metrics",
+      "url": "https://api.digitalocean.com/v2/monitoring/metrics/database/mysql/cpu_usage?start=1796318834&end=1796320634&db_id=b7145d2c-211e-47f8-bf28-e5f4b94c2a98&aggregate=avg"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "data": {
+          "result": [
+            {
+              "metric": {},
+              "values": [
+                [
+                  1796320320,
+                  "46.7134636372656"
+                ],
+                [
+                  1796320440,
+                  "71.716357442868"
+                ],
+                [
+                  1796320560,
+                  "68.18260740152793"
+                ]
+              ]
+            }
+          ],
+          "resultType": "matrix"
+        },
+        "status": "success"
+      },
+      "status": 200,
+      "step": "digital-ocean-monitoring-1 metrics",
+      "url": "https://api.digitalocean.com/v2/monitoring/metrics/database/mysql/memory_usage?start=1796318834&end=1796320634&db_id=b7145d2c-211e-47f8-bf28-e5f4b94c2a98&aggregate=avg"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "data": {
+          "result": [
+            {
+              "metric": {},
+              "values": [
+                [
+                  1796320440,
+                  "2.716070002434724"
+                ],
+                [
+                  1796320560,
+                  "2.7157171438686705"
+                ]
+              ]
+            }
+          ],
+          "resultType": "matrix"
+        },
+        "status": "success"
+      },
+      "status": 200,
+      "step": "digital-ocean-monitoring-1 metrics",
+      "url": "https://api.digitalocean.com/v2/monitoring/metrics/database/mysql/disk_usage?start=1796318834&end=1796320634&db_id=b7145d2c-211e-47f8-bf28-e5f4b94c2a98&aggregate=avg"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "data": {
+          "result": [
+            {
+              "metric": {},
+              "values": [
+                [
+                  1796320320,
+                  "2.67"
+                ],
+                [
+                  1796320440,
+                  "4.07"
+                ],
+                [
+                  1796320560,
+                  "0.71"
+                ]
+              ]
+            }
+          ],
+          "resultType": "matrix"
+        },
+        "status": "success"
+      },
+      "status": 200,
+      "step": "digital-ocean-monitoring-1 metrics",
+      "url": "https://api.digitalocean.com/v2/monitoring/metrics/database/mysql/load?start=1796318834&end=1796320634&db_id=b7145d2c-211e-47f8-bf28-e5f4b94c2a98&metric=load1&aggregate=avg"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "data": {
+          "result": [
+            {
+              "metric": {
+                "cloud": "custom-digitalocean-do-fra1",
+                "dbaas_uuid": "b7145d2c-211e-47f8-bf28-e5f4b94c2a98",
+                "project": "do-user-0-0",
+                "service": "monk-qa-mysql-1796320207",
+                "service_type": "mysql"
+              },
+              "values": [
+                [
+                  1796320560,
+                  "1"
+                ]
+              ]
+            }
+          ],
+          "resultType": "matrix"
+        },
+        "status": "success"
+      },
+      "status": 200,
+      "step": "digital-ocean-monitoring-1 metrics",
+      "url": "https://api.digitalocean.com/v2/monitoring/metrics/database/mysql/threads_connected?start=1796318834&end=1796320634&db_id=b7145d2c-211e-47f8-bf28-e5f4b94c2a98"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "data": {
+          "result": [],
+          "resultType": "matrix"
+        },
+        "status": "success"
+      },
+      "status": 200,
+      "step": "digital-ocean-monitoring-1 metrics",
+      "url": "https://api.digitalocean.com/v2/monitoring/metrics/database/mysql/threads_created_rate?start=1796318834&end=1796320634&db_id=b7145d2c-211e-47f8-bf28-e5f4b94c2a98"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "data": {
+          "result": [
+            {
+              "metric": {
+                "cloud": "custom-digitalocean-do-fra1",
+                "dbaas_uuid": "b7145d2c-211e-47f8-bf28-e5f4b94c2a98",
+                "project": "do-user-0-0",
+                "service": "monk-qa-mysql-1796320207",
+                "service_type": "mysql"
+              },
+              "values": [
+                [
+                  1796320560,
+                  "2"
+                ]
+              ]
+            }
+          ],
+          "resultType": "matrix"
+        },
+        "status": "success"
+      },
+      "status": 200,
+      "step": "digital-ocean-monitoring-1 metrics",
+      "url": "https://api.digitalocean.com/v2/monitoring/metrics/database/mysql/threads_active?start=1796318834&end=1796320634&db_id=b7145d2c-211e-47f8-bf28-e5f4b94c2a98"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "data": {
+          "result": [],
+          "resultType": "matrix"
+        },
+        "status": "success"
+      },
+      "status": 200,
+      "step": "digital-ocean-monitoring-1 metrics",
+      "url": "https://api.digitalocean.com/v2/monitoring/metrics/database/mysql/index_vs_sequential_reads?start=1796318834&end=1796320634&db_id=b7145d2c-211e-47f8-bf28-e5f4b94c2a98"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "data": {
+          "result": [],
+          "resultType": "matrix"
+        },
+        "status": "success"
+      },
+      "status": 200,
+      "step": "digital-ocean-monitoring-1 metrics",
+      "url": "https://api.digitalocean.com/v2/monitoring/metrics/database/mysql/op_rates?start=1796318834&end=1796320634&db_id=b7145d2c-211e-47f8-bf28-e5f4b94c2a98&metric=select"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "data": {
+          "result": [],
+          "resultType": "matrix"
+        },
+        "status": "success"
+      },
+      "status": 200,
+      "step": "digital-ocean-monitoring-1 metrics",
+      "url": "https://api.digitalocean.com/v2/monitoring/metrics/database/mysql/schema_throughput?start=1796318834&end=1796320634&db_id=b7145d2c-211e-47f8-bf28-e5f4b94c2a98&schema=defaultdb&metric=insert"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "data": {
+          "result": [],
+          "resultType": "matrix"
+        },
+        "status": "success"
+      },
+      "status": 200,
+      "step": "digital-ocean-monitoring-1 metrics",
+      "url": "https://api.digitalocean.com/v2/monitoring/metrics/database/mysql/schema_latency?start=1796318834&end=1796320634&db_id=b7145d2c-211e-47f8-bf28-e5f4b94c2a98&schema=defaultdb&metric=insert"
+    }
+  ],
+  "recorded": "2026-12-03T17:57:14Z",
+  "vars": {
+    "DO_TEST_METRICS_END": "1796320634",
+    "DO_TEST_MYSQL_ID": "b7145d2c-211e-47f8-bf28-e5f4b94c2a98",
+    "DO_TEST_NAME": "monk-qa-alert-1796320634"
+  }
+}

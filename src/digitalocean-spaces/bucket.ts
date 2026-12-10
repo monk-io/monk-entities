@@ -1,6 +1,7 @@
 import { DOSpacesS3Entity, DOSpacesS3DefinitionBase, DOSpacesS3StateBase } from "./do-s3-base.ts";
 import cli from "cli";
 import { action, Args } from "monkec/base";
+import { createOnce, findPending, clearPending, FindCreated, PendingCreate } from "monkec/digitalocean";
 
 /**
  * Definition interface for DigitalOcean Spaces Bucket entity.
@@ -12,8 +13,19 @@ export interface SpacesBucketDefinition extends DOSpacesS3DefinitionBase {
     bucket_name: string;
     /** @description Enable or disable bucket versioning (default: false) */
     versioning?: boolean;
-    /** @description Whether to allow public reads/writes (DO doesn't support PublicAccessBlock; logs a warning) */
+    /**
+     * @description Delete the Space's objects (all versions, and unfinished
+     * multipart uploads) when the entity is deleted. Without it, deleting a
+     * Space that isn't empty fails. Default: false
+     */
+    empty_on_delete?: boolean;
+    /**
+     * @description Not applied: DigitalOcean Spaces has no Public Access
+     * Block. Setting it true only logs a warning; make objects public with
+     * their ACL instead
+     */
     public_read_access?: boolean;
+    /** @description Not applied, like public_read_access; setting it true only logs a warning */
     public_write_access?: boolean;
     /** @description CORS configuration for the bucket */
     cors_configuration?: {
@@ -44,11 +56,31 @@ export interface SpacesBucketDefinition extends DOSpacesS3DefinitionBase {
  * Contains runtime information about the created bucket.
  * @interface SpacesBucketState
  */
-export interface SpacesBucketState extends DOSpacesS3StateBase {
+export interface SpacesBucketState extends DOSpacesS3StateBase, PendingCreate {
     /** @description Bucket name */
     bucket_name?: string;
     /** @description DigitalOcean region where the bucket resides */
     region?: string;
+    /**
+     * @description Whether the entity created the bucket (false: it existed
+     * before, and is left in place on delete; unset with a bucket_name: state
+     * from an older version, which doesn't say, so delete neither empties it
+     * nor deletes it while it has anything in it)
+     */
+    created?: boolean;
+}
+
+/**
+ * What deleting a Space does, by what state says of it: leave it (it existed
+ * before), empty it first (empty_on_delete, and this entity made it), or
+ * only delete it, refusing to empty it when state is from an older version
+ * (created unset: that version didn't record whether it made the Space or
+ * adopted it), so a Space with anything in it is then not deleted.
+ */
+export function deletePlan(created: boolean | null | undefined, emptyOnDelete: boolean | undefined): "leave" | "empty" | "legacy" | "delete" {
+    if (created === false) return "leave";
+    if (created == null) return "legacy";
+    return emptyOnDelete ? "empty" : "delete";
 }
 
 /**
@@ -56,8 +88,22 @@ export interface SpacesBucketState extends DOSpacesS3StateBase {
  * Creates and manages DigitalOcean Spaces buckets for S3-compatible object storage.
  * 
  * ## Secrets
- * - Reads: `do-spaces-access-key`, `do-spaces-secret-key` - Spaces credentials
+ * - Reads: the Spaces access key ID and secret key, from the secrets named by
+ *   `access_key_secret_ref` and `secret_key_secret_ref` (by default
+ *   `do-spaces-access-key` and `do-spaces-secret-key`, which
+ *   digitalocean-spaces/spaces-keys writes); list them in permitted-secrets
  * - Writes: none
+ *
+ * ## A Space that existed before
+ * If a Space with `bucket_name` already exists, the entity adopts it
+ * (`state.created` false): it applies none of the definition's settings
+ * (versioning, CORS, lifecycle, tags) to it, and leaves it in place on delete.
+ *
+ * ## A create whose answer is lost
+ * S3 gives a Space no creation time, so a Space found while a create of it
+ * is pending (state.create_sent) is taken to be that create's: the readiness
+ * check and the next update look for it, and never take it for one that
+ * existed before.
  * 
  * ## State Fields for Composition
  * - `state.bucket_name` - Bucket name for SDK/API operations
@@ -73,56 +119,173 @@ export class SpacesBucket extends DOSpacesS3Entity<SpacesBucketDefinition, Space
         return this.definition.bucket_name;
     }
 
-    override create(): void {
-        const bucketName = this.getBucketName();
+    /**
+     * A Space stays in the region it was made in: requests go there (a
+     * request to another region answers 404, and a delete would take that
+     * for a Space already gone).
+     */
+    protected override before(): void {
+        super.before();
+        if (this.state.bucket_name && this.state.region) this.region = this.state.region;
+    }
 
-        if (this.bucketExists(bucketName)) {
-            this.state.existing = true;
-            this.state.bucket_name = bucketName;
-            this.state.region = this.region;
-            this.state.endpoint = `${this.region}.digitaloceanspaces.com`;
-            cli.output(`Space '${bucketName}' already exists in region ${this.region}`);
-            // Still attempt to apply configuration on existing bucket
-            this.configureBucket();
-            return;
-        }
+    /**
+     * How a create is found: by HEAD (a failed HEAD throws, and is never
+     * taken as "absent"). A Space has no creation time in S3, so one found
+     * while a create of it is pending is that create's.
+     */
+    private lookup(bucketName: string): FindCreated<{ name: string }> {
+        return {
+            find: () => this.headBucket(bucketName).statusCode === 200 ? { name: bucketName } : undefined,
+            owned: () => true,
+        };
+    }
 
-        this.createBucket(bucketName);
-        this.state.existing = true;;
+    /** Records a Space: made by this entity (created), or one that existed before. */
+    private record(bucketName: string, created: boolean): void {
+        this.state.existing = created ? undefined : true;
+        this.state.created = created;
         this.state.bucket_name = bucketName;
         this.state.region = this.region;
         this.state.endpoint = `${this.region}.digitaloceanspaces.com`;
-        cli.output(`Created Space '${bucketName}' in region ${this.region}`);
+    }
 
+    /**
+     * Updates aren't skipped while a create whose answer was lost is
+     * pending: the update is what looks for it (and sends it again).
+     */
+    protected override isIdempotentUpdateEnabled(): boolean {
+        return this.state.create_sent == null;
+    }
+
+    override create(): void {
+        const bucketName = this.getBucketName();
+        // A failed check fails the create: taking a Space that is there for
+        // one this entity makes would delete it, and its objects, on delete.
+        // A refusal (a 4xx, such as 409 for a name that is taken) made
+        // nothing; a create whose answer is lost is looked for.
+        const made = createOnce(this.state, {
+            what: `Space '${bucketName}'`,
+            ...this.lookup(bucketName),
+            post: () => {
+                this.createBucket(bucketName);
+                return { name: bucketName };
+            },
+        });
+        if (made.pending) return;
+        if (made.adopted) {
+            this.record(bucketName, false);
+            cli.output(`Space '${bucketName}' already exists in region ${this.region}; it will be left in place on delete`);
+            this.skipSettings(bucketName);
+            return;
+        }
+        this.record(bucketName, true);
+        cli.output(`Created Space '${bucketName}' in region ${this.region}`);
         this.configureBucket();
     }
 
     override update(): void {
-        if (!this.state.bucket_name) {
+        const bucketName = this.getBucketName();
+        if (this.state.create_sent != null || !this.state.bucket_name) {
             this.create();
             return;
+        }
+        if (this.state.bucket_name !== this.getBucketName()) {
+            // Settings would go to a Space this entity didn't make, and the
+            // old one would be left behind.
+            throw new Error(`A Space can't be renamed (${this.state.bucket_name} to ${this.getBucketName()}); ` +
+                `delete this entity and make a new one`);
+        }
+        if (this.state.region && this.state.region !== this.definition.region) {
+            throw new Error(`A Space can't be moved (${this.state.region} to ${this.definition.region}); ` +
+                `delete this entity and make a new one`);
         }
         if (!this.state.endpoint) {
             this.state.endpoint = `${this.region}.digitaloceanspaces.com`;
         }
+        if (this.state.created === false) {
+            this.skipSettings(bucketName);
+            return;
+        }
         this.configureBucket();
     }
 
+    /** Says that a Space this entity didn't make keeps its own settings. */
+    private skipSettings(bucketName: string): void {
+        cli.output(`Settings (versioning, CORS, lifecycle, tags) are not applied to Space '${bucketName}': it existed before this entity`);
+    }
+
     override delete(): void {
-        const bucketName = this.state.bucket_name || this.getBucketName();
+        if (this.state.create_sent != null) {
+            // A Space a create whose answer was lost made, looked for a while.
+            const found = findPending(this.state, this.lookup(this.getBucketName()), { looks: 9, delayMs: 10000 });
+            if (found.length > 0 && !this.state.bucket_name) this.record(found[0].name, true);
+            clearPending(this.state);
+        }
+        const bucketName = this.state.bucket_name;
         if (!bucketName) {
-            cli.output("No Space name available, nothing to delete");
+            cli.output("No Space to delete");
             return;
         }
-        this.deleteBucket(bucketName);
-        this.state.bucket_name = undefined;
-        this.state.region = undefined;
-        this.state.endpoint = undefined;
-        this.state.existing = false;
+        const plan = deletePlan(this.state.created, this.definition.empty_on_delete);
+        // A Space that existed before the entity is left as it is.
+        if (plan === "leave") {
+            cli.output(`Leaving Space '${bucketName}' in place: it existed before`);
+            this.clear();
+            return;
+        }
+        // State from an older version has no created, and may be of a Space
+        // that version adopted: it is deleted only if it is empty.
+        const legacy = plan === "legacy";
+        const why = `its state is from an older version of this entity, which didn't record whether it made the Space or found it`;
+        if (legacy && this.definition.empty_on_delete) {
+            cli.output(`Not emptying Space '${bucketName}': ${why}. If it is this entity's, run the empty-bucket action, then delete again`);
+        } else if (plan === "empty" && this.headBucket(bucketName).statusCode === 200) {
+            const emptied = this.emptyAll(bucketName);
+            cli.output(`Emptied Space '${bucketName}': ${emptied.versions} object versions, ${emptied.uploads} unfinished uploads`);
+        }
+        try {
+            this.deleteBucket(bucketName);
+        } catch (e) {
+            if (legacy && (e as any)?.notEmpty) {
+                throw new Error(`Space '${bucketName}' is not empty, and is not deleted: ${why}, so its objects are not deleted with it. ` +
+                    `If it is this entity's, run the empty-bucket action first`);
+            }
+            throw e;
+        }
+        this.clear();
         cli.output(`Deleted Space '${bucketName}'`);
     }
 
+    private clear(): void {
+        this.state.bucket_name = undefined;
+        this.state.region = undefined;
+        this.state.endpoint = undefined;
+        this.state.existing = undefined;
+        this.state.created = undefined;
+        clearPending(this.state);
+    }
+
     override checkReadiness(): boolean {
+        if (this.state.create_sent != null) {
+            // Only looks: a create is sent again only by an update.
+            let found: Array<{ name: string }>;
+            try {
+                found = findPending(this.state, this.lookup(this.getBucketName()));
+            } catch (_e) {
+                return false;
+            }
+            if (found.length === 0) {
+                cli.output(`Space '${this.getBucketName()}' isn't there yet; an update creates it again if it never is`);
+                return false;
+            }
+            this.record(found[0].name, true);
+            clearPending(this.state);
+            cli.output(`Found Space '${found[0].name}', which a create whose answer was lost made`);
+            // The settings the create would have applied; each failure is a warning.
+            this.configureBucket();
+            return true;
+        }
         if (!this.getBucketName()) return false;
         try {
             return this.bucketExists(this.getBucketName());
@@ -142,11 +305,8 @@ export class SpacesBucket extends DOSpacesS3Entity<SpacesBucketDefinition, Space
             catch (e) { cli.output(`Warning: failed to set versioning: ${(e as Error).message}`); }
         }
 
-        // Public access (warn only on DO)
-        const pra = this.definition.public_read_access ?? false;
-        const pwa = this.definition.public_write_access ?? false;
-        try { this.setBucketPublicAccessBlock(bucketName, pra, pwa); }
-        catch (e) { cli.output(`Warning: public access config not applied: ${(e as Error).message}`); }
+        // Public access: not on DigitalOcean; warns when it is asked for.
+        this.warnPublicAccess(!!this.definition.public_read_access, !!this.definition.public_write_access);
 
         // CORS
         if (this.definition.cors_configuration?.cors_rules) {
@@ -206,47 +366,50 @@ export class SpacesBucket extends DOSpacesS3Entity<SpacesBucketDefinition, Space
      * Get current bucket storage usage
      */
     private getBucketStorageUsage(): { totalSizeBytes: number; objectCount: number } {
-        const bucketName = this.getBucketName();
         try {
-            let totalSize = 0;
-            let totalObjects = 0;
-            let continuationToken: string | undefined;
-
-            do {
-                let listUrl = this.getBucketUrl(bucketName, '?list-type=2&max-keys=1000');
-                if (continuationToken) listUrl += `&continuation-token=${encodeURIComponent(continuationToken)}`;
-                const listResponse = this.listBucketObjects(listUrl);
-                const objectInfo = this.parseObjectInfoFromResponse(listResponse.body);
-                totalObjects += objectInfo.length;
-                totalSize += objectInfo.reduce((sum, obj) => sum + parseInt(obj.size, 10), 0);
-                const nextTokenMatch = listResponse.body.match(/<NextContinuationToken>(.*?)<\/NextContinuationToken>/);
-                continuationToken = nextTokenMatch ? nextTokenMatch[1] : undefined;
-            } while (continuationToken);
-
-            return { totalSizeBytes: totalSize, objectCount: totalObjects };
+            return this.sumObjects();
         } catch {
             return { totalSizeBytes: 0, objectCount: 0 };
         }
     }
 
+    /** The number and total size of the Space's objects, over every page of the listing; throws if listing fails. */
+    private sumObjects(): { totalSizeBytes: number; objectCount: number } {
+        const bucketName = this.getBucketName();
+        let totalSize = 0;
+        let totalObjects = 0;
+        let continuationToken: string | undefined;
+        do {
+            let listUrl = this.getBucketUrl(bucketName, '?list-type=2&max-keys=1000');
+            if (continuationToken) listUrl += `&continuation-token=${encodeURIComponent(continuationToken)}`;
+            const listResponse = this.listBucketObjects(listUrl);
+            const objectInfo = this.parseObjectInfoFromResponse(listResponse.body);
+            totalObjects += objectInfo.length;
+            totalSize += objectInfo.reduce((sum, obj) => sum + parseInt(obj.size, 10), 0);
+            const nextTokenMatch = listResponse.body.match(/<NextContinuationToken>(.*?)<\/NextContinuationToken>/);
+            continuationToken = nextTokenMatch ? nextTokenMatch[1] : undefined;
+        } while (continuationToken);
+        return { totalSizeBytes: totalSize, objectCount: totalObjects };
+    }
+
     /**
      * Get detailed cost estimate for the Spaces bucket
      */
-    @action("get-cost-estimate")
+    @action()
     getCostEstimate(_args?: Args): void {
         const bucketName = this.getBucketName();
 
-        cli.output(`\n💰 Cost Estimate for DigitalOcean Spaces: ${bucketName}`);
+        cli.output(`\nCost Estimate for DigitalOcean Spaces: ${bucketName}`);
         cli.output(`${'='.repeat(60)}`);
 
-        cli.output(`\n📊 Bucket Configuration:`);
+        cli.output(`\nBucket Configuration:`);
         cli.output(`   Bucket Name: ${bucketName}`);
         cli.output(`   Region: ${this.region}`);
         cli.output(`   Versioning: ${this.definition.versioning || false}`);
 
         const pricing = this.getSpacesPricing();
 
-        cli.output(`\n💵 Pricing (${pricing.source}):`);
+        cli.output(`\nPricing (${pricing.source}):`);
         cli.output(`   Base: $${pricing.baseMonthly.toFixed(2)}/month`);
         cli.output(`   Included Storage: ${pricing.includedStorageGb} GB`);
         cli.output(`   Included Transfer: ${pricing.includedTransferGb} GB (1 TB)`);
@@ -257,7 +420,7 @@ export class SpacesBucket extends DOSpacesS3Entity<SpacesBucketDefinition, Space
         const usage = this.getBucketStorageUsage();
         const storageSizeGb = usage.totalSizeBytes / (1024 * 1024 * 1024);
 
-        cli.output(`\n📈 Current Usage:`);
+        cli.output(`\nCurrent Usage:`);
         cli.output(`   Objects: ${usage.objectCount}`);
         cli.output(`   Storage: ${storageSizeGb.toFixed(4)} GB (${usage.totalSizeBytes.toLocaleString()} bytes)`);
 
@@ -270,7 +433,7 @@ export class SpacesBucket extends DOSpacesS3Entity<SpacesBucketDefinition, Space
             cli.output(`   Additional Storage: ${additionalStorageGb.toFixed(2)} GB ($${additionalStorageCost.toFixed(2)})`);
         }
 
-        cli.output(`\n💵 Cost Breakdown (Monthly):`);
+        cli.output(`\nCost Breakdown (Monthly):`);
         cli.output(`   Base Plan: $${pricing.baseMonthly.toFixed(2)}`);
         if (additionalStorageGb > 0) {
             cli.output(`   Additional Storage: $${(additionalStorageGb * pricing.additionalStoragePerGb).toFixed(2)}`);
@@ -278,10 +441,10 @@ export class SpacesBucket extends DOSpacesS3Entity<SpacesBucketDefinition, Space
         cli.output(`   Transfer: Usage-based (not estimated)`);
 
         cli.output(`\n${'='.repeat(60)}`);
-        cli.output(`💰 ESTIMATED MONTHLY COST: $${totalMonthlyCost.toFixed(2)}`);
+        cli.output(`ESTIMATED MONTHLY COST: $${totalMonthlyCost.toFixed(2)}`);
         cli.output(`${'='.repeat(60)}`);
 
-        cli.output(`\n📝 Notes:`);
+        cli.output(`\nNotes:`);
         cli.output(`   - Base plan includes 250 GB storage and 1 TB outbound transfer`);
         cli.output(`   - Inbound transfer is always free`);
         cli.output(`   - CDN transfer is included in the outbound transfer allowance`);
@@ -296,7 +459,7 @@ export class SpacesBucket extends DOSpacesS3Entity<SpacesBucketDefinition, Space
      * own additional-storage overage.  The per-account base cost is reported
      * separately so the billing system can de-duplicate it.
      */
-    @action("costs")
+    @action()
     costs(): void {
         try {
             const pricing = this.getSpacesPricing();
@@ -340,6 +503,7 @@ export class SpacesBucket extends DOSpacesS3Entity<SpacesBucketDefinition, Space
 
     // --- Actions parity with aws-s3 ---
 
+    /** Prints the Space's name, region, location and URL. */
     @action()
     getBucketInfo(_args?: Args): void {
         const bucketName = this.getBucketName();
@@ -357,6 +521,7 @@ export class SpacesBucket extends DOSpacesS3Entity<SpacesBucketDefinition, Space
         }
     }
 
+    /** Lists objects, up to --max_keys (default 1000), under --prefix if given. */
     @action()
     listObjects(args?: Args): void {
         const bucketName = this.getBucketName();
@@ -377,6 +542,7 @@ export class SpacesBucket extends DOSpacesS3Entity<SpacesBucketDefinition, Space
         }
     }
 
+    /** Prints a presigned URL for --object_key (--method default GET, --expires seconds default 3600). */
     @action()
     generatePresignedUrl(args?: Args): void {
         const bucketName = this.getBucketName();
@@ -397,45 +563,24 @@ export class SpacesBucket extends DOSpacesS3Entity<SpacesBucketDefinition, Space
         }
     }
 
+    /** Deletes everything in the Space: object versions, delete markers and unfinished uploads. */
     @action()
     emptyBucket(_args?: Args): void {
         const bucketName = this.getBucketName();
         try {
-            let deleted = 0;
-            let continuationToken: string | undefined;
-            do {
-                let listUrl = this.getBucketUrl(bucketName, '?list-type=2&max-keys=1000');
-                if (continuationToken) listUrl += `&continuation-token=${encodeURIComponent(continuationToken)}`;
-                const listResponse = this.listBucketObjects(listUrl);
-                const objectKeys = this.parseObjectKeysFromResponse(listResponse.body);
-                if (objectKeys.length === 0) break;
-                deleted += this.deleteObjectsBatch(bucketName, objectKeys);
-                const nextTokenMatch = listResponse.body.match(/<NextContinuationToken>(.*?)<\/NextContinuationToken>/);
-                continuationToken = nextTokenMatch ? nextTokenMatch[1] : undefined;
-            } while (continuationToken);
-            cli.output(`Successfully deleted ${deleted} objects from bucket ${bucketName}`);
+            const emptied = this.emptyAll(bucketName);
+            cli.output(`Emptied Space '${bucketName}': ${emptied.versions} object versions, ${emptied.uploads} unfinished uploads`);
         } catch (e) {
             throw new Error(`Failed to empty bucket: ${(e as Error).message}`);
         }
     }
 
+    /** Prints the number and total size of the Space's objects. */
     @action()
     getBucketStatistics(_args?: Args): void {
         const bucketName = this.getBucketName();
         try {
-            let totalObjects = 0;
-            let totalSize = 0;
-            let continuationToken: string | undefined;
-            do {
-                let listUrl = this.getBucketUrl(bucketName, '?list-type=2&max-keys=1000');
-                if (continuationToken) listUrl += `&continuation-token=${encodeURIComponent(continuationToken)}`;
-                const listResponse = this.listBucketObjects(listUrl);
-                const objectInfo = this.parseObjectInfoFromResponse(listResponse.body);
-                totalObjects += objectInfo.length;
-                totalSize += objectInfo.reduce((sum, obj) => sum + parseInt(obj.size, 10), 0);
-                const nextTokenMatch = listResponse.body.match(/<NextContinuationToken>(.*?)<\/NextContinuationToken>/);
-                continuationToken = nextTokenMatch ? nextTokenMatch[1] : undefined;
-            } while (continuationToken);
+            const { totalSizeBytes: totalSize, objectCount: totalObjects } = this.sumObjects();
             const stats = {
                 bucket_name: bucketName,
                 total_objects: totalObjects,

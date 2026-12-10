@@ -1,31 +1,21 @@
 namespace: digitalocean-container-registry-example
 
-# Basic Container Registry with basic tier ($5/month)
-my-basic-registry:
+# A private container registry, $5/month on the basic tier.
+# The tier is the account's: all of its registries share it.
+images:
   defines: digitalocean-container-registry/registry
-  name: monk-docker-registry-fra
+  name: monk-example-images
   region: fra1
   subscription_tier: basic
+  permitted-secrets:
+    monk-example-docker-config: true
+  services:
+    data:
+      protocol: custom
 
-# Professional Container Registry with storage quota
-my-professional-registry:
-  defines: digitalocean-container-registry/registry
-  name: monk-pro-registry-sfo
-  region: sfo3
-  subscription_tier: professional
-  storage_quota_bytes: 107374182400  # 100 GB in bytes
-
-# Container Registry in Europe
-my-eu-registry:
-  defines: digitalocean-container-registry/registry
-  name: monk-eu-registry-ams
-  region: ams3
-  subscription_tier: professional
-  storage_quota_bytes: 53687091200   # 50 GB in bytes
-
-# Container Registry in Asia
-my-asia-registry:
-  defines: digitalocean-container-registry/registry
-  name: monk-asia-registry-sgp
-  region: sgp1
-  subscription_tier: basic
+# Usage:
+# 1) Build and load:  monk entity build -o dist && monk load dist/digitalocean-container-registry/MANIFEST
+# 2) Load this file:  monk load src/digitalocean-container-registry/example.yaml
+# 3) Run:             monk run -l digitalocean-container-registry-example/images
+# 4) Docker config:   monk do digitalocean-container-registry-example/images/docker-credentials --secret=monk-example-docker-config
+# 5) Delete:          monk purge digitalocean-container-registry-example/images
