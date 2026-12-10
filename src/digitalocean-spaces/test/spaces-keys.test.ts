@@ -1,7 +1,7 @@
 // Tests for digitalocean-spaces/spaces-keys, against the fake Spaces keys
 // API in fake-do-spaces-keys.ts.
 import { test, expect, Test } from "monk/test";
-import { SpacesKeys, DOSpacesKeysDefinition, keyNameFor } from "../spaces-keys.ts";
+import { SpacesKeys, DOSpacesKeysDefinition, keyNameFor, keySecrets } from "../spaces-keys.ts";
 import { spacesKeys, KeysState } from "./fake-do-spaces-keys.ts";
 import { SpacesBucket } from "../bucket.ts";
 
@@ -315,4 +315,14 @@ test("a key an older version made keeps its name; new keys get the default", (_t
     expect(keyNameFor(undefined, "templates/local/ns/keys", { name: "x", access_key_secret: "do-spaces-access-key" }))
         .toBe("monk-templates-local-ns-keys");
     expect(keyNameFor("shop", "templates/local/ns/keys", { name: "monk-spaces-full-access-1" })).toBe("shop");
+}, { explore: false });
+
+test("a key an older version made is in the default secrets", (_t) => {
+    // State can't be seeded here: an older version's state names no
+    // secrets, and that version wrote the defaults. Naming others in the
+    // definition then gives the key new secrets (an update compares these
+    // with the definition's), and delete removes the defaults.
+    expect(keySecrets({})).toEqual(["do-spaces-access-key", "do-spaces-secret-key"]);
+    expect(keySecrets({ access_key_secret: "shop-spaces-id", secret_key_secret: "shop-spaces-secret" }))
+        .toEqual(["shop-spaces-id", "shop-spaces-secret"]);
 }, { explore: false });

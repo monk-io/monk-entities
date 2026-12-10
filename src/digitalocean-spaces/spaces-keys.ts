@@ -87,6 +87,15 @@ export function keyNameFor(
 }
 
 /**
+ * The secrets a key was written to, by its state. State from older
+ * versions names none: they wrote the default secrets.
+ */
+export function keySecrets(state: { access_key_secret?: string; secret_key_secret?: string }): [string, string] {
+    if (!state.access_key_secret) return [DEFAULT_ACCESS_KEY_SECRET, DEFAULT_SECRET_KEY_SECRET];
+    return [state.access_key_secret, state.secret_key_secret || DEFAULT_SECRET_KEY_SECRET];
+}
+
+/**
  * @description DigitalOcean Spaces Keys entity.
  * A Spaces access key, written to two secrets for S3-compatible access:
  * the access key ID to `access_key_secret_ref` and the secret key to
@@ -305,8 +314,8 @@ export class SpacesKeys extends MonkEntity<DOSpacesKeysDefinition, DOSpacesKeysS
         }
         // DigitalOcean only renames a key; its grants can't change. And the
         // secret key can't be read back, so renamed secrets need a new key too.
-        const renamedSecrets = !!this.state.access_key_secret &&
-            (this.state.access_key_secret !== this.accessSecret() || this.state.secret_key_secret !== this.secretSecret());
+        const [hadAccess, hadSecret] = keySecrets(this.state);
+        const renamedSecrets = hadAccess !== this.accessSecret() || hadSecret !== this.secretSecret();
         if (grantsKey(key.grants) !== grantsKey(this.grants()) || renamedSecrets) {
             this.replaceKey();
             return;
@@ -372,7 +381,11 @@ export class SpacesKeys extends MonkEntity<DOSpacesKeysDefinition, DOSpacesKeysS
     /** Makes a new key, puts it in the secrets, then deletes the old key. */
     private replaceKey(): void {
         const oldKey = this.state.id!;
-        const oldSecrets = [this.state.access_key_secret, this.state.secret_key_secret];
+        const oldSecrets = keySecrets(this.state);
+        // Removed below only while they hold the old key: another instance
+        // on the same secret names may have written its own key there.
+        const held = this.heldKey(oldSecrets[0]);
+        const oldHeld = held === null || held === undefined || held === oldKey;
         // state.id stays the old key while the new one is made, so a lost
         // create's lookups don't take it for the key that create made.
         this.create();
@@ -384,7 +397,7 @@ export class SpacesKeys extends MonkEntity<DOSpacesKeysDefinition, DOSpacesKeysS
         } catch (e) {
             cli.output(`Warning: could not delete the old Spaces key ${oldKey}; delete it by hand: ${(e as Error).message}`);
         }
-        for (const s of oldSecrets) if (s && s !== this.accessSecret() && s !== this.secretSecret()) removeSecret(s);
+        if (oldHeld) for (const s of oldSecrets) if (s !== this.accessSecret() && s !== this.secretSecret()) removeSecret(s);
         cli.output(`Replaced Spaces key ${oldKey} with ${this.state.access_key}`);
     }
 
@@ -402,13 +415,13 @@ export class SpacesKeys extends MonkEntity<DOSpacesKeysDefinition, DOSpacesKeysS
         // rather than a 403 from DigitalOcean; but only while they hold this
         // key: another instance on the same secret names may have written
         // its own key there since.
-        const accessRef = this.state.access_key_secret || this.accessSecret();
+        const [accessRef, secretRef] = keySecrets(this.state);
         const held = this.heldKey(accessRef);
         if (held === null || held === undefined || held === this.state.access_key) {
             removeSecret(accessRef);
-            removeSecret(this.state.secret_key_secret || this.secretSecret());
+            removeSecret(secretRef);
         } else {
-            cli.output(`Left secrets ${accessRef} and ${this.state.secret_key_secret || this.secretSecret()} in place: they hold another Spaces key now`);
+            cli.output(`Left secrets ${accessRef} and ${secretRef} in place: they hold another Spaces key now`);
         }
         this.state.id = undefined;
         this.state.access_key = undefined;
