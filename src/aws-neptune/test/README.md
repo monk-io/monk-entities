@@ -1,129 +1,41 @@
-# AWS Neptune Entity Tests
+# aws-neptune tests
 
-## Prerequisites
-
-1. AWS credentials configured (automatically injected via AWS provider)
-2. VPC with at least 2 subnets in different availability zones
-3. IAM permissions for Neptune operations
-
-## Required IAM Permissions
-
-```json
-{
-    "Version": "2012-10-17",
-    "Statement": [
-        {
-            "Effect": "Allow",
-            "Action": [
-                "rds:CreateDBCluster",
-                "rds:DescribeDBClusters",
-                "rds:ModifyDBCluster",
-                "rds:DeleteDBCluster",
-                "rds:CreateDBInstance",
-                "rds:DescribeDBInstances",
-                "rds:ModifyDBInstance",
-                "rds:DeleteDBInstance",
-                "rds:CreateDBClusterParameterGroup",
-                "rds:DescribeDBClusterParameterGroups",
-                "rds:DescribeDBClusterParameters",
-                "rds:ModifyDBClusterParameterGroup",
-                "rds:DeleteDBClusterParameterGroup",
-                "rds:ResetDBClusterParameterGroup",
-                "rds:CreateDBSubnetGroup",
-                "rds:DescribeDBSubnetGroups",
-                "rds:ModifyDBSubnetGroup",
-                "rds:DeleteDBSubnetGroup",
-                "rds:CreateDBClusterSnapshot",
-                "rds:DescribeDBClusterSnapshots",
-                "rds:StartDBCluster",
-                "rds:StopDBCluster",
-                "rds:FailoverDBCluster",
-                "rds:RebootDBInstance",
-                "rds:DescribeDBLogFiles",
-                "rds:AddTagsToResource",
-                "rds:RemoveTagsFromResource",
-                "rds:ListTagsForResource"
-            ],
-            "Resource": "*"
-        }
-    ]
-}
-```
-
-## Running Tests
-
-### 1. Compile the module
+| File | What it is |
+|------|------------|
+| `neptune.test.ts` | Offline tests against the fake Neptune (RDS) and EC2 APIs in `fake-neptune.ts` |
+| `recorded.test.ts` | A subnet group, parameter group, cluster, instance and access list against real AWS, replayed from `recordings/` |
+| `faults.snap` | Fault exploration outcomes (`--explore --update`) |
+| `graph.e2e.ts`, `e2e/graph.yaml` | End-to-end on a Monk cluster: a cluster and instance whose endpoints a container is given |
+| `stack-template.yaml` | A stack to load and run by hand |
 
 ```bash
-INPUT_DIR=./src/aws-neptune/ OUTPUT_DIR=./dist/aws-neptune/ ./monkec.sh compile
+monk entity test src/aws-neptune
+monk entity test --explore src/aws-neptune
+(set -a; . <file with AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY>; set +a
+ NEPTUNE_TEST_SUBNET_IDS=subnet-...,subnet-... monk entity test --record --run recorded src/aws-neptune)
+NEPTUNE_TEST_SUBNET_IDS=subnet-...,subnet-... monk entity test --e2e -v src/aws-neptune
 ```
 
-### 2. Load the entities
+The recorded and end-to-end runs each create a real cluster and a `db.t4g.medium` instance: about
+40 minutes and $0.10 each (Neptune has no free tier). `NEPTUNE_TEST_SUBNET_IDS` names two subnets in
+different availability zones of one VPC; the default VPC's will do.
+
+After recording, replace the account ID in `recordings/` with `123456789012`, and check that
+nothing is left:
 
 ```bash
-monk load dist/aws-neptune/MANIFEST
+aws neptune describe-db-clusters --query 'DBClusters[].DBClusterIdentifier'
+aws neptune describe-db-subnet-groups --query 'DBSubnetGroups[].DBSubnetGroupName'
+aws neptune describe-db-cluster-parameter-groups --query 'DBClusterParameterGroups[].DBClusterParameterGroupName'
+aws ec2 describe-security-groups --filters Name=group-name,Values='neptune-monk-entities-test-*'
 ```
 
-### 3. Load and run the example
+By hand, with the cluster's AWS credentials (edit the subnet IDs first):
 
 ```bash
-monk load src/aws-neptune/example.yaml
-monk run --autoload aws-neptune-example/my-subnet-group
+monk entity build -o /tmp/build src/aws-neptune && monk load /tmp/build/aws-neptune/MANIFEST
+monk load src/aws-neptune/test/stack-template.yaml
+monk run -l aws-neptune-test/stack
+monk do aws-neptune-test/cluster/get-info
+monk delete --force aws-neptune-test/stack
 ```
-
-**Note:** Before running, update the `subnet_ids` in `example.yaml` with actual subnet IDs from your VPC.
-
-## Test Scenarios
-
-### Basic Cluster Creation
-
-1. Create subnet group with 2+ subnets
-2. Create cluster with subnet group
-3. Create primary instance
-4. Verify cluster and instance are available
-5. Test `get-info` action
-6. Clean up resources
-
-### High Availability
-
-1. Create cluster with 2 instances
-2. Verify reader endpoint is available
-3. Test failover action
-4. Verify new writer is promoted
-
-### Serverless
-
-1. Create cluster with serverless scaling config
-2. Create serverless instance (db.serverless class)
-3. Verify auto-scaling behavior
-
-## Cleanup
-
-Neptune resources can be expensive. Always clean up after testing:
-
-```bash
-monk delete --force aws-neptune-example/my-replica
-monk delete --force aws-neptune-example/my-instance
-monk delete --force aws-neptune-example/my-cluster
-monk delete --force aws-neptune-example/my-parameter-group
-monk delete --force aws-neptune-example/my-subnet-group
-```
-
-## Troubleshooting
-
-### Cluster creation fails
-
-- Ensure subnet group has subnets in at least 2 AZs
-- Check security group allows inbound on port 8182
-- Verify IAM permissions
-
-### Instance creation takes too long
-
-- Neptune instances can take 10-15 minutes to create
-- The entity has a 90-attempt readiness check with 10-second intervals
-
-### Cannot delete cluster
-
-- Ensure all instances are deleted first
-- Disable deletion protection if enabled
-- Wait for any pending modifications to complete

@@ -1,0 +1,135 @@
+# A Neptune cluster in its own subnet group, one db.t4g.medium instance, an
+# access list letting a CIDR in, and a probe container wired to the
+# cluster's and instance's endpoints by connections. Neptune is VPC-only, so
+# the probe (on the Monk cluster, outside that VPC) can't open a connection
+# to it: it prints the endpoints it was given.
+# Used by graph.e2e.ts; {{ id }}, {{ subnet_a }} and {{ subnet_b }} are
+# filled in when it is loaded.
+namespace: aws-neptune-e2e
+
+subnet-group:
+  defines: aws-neptune/subnet-group
+  region: us-east-1
+  db_subnet_group_name: monk-entities-test-neptune-{{ id }}
+  subnet_ids:
+    - "{{ subnet_a }}"
+    - "{{ subnet_b }}"
+  tags:
+    purpose: monk-entities-test
+  services:
+    data:
+      protocol: custom
+  permissions:
+    cloud: [aws]
+
+cluster:
+  defines: aws-neptune/cluster
+  region: us-east-1
+  db_cluster_identifier: monk-entities-test-neptune-{{ id }}
+  engine_version: "1.4.8.0"
+  db_subnet_group_name: <- connection-target("subnets") entity-state get-member("db_subnet_group_name")
+  backup_retention_period: 1
+  skip_final_snapshot: true
+  tags:
+    purpose: monk-entities-test
+  services:
+    data:
+      protocol: custom
+  connections:
+    subnets:
+      runnable: aws-neptune-e2e/subnet-group
+      service: data
+  depends:
+    wait-for:
+      runnables: [aws-neptune-e2e/subnet-group]
+      timeout: 300
+  permissions:
+    cloud: [aws]
+
+instance:
+  defines: aws-neptune/instance
+  region: us-east-1
+  db_instance_identifier: monk-entities-test-neptune-{{ id }}-1
+  db_cluster_identifier: <- connection-target("cluster") entity-state get-member("db_cluster_identifier")
+  db_instance_class: db.t4g.medium
+  tags:
+    purpose: monk-entities-test
+  services:
+    data:
+      protocol: custom
+  connections:
+    cluster:
+      runnable: aws-neptune-e2e/cluster
+      service: data
+  depends:
+    wait-for:
+      runnables: [aws-neptune-e2e/cluster]
+      timeout: 1800
+  permissions:
+    cloud: [aws]
+
+access-list:
+  defines: aws-neptune/neptune-access-list
+  region: <- connection-target("cluster") entity get-member("region")
+  security_group_id: <- connection-target("cluster") entity-state get-member("created_security_group_id")
+  port: <- connection-target("cluster") entity-state get-member("port")
+  allowed_cidr_blocks:
+    - 10.0.0.0/16
+  connections:
+    cluster:
+      runnable: aws-neptune-e2e/cluster
+      service: data
+  depends:
+    wait-for:
+      runnables: [aws-neptune-e2e/cluster]
+      timeout: 1800
+  permissions:
+    cloud: [aws]
+
+# What an app would be given: the writer and reader endpoints and the port.
+probe:
+  defines: runnable
+  connections:
+    cluster:
+      runnable: aws-neptune-e2e/cluster
+      service: data
+    instance:
+      runnable: aws-neptune-e2e/instance
+      service: data
+  depends:
+    wait-for:
+      runnables: [aws-neptune-e2e/cluster, aws-neptune-e2e/instance]
+      timeout: 2400
+  variables:
+    endpoint:
+      env: NEPTUNE_HOST
+      value: <- connection-target("cluster") entity-state get-member("endpoint")
+      type: string
+    reader-endpoint:
+      env: NEPTUNE_READER_HOST
+      value: <- connection-target("cluster") entity-state get-member("reader_endpoint")
+      type: string
+    port:
+      env: NEPTUNE_PORT
+      value: <- connection-target("cluster") entity-state get-member("port")
+      type: string
+    instance-endpoint:
+      env: NEPTUNE_INSTANCE_HOST
+      value: <- connection-target("instance") entity-state get-member("endpoint_address")
+      type: string
+  containers:
+    probe:
+      image: busybox:1.36
+      restart: always
+      entrypoint: /bin/sh /probe/probe.sh
+  files:
+    probe:
+      container: probe
+      path: /probe/probe.sh
+      mode: 0755
+      raw: true
+      contents: |
+        while true; do
+          echo "neptune-endpoint $NEPTUNE_HOST:$NEPTUNE_PORT reader $NEPTUNE_READER_HOST instance $NEPTUNE_INSTANCE_HOST"
+          sleep 10
+        done
