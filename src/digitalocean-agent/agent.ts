@@ -143,6 +143,13 @@ function redacted(v: any): any {
     return out;
 }
 
+/** Whether model (as an agent carries it) is the one want names: its UUID, inference name, name or id. */
+function isModel(model: any, want: string): boolean {
+    if (!model || typeof model.uuid !== "string") return false;
+    const w = want.trim().toLowerCase();
+    return [model.uuid, model.inference_name, model.name, model.id].some((v) => typeof v === "string" && v.toLowerCase() === w);
+}
+
 /**
  * @description DigitalOcean Agent entity.
  * Creates and manages an agent on DigitalOcean's Agent Platform (GenAI):
@@ -224,13 +231,41 @@ export class Agent extends MonkEntity<DOAgentDefinition, DOAgentState> {
         return byMarker(AGENTS, "agents", this.marker());
     }
 
-    /** The UUID of the defined model. */
-    private model(): string {
+    /** The defined model: a UUID, or a name to look up. */
+    private wantedModel(): string {
         const d = this.definition;
         const uuid = d.model_uuid?.trim();
         const want = uuid && /^[0-9a-fA-F-]{36}$/.test(uuid) ? uuid : (d.model_id || d.inference_name || uuid || "").trim();
         if (!want) throw new Error("model_id or model_uuid must be given");
-        return resolveModel(want, "agent", "agent model");
+        return want;
+    }
+
+    /** The UUID of the defined model. */
+    private model(): string {
+        return resolveModel(this.wantedModel(), "agent", "agent model");
+    }
+
+    /**
+     * The UUID of the defined model for an update, or undefined to leave the
+     * agent's model as it is. DigitalOcean stops offering models to new
+     * agents while agents on them keep running, and refuses them in an
+     * update: a model no longer listed that is the one the agent runs is
+     * left out of the update (which changes only what it sends), so an update
+     * doesn't fail on a model that didn't change. (No arrow function here
+     * uses this: goja misreads the catch parameter then.)
+     */
+    private updateModel(): string | undefined {
+        const want = this.wantedModel();
+        try {
+            return resolveModel(want, "agent", "agent model");
+        } catch (e) {
+            const agent = this.getAgent(this.state.id!);
+            if (agent && isModel(agent.model, want)) {
+                cli.output(`Model ${want} is no longer offered for agents; the agent keeps running on it`);
+                return undefined;
+            }
+            throw e;
+        }
     }
 
     /** The settings only an update takes, as the definition gives them. */
@@ -332,10 +367,11 @@ export class Agent extends MonkEntity<DOAgentDefinition, DOAgentState> {
             uuid: this.state.id,
             name: d.name,
             instruction: d.instruction,
-            model_uuid: this.model(),
             tags: this.tags(),
             ...this.settings(),
         };
+        const modelUuid = this.updateModel();
+        if (modelUuid) body.model_uuid = modelUuid;
         if (d.agent_description !== undefined) body.description = d.agent_description;
         if (d.project_id && String(d.project_id).trim()) body.project_id = d.project_id;
         let agent: any;
