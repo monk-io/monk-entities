@@ -1,7 +1,6 @@
 /**
- * Common utilities and helper functions for AWS SQS entities
+ * Common helpers for the AWS SQS entities.
  */
-
 
 export interface QueueAttributes {
     DelaySeconds?: number;
@@ -19,291 +18,198 @@ export interface QueueAttributes {
         maxReceiveCount: number;
     };
     RedriveAllowPolicy?: {
-        redrivePermission: 'allowAll' | 'denyAll' | 'byQueue';
+        redrivePermission: string;
         sourceQueueArns?: string[];
     };
     SqsManagedSseEnabled?: boolean;
 }
 
-export interface MessageAttributes {
-    [key: string]: {
-        StringValue?: string;
-        BinaryValue?: Uint8Array;
-        StringListValues?: string[];
-        BinaryListValues?: Uint8Array[];
-        DataType: string;
-    };
-}
-
 export interface SQSMessage {
     MessageId: string;
     ReceiptHandle: string;
-    MD5OfBody: string;
+    MD5OfBody?: string;
     Body: string;
     Attributes?: Record<string, string>;
-    MD5OfMessageAttributes?: string;
-    MessageAttributes?: MessageAttributes;
+    MessageAttributes?: Record<string, unknown>;
 }
 
 /**
- * Helper function to validate queue name according to AWS SQS rules
+ * Whether name is a valid queue name: 1-80 characters of letters, digits,
+ * hyphens and underscores, with a .fifo suffix for FIFO queues (the suffix
+ * counts towards the 80).
  */
 export function validateQueueName(name: string): boolean {
-    // Queue name rules:
-    // - Must be 1-80 characters
-    // - Can contain alphanumeric characters, hyphens, and underscores
-    // - FIFO queues must end with .fifo
-    if (!name || name.length < 1 || name.length > 80) {
-        return false;
-    }
-    
-    const validPattern = /^[a-zA-Z0-9_-]+(\.fifo)?$/;
-    return validPattern.test(name);
+    if (!name || name.length > 80) return false;
+    return /^[a-zA-Z0-9_-]+(\.fifo)?$/.test(name);
 }
 
-/**
- * Helper function to check if a queue name is for a FIFO queue
- */
+/** Whether a queue name is a FIFO queue's. */
 export function isFifoQueue(queueName: string): boolean {
-    return queueName.endsWith('.fifo');
+    return queueName.endsWith(".fifo");
 }
 
-/**
- * Helper function to extract queue name from queue URL
- */
+/** The queue name in a queue URL. */
 export function extractQueueNameFromUrl(queueUrl: string): string {
-    const parts = queueUrl.split('/');
+    const parts = queueUrl.split("/");
     return parts[parts.length - 1];
 }
 
-/**
- * Helper function to extract AWS account ID from queue ARN
- */
-export function extractAccountIdFromArn(arn: string): string {
-    const parts = arn.split(':');
-    return parts.length >= 5 ? parts[4] : '';
+/** The partition of an AWS region: aws, aws-cn or aws-us-gov. */
+export function partitionOf(region: string): string {
+    if (region.startsWith("cn-")) return "aws-cn";
+    if (region.startsWith("us-gov-")) return "aws-us-gov";
+    return "aws";
 }
 
 /**
- * Helper function to build queue ARN from components
+ * The queue ARN for a queue URL (https://sqs.<region>.amazonaws.com/<account>/<name>),
+ * or undefined if the URL is not one.
  */
-export function buildQueueArn(region: string, accountId: string, queueName: string): string {
-    return `arn:aws:sqs:${region}:${accountId}:${queueName}`;
+export function queueArnFromUrl(queueUrl: string, region: string): string | undefined {
+    const m = /^https?:\/\/[^/]+\/(\d{12})\/([^/?#]+)$/.exec(queueUrl);
+    if (!m) return undefined;
+    return `arn:${partitionOf(region)}:sqs:${region}:${m[1]}:${m[2]}`;
 }
 
-/**
- * Helper function to convert queue attributes to AWS API format
- */
+/** Converts typed queue attributes to the strings the SQS API takes. */
 export function convertAttributesToApiFormat(attributes: QueueAttributes): Record<string, string> {
-    const apiAttributes: Record<string, string> = {};
-
-    if (attributes.DelaySeconds !== undefined) {
-        apiAttributes.DelaySeconds = attributes.DelaySeconds.toString();
-    }
-    if (attributes.MaximumMessageSize !== undefined) {
-        apiAttributes.MaximumMessageSize = attributes.MaximumMessageSize.toString();
-    }
-    if (attributes.MessageRetentionPeriod !== undefined) {
-        apiAttributes.MessageRetentionPeriod = attributes.MessageRetentionPeriod.toString();
-    }
-    if (attributes.Policy !== undefined) {
-        apiAttributes.Policy = attributes.Policy;
-    }
-    if (attributes.ReceiveMessageWaitTimeSeconds !== undefined) {
-        apiAttributes.ReceiveMessageWaitTimeSeconds = attributes.ReceiveMessageWaitTimeSeconds.toString();
-    }
-    if (attributes.VisibilityTimeout !== undefined) {
-        apiAttributes.VisibilityTimeout = attributes.VisibilityTimeout.toString();
-    }
-    // FifoQueue attribute is sent to AWS API for FIFO queue creation
-    if (attributes.FifoQueue !== undefined) {
-        apiAttributes.FifoQueue = attributes.FifoQueue.toString();
-    }
-    // ContentBasedDeduplication is only valid for FIFO queues
-    if (attributes.ContentBasedDeduplication !== undefined) {
-        apiAttributes.ContentBasedDeduplication = attributes.ContentBasedDeduplication.toString();
-    }
-    if (attributes.KmsMasterKeyId !== undefined) {
-        apiAttributes.KmsMasterKeyId = attributes.KmsMasterKeyId;
-    }
-    if (attributes.KmsDataKeyReusePeriodSeconds !== undefined) {
-        apiAttributes.KmsDataKeyReusePeriodSeconds = attributes.KmsDataKeyReusePeriodSeconds.toString();
-    }
-    if (attributes.RedrivePolicy !== undefined) {
-        apiAttributes.RedrivePolicy = JSON.stringify(attributes.RedrivePolicy);
-    }
-    if (attributes.RedriveAllowPolicy !== undefined) {
-        apiAttributes.RedriveAllowPolicy = JSON.stringify(attributes.RedriveAllowPolicy);
-    }
-    if (attributes.SqsManagedSseEnabled !== undefined) {
-        apiAttributes.SqsManagedSseEnabled = attributes.SqsManagedSseEnabled.toString();
-    }
-
-    return apiAttributes;
-}
-
-/**
- * Helper function to convert AWS API attributes to typed format
- */
-export function convertAttributesFromApiFormat(apiAttributes: Record<string, string>): QueueAttributes {
-    const attributes: QueueAttributes = {};
-
-    if (apiAttributes.DelaySeconds) {
-        attributes.DelaySeconds = parseInt(apiAttributes.DelaySeconds, 10);
-    }
-    if (apiAttributes.MaximumMessageSize) {
-        attributes.MaximumMessageSize = parseInt(apiAttributes.MaximumMessageSize, 10);
-    }
-    if (apiAttributes.MessageRetentionPeriod) {
-        attributes.MessageRetentionPeriod = parseInt(apiAttributes.MessageRetentionPeriod, 10);
-    }
-    if (apiAttributes.Policy) {
-        attributes.Policy = apiAttributes.Policy;
-    }
-    if (apiAttributes.ReceiveMessageWaitTimeSeconds) {
-        attributes.ReceiveMessageWaitTimeSeconds = parseInt(apiAttributes.ReceiveMessageWaitTimeSeconds, 10);
-    }
-    if (apiAttributes.VisibilityTimeout) {
-        attributes.VisibilityTimeout = parseInt(apiAttributes.VisibilityTimeout, 10);
-    }
-    if (apiAttributes.FifoQueue) {
-        attributes.FifoQueue = apiAttributes.FifoQueue === 'true';
-    }
-    if (apiAttributes.ContentBasedDeduplication) {
-        attributes.ContentBasedDeduplication = apiAttributes.ContentBasedDeduplication === 'true';
-    }
-    if (apiAttributes.KmsMasterKeyId) {
-        attributes.KmsMasterKeyId = apiAttributes.KmsMasterKeyId;
-    }
-    if (apiAttributes.KmsDataKeyReusePeriodSeconds) {
-        attributes.KmsDataKeyReusePeriodSeconds = parseInt(apiAttributes.KmsDataKeyReusePeriodSeconds, 10);
-    }
-    if (apiAttributes.RedrivePolicy) {
-        try {
-                        attributes.RedrivePolicy = JSON.parse(apiAttributes.RedrivePolicy);
-        } catch (error) {
-            // Ignore parsing errors
-        }
-    }
-    if (apiAttributes.RedriveAllowPolicy) {
-        try {
-            attributes.RedriveAllowPolicy = JSON.parse(apiAttributes.RedriveAllowPolicy);
-        } catch (error) {
-                // Ignore parsing errors
-        }
-    }
-    if (apiAttributes.SqsManagedSseEnabled) {
-        attributes.SqsManagedSseEnabled = apiAttributes.SqsManagedSseEnabled === 'true';
-    }
-
-    return attributes;
-}
-
-/**
- * Helper function to generate a unique message deduplication ID for FIFO queues
- */
-export function generateMessageDeduplicationId(): string {
-    const timestamp = Date.now().toString();
-    const random = Math.random().toString(36).substring(2, 15);
-    return `${timestamp}-${random}`;
-}
-
-/**
- * Helper function to validate message body size
- */
-export function validateMessageBodySize(body: string, maxSize: number = 262144): boolean {
-    // AWS SQS maximum message size is 256 KiB (262,144 bytes)
-    // Simple UTF-8 byte length approximation
-    let byteLength = 0;
-    for (let i = 0; i < body.length; i++) {
-        const code = body.charCodeAt(i);
-        if (code < 0x80) {
-            byteLength += 1;
-        } else if (code < 0x800) {
-            byteLength += 2;
-        } else if (code < 0x10000) {
-            byteLength += 3;
+    const api: Record<string, string> = {};
+    for (const [name, value] of Object.entries(attributes)) {
+        if (value === undefined || value === null) continue;
+        if (name === "RedrivePolicy" || name === "RedriveAllowPolicy") {
+            const v: Record<string, unknown> = {};
+            for (const [k, x] of Object.entries(value as Record<string, unknown>)) if (x !== undefined) v[k] = x;
+            api[name] = JSON.stringify(v);
         } else {
-            byteLength += 4;
+            api[name] = String(value);
         }
     }
-    return byteLength <= maxSize;
+    return api;
 }
 
 /**
- * Helper function to calculate MD5 hash of message body (simplified implementation)
+ * Whether a desired attribute value matches what AWS reports. JSON
+ * attributes are compared by content, as AWS may reformat them.
  */
-export function calculateMD5(content: string): string {
-    // This is a placeholder implementation
-    // In a real implementation, you would use a proper MD5 library
-    return `md5-${content.length}-${Date.now()}`;
-}
-
-/**
- * Helper function to parse SQS error response
- */
-export function parseSQSError(responseBody: string): { code: string; message: string } {
-    try {
-        const parsed = JSON.parse(responseBody);
-        return {
-            code: parsed.Error?.Code || 'UnknownError',
-            message: parsed.Error?.Message || 'Unknown error occurred'
-        };
-    } catch (error) {
-        return {
-            code: 'ParseError',
-            message: `Failed to parse error response: ${responseBody}`
-        };
+export function sameAttribute(name: string, want: string, have: string | undefined): boolean {
+    if (have === undefined) return false;
+    if (want === have) return true;
+    if (name === "RedrivePolicy" || name === "RedriveAllowPolicy" || name === "Policy") {
+        try {
+            return canonical(JSON.parse(want)) === canonical(JSON.parse(have));
+        } catch (_e) {
+            return false;
+        }
     }
+    return false;
+}
+
+/** JSON with object keys sorted and numeric strings as numbers, for comparing. */
+function canonical(v: unknown): string {
+    if (Array.isArray(v)) return `[${v.map(canonical).join(",")}]`;
+    if (v !== null && typeof v === "object") {
+        const o = v as Record<string, unknown>;
+        return `{${Object.keys(o).sort().map((k) => `${JSON.stringify(k)}:${canonical(o[k])}`).join(",")}}`;
+    }
+    if (typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v)) return v;
+    return JSON.stringify(v);
 }
 
 /**
- * Helper function to format queue policy document
+ * A map of tags as given: Monk keeps a definition's maps as a tree, so a
+ * key with slashes comes back nested, and is joined up here.
  */
-export function createBasicQueuePolicy(queueArn: string, allowedActions: string[] = ['sqs:*']): string {
-    const policy = {
-        Version: '2012-10-17',
-        Statement: [
-            {
-                Sid: 'DefaultPolicy',
-                Effect: 'Allow',
-                Principal: {
-                    AWS: '*'
-                },
-                Action: allowedActions,
-                Resource: queueArn
-            }
-        ]
-    };
-    
-    return JSON.stringify(policy, null, 2);
+export function flatStrings(m: Record<string, any> | undefined, prefix = ""): Record<string, string> {
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(m ?? {})) {
+        const key = prefix ? `${prefix}/${k}` : k;
+        if (v !== null && typeof v === "object" && !Array.isArray(v)) Object.assign(out, flatStrings(v, key));
+        else if (v !== undefined && v !== null) out[key] = String(v);
+    }
+    return out;
 }
 
-/**
- * Helper function to wait with exponential backoff
- */
-export function exponentialBackoffWait(attempt: number, baseDelay: number = 1000, maxDelay: number = 30000): void {
-    const delay = Math.min(baseDelay * Math.pow(2, attempt - 1), maxDelay);
-    sleep(delay);
+/** A message deduplication ID for a FIFO send (at most 128 characters). */
+export function generateMessageDeduplicationId(): string {
+    const random = Math.floor(Math.random() * 0x100000000).toString(16).padStart(8, "0");
+    return `monk-${Date.now()}-${random}`;
 }
 
-/**
- * Default queue attributes for standard queues
- */
+/** Defaults set on every queue, as before (AWS's own defaults for these). */
 export const DEFAULT_STANDARD_QUEUE_ATTRIBUTES: QueueAttributes = {
     DelaySeconds: 0,
     MaximumMessageSize: 262144, // 256 KiB
     MessageRetentionPeriod: 345600, // 4 days
     ReceiveMessageWaitTimeSeconds: 0,
-    VisibilityTimeout: 30
-    // Note: FifoQueue is not included as AWS rejects this attribute for standard queues
+    VisibilityTimeout: 30,
 };
 
-/**
- * Default queue attributes for FIFO queues
- */
 export const DEFAULT_FIFO_QUEUE_ATTRIBUTES: QueueAttributes = {
     ...DEFAULT_STANDARD_QUEUE_ATTRIBUTES,
     FifoQueue: true,
-    ContentBasedDeduplication: false
-}; 
+    ContentBasedDeduplication: false,
+};
+
+// ==================== Pricing ====================
+
+/** One band of a tiered price: requests from begin to end cost price each. */
+export interface PriceTier {
+    begin: number;
+    end: number;
+    price: number;
+}
+
+/** The Price List queueType of each kind of queue. */
+export const QUEUE_TYPE_STANDARD = "Standard";
+export const QUEUE_TYPE_FIFO = "FIFO (first-in, first-out)";
+
+/**
+ * SQS request prices (USD per request, us-east-1) used when the AWS Price
+ * List API cannot be read. From GetProducts for AWSQueueService, regionCode
+ * us-east-1, read 2026-12-10: $0.40/$0.30/$0.24 per million standard
+ * requests and $0.50/$0.40/$0.35 per million FIFO requests, in bands of
+ * 100 billion requests a month.
+ */
+export const FALLBACK_PRICES: Record<string, PriceTier[]> = {
+    [QUEUE_TYPE_STANDARD]: [
+        { begin: 0, end: 100e9, price: 0.0000004 },
+        { begin: 100e9, end: 200e9, price: 0.0000003 },
+        { begin: 200e9, end: Infinity, price: 0.00000024 },
+    ],
+    [QUEUE_TYPE_FIFO]: [
+        { begin: 0, end: 100e9, price: 0.0000005 },
+        { begin: 100e9, end: 200e9, price: 0.0000004 },
+        { begin: 200e9, end: Infinity, price: 0.00000035 },
+    ],
+};
+
+/** The cost of units under tiered prices. */
+export function tieredCost(units: number, tiers: PriceTier[]): number {
+    let cost = 0;
+    for (const t of tiers) {
+        if (units <= t.begin) break;
+        cost += (Math.min(units, t.end) - t.begin) * t.price;
+    }
+    return cost;
+}
+
+/** The OnDemand price bands of a Price List API GetProducts answer. */
+export function parsePriceTiers(body: string): PriceTier[] {
+    const data = JSON.parse(body);
+    const tiers: PriceTier[] = [];
+    for (const item of data.PriceList ?? []) {
+        const product = typeof item === "string" ? JSON.parse(item) : item;
+        const terms = product?.terms?.OnDemand ?? {};
+        for (const term of Object.values(terms) as { priceDimensions?: Record<string, any> }[]) {
+            for (const dim of Object.values(term.priceDimensions ?? {})) {
+                const price = parseFloat(dim.pricePerUnit?.USD ?? "");
+                const begin = parseFloat(dim.beginRange ?? "0");
+                const end = dim.endRange === "Inf" || dim.endRange === undefined ? Infinity : parseFloat(dim.endRange);
+                if (isNaN(price) || isNaN(begin) || isNaN(end)) continue;
+                tiers.push({ begin, end, price });
+            }
+        }
+    }
+    tiers.sort((a, b) => a.begin - b.begin);
+    return tiers;
+}
