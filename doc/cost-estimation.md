@@ -55,7 +55,7 @@ If an error occurs, the output includes an `error` field:
 | CloudFront Distribution | `aws-cloudfront/cloudfront-distribution` | AWS Price List API | CloudWatch |
 | SQS Queue | `aws-sqs/sqs-queue` | AWS Price List API | CloudWatch |
 | SNS Topic | `aws-sns/sns-topic` | AWS Price List API | CloudWatch |
-| Neptune Instance | `aws-neptune/neptune-instance` | AWS Price List API | CloudWatch |
+| Neptune Instance, Cluster | `aws-neptune/instance`, `aws-neptune/cluster` | AWS Price List API | CloudWatch |
 | API Gateway | `aws-api-gateway/api-gateway` | AWS Price List API | CloudWatch |
 
 ### GCP (6 entities)
@@ -143,7 +143,8 @@ For all AWS cost estimation actions:
                 "cloudfront:GetDistribution",
                 "sqs:GetQueueAttributes",
                 "sns:GetTopicAttributes",
-                "neptune:DescribeDBInstances",
+                "rds:DescribeDBInstances",
+                "rds:DescribeDBClusters",
                 "apigateway:GET",
                 "pricing:GetProducts",
                 "cloudwatch:GetMetricStatistics"
@@ -404,40 +405,42 @@ Groups: SNS-Requests-Tier1, SNS-HTTP-Notifications
 
 ---
 
-## Neptune Instance Cost Estimation
+## Neptune Cost Estimation
 
 ### Overview
 
-Calculates estimated monthly costs by combining data from:
+Neptune bills each instance for its compute, and each cluster once for its storage, I/O and
+backups, so the two entities report those parts separately and their `costs` add up without
+double counting:
 
-1. **Neptune API** — Instance configuration (class, cluster, engine version)
-2. **AWS Price List API** — Instance, storage, and I/O pricing
-3. **CloudWatch Metrics** — `VolumeReadIOPs`, `VolumeWriteIOPs`, `VolumeBytesUsed`
+- `aws-neptune/instance` — instance-hours of its class (`hourly_rate × 730`), at the Standard or
+  I/O-Optimized rate of its cluster's `StorageType`. `db.serverless` is priced per NCU-hour at the
+  instance's average `ServerlessDatabaseCapacity` over 30 days (the cluster's minimum capacity
+  before there is any).
+- `aws-neptune/cluster` — storage (`VolumeBytesUsed`, average), I/O (`VolumeReadIOPs` +
+  `VolumeWriteIOPs`, sums over one 30-day period; none for I/O-Optimized storage) and backups beyond
+  the cluster's size (`TotalBackupStorageBilled`), with the `DBClusterIdentifier` dimension.
 
 ### Pricing API Filters
 
 ```
-ServiceCode: AmazonNeptune
-InstanceType: <instance-class>
-ProductFamily: Database Storage, System Operation
+ServiceCode: AmazonNeptune, regionCode: <region>
+Instance:   instanceType: <class>          (pick volumeType Standard or "I/O Optimized")
+Serverless: productFamily: Serverless      (pick volumeType)
+Storage:    productFamily: Database Storage (usagetype StorageUsage or IO-OptimizedStorageUsage)
+I/O:        productFamily: System Operation (usagetype StorageIOUsage, per request)
+Backup:     productFamily: Storage Snapshot (usagetype BackupUsage)
 ```
 
-### Cost Components
-
-| Component | Calculation | Source |
-|-----------|-------------|--------|
-| Instance | `hourly_rate × 730` | Price List API |
-| Storage | `volume_gb × $0.10/GB` | CloudWatch |
-| I/O | `(io_requests / 1M) × io_rate` | CloudWatch |
-| Backup | `backup_gb × $0.023/GB` | Estimated |
-
-I/O cost is included in the total monthly estimate. The I/O rate is fetched from the Price List API (`productFamily: System Operation`) with a unit-aware guard: if the API returns the price already expressed per-million (unit string contains `"million"`), the rate is used as-is; otherwise it is multiplied by 1,000,000. I/O operations are measured using the CloudWatch `VolumeReadIOPs` and `VolumeWriteIOPs` metrics (fetched as **Sum** over the 30-day window), which directly represent the billed storage-level I/O count. These are the correct metrics — a single Gremlin or SPARQL query can generate many storage I/O operations, so API-request metrics would significantly underestimate I/O costs.
+The Price List API returns Standard and I/O-Optimized products for the same instance type in no
+particular order, so the volume type must be matched. When the API can't be reached, us-east-1 list
+prices (December 2026) are used and the source says so.
 
 ### What's NOT Included
 
 - Reserved instance pricing
+- T3/T4g CPU credits beyond the baseline
 - Data transfer costs
-- Neptune Serverless costs
 - Neptune Analytics costs
 
 ### Accuracy: 90-95% (with CloudWatch metrics)

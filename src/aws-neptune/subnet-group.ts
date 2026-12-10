@@ -2,8 +2,17 @@ import {
     AWSNeptuneEntity,
     AWSNeptuneDefinition,
     AWSNeptuneState,
-    action
+    XmlNode,
+    child,
+    isNotFound,
+    listOf,
+    listParams,
+    sameSet,
+    tagParams,
+    textOf,
 } from "./neptune-base.ts";
+import { action, Args } from "monkec/base";
+import { ensureCreated, deleteIfExists } from "monkec/resilience";
 import cli from "cli";
 
 /**
@@ -14,13 +23,13 @@ import cli from "cli";
 export interface SubnetGroupDefinition extends AWSNeptuneDefinition {
     /** @description Name for the subnet group (1-255 chars) */
     db_subnet_group_name: string;
-    
+
     /** @description Human-readable description of the subnet group */
     db_subnet_group_description?: string;
-    
-    /** @description List of subnet IDs to include in the group */
+
+    /** @description Subnet IDs to include in the group: at least two, in different availability zones */
     subnet_ids: string[];
-    
+
     /** @description Resource tags for the subnet group */
     tags?: Record<string, string>;
 }
@@ -33,34 +42,45 @@ export interface SubnetGroupDefinition extends AWSNeptuneDefinition {
 export interface SubnetGroupState extends AWSNeptuneState {
     /** @description Full ARN of the subnet group */
     db_subnet_group_arn?: string;
-    
+
     /** @description Subnet group name */
     db_subnet_group_name?: string;
-    
+
     /** @description VPC ID containing the subnets */
     vpc_id?: string;
-    
+
     /** @description Subnet group status */
     subnet_group_status?: string;
-    
+
     /** @description List of subnet IDs in the group */
     subnet_ids?: string[];
 }
+
+/** A subnet group as DescribeDBSubnetGroups reports it. */
+interface GroupInfo {
+    arn?: string;
+    name: string;
+    groupDescription?: string;
+    vpcId?: string;
+    status?: string;
+    subnetIds: string[];
+}
+
 
 /**
  * @description AWS Neptune Subnet Group entity.
  * Creates and manages Neptune DB subnet groups for VPC configuration.
  * Subnet groups define which subnets Neptune clusters can use.
- * 
+ *
  * ## Secrets
  * - Reads: none (authenticated via AWS provider)
  * - Writes: none
- * 
+ *
  * ## State Fields for Composition
  * - `state.db_subnet_group_arn` - Subnet group ARN
  * - `state.db_subnet_group_name` - Subnet group name for cluster configuration
  * - `state.vpc_id` - VPC ID containing the subnets
- * 
+ *
  * ## Composing with Other Entities
  * Works with:
  * - `aws-neptune/cluster` - Apply this subnet group to clusters
@@ -68,79 +88,62 @@ export interface SubnetGroupState extends AWSNeptuneState {
  * - `aws-ec2/vpc` - VPC containing the subnets
  */
 export class SubnetGroup extends AWSNeptuneEntity<SubnetGroupDefinition, SubnetGroupState> {
-    
-    static readonly readiness = { period: 5, initialDelay: 2, attempts: 12 };
 
-    override create(): void {
-        if (!this.definition.subnet_ids || this.definition.subnet_ids.length < 2) {
-            throw new Error("At least 2 subnet IDs are required for a Neptune subnet group");
-        }
-
-        // Check if subnet group already exists
-        try {
-            const existing = this.getSubnetGroupInfo(this.definition.db_subnet_group_name);
-            if (existing) {
-                this.state = {
-                    db_subnet_group_arn: existing.db_subnet_group_arn,
-                    db_subnet_group_name: existing.db_subnet_group_name,
-                    vpc_id: existing.vpc_id,
-                    subnet_group_status: existing.subnet_group_status,
-                    subnet_ids: existing.subnet_ids,
-                    existing: true
-                };
-                return;
-            }
-        } catch (error) {
-            if (!this.isNotFoundError(error)) {
-                throw error;
-            }
-        }
-
-        // Build create parameters
-        const params: Record<string, any> = {
-            DBSubnetGroupName: this.definition.db_subnet_group_name,
-            DBSubnetGroupDescription: this.definition.db_subnet_group_description || `Neptune subnet group ${this.definition.db_subnet_group_name}`,
-            SubnetIds: this.definition.subnet_ids
-        };
-
-        if (this.definition.tags && Object.keys(this.definition.tags).length > 0) {
-            params.Tags = Object.entries(this.definition.tags).map(([key, value]) => ({
-                Key: key,
-                Value: value
-            }));
-        }
-
-        const response = this.makeNeptuneRequest("CreateDBSubnetGroup", params);
-        
-        const arn = this.extractXmlValue(response, 'DBSubnetGroupArn');
-        const vpcId = this.extractXmlValue(response, 'VpcId');
-
-        this.state = {
-            db_subnet_group_arn: arn,
-            db_subnet_group_name: this.definition.db_subnet_group_name,
-            vpc_id: vpcId,
-            subnet_group_status: 'Complete',
-            subnet_ids: [...this.definition.subnet_ids],
-            existing: false
+    private parseGroup(n: XmlNode): GroupInfo {
+        return {
+            arn: textOf(n, "DBSubnetGroupArn"),
+            name: textOf(n, "DBSubnetGroupName") ?? "",
+            groupDescription: textOf(n, "DBSubnetGroupDescription"),
+            vpcId: textOf(n, "VpcId"),
+            status: textOf(n, "SubnetGroupStatus"),
+            subnetIds: listOf(n, "Subnets").map((s) => textOf(s, "SubnetIdentifier") ?? ""),
         };
     }
 
+
+    static readonly readiness = { period: 5, initialDelay: 2, attempts: 12 };
+
+    private validateDefinition(): void {
+        if (!this.definition.subnet_ids || this.definition.subnet_ids.length < 2) {
+            throw new Error("At least 2 subnet IDs are required for a Neptune subnet group");
+        }
+    }
+
+    override create(): void {
+        this.validateDefinition();
+        const name = this.definition.db_subnet_group_name;
+        const { resource: info, adopted } = ensureCreated<GroupInfo>({
+            find: () => this.describeGroup(name),
+            create: () => this.createGroup(name),
+            what: `Neptune subnet group ${name}`,
+        });
+        const owned = !adopted || this.ownerOf(info.arn) === this.path;
+        this.state.existing = !owned;
+        this.applyInfo(info);
+        if (!owned) {
+            cli.output(`Subnet group ${name} already exists; adopting it, it is left in place on delete`);
+        }
+    }
+
+    private createGroup(name: string): GroupInfo {
+        const params: Record<string, string> = {
+            DBSubnetGroupName: name,
+            DBSubnetGroupDescription: this.definition.db_subnet_group_description || `Neptune subnet group ${name}`,
+        };
+        listParams(params, "SubnetIds.SubnetIdentifier", this.definition.subnet_ids);
+        tagParams(params, this.createTags(this.definition.tags));
+        cli.output(`Creating subnet group ${name}`);
+        const created = child(this.send("CreateDBSubnetGroup", params, false), "DBSubnetGroup");
+        if (!created) throw new Error("CreateDBSubnetGroup answered without a DBSubnetGroup");
+        return this.parseGroup(created);
+    }
+
     override checkReadiness(): boolean {
-        if (!this.state.db_subnet_group_name) {
-            return false;
-        }
-
-        try {
-            const info = this.getSubnetGroupInfo(this.state.db_subnet_group_name);
-            if (!info) {
-                return false;
-            }
-
-            this.state.subnet_group_status = info.subnet_group_status;
-            return info.subnet_group_status === 'Complete';
-        } catch (error) {
-            return false;
-        }
+        if (!this.state.db_subnet_group_name) return false;
+        const info = this.describeGroup(this.state.db_subnet_group_name);
+        if (!info) return false;
+        this.applyInfo(info);
+        return info.status === "Complete";
     }
 
     checkLiveness(): boolean {
@@ -148,76 +151,61 @@ export class SubnetGroup extends AWSNeptuneEntity<SubnetGroupDefinition, SubnetG
     }
 
     override update(): void {
-        if (!this.state.db_subnet_group_name) {
-            throw new Error("Subnet group not created yet");
+        this.validateDefinition();
+        const name = this.state.db_subnet_group_name;
+        const live = name ? this.describeGroup(name) : undefined;
+        if (!live) {
+            cli.output("Subnet group not found; creating it");
+            this.create();
+            return;
         }
-
-        if (!this.definition.subnet_ids || this.definition.subnet_ids.length < 2) {
-            throw new Error("At least 2 subnet IDs are required for a Neptune subnet group");
+        const d = this.definition;
+        const descriptionChanged = d.db_subnet_group_description !== undefined && d.db_subnet_group_description !== live.groupDescription;
+        if (!sameSet(d.subnet_ids, live.subnetIds) || descriptionChanged) {
+            const params: Record<string, string> = { DBSubnetGroupName: live.name };
+            listParams(params, "SubnetIds.SubnetIdentifier", d.subnet_ids);
+            if (d.db_subnet_group_description !== undefined) params.DBSubnetGroupDescription = d.db_subnet_group_description;
+            const updated = child(this.send("ModifyDBSubnetGroup", params, true), "DBSubnetGroup");
+            cli.output(`Subnet group ${live.name} now has subnets ${d.subnet_ids.join(", ")}`);
+            this.applyInfo(updated ? this.parseGroup(updated) : live);
+        } else {
+            this.applyInfo(live);
         }
-
-        const params: Record<string, any> = {
-            DBSubnetGroupName: this.state.db_subnet_group_name,
-            SubnetIds: this.definition.subnet_ids
-        };
-
-        if (this.definition.db_subnet_group_description) {
-            params.DBSubnetGroupDescription = this.definition.db_subnet_group_description;
-        }
-
-        this.makeNeptuneRequest("ModifyDBSubnetGroup", params);
-        this.state.subnet_ids = [...this.definition.subnet_ids];
+        if (live.arn) this.syncTags(live.arn, d.tags, this.state.existing === true);
     }
 
     override delete(): void {
-        if (!this.state.db_subnet_group_name) {
+        const name = this.state.db_subnet_group_name;
+        if (!name) {
+            cli.output("Subnet group was never created; nothing to delete");
             return;
         }
-
         if (this.state.existing) {
+            cli.output(`Subnet group ${name} existed before; leaving it in place`);
             return;
         }
-
-        try {
-            this.makeNeptuneRequest("DeleteDBSubnetGroup", {
-                DBSubnetGroupName: this.state.db_subnet_group_name
-            });
-        } catch (error) {
-            if (this.isNotFoundError(error)) {
-                return;
-            }
-            throw error;
-        }
+        // Fails (and is tried again) while a cluster being deleted still uses it.
+        const deleted = deleteIfExists(() => { this.send("DeleteDBSubnetGroup", { DBSubnetGroupName: name }, true); });
+        cli.output(deleted ? `Subnet group ${name} deleted` : `Subnet group ${name} is gone already`);
     }
 
-    /**
-     * Get subnet group information from AWS
-     */
-    private getSubnetGroupInfo(groupName: string): SubnetGroupState | null {
+    private applyInfo(info: GroupInfo): void {
+        this.state.db_subnet_group_arn = info.arn;
+        this.state.db_subnet_group_name = info.name;
+        this.state.vpc_id = info.vpcId;
+        this.state.subnet_group_status = info.status;
+        this.state.subnet_ids = info.subnetIds;
+    }
+
+    /** The subnet group with this name, or undefined if there is none. */
+    private describeGroup(name: string): GroupInfo | undefined {
         try {
-            const response = this.makeNeptuneRequest("DescribeDBSubnetGroups", {
-                DBSubnetGroupName: groupName
-            });
-
-            const name = this.extractXmlValue(response, 'DBSubnetGroupName');
-            if (!name) {
-                return null;
-            }
-
-            const subnetIds = this.extractXmlValues(response, 'SubnetIdentifier');
-
-            return {
-                db_subnet_group_arn: this.extractXmlValue(response, 'DBSubnetGroupArn'),
-                db_subnet_group_name: name,
-                vpc_id: this.extractXmlValue(response, 'VpcId'),
-                subnet_group_status: this.extractXmlValue(response, 'SubnetGroupStatus'),
-                subnet_ids: subnetIds
-            };
-        } catch (error) {
-            if (this.isNotFoundError(error)) {
-                return null;
-            }
-            throw error;
+            const result = this.send("DescribeDBSubnetGroups", { DBSubnetGroupName: name }, true);
+            const n = listOf(result, "DBSubnetGroups")[0];
+            return n ? this.parseGroup(n) : undefined;
+        } catch (e) {
+            if (isNotFound(e)) return undefined;
+            throw e;
         }
     }
 
@@ -227,28 +215,21 @@ export class SubnetGroup extends AWSNeptuneEntity<SubnetGroupDefinition, SubnetG
      * Get detailed subnet group information
      */
     @action("get-info")
-    getInfo(): void {
-        if (!this.state.db_subnet_group_name) {
-            throw new Error("Subnet group not created yet");
-        }
-
-        const info = this.getSubnetGroupInfo(this.state.db_subnet_group_name);
-        if (!info) {
-            throw new Error(`Subnet group ${this.state.db_subnet_group_name} not found`);
-        }
-
+    getInfo(_args?: Args): void {
+        const name = this.state.db_subnet_group_name;
+        if (!name) throw new Error("Subnet group not created yet");
+        const info = this.describeGroup(name);
+        if (!info) throw new Error(`Subnet group ${name} not found`);
         cli.output("==================================================");
-        cli.output(`Subnet Group: ${info.db_subnet_group_name}`);
+        cli.output(`Subnet Group: ${info.name}`);
         cli.output("==================================================");
-        cli.output(`ARN: ${info.db_subnet_group_arn}`);
-        cli.output(`VPC ID: ${info.vpc_id}`);
-        cli.output(`Status: ${info.subnet_group_status}`);
+        cli.output(`ARN: ${info.arn}`);
+        cli.output(`VPC ID: ${info.vpcId}`);
+        cli.output(`Status: ${info.status}`);
         cli.output("");
         cli.output("Subnets:");
-        if (info.subnet_ids && info.subnet_ids.length > 0) {
-            for (const subnetId of info.subnet_ids) {
-                cli.output(`  - ${subnetId}`);
-            }
+        if (info.subnetIds.length > 0) {
+            for (const subnetId of info.subnetIds) cli.output(`  - ${subnetId}`);
         } else {
             cli.output("  (none)");
         }
@@ -256,35 +237,25 @@ export class SubnetGroup extends AWSNeptuneEntity<SubnetGroupDefinition, SubnetG
     }
 
     /**
-     * List all subnet groups in the region
+     * List all DB subnet groups in the region
      */
     @action("list-subnet-groups")
-    listSubnetGroups(): void {
-        const response = this.makeNeptuneRequest("DescribeDBSubnetGroups", {});
-
+    listSubnetGroups(_args?: Args): void {
+        const groups = this.describeAll("DescribeDBSubnetGroups", {}, "DBSubnetGroups").map((n) => this.parseGroup(n));
         cli.output("==================================================");
-        cli.output(`Neptune Subnet Groups in ${this.region}`);
+        cli.output(`DB Subnet Groups in ${this.region}`);
         cli.output("==================================================");
-
-        const names = this.extractXmlValues(response, 'DBSubnetGroupName');
-        const vpcIds = this.extractXmlValues(response, 'VpcId');
-        const statuses = this.extractXmlValues(response, 'SubnetGroupStatus');
-
-        if (names.length > 0) {
-            cli.output(`Total: ${names.length} subnet group(s)`);
-            cli.output("");
-
-            for (let i = 0; i < names.length; i++) {
-                const isCurrent = names[i] === this.state.db_subnet_group_name ? " (current)" : "";
-                cli.output(`🌐 ${names[i]}${isCurrent}`);
-                cli.output(`   VPC: ${vpcIds[i] || 'unknown'}`);
-                cli.output(`   Status: ${statuses[i] || 'unknown'}`);
-                cli.output("");
-            }
-        } else {
+        if (groups.length === 0) {
             cli.output("No subnet groups found.");
+        } else {
+            cli.output(`Total: ${groups.length} subnet group(s)`);
+            for (const g of groups) {
+                cli.output("");
+                cli.output(`${g.name}${g.name === this.state.db_subnet_group_name ? " (current)" : ""}`);
+                cli.output(`   VPC: ${g.vpcId ?? "unknown"}`);
+                cli.output(`   Status: ${g.status ?? "unknown"}`);
+            }
         }
-
         cli.output("==================================================");
     }
 }

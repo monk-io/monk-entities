@@ -2,20 +2,36 @@ import {
     AWSNeptuneEntity,
     AWSNeptuneDefinition,
     AWSNeptuneState,
-    action
+    OWNER_TAG,
+    XmlNode,
+    child,
+    errorCode,
+    isNotFound,
+    listOf,
+    listParams,
+    sameSet,
+    setParam,
+    tagParams,
+    textOf,
+    textsOf,
 } from "./neptune-base.ts";
+import { action, Args } from "monkec/base";
+import { ensureCreated, deleteIfExists, retry } from "monkec/resilience";
 import cli from "cli";
 import {
     ClusterStatus,
+    CLUSTER_FAILED,
+    SecurityGroup,
     validateClusterIdentifier,
     NEPTUNE_DEFAULT_PORT,
     NEPTUNE_ENGINE,
     createSecurityGroup,
     findSecurityGroupByName,
-    checkSecurityGroupExists,
     deleteSecurityGroup,
-    findVpcByName
+    findVpcByName,
+    getDefaultVpc,
 } from "./common.ts";
+import { clusterRates, neptuneMetric, ClusterRates } from "./pricing.ts";
 
 /**
  * Definition interface for AWS Neptune Cluster entity.
@@ -25,70 +41,75 @@ import {
 export interface ClusterDefinition extends AWSNeptuneDefinition {
     /** @description Unique identifier for the Neptune cluster (1-63 chars, starts with letter) */
     db_cluster_identifier: string;
-    
-    /** @description Neptune engine version (e.g., 1.2.1.0) */
+
+    /** @description Neptune engine version (e.g., 1.4.8.0); the default version when left out */
     engine_version?: string;
-    
+
     /** @description Port number for the cluster (default: 8182) */
     port?: number;
-    
-    /** @description DB subnet group name for VPC configuration */
+
+    /** @description DB subnet group name for VPC configuration; the default VPC's subnets when left out */
     db_subnet_group_name?: string;
-    
-    /** @description VPC security group IDs to associate with the cluster */
+
+    /** @description VPC security group IDs to associate with the cluster; when given, no security group is created */
     vpc_security_group_ids?: string[];
-    
+
     /** @description DB cluster parameter group name */
     db_cluster_parameter_group_name?: string;
-    
+
     /** @description Backup retention period in days (1-35) */
     backup_retention_period?: number;
-    
+
     /** @description Preferred backup window (UTC, hh24:mi-hh24:mi) */
     preferred_backup_window?: string;
-    
+
     /** @description Preferred maintenance window (UTC, ddd:hh24:mi-ddd:hh24:mi) */
     preferred_maintenance_window?: string;
-    
-    /** @description Enable storage encryption */
+
+    /** @description Enable storage encryption (set at creation) */
     storage_encrypted?: boolean;
-    
-    /** @description KMS key ID for encryption */
+
+    /** @description KMS key ID for encryption (set at creation) */
     kms_key_id?: string;
-    
+
+    /** @description Storage type: standard (pay per I/O) or iopt1 (I/O-Optimized, no I/O charges) */
+    storage_type?: string;
+
     /** @description Enable IAM database authentication */
     iam_database_authentication_enabled?: boolean;
-    
-    /** @description Enable deletion protection */
+
+    /** @description Enable deletion protection (Monk turns it off when it deletes the cluster) */
     deletion_protection?: boolean;
-    
-    /** @description Skip final snapshot on delete */
+
+    /** @description Skip the final snapshot on delete (default: true) */
     skip_final_snapshot?: boolean;
-    
-    /** @description Final snapshot identifier when not skipping */
+
+    /** @description Final snapshot identifier when skip_final_snapshot is false (default: <cluster>-final-<time>) */
     final_db_snapshot_identifier?: string;
-    
-    /** @description Enable CloudWatch logs exports (audit, slowquery) */
+
+    /** @description CloudWatch log exports to enable (audit, slowquery) */
     enable_cloudwatch_logs_exports?: string[];
-    
-    /** @description Enable serverless v2 scaling configuration */
+
+    /** @description Neptune Serverless capacity range, in NCUs; for clusters with db.serverless instances */
     serverless_v2_scaling_configuration?: {
+        /** @description Lowest capacity, in NCUs (from 1) */
         min_capacity: number;
+        /** @description Highest capacity, in NCUs (up to 128) */
         max_capacity: number;
     };
-    
+
     /** @description Resource tags for the cluster */
     tags?: Record<string, string>;
-    
+
     /** @description Auto-create a security group for the cluster (default: true if no vpc_security_group_ids provided) */
     auto_create_security_group?: boolean;
-    
-    /** @description Name for the auto-created security group */
+
+    /** @description Name for the auto-created security group (default: neptune-<cluster>-sg) */
     security_group_name?: string;
-    
-    /** @description VPC ID for the auto-created security group (uses default VPC if not specified) */
+
+    /** @description VPC ID for the auto-created security group (default: the subnet group's VPC, or the default VPC) */
     vpc_id?: string;
-    
+
     /** @description VPC name (tag:Name) to look up VPC ID - alternative to vpc_id */
     vpc_name?: string;
 }
@@ -101,56 +122,89 @@ export interface ClusterDefinition extends AWSNeptuneDefinition {
 export interface ClusterState extends AWSNeptuneState {
     /** @description Full ARN of the cluster */
     db_cluster_arn?: string;
-    
+
     /** @description Cluster identifier */
     db_cluster_identifier?: string;
-    
+
     /** @description Current status of the cluster */
     status?: ClusterStatus;
-    
-    /** @description Cluster endpoint address */
+
+    /** @description Cluster (writer) endpoint address */
     endpoint?: string;
-    
+
     /** @description Reader endpoint address */
     reader_endpoint?: string;
-    
+
     /** @description Cluster port */
     port?: number;
-    
+
     /** @description Engine version */
     engine_version?: string;
-    
+
     /** @description Whether storage is encrypted */
     storage_encrypted?: boolean;
-    
+
+    /** @description Storage type: standard or iopt1 (I/O-Optimized) */
+    storage_type?: string;
+
     /** @description Cluster creation timestamp */
     cluster_create_time?: string;
-    
+
     /** @description Hosted zone ID for the cluster endpoint */
     hosted_zone_id?: string;
-    
+
     /** @description Resource ID */
     db_cluster_resource_id?: string;
-    
+
     /** @description ID of the auto-created security group (if any) */
     created_security_group_id?: string;
-    
-    /** @description Whether the used security group pre-existed */
+
+    /** @description Whether the used security group pre-existed (it is then left in place on delete) */
     created_security_group_existing?: boolean;
-    
-    /** @description VPC ID where the cluster is deployed */
+
+    /** @description VPC ID where the cluster's security group is */
     vpc_id?: string;
 }
+
+/** A cluster as DescribeDBClusters reports it. */
+interface ClusterInfo {
+    arn?: string;
+    id: string;
+    status: string;
+    engine?: string;
+    engineVersion?: string;
+    endpoint?: string;
+    readerEndpoint?: string;
+    port?: number;
+    storageEncrypted: boolean;
+    storageType?: string;
+    createTime?: string;
+    hostedZoneId?: string;
+    resourceId?: string;
+    deletionProtection: boolean;
+    backupRetentionPeriod?: number;
+    preferredBackupWindow?: string;
+    preferredMaintenanceWindow?: string;
+    iamAuth: boolean;
+    parameterGroup?: string;
+    subnetGroup?: string;
+    securityGroupIds: string[];
+    logExports: string[];
+    serverless?: { min: number; max: number };
+    members: { id: string; writer: boolean }[];
+}
+
 
 /**
  * @description AWS Neptune Cluster entity.
  * Creates and manages Amazon Neptune graph database clusters.
- * Neptune is a fully managed graph database service supporting Gremlin and SPARQL queries.
- * 
+ * Neptune is a fully managed graph database service supporting Gremlin, openCypher and SPARQL queries.
+ * A cluster holds the storage; add at least one `aws-neptune/instance` to query it.
+ *
  * ## Secrets
  * - Reads: none (authenticated via AWS provider)
  * - Writes: none
- * 
+ *
  * ## State Fields for Composition
  * - `state.db_cluster_arn` - Cluster ARN for IAM policies and cross-service references
  * - `state.db_cluster_identifier` - Cluster identifier for instance creation
@@ -158,19 +212,65 @@ export interface ClusterState extends AWSNeptuneState {
  * - `state.reader_endpoint` - Reader endpoint for read-only queries
  * - `state.port` - Connection port (default 8182)
  * - `state.created_security_group_id` - ID of auto-created security group (for use with neptune-access-list)
- * - `state.vpc_id` - VPC ID where the cluster is deployed
- * 
+ * - `state.vpc_id` - VPC ID where the cluster's security group is
+ *
  * ## Composing with Other Entities
  * Works with:
  * - `aws-neptune/instance` - Add instances to this cluster
  * - `aws-neptune/subnet-group` - VPC subnet configuration
  * - `aws-neptune/cluster-parameter-group` - Cluster parameter configuration
- * - `aws-neptune/access-list` - Manage security group rules for client access
- * - `aws-iam/role` - Grant cluster access to Lambda or other services
+ * - `aws-neptune/neptune-access-list` - Manage security group rules for client access
+ * - `aws-iam/iam-role` - Grant cluster access to Lambda or other services
  */
 export class Cluster extends AWSNeptuneEntity<ClusterDefinition, ClusterState> {
-    
-    static readonly readiness = { period: 10, initialDelay: 30, attempts: 60 };
+
+    private parseCluster(n: XmlNode): ClusterInfo {
+        const num = (tag: string) => {
+            const v = textOf(n, tag);
+            return v !== undefined && v !== "" ? Number(v) : undefined;
+        };
+        const sv2 = child(n, "ServerlessV2ScalingConfiguration");
+        return {
+            arn: textOf(n, "DBClusterArn"),
+            id: textOf(n, "DBClusterIdentifier") ?? "",
+            status: textOf(n, "Status") ?? "",
+            engine: textOf(n, "Engine"),
+            engineVersion: textOf(n, "EngineVersion"),
+            endpoint: textOf(n, "Endpoint"),
+            readerEndpoint: textOf(n, "ReaderEndpoint"),
+            port: num("Port"),
+            storageEncrypted: textOf(n, "StorageEncrypted") === "true",
+            storageType: textOf(n, "StorageType"),
+            createTime: textOf(n, "ClusterCreateTime"),
+            hostedZoneId: textOf(n, "HostedZoneId"),
+            resourceId: textOf(n, "DbClusterResourceId"),
+            deletionProtection: textOf(n, "DeletionProtection") === "true",
+            backupRetentionPeriod: num("BackupRetentionPeriod"),
+            preferredBackupWindow: textOf(n, "PreferredBackupWindow"),
+            preferredMaintenanceWindow: textOf(n, "PreferredMaintenanceWindow"),
+            iamAuth: textOf(n, "IAMDatabaseAuthenticationEnabled") === "true",
+            parameterGroup: textOf(n, "DBClusterParameterGroup"),
+            subnetGroup: textOf(n, "DBSubnetGroup"),
+            securityGroupIds: listOf(n, "VpcSecurityGroups").map((g) => textOf(g, "VpcSecurityGroupId") ?? ""),
+            logExports: textsOf(n, "EnabledCloudwatchLogsExports"),
+            serverless: sv2 ? { min: Number(textOf(sv2, "MinCapacity")), max: Number(textOf(sv2, "MaxCapacity")) } : undefined,
+            members: listOf(n, "DBClusterMembers").map((m) => ({
+                id: textOf(m, "DBInstanceIdentifier") ?? "",
+                writer: textOf(m, "IsClusterWriter") === "true",
+            })),
+        };
+    }
+
+
+    // Clusters take 5-15 minutes to create.
+    static readonly readiness = { period: 20, initialDelay: 30, attempts: 60 };
+    // Deleting takes minutes, and waits for the cluster's instances to go.
+    static readonly deletion = { period: 20, attempts: 90 };
+
+    /** update() reconciles the cluster with AWS, so it runs every time. */
+    protected override isIdempotentUpdateEnabled(): boolean {
+        return false;
+    }
 
     private validateDefinition(): void {
         if (!validateClusterIdentifier(this.definition.db_cluster_identifier)) {
@@ -183,149 +283,68 @@ export class Cluster extends AWSNeptuneEntity<ClusterDefinition, ClusterState> {
 
     override create(): void {
         this.validateDefinition();
-        
-        // Check if cluster already exists
-        try {
-            const existing = this.getClusterInfo(this.definition.db_cluster_identifier);
-            if (existing) {
-                this.state = {
-                    db_cluster_arn: existing.db_cluster_arn,
-                    db_cluster_identifier: existing.db_cluster_identifier,
-                    status: existing.status,
-                    endpoint: existing.endpoint,
-                    reader_endpoint: existing.reader_endpoint,
-                    port: existing.port,
-                    engine_version: existing.engine_version,
-                    storage_encrypted: existing.storage_encrypted,
-                    cluster_create_time: existing.cluster_create_time,
-                    hosted_zone_id: existing.hosted_zone_id,
-                    db_cluster_resource_id: existing.db_cluster_resource_id,
-                    existing: true
-                };
-                return;
-            }
-        } catch (error) {
-            if (!this.isNotFoundError(error)) {
-                throw error;
-            }
+        const id = this.definition.db_cluster_identifier;
+        const { resource: info, adopted } = ensureCreated<ClusterInfo>({
+            find: () => this.describeCluster(id),
+            create: () => this.createCluster(id),
+            what: `Neptune cluster ${id}`,
+        });
+        if (info.engine && info.engine !== NEPTUNE_ENGINE) {
+            throw new Error(`DB cluster ${id} exists but is an ${info.engine} cluster, not a Neptune one`);
         }
+        // A cluster found first is this entity's only if it carries its owner
+        // tag: one it made on an earlier try whose answer was lost.
+        const owned = !adopted || this.ownerOf(info.arn) === this.path;
+        this.state.existing = !owned;
+        this.applyInfo(info);
+        if (!owned) {
+            cli.output(`Neptune cluster ${id} already exists; adopting it, it is left in place on delete`);
+        } else {
+            cli.output(`Neptune cluster ${id} is ${info.status}`);
+        }
+    }
 
-        // Build create parameters
-        const params: Record<string, any> = {
-            DBClusterIdentifier: this.definition.db_cluster_identifier,
-            Engine: NEPTUNE_ENGINE
+    private createCluster(id: string): ClusterInfo {
+        const d = this.definition;
+        const params: Record<string, string> = {
+            DBClusterIdentifier: id,
+            Engine: NEPTUNE_ENGINE,
+            Port: String(d.port || NEPTUNE_DEFAULT_PORT),
         };
-
-        if (this.definition.engine_version) {
-            params.EngineVersion = this.definition.engine_version;
+        setParam(params, "EngineVersion", d.engine_version);
+        setParam(params, "DBSubnetGroupName", d.db_subnet_group_name);
+        listParams(params, "VpcSecurityGroupIds.VpcSecurityGroupId", this.getOrCreateSecurityGroups());
+        setParam(params, "DBClusterParameterGroupName", d.db_cluster_parameter_group_name);
+        setParam(params, "BackupRetentionPeriod", d.backup_retention_period);
+        setParam(params, "PreferredBackupWindow", d.preferred_backup_window);
+        setParam(params, "PreferredMaintenanceWindow", d.preferred_maintenance_window);
+        setParam(params, "StorageEncrypted", d.storage_encrypted);
+        setParam(params, "KmsKeyId", d.kms_key_id);
+        setParam(params, "StorageType", d.storage_type);
+        setParam(params, "EnableIAMDatabaseAuthentication", d.iam_database_authentication_enabled);
+        setParam(params, "DeletionProtection", d.deletion_protection);
+        listParams(params, "EnableCloudwatchLogsExports.member", d.enable_cloudwatch_logs_exports ?? []);
+        if (d.serverless_v2_scaling_configuration) {
+            params["ServerlessV2ScalingConfiguration.MinCapacity"] = String(d.serverless_v2_scaling_configuration.min_capacity);
+            params["ServerlessV2ScalingConfiguration.MaxCapacity"] = String(d.serverless_v2_scaling_configuration.max_capacity);
         }
-
-        params.Port = this.definition.port || NEPTUNE_DEFAULT_PORT;
-
-        if (this.definition.db_subnet_group_name) {
-            params.DBSubnetGroupName = this.definition.db_subnet_group_name;
-        }
-
-        // Handle security groups - either use provided IDs or auto-create
-        const securityGroupIds = this.getOrCreateSecurityGroups();
-        if (securityGroupIds.length > 0) {
-            params.VpcSecurityGroupIds = securityGroupIds;
-        }
-
-        if (this.definition.db_cluster_parameter_group_name) {
-            params.DBClusterParameterGroupName = this.definition.db_cluster_parameter_group_name;
-        }
-
-        if (this.definition.backup_retention_period !== undefined) {
-            params.BackupRetentionPeriod = this.definition.backup_retention_period;
-        }
-
-        if (this.definition.preferred_backup_window) {
-            params.PreferredBackupWindow = this.definition.preferred_backup_window;
-        }
-
-        if (this.definition.preferred_maintenance_window) {
-            params.PreferredMaintenanceWindow = this.definition.preferred_maintenance_window;
-        }
-
-        if (this.definition.storage_encrypted !== undefined) {
-            params.StorageEncrypted = this.definition.storage_encrypted;
-        }
-
-        if (this.definition.kms_key_id) {
-            params.KmsKeyId = this.definition.kms_key_id;
-        }
-
-        if (this.definition.iam_database_authentication_enabled !== undefined) {
-            params.EnableIAMDatabaseAuthentication = this.definition.iam_database_authentication_enabled;
-        }
-
-        if (this.definition.deletion_protection !== undefined) {
-            params.DeletionProtection = this.definition.deletion_protection;
-        }
-
-        if (this.definition.enable_cloudwatch_logs_exports && this.definition.enable_cloudwatch_logs_exports.length > 0) {
-            params.EnableCloudwatchLogsExports = this.definition.enable_cloudwatch_logs_exports;
-        }
-
-        if (this.definition.serverless_v2_scaling_configuration) {
-            params.ServerlessV2ScalingConfiguration = {
-                MinCapacity: this.definition.serverless_v2_scaling_configuration.min_capacity,
-                MaxCapacity: this.definition.serverless_v2_scaling_configuration.max_capacity
-            };
-        }
-
-        if (this.definition.tags && Object.keys(this.definition.tags).length > 0) {
-            params.Tags = Object.entries(this.definition.tags).map(([key, value]) => ({
-                Key: key,
-                Value: value
-            }));
-        }
-
-        const response = this.makeNeptuneRequest("CreateDBCluster", params);
-        
-        // Parse response
-        const clusterArn = this.extractXmlValue(response, 'DBClusterArn');
-        const port = this.extractXmlValue(response, 'Port');
-
-        this.state = {
-            db_cluster_arn: clusterArn,
-            db_cluster_identifier: this.definition.db_cluster_identifier,
-            status: 'creating',
-            port: port ? parseInt(port) : (this.definition.port || NEPTUNE_DEFAULT_PORT),
-            existing: false,
-            created_security_group_id: this.state.created_security_group_id,
-            created_security_group_existing: this.state.created_security_group_existing,
-            // Preserve vpc_id from state (may have been resolved from vpc_name in getOrCreateSecurityGroups)
-            vpc_id: this.state.vpc_id || this.definition.vpc_id
-        };
+        tagParams(params, this.createTags(d.tags));
+        cli.output(`Creating Neptune cluster ${id}`);
+        // Not resent: a create that may have gone through is looked up instead.
+        const created = child(this.send("CreateDBCluster", params, false), "DBCluster");
+        if (!created) throw new Error("CreateDBCluster answered without a DBCluster");
+        return this.parseCluster(created);
     }
 
     override checkReadiness(): boolean {
-        if (!this.state.db_cluster_identifier) {
-            return false;
+        if (!this.state.db_cluster_identifier) return false;
+        const info = this.describeCluster(this.state.db_cluster_identifier);
+        if (!info) return false;
+        this.applyInfo(info);
+        if (CLUSTER_FAILED.indexOf(info.status) >= 0) {
+            throw new Error(`Neptune cluster ${info.id} is ${info.status}`);
         }
-
-        try {
-            const info = this.getClusterInfo(this.state.db_cluster_identifier);
-            if (!info) {
-                return false;
-            }
-
-            // Update state with latest info
-            this.state.status = info.status;
-            this.state.endpoint = info.endpoint;
-            this.state.reader_endpoint = info.reader_endpoint;
-            this.state.engine_version = info.engine_version;
-            this.state.storage_encrypted = info.storage_encrypted;
-            this.state.cluster_create_time = info.cluster_create_time;
-            this.state.hosted_zone_id = info.hosted_zone_id;
-            this.state.db_cluster_resource_id = info.db_cluster_resource_id;
-
-            return info.status === 'available';
-        } catch (error) {
-            return false;
-        }
+        return info.status === "available";
     }
 
     checkLiveness(): boolean {
@@ -333,176 +352,232 @@ export class Cluster extends AWSNeptuneEntity<ClusterDefinition, ClusterState> {
     }
 
     override update(): void {
-        if (!this.state.db_cluster_identifier) {
-            throw new Error("Cluster not created yet");
-        }
-
         this.validateDefinition();
-
-        const params: Record<string, any> = {
-            DBClusterIdentifier: this.state.db_cluster_identifier
-        };
-
-        let hasChanges = false;
-
-        if (this.definition.db_cluster_parameter_group_name) {
-            params.DBClusterParameterGroupName = this.definition.db_cluster_parameter_group_name;
-            hasChanges = true;
+        const id = this.state.db_cluster_identifier;
+        const live = id ? this.describeCluster(id) : undefined;
+        if (!live) {
+            cli.output("Neptune cluster not found; creating it");
+            this.create();
+            return;
         }
-
-        if (this.definition.backup_retention_period !== undefined) {
-            params.BackupRetentionPeriod = this.definition.backup_retention_period;
-            hasChanges = true;
+        if (this.definition.db_cluster_identifier !== live.id) {
+            cli.output(`db_cluster_identifier changed to ${this.definition.db_cluster_identifier}; Neptune clusters can't be renamed, ${live.id} is kept`);
         }
-
-        if (this.definition.preferred_backup_window) {
-            params.PreferredBackupWindow = this.definition.preferred_backup_window;
-            hasChanges = true;
+        const params = this.modifications(live);
+        if (Object.keys(params).length > 0) {
+            cli.output(`Modifying Neptune cluster ${live.id}: ${Object.keys(params).join(", ")}`);
+            this.send("ModifyDBCluster", { DBClusterIdentifier: live.id, ApplyImmediately: "true", ...params }, true);
         }
+        if (live.arn) this.syncTags(live.arn, this.definition.tags, this.state.existing === true);
+        this.applyInfo(this.describeCluster(live.id) ?? live);
+        cli.output(`Neptune cluster ${live.id} is up to date`);
+    }
 
-        if (this.definition.preferred_maintenance_window) {
-            params.PreferredMaintenanceWindow = this.definition.preferred_maintenance_window;
-            hasChanges = true;
+    /** The ModifyDBCluster params that bring the live cluster to the definition. */
+    private modifications(live: ClusterInfo): Record<string, string> {
+        const d = this.definition;
+        const p: Record<string, string> = {};
+        if (d.db_cluster_parameter_group_name && d.db_cluster_parameter_group_name !== live.parameterGroup) {
+            p.DBClusterParameterGroupName = d.db_cluster_parameter_group_name;
         }
-
-        if (this.definition.iam_database_authentication_enabled !== undefined) {
-            params.EnableIAMDatabaseAuthentication = this.definition.iam_database_authentication_enabled;
-            hasChanges = true;
+        if (d.backup_retention_period !== undefined && d.backup_retention_period !== live.backupRetentionPeriod) {
+            p.BackupRetentionPeriod = String(d.backup_retention_period);
         }
-
-        if (this.definition.deletion_protection !== undefined) {
-            params.DeletionProtection = this.definition.deletion_protection;
-            hasChanges = true;
+        if (d.preferred_backup_window && d.preferred_backup_window !== live.preferredBackupWindow) {
+            p.PreferredBackupWindow = d.preferred_backup_window;
         }
-
-        if (this.definition.vpc_security_group_ids && this.definition.vpc_security_group_ids.length > 0) {
-            params.VpcSecurityGroupIds = this.definition.vpc_security_group_ids;
-            hasChanges = true;
+        if (d.preferred_maintenance_window && d.preferred_maintenance_window.toLowerCase() !== (live.preferredMaintenanceWindow ?? "").toLowerCase()) {
+            p.PreferredMaintenanceWindow = d.preferred_maintenance_window;
         }
-
-        if (this.definition.serverless_v2_scaling_configuration) {
-            params.ServerlessV2ScalingConfiguration = {
-                MinCapacity: this.definition.serverless_v2_scaling_configuration.min_capacity,
-                MaxCapacity: this.definition.serverless_v2_scaling_configuration.max_capacity
-            };
-            hasChanges = true;
+        if (d.iam_database_authentication_enabled !== undefined && d.iam_database_authentication_enabled !== live.iamAuth) {
+            p.EnableIAMDatabaseAuthentication = String(d.iam_database_authentication_enabled);
         }
-
-        if (hasChanges) {
-            this.makeNeptuneRequest("ModifyDBCluster", params);
+        if (d.deletion_protection !== undefined && d.deletion_protection !== live.deletionProtection) {
+            p.DeletionProtection = String(d.deletion_protection);
         }
+        if (d.vpc_security_group_ids && d.vpc_security_group_ids.length > 0 && !sameSet(d.vpc_security_group_ids, live.securityGroupIds)) {
+            listParams(p, "VpcSecurityGroupIds.VpcSecurityGroupId", d.vpc_security_group_ids);
+        }
+        if (d.storage_type && d.storage_type !== live.storageType) {
+            p.StorageType = d.storage_type;
+        }
+        if (d.enable_cloudwatch_logs_exports !== undefined) {
+            const want = d.enable_cloudwatch_logs_exports;
+            const enable = want.filter((l) => live.logExports.indexOf(l) < 0);
+            const disable = live.logExports.filter((l) => want.indexOf(l) < 0);
+            listParams(p, "CloudwatchLogsExportConfiguration.EnableLogTypes.member", enable);
+            listParams(p, "CloudwatchLogsExportConfiguration.DisableLogTypes.member", disable);
+        }
+        const sv2 = d.serverless_v2_scaling_configuration;
+        if (sv2 && (!live.serverless || live.serverless.min !== Number(sv2.min_capacity) || live.serverless.max !== Number(sv2.max_capacity))) {
+            p["ServerlessV2ScalingConfiguration.MinCapacity"] = String(sv2.min_capacity);
+            p["ServerlessV2ScalingConfiguration.MaxCapacity"] = String(sv2.max_capacity);
+        }
+        return p;
     }
 
     override delete(): void {
-        if (!this.state.db_cluster_identifier) {
+        const id = this.state.db_cluster_identifier;
+        if (!id) {
+            cli.output("Neptune cluster was never created; nothing to delete");
             return;
         }
-
         if (this.state.existing) {
+            cli.output(`Neptune cluster ${id} existed before; leaving it in place`);
             return;
         }
-
+        const live = this.describeCluster(id);
+        if (!live) {
+            cli.output(`Neptune cluster ${id} is gone already`);
+            return;
+        }
+        if (live.status === "deleting") {
+            cli.output(`Neptune cluster ${id} is being deleted`);
+            return;
+        }
+        if (live.deletionProtection) {
+            cli.output(`Turning off deletion protection of Neptune cluster ${id}`);
+            this.send("ModifyDBCluster", { DBClusterIdentifier: id, DeletionProtection: "false", ApplyImmediately: "true" }, true);
+        }
+        const params: Record<string, string> = { DBClusterIdentifier: id };
+        if (this.definition.skip_final_snapshot === false) {
+            params.SkipFinalSnapshot = "false";
+            params.FinalDBSnapshotIdentifier = this.definition.final_db_snapshot_identifier || `${id}-final-${Date.now()}`;
+            cli.output(`Deleting Neptune cluster ${id}, with final snapshot ${params.FinalDBSnapshotIdentifier}`);
+        } else {
+            params.SkipFinalSnapshot = "true";
+            cli.output(`Deleting Neptune cluster ${id}`);
+        }
         try {
-            // First, disable deletion protection if enabled
+            deleteIfExists(() => { this.send("DeleteDBCluster", params, true); });
+        } catch (e) {
+            // A delete resent after a lost answer finds the cluster being deleted.
+            if (!/^InvalidDBClusterState/.test(errorCode(e) ?? "") || this.describeCluster(id)?.status !== "deleting") throw e;
+        }
+        this.state.status = "deleting";
+    }
+
+    /** The cluster is gone, and so is the security group made for it. */
+    checkDeleted(): boolean {
+        const id = this.state.db_cluster_identifier;
+        if (id && !this.state.existing) {
+            const live = this.describeCluster(id);
+            if (live) {
+                this.state.status = live.status as ClusterStatus;
+                return false;
+            }
+        }
+        const sg = this.state.created_security_group_id;
+        if (sg && !this.state.created_security_group_existing) {
             try {
-                this.makeNeptuneRequest("ModifyDBCluster", {
-                    DBClusterIdentifier: this.state.db_cluster_identifier,
-                    DeletionProtection: false
+                // The cluster's network interfaces take a little while to go.
+                const deleted = retry(() => deleteSecurityGroup(this.region, sg), {
+                    when: (e) => errorCode(e) === "DependencyViolation",
+                    what: `deleting security group ${sg}`,
+                    attempts: 6,
+                    delayMs: 10000,
+                    maxDelayMs: 20000,
+                    budgetMs: 90000,
                 });
-                this.delay(5);
-            } catch (_error) {
-                // Ignore errors when disabling deletion protection
+                if (deleted) cli.output(`Deleted security group ${sg}`);
+            } catch (e) {
+                if (errorCode(e) === "DependencyViolation") return false;
+                throw e;
             }
+            this.state.created_security_group_id = undefined;
+        }
+        return true;
+    }
 
-            const params: Record<string, any> = {
-                DBClusterIdentifier: this.state.db_cluster_identifier,
-                SkipFinalSnapshot: this.definition.skip_final_snapshot !== false
-            };
-
-            if (!params.SkipFinalSnapshot && this.definition.final_db_snapshot_identifier) {
-                params.FinalDBSnapshotIdentifier = this.definition.final_db_snapshot_identifier;
-            }
-
-            this.makeNeptuneRequest("DeleteDBCluster", params);
-            this.state.status = 'deleting';
-            
-            // Clean up auto-created security group
-            this.cleanupCreatedSecurityGroup();
-        } catch (error) {
-            if (this.isNotFoundError(error)) {
-                // Still try to clean up security group
-                this.cleanupCreatedSecurityGroup();
-                return;
-            }
-            throw error;
+    /** The cluster with this identifier, or undefined if there is none. */
+    private describeCluster(id: string): ClusterInfo | undefined {
+        try {
+            const result = this.send("DescribeDBClusters", { DBClusterIdentifier: id }, true);
+            const n = listOf(result, "DBClusters")[0];
+            return n ? this.parseCluster(n) : undefined;
+        } catch (e) {
+            if (isNotFound(e)) return undefined;
+            throw e;
         }
     }
 
-    /**
-     * Get cluster information from AWS
-     */
-    private getClusterInfo(clusterIdentifier: string): ClusterState | null {
-        try {
-            const response = this.makeNeptuneRequest("DescribeDBClusters", {
-                DBClusterIdentifier: clusterIdentifier
-            });
+    private applyInfo(info: ClusterInfo): void {
+        this.state.db_cluster_arn = info.arn;
+        this.state.db_cluster_identifier = info.id;
+        this.state.status = info.status as ClusterStatus;
+        this.state.endpoint = info.endpoint;
+        this.state.reader_endpoint = info.readerEndpoint;
+        this.state.port = info.port ?? (this.definition.port || NEPTUNE_DEFAULT_PORT);
+        this.state.engine_version = info.engineVersion;
+        this.state.storage_encrypted = info.storageEncrypted;
+        this.state.storage_type = info.storageType;
+        this.state.cluster_create_time = info.createTime;
+        this.state.hosted_zone_id = info.hostedZoneId;
+        this.state.db_cluster_resource_id = info.resourceId;
+    }
 
-            const status = this.extractXmlValue(response, 'Status');
-            if (!status) {
-                return null;
-            }
+    private requireId(): string {
+        if (!this.state.db_cluster_identifier) throw new Error("Cluster not created yet");
+        return this.state.db_cluster_identifier;
+    }
 
-            return {
-                db_cluster_arn: this.extractXmlValue(response, 'DBClusterArn'),
-                db_cluster_identifier: this.extractXmlValue(response, 'DBClusterIdentifier'),
-                status: status as ClusterStatus,
-                endpoint: this.extractXmlValue(response, 'Endpoint'),
-                reader_endpoint: this.extractXmlValue(response, 'ReaderEndpoint'),
-                port: parseInt(this.extractXmlValue(response, 'Port') || String(NEPTUNE_DEFAULT_PORT)),
-                engine_version: this.extractXmlValue(response, 'EngineVersion'),
-                storage_encrypted: this.extractXmlValue(response, 'StorageEncrypted') === 'true',
-                cluster_create_time: this.extractXmlValue(response, 'ClusterCreateTime'),
-                hosted_zone_id: this.extractXmlValue(response, 'HostedZoneId'),
-                db_cluster_resource_id: this.extractXmlValue(response, 'DbClusterResourceId')
-            };
-        } catch (error) {
-            if (this.isNotFoundError(error)) {
-                return null;
-            }
-            throw error;
-        }
+    private requireCluster(): ClusterInfo {
+        const id = this.requireId();
+        const info = this.describeCluster(id);
+        if (!info) throw new Error(`Cluster ${id} not found`);
+        return info;
     }
 
     // ==================== Actions ====================
 
     /**
+     * Wait until the cluster has a status (default available; "deleted" waits
+     * until it is gone), checking every 20 seconds for up to timeout seconds
+     * (default 1800)
+     */
+    @action("wait-status")
+    waitStatus(args?: Args): void {
+        const id = this.requireId();
+        const want = args?.status || "available";
+        const attempts = Math.ceil((Number(args?.timeout) || 1800) / 20);
+        for (let attempt = 1; ; attempt++) {
+            const info = this.describeCluster(id);
+            const status = info ? info.status : "deleted";
+            if (info) this.applyInfo(info);
+            if (status === want) {
+                cli.output(`Neptune cluster ${id} is ${status}`);
+                return;
+            }
+            if (CLUSTER_FAILED.indexOf(status) >= 0) throw new Error(`Neptune cluster ${id} is ${status}`);
+            if (status === "deleted" || attempt >= attempts) throw new Error(`Neptune cluster ${id} is ${status}, not ${want}`);
+            sleep(20000);
+        }
+    }
+
+    /**
      * Get detailed cluster information
      */
     @action("get-info")
-    getInfo(): void {
-        if (!this.state.db_cluster_identifier) {
-            throw new Error("Cluster not created yet");
-        }
-
-        const info = this.getClusterInfo(this.state.db_cluster_identifier);
-        if (!info) {
-            throw new Error(`Cluster ${this.state.db_cluster_identifier} not found`);
-        }
-
+    getInfo(_args?: Args): void {
+        const info = this.requireCluster();
         cli.output("==================================================");
-        cli.output(`Neptune Cluster: ${info.db_cluster_identifier}`);
+        cli.output(`Neptune Cluster: ${info.id}`);
         cli.output("==================================================");
-        cli.output(`ARN: ${info.db_cluster_arn}`);
+        cli.output(`ARN: ${info.arn}`);
         cli.output(`Status: ${info.status}`);
-        cli.output(`Engine Version: ${info.engine_version}`);
+        cli.output(`Engine Version: ${info.engineVersion}`);
         cli.output(`Port: ${info.port}`);
         cli.output("");
         cli.output("Endpoints:");
         cli.output(`  Writer: ${info.endpoint}`);
-        cli.output(`  Reader: ${info.reader_endpoint}`);
+        cli.output(`  Reader: ${info.readerEndpoint}`);
         cli.output("");
-        cli.output(`Storage Encrypted: ${info.storage_encrypted}`);
-        cli.output(`Created: ${info.cluster_create_time}`);
+        cli.output(`Instances: ${info.members.map((m) => `${m.id}${m.writer ? " (writer)" : ""}`).join(", ") || "none"}`);
+        cli.output(`Security groups: ${info.securityGroupIds.join(", ") || "none"}`);
+        cli.output(`Storage: ${info.storageType ?? "standard"}${info.storageEncrypted ? ", encrypted" : ""}`);
+        if (info.serverless) cli.output(`Serverless capacity: ${info.serverless.min}-${info.serverless.max} NCUs`);
+        cli.output(`Deletion protection: ${info.deletionProtection}`);
+        cli.output(`Created: ${info.createTime}`);
         cli.output("==================================================");
     }
 
@@ -510,240 +585,253 @@ export class Cluster extends AWSNeptuneEntity<ClusterDefinition, ClusterState> {
      * List all instances in this cluster
      */
     @action("list-instances")
-    listInstances(): void {
-        if (!this.state.db_cluster_identifier) {
-            throw new Error("Cluster not created yet");
-        }
-
-        const response = this.makeNeptuneRequest("DescribeDBInstances", {
-            Filters: [{
-                Name: 'db-cluster-id',
-                Values: [this.state.db_cluster_identifier]
-            }]
-        });
-
+    listInstances(_args?: Args): void {
+        const id = this.requireId();
+        const instances = this.describeAll("DescribeDBInstances", {
+            "Filters.Filter.1.Name": "db-cluster-id",
+            "Filters.Filter.1.Values.Value.1": id,
+        }, "DBInstances");
         cli.output("==================================================");
-        cli.output(`Instances in Cluster: ${this.state.db_cluster_identifier}`);
+        cli.output(`Instances in Cluster: ${id}`);
         cli.output("==================================================");
-
-        const instanceIds = this.extractXmlValues(response, 'DBInstanceIdentifier');
-        const statuses = this.extractXmlValues(response, 'DBInstanceStatus');
-        const classes = this.extractXmlValues(response, 'DBInstanceClass');
-
-        if (instanceIds.length > 0) {
-            cli.output(`Total: ${instanceIds.length} instance(s)`);
-            cli.output("");
-
-            for (let i = 0; i < instanceIds.length; i++) {
-                cli.output(`📊 ${instanceIds[i]}`);
-                cli.output(`   Status: ${statuses[i] || 'unknown'}`);
-                cli.output(`   Class: ${classes[i] || 'unknown'}`);
-                cli.output("");
-            }
-        } else {
+        if (instances.length === 0) {
             cli.output("No instances found in this cluster.");
-            cli.output("");
-            cli.output("💡 Add instances with aws-neptune/instance entity");
+            cli.output("Add instances with the aws-neptune/instance entity");
+        } else {
+            cli.output(`Total: ${instances.length} instance(s)`);
+            for (const i of instances) {
+                cli.output("");
+                cli.output(`${textOf(i, "DBInstanceIdentifier")}`);
+                cli.output(`   Status: ${textOf(i, "DBInstanceStatus") ?? "unknown"}`);
+                cli.output(`   Class: ${textOf(i, "DBInstanceClass") ?? "unknown"}`);
+                cli.output(`   Availability zone: ${textOf(i, "AvailabilityZone") ?? "unknown"}`);
+            }
         }
-
         cli.output("==================================================");
     }
 
     /**
-     * Create a manual snapshot of the cluster
+     * Create a manual snapshot of the cluster; it is kept when the cluster is deleted
      */
     @action("create-snapshot")
-    createSnapshot(args?: { snapshot_identifier: string }): void {
-        if (!this.state.db_cluster_identifier) {
-            throw new Error("Cluster not created yet");
-        }
-
+    createSnapshot(args?: Args): void {
+        const id = this.requireId();
         if (!args?.snapshot_identifier) {
             throw new Error("snapshot_identifier is required");
         }
-
-        this.makeNeptuneRequest("CreateDBClusterSnapshot", {
-            DBClusterIdentifier: this.state.db_cluster_identifier,
-            DBClusterSnapshotIdentifier: args.snapshot_identifier
-        });
-
-        cli.output(`✅ Snapshot ${args.snapshot_identifier} creation initiated`);
+        try {
+            this.send("CreateDBClusterSnapshot", {
+                DBClusterIdentifier: id,
+                DBClusterSnapshotIdentifier: args.snapshot_identifier,
+            }, false);
+        } catch (e) {
+            // Run again after an answer that was lost, it finds its own snapshot.
+            if (errorCode(e) !== "DBClusterSnapshotAlreadyExistsFault") throw e;
+            const mine = this.describeAll("DescribeDBClusterSnapshots", { DBClusterIdentifier: id }, "DBClusterSnapshots")
+                .some((s) => textOf(s, "DBClusterSnapshotIdentifier") === args.snapshot_identifier);
+            if (!mine) throw e;
+            cli.output(`Snapshot ${args.snapshot_identifier} of ${id} exists already`);
+            return;
+        }
+        cli.output(`Snapshot ${args.snapshot_identifier} creation initiated`);
     }
 
     /**
      * List cluster snapshots
      */
     @action("list-snapshots")
-    listSnapshots(): void {
-        if (!this.state.db_cluster_identifier) {
-            throw new Error("Cluster not created yet");
-        }
-
-        const response = this.makeNeptuneRequest("DescribeDBClusterSnapshots", {
-            DBClusterIdentifier: this.state.db_cluster_identifier
-        });
-
+    listSnapshots(_args?: Args): void {
+        const id = this.requireId();
+        const snapshots = this.describeAll("DescribeDBClusterSnapshots", { DBClusterIdentifier: id }, "DBClusterSnapshots");
         cli.output("==================================================");
-        cli.output(`Snapshots for Cluster: ${this.state.db_cluster_identifier}`);
+        cli.output(`Snapshots for Cluster: ${id}`);
         cli.output("==================================================");
-
-        const snapshotIds = this.extractXmlValues(response, 'DBClusterSnapshotIdentifier');
-        const statuses = this.extractXmlValues(response, 'Status');
-        const types = this.extractXmlValues(response, 'SnapshotType');
-
-        if (snapshotIds.length > 0) {
-            cli.output(`Total: ${snapshotIds.length} snapshot(s)`);
-            cli.output("");
-
-            for (let i = 0; i < snapshotIds.length; i++) {
-                cli.output(`📸 ${snapshotIds[i]}`);
-                cli.output(`   Status: ${statuses[i] || 'unknown'}`);
-                cli.output(`   Type: ${types[i] || 'unknown'}`);
-                cli.output("");
-            }
-        } else {
+        if (snapshots.length === 0) {
             cli.output("No snapshots found.");
+        } else {
+            cli.output(`Total: ${snapshots.length} snapshot(s)`);
+            for (const s of snapshots) {
+                cli.output("");
+                cli.output(`${textOf(s, "DBClusterSnapshotIdentifier")}`);
+                cli.output(`   Status: ${textOf(s, "Status") ?? "unknown"}`);
+                cli.output(`   Type: ${textOf(s, "SnapshotType") ?? "unknown"}`);
+                cli.output(`   Created: ${textOf(s, "SnapshotCreateTime") ?? "unknown"}`);
+            }
         }
-
         cli.output("==================================================");
     }
 
     /**
-     * Failover the cluster to a replica
+     * Fail the cluster over to a replica (target_instance, or one AWS picks)
      */
     @action("failover")
-    failover(args?: { target_instance?: string }): void {
-        if (!this.state.db_cluster_identifier) {
-            throw new Error("Cluster not created yet");
-        }
-
-        const params: Record<string, any> = {
-            DBClusterIdentifier: this.state.db_cluster_identifier
-        };
-
-        if (args?.target_instance) {
-            params.TargetDBInstanceIdentifier = args.target_instance;
-        }
-
-        this.makeNeptuneRequest("FailoverDBCluster", params);
-
-        cli.output(`✅ Failover initiated for cluster ${this.state.db_cluster_identifier}`);
+    failover(args?: Args): void {
+        const id = this.requireId();
+        const params: Record<string, string> = { DBClusterIdentifier: id };
+        setParam(params, "TargetDBInstanceIdentifier", args?.target_instance);
+        this.send("FailoverDBCluster", params, false);
+        cli.output(`Failover initiated for cluster ${id}`);
     }
 
     /**
      * Start a stopped cluster
      */
     @action("start")
-    start(): void {
-        if (!this.state.db_cluster_identifier) {
-            throw new Error("Cluster not created yet");
-        }
-
-        // Check current status - only start if stopped
-        const info = this.getClusterInfo(this.state.db_cluster_identifier);
-        if (info && info.status === 'available') {
-            cli.output(`✅ Cluster ${this.state.db_cluster_identifier} is already running`);
+    start(_args?: Args): void {
+        const info = this.requireCluster();
+        if (info.status === "available") {
+            cli.output(`Cluster ${info.id} is already running`);
             return;
         }
-        
-        if (info && info.status !== 'stopped') {
-            cli.output(`⏳ Cluster ${this.state.db_cluster_identifier} is in ${info.status} state, waiting...`);
+        if (info.status !== "stopped") {
+            cli.output(`Cluster ${info.id} is ${info.status}; start it once it is stopped`);
             return;
         }
-
-        this.makeNeptuneRequest("StartDBCluster", {
-            DBClusterIdentifier: this.state.db_cluster_identifier
-        });
-
-        cli.output(`✅ Cluster ${this.state.db_cluster_identifier} is starting`);
+        this.send("StartDBCluster", { DBClusterIdentifier: info.id }, true);
+        cli.output(`Cluster ${info.id} is starting`);
     }
 
     /**
-     * Stop a running cluster
+     * Stop a running cluster (AWS starts it again after 7 days)
      */
     @action("stop")
-    stop(): void {
-        if (!this.state.db_cluster_identifier) {
-            throw new Error("Cluster not created yet");
+    stop(_args?: Args): void {
+        const info = this.requireCluster();
+        if (info.status === "stopped" || info.status === "stopping") {
+            cli.output(`Cluster ${info.id} is ${info.status} already`);
+            return;
         }
+        this.send("StopDBCluster", { DBClusterIdentifier: info.id }, true);
+        cli.output(`Cluster ${info.id} is stopping`);
+    }
 
-        this.makeNeptuneRequest("StopDBCluster", {
-            DBClusterIdentifier: this.state.db_cluster_identifier
-        });
+    // ==================== Cost Estimation ====================
 
-        cli.output(`✅ Cluster ${this.state.db_cluster_identifier} is stopping`);
+    /** The cluster's monthly storage, I/O and backup costs, from the last 30 days' usage. */
+    private estimate(): {
+        info: ClusterInfo;
+        rates: ClusterRates;
+        storageGB?: number;
+        ios?: number;
+        backupGB?: number;
+        storage: number;
+        io: number;
+        backup: number;
+        total: number;
+    } {
+        const info = this.requireCluster();
+        const ioOptimized = info.storageType === "iopt1";
+        const rates = clusterRates(this.region, ioOptimized);
+        const gb = (bytes: number | undefined) => bytes === undefined ? undefined : bytes / (1024 * 1024 * 1024);
+        const storageGB = gb(neptuneMetric(this.region, "VolumeBytesUsed", "Average", "DBClusterIdentifier", info.id));
+        const reads = ioOptimized ? 0 : neptuneMetric(this.region, "VolumeReadIOPs", "Sum", "DBClusterIdentifier", info.id);
+        const writes = ioOptimized ? 0 : neptuneMetric(this.region, "VolumeWriteIOPs", "Sum", "DBClusterIdentifier", info.id);
+        const backupGB = gb(neptuneMetric(this.region, "TotalBackupStorageBilled", "Average", "DBClusterIdentifier", info.id));
+        const ios = reads === undefined && writes === undefined ? undefined : (reads ?? 0) + (writes ?? 0);
+        const storage = (storageGB ?? 0) * rates.storageGBMonth;
+        const io = ((ios ?? 0) / 1_000_000) * rates.ioPerMillion;
+        const backup = (backupGB ?? 0) * rates.backupGBMonth;
+        return { info, rates, storageGB, ios, backupGB, storage, io, backup, total: storage + io + backup };
+    }
+
+    @action("get-cost-estimate")
+    getCostEstimate(_args?: Args): void {
+        const e = this.estimate();
+        cli.output(`Cost estimate for Neptune cluster ${e.info.id} (${this.region})`);
+        cli.output("============================================================");
+        cli.output(`Storage type: ${e.info.storageType ?? "standard"}`);
+        cli.output("");
+        cli.output(`Storage: $${e.rates.storageGBMonth.toFixed(3)}/GB-month`);
+        cli.output(e.storageGB === undefined
+            ? "   No VolumeBytesUsed data in CloudWatch yet; not included"
+            : `   ${e.storageGB.toFixed(2)} GB used: $${e.storage.toFixed(2)}/month`);
+        if (e.info.storageType === "iopt1") {
+            cli.output("I/O: included in I/O-Optimized storage");
+        } else {
+            cli.output(`I/O: $${e.rates.ioPerMillion.toFixed(2)} per million requests`);
+            cli.output(e.ios === undefined
+                ? "   No VolumeReadIOPs/VolumeWriteIOPs data in CloudWatch yet; not included"
+                : `   ${Math.round(e.ios)} I/O requests in the last 30 days: $${e.io.toFixed(2)}/month`);
+        }
+        cli.output(`Backup storage beyond the cluster's size: $${e.rates.backupGBMonth.toFixed(3)}/GB-month`);
+        cli.output(e.backupGB === undefined
+            ? "   No TotalBackupStorageBilled data in CloudWatch; not included"
+            : `   ${e.backupGB.toFixed(2)} GB billed: $${e.backup.toFixed(2)}/month`);
+        cli.output("============================================================");
+        cli.output(`Estimated monthly cost: $${e.total.toFixed(2)}`);
+        cli.output("");
+        cli.output(`Prices: ${e.rates.source}`);
+        cli.output("Instances are billed separately: see each aws-neptune/instance's costs. Data transfer is not included.");
+    }
+
+    /**
+     * Returns cost information in standardized format for Monk's billing system:
+     * the cluster's storage, I/O and backups (instances report their own compute).
+     */
+    @action("costs")
+    costs(_args?: Args): void {
+        let result: any;
+        try {
+            const e = this.estimate();
+            result = { type: "aws-neptune-cluster", costs: { month: { amount: e.total.toFixed(2), currency: "USD" } } };
+        } catch (err) {
+            result = { type: "aws-neptune-cluster", costs: { month: { amount: "0", currency: "USD", error: err instanceof Error ? err.message : String(err) } } };
+        }
+        cli.output(JSON.stringify(result));
     }
 
     // ==================== Security Group Management ====================
 
-    /**
-     * Gets or creates security groups for the cluster
-     */
-    private getOrCreateSecurityGroups(): string[] {
-        // If explicit security group IDs are provided, use them
-        if (this.definition.vpc_security_group_ids && this.definition.vpc_security_group_ids.length > 0) {
-            return [...this.definition.vpc_security_group_ids];
+    /** The VPC the cluster goes in: given, named, the subnet group's, or the default one. */
+    private resolveVpc(): string {
+        const d = this.definition;
+        if (d.vpc_id) return d.vpc_id;
+        if (d.vpc_name) {
+            const id = findVpcByName(this.region, d.vpc_name);
+            if (!id) throw new Error(`VPC with name '${d.vpc_name}' not found`);
+            return id;
         }
-
-        // Check if auto-create is explicitly disabled
-        if (this.definition.auto_create_security_group === false) {
-            return [];
+        if (d.db_subnet_group_name) {
+            const result = this.send("DescribeDBSubnetGroups", { DBSubnetGroupName: d.db_subnet_group_name }, true);
+            const vpc = textOf(listOf(result, "DBSubnetGroups")[0], "VpcId");
+            if (vpc) return vpc;
         }
-
-        // Auto-create a security group
-        try {
-            const groupName = this.definition.security_group_name || 
-                `neptune-${this.definition.db_cluster_identifier}-sg`;
-            const description = `Security group for Neptune cluster ${this.definition.db_cluster_identifier}`;
-            
-            // Resolve VPC: use vpc_id, or look up by vpc_name, or use default
-            let vpcId = this.definition.vpc_id;
-            if (!vpcId && this.definition.vpc_name) {
-                vpcId = findVpcByName(this.definition.region, this.definition.vpc_name) || undefined;
-                if (!vpcId) {
-                    throw new Error(`VPC with name '${this.definition.vpc_name}' not found`);
-                }
-            }
-
-            let groupId: string;
-            let isExisting = false;
-
-            // Check if security group already exists
-            const existingGroupId = findSecurityGroupByName(this.definition.region, groupName, vpcId);
-            if (existingGroupId) {
-                groupId = existingGroupId;
-                isExisting = true;
-            } else {
-                // Create a new security group
-                groupId = createSecurityGroup(this.definition.region, groupName, description, vpcId);
-            }
-
-            // Store in state
-            this.state.created_security_group_id = groupId;
-            this.state.created_security_group_existing = isExisting;
-            this.state.vpc_id = vpcId;
-
-            return [groupId];
-        } catch (error) {
-            throw new Error(`Failed to create or find security group: ${error instanceof Error ? error.message : 'Unknown error'}`);
-        }
+        const vpc = getDefaultVpc(this.region);
+        if (!vpc) throw new Error(`No default VPC in ${this.region}: set vpc_id, vpc_name or db_subnet_group_name`);
+        return vpc;
     }
 
     /**
-     * Cleans up the auto-created security group
+     * The security groups for the cluster: the definition's, or one made
+     * for it (tagged with its owner, and found again when its create's
+     * answer was lost).
      */
-    private cleanupCreatedSecurityGroup(): void {
-        if (this.state.created_security_group_id && !this.state.created_security_group_existing) {
-            try {
-                cli.output(`Deleting created security group: ${this.state.created_security_group_id}`);
-                if (checkSecurityGroupExists(this.definition.region, this.state.created_security_group_id)) {
-                    deleteSecurityGroup(this.definition.region, this.state.created_security_group_id);
-                }
-                this.state.created_security_group_id = undefined;
-                this.state.created_security_group_existing = false;
-            } catch (error) {
-                cli.output(`Warning: Could not delete security group ${this.state.created_security_group_id}: ${error instanceof Error ? error.message : 'Unknown error'}`);
-            }
+    private getOrCreateSecurityGroups(): string[] {
+        const d = this.definition;
+        if (d.vpc_security_group_ids && d.vpc_security_group_ids.length > 0) {
+            return [...d.vpc_security_group_ids];
         }
+        if (d.auto_create_security_group === false) {
+            return [];
+        }
+        const name = d.security_group_name || `neptune-${d.db_cluster_identifier}-sg`;
+        const vpcId = this.resolveVpc();
+        const { resource: sg, adopted } = ensureCreated<SecurityGroup>({
+            find: () => findSecurityGroupByName(this.region, name, vpcId),
+            create: () => ({
+                id: createSecurityGroup(this.region, name, `Security group for Neptune cluster ${d.db_cluster_identifier}`, vpcId, this.path),
+                name,
+                vpcId,
+                tags: { [OWNER_TAG]: this.path },
+                ingress: [],
+            }),
+            what: `security group ${name}`,
+        });
+        const owned = !adopted || sg.tags[OWNER_TAG] === this.path;
+        this.state.created_security_group_id = sg.id;
+        this.state.created_security_group_existing = !owned;
+        this.state.vpc_id = vpcId;
+        cli.output(owned ? `Security group ${name} (${sg.id}) is the cluster's` : `Using existing security group ${name} (${sg.id})`);
+        return [sg.id];
     }
 }
