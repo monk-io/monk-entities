@@ -544,6 +544,19 @@ export class LambdaFunction extends AWSLambdaEntity<LambdaFunctionDefinition, La
         }
         this.updateStateFromResponse(result.resource);
         this.state.existing = existing;
+        // A function this entity made runs the code it was made from; an
+        // adopted one gets its code uploaded on the first update.
+        this.state.code_source = existing ? undefined : this.getCodeSource(this.definition.package_type || "Zip");
+    }
+
+    private buildUpdateCodeRequest(packageType: string): { ZipFile?: string; ImageUri?: string } {
+        if (packageType === "Image") {
+            if (!this.definition.image_uri) {
+                throw new Error("image_uri is required for container image updates");
+            }
+            return { ImageUri: this.definition.image_uri };
+        }
+        return { ZipFile: this.getLambdaZipFromBlob() };
     }
 
     override update(): void {
@@ -554,34 +567,24 @@ export class LambdaFunction extends AWSLambdaEntity<LambdaFunctionDefinition, La
         }
 
         try {
-            // Update function code based on package type
+            // Upload the code only when what it is made from changed: a new
+            // blob (by content hash), zip_file or image.
             const packageType = this.definition.package_type || "Zip";
-            let updateCodeRequest: { ZipFile?: string; ImageUri?: string };
-            
-            if (packageType === "Image") {
-                if (!this.definition.image_uri) {
-                    throw new Error("image_uri is required for container image updates");
-                }
-                updateCodeRequest = {
-                    ImageUri: this.definition.image_uri,
-                };
+            const codeSource = this.getCodeSource(packageType);
+            if (this.state.code_source === codeSource) {
+                cli.output("Function code unchanged; not uploading it again");
             } else {
-                // ZIP package update
-                const zipContent = this.getLambdaZipFromBlob();
-                updateCodeRequest = {
-                    ZipFile: zipContent,
-                };
-            }
-            
-            this.makeAWSRequest(
-                "PUT", 
-                `/2015-03-31/functions/${encodeURIComponent(this.definition.function_name)}/code`,
-                updateCodeRequest
-            );
+                const codeResponse = this.makeAWSRequest(
+                    "PUT",
+                    `/2015-03-31/functions/${encodeURIComponent(this.definition.function_name)}/code`,
+                    this.buildUpdateCodeRequest(packageType)
+                );
+                this.updateStateFromResponse(codeResponse);
 
-            // Wait for function to be active and update to complete before updating configuration
-            if (!this.waitForFunctionState(this.definition.function_name, "Active")) {
-                throw new Error("Function did not become active after code update");
+                // Wait for function to be active and update to complete before updating configuration
+                if (!this.waitForFunctionState(this.definition.function_name, "Active")) {
+                    throw new Error("Function did not become active after code update");
+                }
             }
 
             // Update function configuration with retry logic for 409 conflicts
@@ -622,6 +625,7 @@ export class LambdaFunction extends AWSLambdaEntity<LambdaFunctionDefinition, La
             if (configResponse) {
                 this.updateStateFromResponse(configResponse);
             }
+            this.state.code_source = codeSource;
         } catch (error) {
             throw new Error(`Failed to update Lambda function ${this.definition.function_name}: ${error instanceof Error ? error.message : 'Unknown error'}`);
         }
@@ -755,6 +759,7 @@ export class LambdaFunction extends AWSLambdaEntity<LambdaFunctionDefinition, La
             );
             
             this.updateStateFromResponse(response);
+            this.state.code_source = this.getCodeSource(packageType);
             cli.output("Function code updated successfully");
         } catch (error) {
             throw new Error(`Failed to update function code: ${error instanceof Error ? error.message : 'Unknown error'}`);

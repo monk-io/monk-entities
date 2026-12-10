@@ -450,16 +450,23 @@ api-lambda:
 ## Offline tests
 
 `test/lambda.test.ts` covers the permission and invocation entities and the function's
-`invoke` action against a fake Lambda API (`test/fake-lambda.ts`):
+`invoke` action, and `test/blob.test.ts` functions made from a blob (created with `t.blob`, as a
+stack ships it; the code is uploaded again when the blob's content changes), both against a fake
+Lambda API (`test/fake-lambda.ts`):
 
 ```bash
 monk entity test src/aws-lambda
 monk entity test --explore src/aws-lambda
 ```
 
-`test/recorded.test.ts` runs a function, a permission and invocations against the real Lambda API
-and replays the recording in `test/recordings/`; the comment at its top says how to record it again
-(it needs an execution role, passed as `LAMBDA_ROLE_ARN`).
+`test/recorded.test.ts` runs a function made from a blob (and then from a changed blob), a
+permission and invocations against the real Lambda API, and replays the recording in
+`test/recordings/`; the comment at its top says how to record it again (it needs an execution
+role, passed as `LAMBDA_ROLE_ARN`). `t.blob` needs a monk CLI with blob support in tests.
+
+`update` uploads the code only when what it is made from changed (the blob's content hash,
+`zip_file`, or `image_uri`, kept as `code_source` in state); configuration changes alone don't
+upload it again. The `update-code` action always uploads it.
 
 ## Integration testing
 
