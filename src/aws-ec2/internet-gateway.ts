@@ -1,4 +1,4 @@
-import { AWSEC2Entity, AWSEC2Definition, AWSEC2State, ec2ErrorCode, xmlValue, xmlItems } from "./ec2-base.ts";
+import { AWSEC2Entity, AWSEC2Definition, AWSEC2State, ec2ErrorCode, isNotFound, xmlValue, xmlItems } from "./ec2-base.ts";
 
 /**
  * Definition interface for AWS EC2 Internet Gateway entity.
@@ -48,7 +48,7 @@ export class InternetGateway extends AWSEC2Entity<InternetGatewayDefinition, Int
 	static deletion = { period: 15, attempts: 40 };
 
 	override create(): void {
-		const id = this.findOwnId('DescribeInternetGateways', 'internetGatewayId') || this.make();
+		const id = this.ensureOwn('internet gateway', 'DescribeInternetGateways', 'internetGatewayId', () => this.make());
 		this.state.internet_gateway_id = id;
 		this.state.existing = false;
 		this.attach(id, this.definition.vpc_id);
@@ -83,8 +83,15 @@ export class InternetGateway extends AWSEC2Entity<InternetGatewayDefinition, Int
 	override checkReadiness(): boolean {
 		const id = this.state.internet_gateway_id;
 		if (!id) return false;
-		const resp = this.makeEC2Request('DescribeInternetGateways', { 'InternetGatewayId.1': id });
-		const attachment = xmlItems(resp.body || '', 'attachmentSet')[0];
+		let body = '';
+		try {
+			body = this.makeEC2Request('DescribeInternetGateways', { 'InternetGatewayId.1': id }).body || '';
+		} catch (err) {
+			// Just made and not yet seen everywhere.
+			if (isNotFound(err)) return false;
+			throw err;
+		}
+		const attachment = xmlItems(body, 'attachmentSet')[0];
 		return attachment !== undefined && xmlValue(attachment, 'state') === 'available';
 	}
 

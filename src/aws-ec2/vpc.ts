@@ -1,4 +1,4 @@
-import { AWSEC2Entity, AWSEC2Definition, AWSEC2State, xmlValue } from "./ec2-base.ts";
+import { AWSEC2Entity, AWSEC2Definition, AWSEC2State, xmlValue, isNotFound } from "./ec2-base.ts";
 
 /**
  * Definition interface for AWS EC2 VPC entity.
@@ -79,7 +79,7 @@ export class VPC extends AWSEC2Entity<VPCDefinition, VPCState> {
 			throw new Error("cidr_block is required to create a VPC");
 		}
 
-		const vpcId = this.findOwnId('DescribeVpcs', 'vpcId') || this.make();
+		const vpcId = this.ensureOwn('VPC', 'DescribeVpcs', 'vpcId', () => this.make());
 
 		// Apply attributes
 		if (this.definition.enable_dns_support !== undefined) {
@@ -167,8 +167,14 @@ export class VPC extends AWSEC2Entity<VPCDefinition, VPCState> {
 	}
 
 	private describeVpcById(vpcId: string): { vpcId: string; state: string; cidr: string } | null {
-		const resp = this.makeEC2Request('DescribeVpcs', { 'VpcId.1': vpcId });
-		const body = resp.body || '';
+		let body = '';
+		try {
+			body = this.makeEC2Request('DescribeVpcs', { 'VpcId.1': vpcId }).body || '';
+		} catch (err) {
+			// Just made and not yet seen everywhere, or deleted.
+			if (isNotFound(err)) return null;
+			throw err;
+		}
 		const idMatch = /<vpcId>(vpc-[^<]+)<\/vpcId>/i.exec(body);
 		if (!idMatch) return null;
 		// The VPC's own state comes before those of its CIDR associations.

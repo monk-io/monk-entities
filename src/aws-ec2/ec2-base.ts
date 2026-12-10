@@ -1,4 +1,5 @@
 import { MonkEntity } from "monkec/base";
+import { ensureCreated, retry, isRetryable, httpFailure } from "monkec/resilience";
 import aws from "cloud/aws";
 
 export interface AWSEC2Definition {
@@ -29,8 +30,27 @@ export const OWNER_TAG = "monk.io/owner";
 export function ec2ErrorCode(err: unknown): string | undefined {
 	if (typeof err !== "object" || err === null) return undefined;
 	const code = (err as any).code;
-	return typeof code === "string" ? code : undefined;
+	if (typeof code === "string") return code;
+	const f = httpFailure(err);
+	return f ? xmlValue(f.body || '', 'Code') : undefined;
 }
+
+/** Whether err says that what a request named does not exist (InvalidVpcID.NotFound and the like). */
+export function isNotFound(err: unknown): boolean {
+	return /\.NotFound$/.test(ec2ErrorCode(err) || '');
+}
+
+/** EC2 error codes that say a request was refused for now, not carried out. */
+const THROTTLED = ['RequestLimitExceeded', 'Throttling', 'ThrottlingException', 'ServiceUnavailable', 'Unavailable'];
+
+/**
+ * Actions that are not safe to send again once they may have gone through:
+ * each makes a new resource. Everything else this package sends reads,
+ * sets, or, sent twice, fails in a way its caller takes as done
+ * (InvalidPermission.Duplicate, RouteAlreadyExists, Resource.AlreadyAssociated,
+ * a NotFound on delete).
+ */
+const MAKES_NEW = ['CreateVpc', 'CreateSubnet', 'CreateSecurityGroup', 'CreateInternetGateway', 'CreateRouteTable'];
 
 /**
  * A map of strings, such as tags, as given: Monk keeps a definition's maps
@@ -51,21 +71,71 @@ export function flatStrings(m: Record<string, any> | undefined, prefix = ''): Re
 	return out;
 }
 
-/** The text of the first <tag> element in xml, if any. */
-export function xmlValue(xml: string, tag: string): string | undefined {
-	const m = new RegExp(`<${tag}>([^<]*)</${tag}>`).exec(xml);
-	return m ? m[1] : undefined;
+export function unescapeXml(s: string): string {
+	return s
+		.replace(/&lt;/g, '<')
+		.replace(/&gt;/g, '>')
+		.replace(/&quot;/g, '"')
+		.replace(/&apos;/g, "'")
+		.replace(/&amp;/g, '&');
 }
 
-/** The contents of each <item> directly in the first <set> element of xml. */
+/** The text of the first <tag> element in xml, unescaped, if any. */
+export function xmlValue(xml: string, tag: string): string | undefined {
+	const m = new RegExp(`<${tag}>([^<]*)</${tag}>`).exec(xml);
+	return m ? unescapeXml(m[1]) : undefined;
+}
+
+/**
+ * The contents of each <item> directly in the first <set> element of xml.
+ * Items may hold item lists of their own (a security group rule's IP
+ * ranges), so nesting is followed rather than stopping at the first </item>.
+ */
 export function xmlItems(xml: string, set: string): string[] {
-	const m = new RegExp(`<${set}>([\\s\\S]*?)</${set}>`).exec(xml);
-	if (!m) return [];
+	const open = xml.indexOf(`<${set}>`);
+	if (open < 0) return [];
+	const start = open + set.length + 2;
+	const end = xml.indexOf(`</${set}>`, start);
+	if (end < 0) return [];
+	const inner = xml.slice(start, end);
 	const items: string[] = [];
-	const re = /<item>([\s\S]*?)<\/item>/g;
+	const re = /<(\/?)item>/g;
+	let depth = 0;
+	let from = 0;
 	let it: RegExpExecArray | null;
-	while ((it = re.exec(m[1])) !== null) items.push(it[1]);
+	while ((it = re.exec(inner)) !== null) {
+		if (it[1] === '') {
+			if (depth === 0) from = re.lastIndex;
+			depth++;
+		} else {
+			depth--;
+			if (depth < 0) break;
+			if (depth === 0) items.push(inner.slice(from, it.index));
+		}
+	}
 	return items;
+}
+
+/** Tags from a Describe answer's <tagSet>. */
+export function xmlTags(xml: string): Record<string, string> {
+	const tags: Record<string, string> = {};
+	for (const item of xmlItems(xml, 'tagSet')) {
+		const k = xmlValue(item, 'key');
+		if (k !== undefined) tags[k] = xmlValue(item, 'value') || '';
+	}
+	return tags;
+}
+
+function failure(message: string, kind: string, status: number, url: string, body: string, headers: Record<string, string>, code?: string): Error {
+	const err: any = new Error(message);
+	err.kind = kind;
+	err.status = status;
+	err.method = "POST";
+	err.url = url;
+	err.body = body;
+	err.headers = headers;
+	if (code) err.code = code;
+	return err;
 }
 
 export abstract class AWSEC2Entity<
@@ -80,11 +150,24 @@ export abstract class AWSEC2Entity<
 	}
 
 	/**
-	 * Makes an EC2 Query API request. Errors are thrown as an Error with
-	 * the AWS error code (code) and how the request failed (status, kind),
-	 * as monkec/resilience reads them.
+	 * Makes an EC2 Query API request, retried when that is safe: always when
+	 * EC2 refused it for now (throttled, unavailable), and also when it may
+	 * have gone through unless it makes a new resource (see MAKES_NEW; those
+	 * go through ensureCreated). Errors are thrown as an Error with the AWS
+	 * error code (code) and how the request failed (status, kind), as
+	 * monkec/resilience reads them.
 	 */
 	protected makeEC2Request(action: string, params: Record<string, any> = {}): EC2Response {
+		const as = MAKES_NEW.indexOf(action) >= 0 ? "POST" : "PUT";
+		return retry(() => this.ec2Call(action, params), {
+			when: (e) => THROTTLED.indexOf(ec2ErrorCode(e) || '') >= 0 || isRetryable(e, as),
+			what: `AWS EC2 ${action}`,
+			budgetMs: 30000,
+		});
+	}
+
+	/** One EC2 Query API request, not retried. */
+	private ec2Call(action: string, params: Record<string, any>): EC2Response {
 		const url = `https://ec2.${this.region}.amazonaws.com/`;
 
 		const formParams: Record<string, string> = {
@@ -98,45 +181,40 @@ export abstract class AWSEC2Entity<
 			.map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
 			.join('&');
 
-		const response = aws.post(url, {
-			service: 'ec2',
-			region: this.region,
-			headers: {
-				'Content-Type': 'application/x-www-form-urlencoded'
-			},
-			body: formBody
-		});
-
-		if (!response.statusCode) {
-			throw this.failure(`AWS EC2 ${action} failed: ${response.error || 'no response'}`, "transport", 0, url, "", undefined);
+		let response: any;
+		try {
+			response = aws.post(url, {
+				service: 'ec2',
+				region: this.region,
+				headers: {
+					'Content-Type': 'application/x-www-form-urlencoded'
+				},
+				body: formBody,
+				timeout: 30,
+			});
+		} catch (e) {
+			throw failure(`AWS EC2 ${action} failed: ${e instanceof Error ? e.message : String(e)}`, "transport", 0, url, "", {});
 		}
-		if (response.statusCode >= 400) {
-			const body = response.body || '';
+
+		if (!response || !response.statusCode) {
+			throw failure(`AWS EC2 ${action} failed: ${response?.error || 'no response'}`, "transport", 0, url, "", {});
+		}
+		const body: string = response.body || '';
+		const headers: Record<string, string> = response.headers || {};
+		if (response.statusCode >= 300) {
 			const code = xmlValue(body, 'Code');
 			const message = xmlValue(body, 'Message');
 			let text = `AWS EC2 ${action} failed: ${response.statusCode}`;
 			if (message) text += ` - ${message}`;
 			if (code) text += ` (${code})`;
-			throw this.failure(text, "status", response.statusCode, url, body, code);
+			throw failure(text, "status", response.statusCode, url, body, headers, code);
 		}
 		// A garbled answer must not read as an empty one.
-		if ((response.body || '').indexOf(`<${action}Response`) < 0) {
-			throw this.failure(`AWS EC2 ${action} answered with something that is not its response`, "malformed", response.statusCode, url, response.body || '', undefined);
+		if (body.indexOf(`<${action}Response`) < 0) {
+			throw failure(`AWS EC2 ${action} answered with something that is not its response`, "malformed", response.statusCode, url, body, headers);
 		}
 
-		return response;
-	}
-
-	private failure(message: string, kind: string, status: number, url: string, body: string, code: string | undefined): Error {
-		const err: any = new Error(message);
-		err.kind = kind;
-		err.status = status;
-		err.method = "POST";
-		err.url = url;
-		err.body = body;
-		err.headers = {};
-		if (code) err.code = code;
-		return err;
+		return { statusCode: response.statusCode, body };
 	}
 
 	/**
@@ -205,6 +283,19 @@ export abstract class AWSEC2Entity<
 	protected findOwnId(describeAction: string, idElement: string): string | undefined {
 		const resp = this.makeEC2Request(describeAction, this.ownerFilter());
 		return xmlValue(resp.body || '', idElement);
+	}
+
+	/**
+	 * The ID of the resource this entity made, made with make unless an
+	 * earlier attempt made it already: it is found by its owner tag, before
+	 * making it and again after a make whose answer was lost.
+	 */
+	protected ensureOwn(what: string, describeAction: string, idElement: string, make: () => string): string {
+		return ensureCreated<string>({
+			find: () => this.findOwnId(describeAction, idElement),
+			create: make,
+			what,
+		}).resource;
 	}
 
 	/** Runs del, which counts as done if the resource is already gone (notFoundCode). */

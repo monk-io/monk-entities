@@ -1,4 +1,4 @@
-import { AWSEC2Entity, AWSEC2Definition, AWSEC2State, xmlValue } from "./ec2-base.ts";
+import { AWSEC2Entity, AWSEC2Definition, AWSEC2State, xmlValue, isNotFound } from "./ec2-base.ts";
 
 export interface SubnetDefinition extends AWSEC2Definition {
 	vpc_id: string;
@@ -52,7 +52,7 @@ export class Subnet extends AWSEC2Entity<SubnetDefinition, SubnetState> {
 			createParams.AvailabilityZone = this.definition.availability_zone;
 		}
 
-		const subnetId = this.findOwnId('DescribeSubnets', 'subnetId') || this.make(createParams);
+		const subnetId = this.ensureOwn('subnet', 'DescribeSubnets', 'subnetId', () => this.make(createParams));
 
 		if (this.definition.map_public_ip_on_launch !== undefined) {
 			this.makeEC2Request('ModifySubnetAttribute', {
@@ -122,8 +122,14 @@ export class Subnet extends AWSEC2Entity<SubnetDefinition, SubnetState> {
 	}
 
 	private describeSubnetById(subnetId: string): { subnetId: string; state: string; cidr: string; az: string } | null {
-		const resp = this.makeEC2Request('DescribeSubnets', { 'SubnetId.1': subnetId });
-		const body = resp.body || '';
+		let body = '';
+		try {
+			body = this.makeEC2Request('DescribeSubnets', { 'SubnetId.1': subnetId }).body || '';
+		} catch (err) {
+			// Just made and not yet seen everywhere, or deleted.
+			if (isNotFound(err)) return null;
+			throw err;
+		}
 		const idMatch = /<subnetId>(subnet-[^<]+)<\/subnetId>/i.exec(body);
 		if (!idMatch) return null;
 		const stateMatch = /<state>(.*?)<\/state>/i.exec(body);

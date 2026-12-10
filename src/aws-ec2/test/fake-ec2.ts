@@ -89,11 +89,21 @@ function permissions(p: Record<string, string>): string[] {
     const out: string[] = [];
     for (let i = 1; p[`IpPermissions.${i}.IpProtocol`] !== undefined; i++) {
         const proto = p[`IpPermissions.${i}.IpProtocol`];
-        const ports = `${p[`IpPermissions.${i}.FromPort`] ?? ""}-${p[`IpPermissions.${i}.ToPort`] ?? ""}`;
+        // EC2 ignores ports for "all protocols".
+        const ports = proto === "-1" ? "-" : `${p[`IpPermissions.${i}.FromPort`] ?? ""}-${p[`IpPermissions.${i}.ToPort`] ?? ""}`;
         for (let j = 1; p[`IpPermissions.${i}.IpRanges.${j}.CidrIp`] !== undefined; j++) out.push(`${proto} ${ports} ${p[`IpPermissions.${i}.IpRanges.${j}.CidrIp`]}`);
         if (p[`IpPermissions.${i}.UserIdGroupPairs.1.GroupId`]) out.push(`${proto} ${ports} ${p[`IpPermissions.${i}.UserIdGroupPairs.1.GroupId`]}`);
     }
     return out;
+}
+
+/** A "proto from-to cidr|group" rule as EC2 describes it: one ipPermissions item. */
+function ipPermission(rule: string): string {
+    const [proto, ports, target] = rule.split(" ");
+    const [from, to] = ports.split("-");
+    const portXml = proto === "-1" ? "" : `${from !== "" ? `<fromPort>${from}</fromPort>` : ""}${to !== "" ? `<toPort>${to}</toPort>` : ""}`;
+    const isGroup = target.startsWith("sg-");
+    return `<item><ipProtocol>${proto}</ipProtocol>${portXml}<groups>${isGroup ? `<item><userId>123456789012</userId><groupId>${target}</groupId></item>` : ""}</groups><ipRanges>${isGroup ? "" : `<item><cidrIp>${target}</cidrIp></item>`}</ipRanges><ipv6Ranges/><prefixListIds/></item>`;
 }
 
 function handle(s: EC2State, req: Request): Response {
@@ -178,10 +188,25 @@ function handle(s: EC2State, req: Request): Response {
             list.push(...perms);
             return xml(action, "<return>true</return>");
         }
+        case "RevokeSecurityGroupIngress":
+        case "RevokeSecurityGroupEgress": {
+            const g = s.groups.get(p.GroupId);
+            if (!g) return fail("InvalidGroup.NotFound", "no group");
+            const perms = permissions(p);
+            const list = action === "RevokeSecurityGroupIngress" ? g.ingress : g.egress;
+            for (const x of perms) {
+                if (list.indexOf(x) < 0) return fail("InvalidPermission.NotFound", `The specified rule does not exist in this security group.`);
+            }
+            for (const x of perms) list.splice(list.indexOf(x), 1);
+            return xml(action, "<return>true</return>");
+        }
         case "DescribeSecurityGroups": {
             const ids = wanted(s, p, "GroupId", [...s.groups.keys()]);
             for (const g of ids) if (!s.groups.has(g)) return fail("InvalidGroup.NotFound", `The security group '${g}' does not exist`);
-            return xml(action, `<securityGroupInfo>${ids.map((g) => `<item><groupId>${g}</groupId><groupName>${s.groups.get(g)!.name}</groupName><vpcId>${s.groups.get(g)!.vpc}</vpcId>${tagSet(s, g)}</item>`).join("")}</securityGroupInfo>`);
+            return xml(action, `<securityGroupInfo>${ids.map((g) => {
+                const sg = s.groups.get(g)!;
+                return `<item><ownerId>123456789012</ownerId><groupId>${g}</groupId><groupName>${sg.name}</groupName><groupDescription>d</groupDescription><vpcId>${sg.vpc}</vpcId><ipPermissions>${sg.ingress.map(ipPermission).join("")}</ipPermissions><ipPermissionsEgress>${sg.egress.map(ipPermission).join("")}</ipPermissionsEgress>${tagSet(s, g)}</item>`;
+            }).join("")}</securityGroupInfo>`);
         }
         case "DeleteSecurityGroup": {
             if (!s.groups.delete(p.GroupId)) return fail("InvalidGroup.NotFound", "no group");
@@ -229,8 +254,24 @@ function handle(s: EC2State, req: Request): Response {
             s.tags.set(t, specTags(p));
             return xml(action, `<routeTable><routeTableId>${t}</routeTableId><vpcId>${p.VpcId}</vpcId></routeTable>`);
         }
+        case "ReplaceRouteTableAssociation": {
+            const rt = s.tables.get(p.RouteTableId);
+            if (!rt) return fail("InvalidRouteTableID.NotFound", "no table");
+            for (const other of s.tables.values()) {
+                const subnet = other.associations.get(p.AssociationId);
+                if (subnet === undefined) continue;
+                other.associations.delete(p.AssociationId);
+                const a = id(s, "rtbassoc");
+                rt.associations.set(a, subnet);
+                return xml(action, `<newAssociationId>${a}</newAssociationId>`);
+            }
+            return fail("InvalidAssociationID.NotFound", "no association");
+        }
         case "DescribeRouteTables": {
-            const ids = wanted(s, p, "RouteTableId", [...s.tables.keys()]);
+            const bySubnet = p["Filter.1.Name"] === "association.subnet-id" ? p["Filter.1.Value.1"] : undefined;
+            const ids = bySubnet !== undefined
+                ? [...s.tables.keys()].filter((t) => [...s.tables.get(t)!.associations.values()].indexOf(bySubnet) >= 0)
+                : wanted(s, p, "RouteTableId", [...s.tables.keys()]);
             for (const t of ids) if (!s.tables.has(t)) return fail("InvalidRouteTableID.NotFound", `The routeTable ID '${t}' does not exist`);
             return xml(action, `<routeTableSet>${ids.map((t) => {
                 const rt = s.tables.get(t)!;
@@ -254,6 +295,7 @@ function handle(s: EC2State, req: Request): Response {
         case "DeleteRoute": {
             const rt = s.tables.get(p.RouteTableId);
             if (!rt) return fail("InvalidRouteTableID.NotFound", "no table");
+            if (!rt.routes.some((r) => r.destination === p.DestinationCidrBlock)) return fail("InvalidRoute.NotFound", `no route with destination-cidr-block ${p.DestinationCidrBlock} in route table ${p.RouteTableId}`);
             rt.routes = rt.routes.filter((r) => r.destination !== p.DestinationCidrBlock);
             return xml(action, "<return>true</return>");
         }
@@ -261,9 +303,12 @@ function handle(s: EC2State, req: Request): Response {
             const rt = s.tables.get(p.RouteTableId);
             if (!rt) return fail("InvalidRouteTableID.NotFound", "no table");
             if (!s.subnets.has(p.SubnetId)) return fail("InvalidSubnetID.NotFound", "no subnet");
+            for (const other of s.tables.values()) {
+                if ([...other.associations.values()].indexOf(p.SubnetId) >= 0) return fail("Resource.AlreadyAssociated", `the specified association for route table ${p.RouteTableId} conflicts with an existing association`);
+            }
             const a = id(s, "rtbassoc");
             rt.associations.set(a, p.SubnetId);
-            return xml(action, `<associationId>${a}</associationId>`);
+            return xml(action, `<associationId>${a}</associationId><associationState><state>associated</state></associationState>`);
         }
         case "DisassociateRouteTable": {
             for (const rt of s.tables.values()) if (rt.associations.delete(p.AssociationId)) return xml(action, "<return>true</return>");
