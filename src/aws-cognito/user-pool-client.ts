@@ -1,4 +1,4 @@
-import { AWSCognitoEntity, isNotFound, tieredCost, type AWSCognitoDefinition, type AWSCognitoState } from "./cognito-base.ts";
+import { AWSCognitoEntity, isNotFound, isoDate, tieredCost, type AWSCognitoDefinition, type AWSCognitoState } from "./cognito-base.ts";
 import { action } from "monkec/base";
 import { ensureCreated } from "monkec/resilience";
 import cli from "cli";
@@ -106,12 +106,6 @@ export interface UserPoolClientState extends AWSCognitoState {
     creation_date?: string;
     /** @description Last modification timestamp */
     last_modified_date?: string;
-}
-
-function isoDate(v: unknown): string | undefined {
-    if (typeof v === "number") return new Date(v * 1000).toISOString();
-    if (typeof v === "string") return v;
-    return undefined;
 }
 
 /**
@@ -444,8 +438,8 @@ export class UserPoolClient extends AWSCognitoEntity<UserPoolClientDefinition, U
             cli.output(`Client ID: ${client.ClientId || 'N/A'}`);
             cli.output(`User Pool ID: ${client.UserPoolId || 'N/A'}`);
             cli.output(`Has Secret: ${client.ClientSecret ? 'Yes' : 'No'}`);
-            cli.output(`Creation Date: ${client.CreationDate || 'N/A'}`);
-            cli.output(`Last Modified: ${client.LastModifiedDate || 'N/A'}`);
+            cli.output(`Creation Date: ${isoDate(client.CreationDate) || 'N/A'}`);
+            cli.output(`Last Modified: ${isoDate(client.LastModifiedDate) || 'N/A'}`);
             
             if (client.ExplicitAuthFlows && Array.isArray(client.ExplicitAuthFlows)) {
                 cli.output(`Auth Flows: ${client.ExplicitAuthFlows.join(', ')}`);

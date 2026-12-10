@@ -572,7 +572,7 @@ export class UserPool extends AWSCognitoEntity<UserPoolDefinition, UserPoolState
             cli.output(`Pool Name: ${pool.Name || 'N/A'}`);
             cli.output(`Pool ARN: ${pool.Arn || 'N/A'}`);
             cli.output(`Issuer URL: https://cognito-idp.${this.region}.amazonaws.com/${pool.Id}`);
-            cli.output(`Status: ${pool.Status || 'N/A'}`);
+            cli.output(`Feature plan: ${pool.UserPoolTier || 'N/A'}`);
             const triggers = Object.keys((pool.LambdaConfig as Record<string, unknown> | undefined) ?? {});
             cli.output(`Lambda Triggers: ${triggers.length > 0 ? triggers.join(', ') : 'none'}`);
             cli.output(`Creation Date: ${pool.CreationDate ? new Date((pool.CreationDate as number) * 1000).toISOString() : 'N/A'}`);

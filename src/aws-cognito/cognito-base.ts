@@ -56,6 +56,13 @@ export function cognitoErrorType(err: unknown): string | undefined {
     return typeof code === "string" ? code : undefined;
 }
 
+/** A Cognito timestamp (seconds since the epoch) as an ISO 8601 date. */
+export function isoDate(v: unknown): string | undefined {
+    if (typeof v === "number") return new Date(v * 1000).toISOString();
+    if (typeof v === "string") return v;
+    return undefined;
+}
+
 /** Whether err says the thing asked for does not exist. */
 export function isNotFound(err: unknown): boolean {
     return cognitoErrorType(err) === "ResourceNotFoundException" || httpFailure(err)?.status === 404;
