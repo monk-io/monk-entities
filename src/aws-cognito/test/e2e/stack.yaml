@@ -1,0 +1,212 @@
+# App auth on Cognito: a user pool, an API resource server with custom
+# scopes, a public web client, a machine-to-machine client whose secret goes
+# to a Monk secret, a hosted domain, and a probe that gets a token from the
+# domain's token endpoint with the M2M client's credentials.
+# Used by stack.e2e.ts; {{ id }} is filled in when it is loaded.
+namespace: aws-cognito-e2e
+
+user-pool:
+  defines: aws-cognito/user-pool
+  region: us-east-1
+  pool_name: monk-entities-test-{{ id }}
+  mfa_configuration: "OFF"
+  username_attributes:
+    - email
+  auto_verified_attributes:
+    - email
+  password_policy:
+    MinimumLength: 12
+    RequireUppercase: true
+    RequireLowercase: true
+    RequireNumbers: true
+    RequireSymbols: false
+    TemporaryPasswordValidityDays: 7
+  account_recovery_setting:
+    RecoveryMechanisms:
+      - Priority: 1
+        Name: verified_email
+  estimated_monthly_active_users: 20000
+  tags:
+    purpose: monk-entities-test
+  services:
+    pool:
+      protocol: custom
+  permissions:
+    cloud: [aws]
+
+api:
+  defines: aws-cognito/resource-server
+  region: us-east-1
+  user_pool_id: <- connection-target("pool") entity-state get-member("user_pool_id")
+  identifier: monk-entities-test-api
+  name: monk-entities e2e API
+  scopes:
+    - scope_name: read
+      scope_description: Read access
+    - scope_name: write
+      scope_description: Write access
+  services:
+    api:
+      protocol: custom
+  connections:
+    pool:
+      runnable: aws-cognito-e2e/user-pool
+      service: pool
+  depends:
+    wait-for:
+      runnables:
+        - aws-cognito-e2e/user-pool
+      timeout: 300
+  permissions:
+    cloud: [aws]
+
+domain:
+  defines: aws-cognito/user-pool-domain
+  region: us-east-1
+  user_pool_id: <- connection-target("pool") entity-state get-member("user_pool_id")
+  domain: monk-entities-test-{{ id }}
+  services:
+    domain:
+      protocol: custom
+  connections:
+    pool:
+      runnable: aws-cognito-e2e/user-pool
+      service: pool
+  depends:
+    wait-for:
+      runnables:
+        - aws-cognito-e2e/user-pool
+      timeout: 300
+  permissions:
+    cloud: [aws]
+
+web-client:
+  defines: aws-cognito/user-pool-client
+  region: us-east-1
+  user_pool_id: <- connection-target("pool") entity-state get-member("user_pool_id")
+  client_name: monk-entities-test-web
+  generate_secret: false
+  explicit_auth_flows:
+    - ALLOW_USER_SRP_AUTH
+    - ALLOW_REFRESH_TOKEN_AUTH
+  supported_identity_providers:
+    - COGNITO
+  allowed_oauth_flows:
+    - code
+  allowed_oauth_scopes:
+    - openid
+    - email
+    - profile
+  callback_urls:
+    - https://app.example.com/callback
+  logout_urls:
+    - https://app.example.com/
+  prevent_user_existence_errors: ENABLED
+  enable_token_revocation: true
+  services:
+    client:
+      protocol: custom
+  connections:
+    pool:
+      runnable: aws-cognito-e2e/user-pool
+      service: pool
+  depends:
+    wait-for:
+      runnables:
+        - aws-cognito-e2e/user-pool
+      timeout: 300
+  permissions:
+    cloud: [aws]
+
+m2m-client:
+  defines: aws-cognito/user-pool-client
+  region: us-east-1
+  user_pool_id: <- connection-target("pool") entity-state get-member("user_pool_id")
+  client_name: monk-entities-test-m2m
+  generate_secret: true
+  client_secret_ref: monk-entities-test-m2m-{{ id }}
+  allowed_oauth_flows:
+    - client_credentials
+  allowed_oauth_scopes:
+    - <- connection-target("api") entity-state get-member("identifier") "/read" concat
+  supported_identity_providers:
+    - COGNITO
+  access_token_validity: 1
+  token_validity_units:
+    AccessToken: hours
+  estimated_monthly_token_requests: 100000
+  services:
+    client:
+      protocol: custom
+  connections:
+    pool:
+      runnable: aws-cognito-e2e/user-pool
+      service: pool
+    api:
+      runnable: aws-cognito-e2e/api
+      service: api
+  depends:
+    wait-for:
+      runnables:
+        - aws-cognito-e2e/user-pool
+        - aws-cognito-e2e/api
+      timeout: 300
+  permissions:
+    cloud: [aws]
+    secrets: [monk-entities-test-m2m-{{ id }}]
+
+# Gets an access token with the M2M client's credentials, from the domain's
+# token endpoint, the way a backend service would.
+token-probe:
+  defines: runnable
+  connections:
+    domain:
+      runnable: aws-cognito-e2e/domain
+      service: domain
+    m2m:
+      runnable: aws-cognito-e2e/m2m-client
+      service: client
+  depends:
+    wait-for:
+      runnables:
+        - aws-cognito-e2e/domain
+        - aws-cognito-e2e/m2m-client
+      timeout: 600
+  permissions:
+    secrets: [monk-entities-test-m2m-{{ id }}]
+  variables:
+    token_url:
+      env: TOKEN_URL
+      value: <- connection-target("domain") entity-state get-member("token_endpoint")
+      type: string
+    client_id:
+      env: CLIENT_ID
+      value: <- connection-target("m2m") entity-state get-member("client_id")
+      type: string
+    client_secret:
+      env: CLIENT_SECRET
+      value: <- secret("monk-entities-test-m2m-{{ id }}")
+      type: string
+  containers:
+    probe:
+      image: curlimages/curl:8.11.1
+      restart: always
+      bash: |
+        while true; do
+          out=$(curl -s -u "$CLIENT_ID:$CLIENT_SECRET" -d "grant_type=client_credentials&scope=monk-entities-test-api/read" "$TOKEN_URL")
+          case "$out" in
+            *access_token*) echo token-ok ;;
+            *) echo "token-failed: $(echo "$out" | head -c 200)" ;;
+          esac
+          sleep 10
+        done
+
+stack:
+  defines: group
+  members:
+    - aws-cognito-e2e/user-pool
+    - aws-cognito-e2e/api
+    - aws-cognito-e2e/domain
+    - aws-cognito-e2e/web-client
+    - aws-cognito-e2e/m2m-client
+    - aws-cognito-e2e/token-probe

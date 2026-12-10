@@ -237,12 +237,19 @@ monk entity test src/aws-cognito
 monk entity test --explore src/aws-cognito   # with faults injected; outcomes in test/faults.snap
 ```
 
-Integration tests against AWS (`test/stack-template.yaml`, `test/stack-integration.test.yaml`):
+End-to-end tests on a Monk cluster with the AWS provider (`test/*.e2e.ts`,
+running the monk YAML in `test/e2e/`): a user pool with a resource server, a
+public web client, a client_credentials client whose secret goes to a Monk
+secret, a domain and a container that gets a token from it; and a pool with a
+PreSignUp Lambda trigger. The trigger test uses aws-iam and aws-lambda
+entities, so load those packages first:
 
 ```bash
-cp src/aws-cognito/test/env.example src/aws-cognito/test/.env   # AWS credentials
-sudo INPUT_DIR=./src/aws-cognito/ ./monkec.sh test --verbose
+monk load dist/aws-iam/MANIFEST dist/aws-lambda/MANIFEST
+monk entity test --e2e src/aws-cognito
 ```
+
+To try every entity by hand, `test/stack-template.yaml` has instructions at the top.
 
 ## Cost
 
