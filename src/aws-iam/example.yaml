@@ -2,8 +2,7 @@ namespace: iam-examples
 
 # Basic S3 read-only policy
 s3-readonly-policy:
-  defines: aws/iam/iam-policy
-  region: us-east-1
+  defines: aws-iam/iam-policy
   policy_name: S3ReadOnlyAccess
   policy_description: "Provides read-only access to S3 buckets"
   path: "/application/"
@@ -21,11 +20,12 @@ s3-readonly-policy:
     Environment: production
     Application: my-app
     ManagedBy: monk
+  permissions:
+    cloud: [aws]
 
 # EC2 management policy with conditions
 ec2-admin-policy:
-  defines: aws/iam/iam-policy
-  region: us-east-1
+  defines: aws-iam/iam-policy
   policy_name: EC2AdminWithConditions
   policy_description: "EC2 admin access with IP and time restrictions"
   policy_document:
@@ -54,11 +54,12 @@ ec2-admin-policy:
   tags:
     Department: DevOps
     Security: restricted
+  permissions:
+    cloud: [aws]
 
 # Lambda function execution policy
 lambda-execution-policy:
-  defines: aws/iam/iam-policy
-  region: us-east-1
+  defines: aws-iam/iam-policy
   policy_name: LambdaExecutionRole
   policy_description: "Basic execution policy for Lambda functions"
   path: "/service-role/"
@@ -81,11 +82,12 @@ lambda-execution-policy:
   tags:
     Service: lambda
     Runtime: nodejs
+  permissions:
+    cloud: [aws]
 
 # Cross-account access policy
 cross-account-policy:
-  defines: aws/iam/iam-policy
-  region: us-east-1
+  defines: aws-iam/iam-policy
   policy_name: CrossAccountAssumeRole
   policy_description: "Allows assuming roles in other AWS accounts"
   policy_document:
@@ -105,3 +107,5 @@ cross-account-policy:
   tags:
     Access: cross-account
     Purpose: delegation 
+  permissions:
+    cloud: [aws]

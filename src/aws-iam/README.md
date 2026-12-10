@@ -1,484 +1,240 @@
-# AWS IAM Entities
+# AWS IAM Entities for Monk
 
-This collection provides comprehensive AWS IAM (Identity and Access Management) entity management using the AWS REST API through the built-in AWS module. It includes full lifecycle management for IAM policies, users, and roles with automatic credential handling and advanced security features.
+Monk entities for AWS Identity and Access Management: customer managed
+policies, roles and users (with an access key kept in Monk secrets).
 
-## Available Entities
+## Entities
 
-- **`aws-iam/iam-policy`**: IAM policies with versioning and validation
-- **`aws-iam/iam-role`**: IAM roles with trust relationships and policy attachments
-- **`aws-iam/iam-user`**: IAM users with automatic access key generation
+| Entity | Purpose |
+|--------|---------|
+| `aws-iam/iam-policy` | A customer managed policy |
+| `aws-iam/iam-role` | A role with a trust policy and attached managed policies |
+| `aws-iam/iam-user` | A user with attached managed policies and, optionally, an access key |
 
-## Features
+## Authentication
 
-### Common Features
-- **Full Lifecycle Management**: Create, read, update, and delete IAM resources
-- **Pre-existing Resource Protection**: Safely manage existing AWS resources
-- **Error Handling**: Comprehensive error handling with detailed AWS API error reporting
-- **XML Response Parsing**: Handles AWS IAM XML responses automatically
-- **Custom Actions**: Extended functionality beyond basic CRUD operations
-- **Automatic Cleanup**: Proper resource deletion with dependency management
+The entities use the AWS credentials of the Monk cluster (`monk cluster
+provider add -p aws`). IAM is global: every call goes to
+`https://iam.amazonaws.com`, signed for `us-east-1`, whatever `region` says.
+`iam-policy` also calls STS `GetCallerIdentity` once per create to learn the
+account ID its ARN is built with.
 
-### Policy-Specific Features
-- **Policy Versioning**: Automatic version management with ability to set default versions
-- **Policy Validation**: Built-in policy document validation and simulation
-- **Attachment Tracking**: Monitor which entities (users, groups, roles) use the policy
+The credentials need the IAM permissions for what the entities do, e.g.
+`iam:CreateRole`, `iam:GetRole`, `iam:AttachRolePolicy`, `iam:TagRole`,
+`iam:CreatePolicy`, `iam:CreatePolicyVersion`, `iam:CreateUser`,
+`iam:CreateAccessKey`, and their delete, list and detach counterparts.
 
-### User-Specific Features
-- **Automatic Access Key Generation**: Create and manage AWS access keys securely
-- **Secret Management**: Store credentials in Monk's secret vault
-- **Policy Attachment**: Automatically attach managed policies to users
-- **Permissions Boundary**: Support for permissions boundaries
-- **AssumeRole Support**: Create users for AssumeRole authentication patterns
+## Configuration
 
-### Role-Specific Features
-- **Trust Policy Management**: Define and manage assume role policies
-- **Session Duration Control**: Configure maximum session durations
-- **Cross-Account Access**: Support for cross-account role assumptions
+### iam-policy
 
-## Usage
+| Field | Required | Description |
+|-------|----------|-------------|
+| `policy_name` | yes | Policy name |
+| `policy_document` | yes | Policy document, as YAML or a JSON string |
+| `path` | no | Path, `/` by default; fixed once the policy exists |
+| `policy_description` | no | Description; fixed once the policy exists |
+| `tags` | no | Tags |
+| `region` | no | Not used by IAM; kept for compatibility |
 
-### IAM User Examples
+### iam-role
 
-#### Basic User with Access Keys
-```yaml
-namespace: my-app
+| Field | Required | Description |
+|-------|----------|-------------|
+| `role_name` | yes | Role name |
+| `assume_role_policy_document` | yes | Trust policy, as YAML or a JSON string |
+| `path` | no | Path, `/` by default; fixed once the role exists |
+| `role_description` | no | Description |
+| `max_session_duration` | no | Longest session in seconds, 3600 to 43200 (3600 by default) |
+| `attached_policies` | no | ARNs of managed policies to attach |
+| `tags` | no | Tags |
+| `region` | no | Not used by IAM; kept for compatibility |
 
-app-user:
-  defines: aws-iam/iam-user
-  region: us-east-1
-  user_name: my-application-user
-  create_access_keys: true
-  access_key_id_secret_ref: my-app-access-key-id
-  secret_access_key_secret_ref: my-app-secret-access-key
-  attached_policy_arns:
-    - "arn:aws:iam::aws:policy/AmazonS3ReadOnlyAccess"
-  tags:
-    Environment: production
-    Application: my-app
+### iam-user
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `user_name` | yes | User name; characters IAM does not allow are dropped |
+| `path` | no | Path, `/` by default; fixed once the user exists |
+| `permissions_boundary` | no | ARN of a managed policy bounding the user's permissions; fixed once the user exists |
+| `attached_policy_arns` | no | ARNs of managed policies to attach |
+| `create_access_keys` | no | Make an access key and write it to Monk secrets |
+| `access_key_id_secret_ref` | no | Monk secret for the key ID, `<user_name>-access-key-id` by default |
+| `secret_access_key_secret_ref` | no | Monk secret for the secret key, `<user_name>-secret-access-key` by default |
+| `tags` | no | Tags |
+| `region` | no | Printed by `get-credentials` only |
+
+Policy documents may be given as YAML maps. Monk turns a map key with a
+slash into nested maps; in a policy that only happens to condition keys
+(`aws:PrincipalTag/team`), and the entities join those up again. To be
+sure a document reaches IAM exactly as written, give it as a JSON string.
+
+## State
+
+| Entity | Fields |
+|--------|--------|
+| `iam-policy` | `policy_arn`, `policy_id`, `default_version_id`, `attachment_count`, `create_date`, `update_date`, `existing` |
+| `iam-role` | `role_arn`, `role_id`, `create_date`, `existing` |
+| `iam-user` | `user_arn`, `user_id`, `create_date`, `access_key_id`, `access_keys_created`, `attached_policies`, `existing` |
+
+Other entities read `role_arn` and `policy_arn`, e.g.
+`<- connection-target("role") entity-state get-member("role_arn")`.
+
+The secret access key is never in state, output or logs: only in the Monk
+secret `secret_access_key_secret_ref`. The access key ID, an identifier
+that also shows in CloudTrail, is in state and in its own Monk secret.
+
+## Lifecycle
+
+Every resource an entity makes carries a `monk.io/owner` tag naming the
+entity. A create that finds a role, policy or user of its name already:
+
+- with its own owner tag (made by an earlier run whose answer was lost)
+  takes it as its own;
+- otherwise uses it as it is (`existing: true`): its trust policy, document,
+  policies and access keys are not changed, and delete leaves it in place.
+
+**iam-policy.** Update writes a new default version when the document
+differs from the one in force (comparing JSON, not text), deleting the
+oldest version first when IAM's limit of five is reached, and brings the
+tags in line. Delete detaches the policy from every user, group and role,
+deletes its other versions, then the policy.
+
+**iam-role.** Update brings the trust policy, description, session length,
+tags and attached policies in line with the definition (policies not
+listed are detached). Delete detaches all managed policies, deletes the
+inline ones, then the role; a role still held (by an instance profile, for
+example) is tried again for up to ten minutes.
+
+**iam-user.** Create attaches the policies and, with `create_access_keys`,
+makes an access key and writes its ID and secret to the Monk secrets.
+Update attaches what is listed and detaches what this entity attached and
+no longer lists (policies attached by others stay); makes a key when one is
+asked for and the one it made is gone or its secrets are missing; and
+deletes the key when `create_access_keys` is turned off. A user this
+entity made is taken to hold only keys it made: a key it has no record of
+(left by a create whose answer was lost, whose secret nobody knows) is
+deleted before a new one is made. Delete removes the user's access keys
+and their Monk secrets, managed and inline policies, group memberships and
+login profile, then the user.
+
+**Eventual consistency.** IAM can take seconds to show what was just made
+everywhere. Readiness is false, not an error, while a new role, policy or
+user is not shown yet. Attaching a policy, or making a key for a user,
+that IAM does not see yet is tried again for up to 30 seconds. Creates are
+never sent again after an answer that may hide a success; the entity looks
+for what it made instead.
+
+## Actions
+
+| Entity | Action | Description |
+|--------|--------|-------------|
+| `iam-policy` | `get-info` | The policy and its document in force |
+| `iam-role` | `get-info` | The role, its trust policy, attached policies and tags |
+| `iam-user` | `get-user-info` | The user, its policies and the names of its key's secrets |
+| `iam-user` | `list-access-keys` | The user's access key IDs and their status |
+| `iam-user` | `get-credentials` | Where the access key is kept and how to read it |
+| `iam-user` | `create-access-keys` | Makes an access key if the user has none from this entity |
+| `iam-user` | `regenerate-access-keys` | Makes a new key, writes it to the secrets, then deletes the old one |
+
+```bash
+monk do my-app/ci-user/regenerate-access-keys
 ```
 
-#### AssumeRole User Pattern
+## Costs
+
+IAM is free: there are no charges for users, roles or policies. The
+entities have no cost actions.
+
+## Example
+
 ```yaml
 namespace: my-app
 
-# Minimal user for AssumeRole
-assume-user:
-  defines: aws-iam/user
-  region: us-east-1
-  user_name: service-assume-user
-  create_access_keys: true
-  attached_policy_arns:
-    - <- connection-target("assume-policy") entity-state get-member("policy_arn")
-  connections:
-    assume-policy:
-      runnable: my-app/assume-policy
-      service: policy
-
-# Policy allowing AssumeRole
-assume-policy:
+read-policy:
   defines: aws-iam/iam-policy
-  region: us-east-1
-  policy_name: AssumeServiceRolePolicy
+  policy_name: my-app-read
   policy_document:
     Version: "2012-10-17"
     Statement:
       - Effect: Allow
-        Action: sts:AssumeRole
-        Resource: <- connection-target("service-role") entity-state get-member("role_arn")
-  connections:
-    service-role:
-      runnable: my-app/service-role
-      service: role
+        Action: [s3:GetObject]
+        Resource: ["arn:aws:s3:::my-app-bucket/*"]
+  services:
+    policy:
+      protocol: custom
+  permissions:
+    cloud: [aws]
 
-# Service role with actual permissions
-service-role:
-  defines: aws-iam/role
-  region: us-east-1
-  role_name: MyServiceRole
+lambda-role:
+  defines: aws-iam/iam-role
+  role_name: my-app-lambda
   assume_role_policy_document:
     Version: "2012-10-17"
     Statement:
       - Effect: Allow
-        Principal:
-          AWS: <- connection-target("assume-user") entity-state get-member("user_arn")
+        Principal: { Service: lambda.amazonaws.com }
         Action: sts:AssumeRole
   attached_policies:
-    - "arn:aws:iam::aws:policy/AmazonS3FullAccess"
+    - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+    - <- connection-target("policy") entity-state get-member("policy_arn")
   connections:
-    assume-user:
-      runnable: my-app/assume-user
-      service: user
+    policy:
+      runnable: my-app/read-policy
+      service: policy
+  depends:
+    wait-for:
+      runnables: [my-app/read-policy]
+  permissions:
+    cloud: [aws]
+
+ci-user:
+  defines: aws-iam/iam-user
+  user_name: my-app-ci
+  create_access_keys: true
+  access_key_id_secret_ref: my-app-ci-key-id
+  secret_access_key_secret_ref: my-app-ci-secret-key
+  attached_policy_arns:
+    - arn:aws:iam::aws:policy/ReadOnlyAccess
+  permissions:
+    cloud: [aws]
+    secrets: [my-app-ci-key-id, my-app-ci-secret-key]
 ```
 
-### IAM Policy Examples
-
-#### Basic Policy Definition
+A container can then use the key:
 
 ```yaml
-namespace: my-app
-
-s3-read-only-policy:
-  defines: aws/iam/iam-policy
-  region: us-east-1
-  policy_name: S3ReadOnlyAccess
-  policy_description: "Allows read-only access to S3 buckets"
-  path: "/application/"
-  policy_document:
-    Version: "2012-10-17"
-    Statement:
-      - Effect: Allow
-        Action:
-          - s3:GetObject
-          - s3:ListBucket
-        Resource:
-          - "arn:aws:s3:::my-bucket/*"
-          - "arn:aws:s3:::my-bucket"
-  tags:
-    Environment: production
-    Application: my-app
-    ManagedBy: monk
+app:
+  defines: runnable
+  permissions:
+    secrets: [my-app-ci-key-id, my-app-ci-secret-key]
+  variables:
+    key-id: { type: string, env: AWS_ACCESS_KEY_ID, value: <- secret("my-app-ci-key-id") }
+    secret-key: { type: string, env: AWS_SECRET_ACCESS_KEY, value: <- secret("my-app-ci-secret-key") }
 ```
 
-### Advanced Policy with Conditions
+See `example.yaml`, `example-role.yaml` and `example-user.yaml` for more.
 
-```yaml
-namespace: my-app
-
-conditional-s3-policy:
-  defines: aws/iam/iam-policy
-  region: us-east-1
-  policy_name: ConditionalS3Access
-  policy_description: "S3 access with IP and time restrictions"
-  policy_document:
-    Version: "2012-10-17"
-    Statement:
-      - Effect: Allow
-        Action:
-          - s3:GetObject
-          - s3:PutObject
-        Resource:
-          - "arn:aws:s3:::secure-bucket/*"
-        Condition:
-          DateGreaterThan:
-            "aws:CurrentTime": "2024-01-01T00:00:00Z"
-          IpAddress:
-            "aws:SourceIp": ["203.0.113.0/24", "198.51.100.0/24"]
-          Bool:
-            "aws:SecureTransport": "true"
-      - Effect: Deny
-        Action: "*"
-        Resource: "*"
-        Condition:
-          DateLessThan:
-            "aws:CurrentTime": "2024-01-01T00:00:00Z"
-  tags:
-    Security: high
-    Compliance: required
-```
-
-## Configuration Parameters
-
-### IAM User Parameters
-
-#### Required Parameters
-- **region**: AWS region for IAM operations
-- **user_name**: Name of the IAM user (must be unique within the AWS account)
-
-#### Optional Parameters
-- **path**: IAM path for the user (default: "/")
-- **permissions_boundary**: ARN of permissions boundary policy
-- **tags**: Key-value pairs for resource tagging
-- **attached_policy_arns**: List of managed policy ARNs to attach
-- **create_access_keys**: Whether to create access keys (default: false)
-- **access_key_id_secret_ref**: Secret reference for access key ID
-- **secret_access_key_secret_ref**: Secret reference for secret access key
-
-### IAM Policy Parameters
-
-#### Required Parameters
-- **region**: AWS region where the policy will be created
-- **policy_name**: Name of the IAM policy (must be unique within the AWS account)
-- **policy_document**: JSON policy document defining permissions
-
-#### Optional Parameters
-- **policy_description**: Human-readable description of the policy
-- **path**: IAM path for the policy (default: "/")
-- **tags**: Key-value pairs for resource tagging
-
-## Custom Actions
-
-### IAM Policy Actions
-
-#### get-document
-Retrieves and displays the current policy document.
+## Testing
 
 ```bash
-monk do my-app/s3-read-only-policy/get-document
+monk entity test src/aws-iam              # offline tests, against a fake IAM and a recording
+monk entity test --explore src/aws-iam    # with faults injected
+
+# record the live run again (creates and deletes real IAM resources):
+(set -a; . <file with AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY>; set +a
+ monk entity test --record --run recorded src/aws-iam)
+
+# end-to-end on a Monk cluster with AWS credentials:
+monk entity test --e2e src/aws-iam
 ```
 
-#### list-versions
-Lists all versions of the policy with creation dates and default version indicator.
+After recording, replace the account ID and the IAM IDs (`AIDA…`, `AROA…`,
+`ANPA…`, `AKIA…`) in `test/recordings/` with placeholders, and blank the
+`SecretAccessKey` in the `CreateAccessKey` answers: the recorder does not
+scrub it from IAM's XML.
 
-```bash
-monk do my-app/s3-read-only-policy/list-versions
-```
-
-#### list-attachments
-Shows all entities (users, groups, roles) that have this policy attached.
-
-```bash
-monk do my-app/s3-read-only-policy/list-attachments
-```
-
-#### validate
-Validates the policy document syntax and simulates policy evaluation.
-
-```bash
-monk do my-app/s3-read-only-policy/validate
-```
-
-#### set-default-version
-Sets a specific policy version as the default.
-
-```bash
-monk do my-app/s3-read-only-policy/set-default-version version_id=v2
-```
-
-### IAM User Actions
-
-#### get-user-info
-Retrieves and displays comprehensive user information including ARN, policies, and access key status.
-
-```bash
-monk do my-app/app-user/get-user-info
-```
-
-#### get-credentials
-Shows credential information and export commands for using the user's access keys.
-
-```bash
-monk do my-app/app-user/get-credentials
-```
-
-#### list-access-keys
-Lists all access keys associated with the user.
-
-```bash
-monk do my-app/app-user/list-access-keys
-```
-
-#### create-access-keys
-Creates new access keys for the user (if not already created).
-
-```bash
-monk do my-app/app-user/create-access-keys
-```
-
-#### regenerate-access-keys
-Deletes existing access keys and creates new ones.
-
-```bash
-monk do my-app/app-user/regenerate-access-keys
-```
-
-## Policy Versioning
-
-AWS IAM policies support versioning. When you update a policy:
-
-1. **Automatic Versioning**: Updates create a new policy version automatically
-2. **Default Version**: The new version becomes the default version
-3. **Version Limit**: AWS allows maximum 5 versions per policy
-4. **Cleanup**: Non-default versions are automatically cleaned up during deletion
-
-## Building and Testing
-
-### Build the Entity
-```bash
-# Build all modules including aws/iam
-./build.sh
-
-# Build only aws/iam
-./build.sh aws/iam
-```
-
-### Load the Entity
-```bash
-# Load the compiled entity
-sudo /home/ivan/Work/monk/dist/monk load ./dist/aws/iam/MANIFEST
-```
-
-### Run Tests
-```bash
-# Run integration tests (AWS credentials auto-injected)
-sudo INPUT_DIR=./src/aws/iam/ ./monkec.sh test
-
-# Run with verbose output for debugging
-sudo INPUT_DIR=./src/aws/iam/ ./monkec.sh test --verbose
-
-# All test configuration is in YAML templates - no .env setup required
-```
-
-## AWS Permissions Required
-
-The AWS credentials used must have the following IAM permissions:
-
-### For Policy Management
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Effect": "Allow",
-      "Action": [
-        "iam:CreatePolicy",
-        "iam:GetPolicy",
-        "iam:DeletePolicy",
-        "iam:CreatePolicyVersion",
-        "iam:GetPolicyVersion",
-        "iam:DeletePolicyVersion",
-        "iam:ListPolicyVersions",
-        "iam:SetDefaultPolicyVersion",
-        "iam:ListEntitiesForPolicy",
-        "iam:SimulatePrincipalPolicy",
-        "iam:ListPolicies"
-      ],
-      "Resource": "*"
-    }
-  ]
-}
-```
-
-### For User Management
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Effect": "Allow",
-      "Action": [
-        "iam:CreateUser",
-        "iam:GetUser",
-        "iam:DeleteUser",
-        "iam:CreateAccessKey",
-        "iam:DeleteAccessKey",
-        "iam:ListAccessKeys",
-        "iam:UpdateAccessKey",
-        "iam:AttachUserPolicy",
-        "iam:DetachUserPolicy",
-        "iam:ListAttachedUserPolicies",
-        "iam:TagUser",
-        "iam:UntagUser"
-      ],
-      "Resource": "*"
-    }
-  ]
-}
-```
-
-### For Role Management (if using AssumeRole patterns)
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Effect": "Allow",
-      "Action": [
-        "iam:CreateRole",
-        "iam:GetRole",
-        "iam:DeleteRole",
-        "iam:AttachRolePolicy",
-        "iam:DetachRolePolicy",
-        "iam:ListAttachedRolePolicies",
-        "iam:UpdateAssumeRolePolicy",
-        "sts:GetCallerIdentity"
-      ],
-      "Resource": "*"
-    }
-  ]
-}
-```
-
-## Common Policy Patterns
-
-### Service-Specific Access
-```yaml
-# EC2 instance management
-ec2-admin-policy:
-  defines: aws/iam/iam-policy
-  policy_name: EC2AdminAccess
-  policy_document:
-    Version: "2012-10-17"
-    Statement:
-      - Effect: Allow
-        Action:
-          - ec2:*
-        Resource: "*"
-```
-
-### Resource-Specific Access
-```yaml
-# Specific S3 bucket access
-bucket-specific-policy:
-  defines: aws/iam/iam-policy
-  policy_name: MyBucketAccess
-  policy_document:
-    Version: "2012-10-17"
-    Statement:
-      - Effect: Allow
-        Action:
-          - s3:GetObject
-          - s3:PutObject
-          - s3:DeleteObject
-        Resource:
-          - "arn:aws:s3:::my-specific-bucket/*"
-```
-
-### Cross-Account Access
-```yaml
-# Cross-account policy
-cross-account-policy:
-  defines: aws/iam/iam-policy
-  policy_name: CrossAccountAccess
-  policy_document:
-    Version: "2012-10-17"
-    Statement:
-      - Effect: Allow
-        Action:
-          - sts:AssumeRole
-        Resource:
-          - "arn:aws:iam::ACCOUNT-ID:role/CrossAccountRole"
-        Condition:
-          StringEquals:
-            "aws:RequestedRegion": ["us-east-1", "us-west-2"]
-```
-
-## Error Handling
-
-The entity provides comprehensive error handling:
-
-- **AWS API Errors**: Detailed error messages from AWS IAM API
-- **Policy Validation**: Syntax and semantic validation of policy documents
-- **Existence Checks**: Handles cases where policies already exist or don't exist
-- **Permission Errors**: Clear messages for insufficient permissions
-- **Rate Limiting**: Appropriate handling of AWS API rate limits
-
-## Limitations
-
-- **Policy Size**: AWS limits policy documents to 6KB
-- **Version Count**: Maximum 5 versions per policy
-- **Account Limits**: AWS accounts have limits on total policies (usually 1500)
-- **Name Uniqueness**: Policy names must be unique within the AWS account
-
-## Implementation Details
-
-- **AWS REST API**: Uses the IAM REST API directly (not SDK)
-- **XML Parsing**: Custom XML parsing for IAM API responses
-- **Form Encoding**: Proper form encoding for IAM API requests
-- **Error Recovery**: Robust error handling and recovery mechanisms
-- **State Management**: Proper entity state tracking for lifecycle operations
-
-## See Also
-
-- [AWS IAM API Documentation](https://docs.aws.amazon.com/IAM/latest/APIReference/)
-- [IAM Policy Language](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_grammar.html)
-- [IAM Best Practices](https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html) 
+The end-to-end test (`test/iam.e2e.ts`, `test/e2e/iam.yaml`) makes a
+policy, a role with it attached, and a user with an access key written to
+Monk secrets; a container started with that key calls
+`aws sts get-caller-identity` and must find itself to be that user.

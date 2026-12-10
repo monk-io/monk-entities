@@ -9,20 +9,22 @@ hosting_models: [managed]
 ---
 
 ## What is this integration?
-AWS Identity and Access Management (IAM) enables you to manage access to AWS services and resources securely.
+AWS Identity and Access Management (IAM) controls who can do what in an AWS
+account: users, roles that services and people assume, and the policies
+that grant them permissions.
 
 ## What Monk manages
-- IAM Policy, IAM Role, IAM User
+- IAM Policy: customer managed policies, with a new version on each document change
+- IAM Role: trust policy, description, session length, tags and attached managed policies
+- IAM User: attached managed policies and an access key kept in Monk secrets
 
 ## What the Agent can do and how to use it
-- **User Management**: Create, update, and delete IAM users with access keys and passwords
-- **Role Creation**: Define IAM roles with trust policies and managed policies
-- **Policy Management**: Create custom policies with JSON policy documents and attach to users/roles
-- **Group Administration**: Organize users into groups and manage group permissions
-- **Access Key Rotation**: Generate and manage access keys with rotation capabilities
-- **Policy Validation**: Validate policy syntax and check for overly permissive permissions
-- **Service Accounts**: Create service accounts for application authentication
-- **Cross-Account Access**: Configure roles for cross-account resource access
+- **Roles for services**: Create execution roles for Lambda, EC2 and other services and pass their ARN to other entities
+- **Custom policies**: Write policy documents in YAML or JSON and attach them to roles and users
+- **Programmatic users**: Create a user with an access key; the key goes to Monk secrets, never to state or logs
+- **Key rotation**: `regenerate-access-keys` writes a new key to the secrets before deleting the old one
+- **Safe adoption**: A role, policy or user that exists already is used as it is and left in place on delete
+- **Costs**: IAM is free; there are no cost actions
 
 Steps:
 1) Ensure AWS provider is added: monk cluster provider add -p aws
@@ -30,6 +32,7 @@ Steps:
 
 ## Auth
 - Uses AWS provider credentials configured via monk cluster provider add -p aws
+- IAM is global; requests go to iam.amazonaws.com whatever region is set
 
 ## Getting Started
 
@@ -38,29 +41,52 @@ Steps:
 monk cluster provider add -p aws
 ```
 
-2) Define a simple policy (save as iam.yaml):
+2) Define a policy and a role (save as iam.yaml):
 ```yaml
 namespace: iam-examples
 
-s3-readonly-policy:
-  defines: aws/iam/iam-policy
-  region: us-east-1
-  policy_name: S3ReadOnlyAccess
+s3-read-policy:
+  defines: aws-iam/iam-policy
+  policy_name: my-app-s3-read
   policy_document:
     Version: "2012-10-17"
     Statement:
       - Effect: Allow
-        Action:
-          - s3:GetObject
-          - s3:ListBucket
+        Action: [s3:GetObject, s3:ListBucket]
         Resource:
           - "arn:aws:s3:::my-application-bucket/*"
           - "arn:aws:s3:::my-application-bucket"
+  services:
+    policy:
+      protocol: custom
+  permissions:
+    cloud: [aws]
+
+lambda-role:
+  defines: aws-iam/iam-role
+  role_name: my-app-lambda
+  assume_role_policy_document:
+    Version: "2012-10-17"
+    Statement:
+      - Effect: Allow
+        Principal: { Service: lambda.amazonaws.com }
+        Action: sts:AssumeRole
+  attached_policies:
+    - <- connection-target("policy") entity-state get-member("policy_arn")
+  connections:
+    policy:
+      runnable: iam-examples/s3-read-policy
+      service: policy
+  depends:
+    wait-for:
+      runnables: [iam-examples/s3-read-policy]
+  permissions:
+    cloud: [aws]
 ```
 
 3) Create/update:
 ```bash
-monk update iam-examples/s3-readonly-policy
-monk describe iam-examples/s3-readonly-policy
+monk load iam.yaml
+monk update iam-examples/s3-read-policy iam-examples/lambda-role
+monk describe iam-examples/lambda-role
 ```
-
