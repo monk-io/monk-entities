@@ -1,4 +1,5 @@
-import { AWSCognitoEntity, type AWSCognitoDefinition, type AWSCognitoState } from "./cognito-base.ts";
+import { ensureCreated } from "monkec/resilience";
+import { AWSCognitoEntity, isNotFound, type AWSCognitoDefinition, type AWSCognitoState } from "./cognito-base.ts";
 import { action } from "monkec/base";
 import cli from "cli";
 
@@ -58,6 +59,9 @@ export interface UserPoolDomainState extends AWSCognitoState {
     
     /** Whether this is a custom domain or Cognito prefix domain */
     is_custom_domain?: boolean;
+
+    /** @description User Pool the domain belongs to */
+    user_pool_id?: string;
 }
 
 /**
@@ -81,208 +85,96 @@ export interface UserPoolDomainState extends AWSCognitoState {
  */
 export class UserPoolDomain extends AWSCognitoEntity<UserPoolDomainDefinition, UserPoolDomainState> {
     
-    /**
-     * Create a new User Pool Domain
-     * Handles both Cognito prefix and custom domain creation
-     */
     override create(): void {
         const domain = this.definition.domain;
         const userPoolId = this.definition.user_pool_id;
-        
-        // Validate required parameters
-        if (!domain) {
-            throw new Error('Domain is required for User Pool Domain creation');
-        }
-        if (!userPoolId) {
-            throw new Error('User Pool ID is required for User Pool Domain creation');
-        }
-        
-        // Validate domain format
+        if (!domain) throw new Error("domain is required");
+        if (!userPoolId) throw new Error("user_pool_id is required");
         this.validateDomainFormat(domain);
-        
-        try {
-            // Check if domain already exists
-            console.log(`Checking if domain ${domain} already exists...`);
-            const existingDomain = this.checkDomainExists(domain);
-            if (existingDomain) {
-                console.log(`User Pool Domain ${domain} already exists with status: ${existingDomain.Status}, marking as existing`);
-                const state = this.formatDomainState(existingDomain, true);
-                Object.assign(this.state, state);
-                return;
-            } else {
-                console.log(`Domain ${domain} does not exist, proceeding with creation`);
-            }
-            
-            // Determine if this is a custom domain
-            const isCustomDomain = this.isCustomDomain(domain);
-            
-            // Build create domain parameters
-            const params: Record<string, unknown> = {
-                UserPoolId: userPoolId,
-                Domain: domain
-            };
-            
-            // Add custom domain configuration if provided
-            if (isCustomDomain && this.definition.custom_domain_config) {
-                const customConfig: Record<string, unknown> = {
-                    CertificateArn: this.definition.custom_domain_config.certificate_arn
-                };
-                
-                if (this.definition.custom_domain_config.managed_login_version) {
-                    customConfig.ManagedLoginVersion = this.definition.custom_domain_config.managed_login_version;
-                }
-                
-                params.CustomDomainConfig = customConfig;
-            } else if (isCustomDomain) {
+
+        const isCustomDomain = this.isCustomDomain(domain);
+        const params: Record<string, unknown> = { UserPoolId: userPoolId, Domain: domain };
+        if (isCustomDomain) {
+            if (!this.definition.custom_domain_config) {
                 throw new Error(`Custom domain ${domain} requires custom_domain_config with certificate_arn`);
             }
-            
-            // Create the domain
-            console.log(`Creating User Pool Domain: ${domain} with params:`, params);
-            const createResponse = this.makeCognitoIdpRequest('CreateUserPoolDomain', params);
-            console.log(`CreateUserPoolDomain API response:`, createResponse);
-            console.log(`Successfully initiated User Pool Domain creation: ${domain}`);
-            
-            // Wait a moment and then retrieve domain info
-            // Some AWS services need a moment after creation
-            const domainInfo = this.describeDomain(domain);
-            if (!domainInfo) {
-                // If we can't get domain info immediately, store basic info
-                console.log(`Domain created but info not immediately available, storing basic state`);
-                const basicState: UserPoolDomainState = {
-                    existing: false,
-                    domain: domain,
-                    status: 'CREATING',
-                    is_custom_domain: isCustomDomain,
-                    cloudfront_distribution: undefined,
-                    cloudfront_distribution_arn: undefined,
-                    custom_domain_config: undefined,
-                    creation_date: undefined
-                };
-                Object.assign(this.state, basicState);
-            } else {
-                const state = this.formatDomainState(domainInfo, false);
-                Object.assign(this.state, state);
+            const customConfig: Record<string, unknown> = { CertificateArn: this.definition.custom_domain_config.certificate_arn };
+            if (this.definition.custom_domain_config.managed_login_version) {
+                customConfig.ManagedLoginVersion = this.definition.custom_domain_config.managed_login_version;
             }
-            
-        } catch (error) {
-            console.error(`Error creating User Pool Domain ${domain}:`, error);
-            if (error instanceof Error) {
-                console.error(`Error details: ${error.message}`);
-                // Check for common domain creation errors
-                if (error.message.includes('InvalidParameterException')) {
-                    throw new Error(`Invalid parameter for User Pool Domain ${domain}: ${error.message}`);
-                } else if (error.message.includes('LimitExceededException')) {
-                    throw new Error(`Domain limit exceeded for User Pool Domain ${domain}: ${error.message}`);
-                } else if (error.message.includes('ResourceConflictException')) {
-                    throw new Error(`Domain ${domain} already exists or conflicts with existing domain: ${error.message}`);
-                }
-            }
-            throw new Error(`Failed to create User Pool Domain ${domain}: ${error instanceof Error ? error.message : 'Unknown error'}`);
+            params.CustomDomainConfig = customConfig;
         }
+
+        const { resource, adopted } = ensureCreated<Record<string, unknown>>({
+            what: `User Pool Domain ${domain}`,
+            find: () => {
+                const found = this.describeDomain(domain);
+                if (found && found.UserPoolId !== userPoolId) {
+                    throw new Error(`Domain ${domain} is already used by user pool ${found.UserPoolId}; Cognito domain prefixes are unique per region`);
+                }
+                return found;
+            },
+            create: () => {
+                this.makeCognitoIdpRequest("CreateUserPoolDomain", params);
+                // The domain is described once it exists; until then, what we asked for.
+                return this.describeDomain(domain) ?? { Domain: domain, UserPoolId: userPoolId, Status: "CREATING" };
+            },
+        });
+        Object.assign(this.state, this.formatDomainState(resource, adopted));
+        cli.output(adopted
+            ? `User Pool Domain ${domain} already exists for ${userPoolId}; adopted as is`
+            : `User Pool Domain ${domain} created (status ${this.state.status})`);
     }
-    
+
     /**
-     * Update domain configuration
-     * Note: AWS doesn't support updating domains directly, only recreation
+     * Domains cannot be changed in place (only a custom domain's certificate,
+     * which this entity does not manage yet); update refreshes the state.
      */
     override update(): void {
-        console.log('User Pool Domain update requested - domains cannot be updated in place');
-        console.log('To change domain configuration, delete and recreate the domain');
-        
-        // Refresh domain state
-        try {
-            const domain = this.definition.domain;
-            const domainInfo = this.describeDomain(domain);
-            if (domainInfo) {
-                const state = this.formatDomainState(domainInfo, this.state.existing);
-                Object.assign(this.state, state);
-            }
-        } catch (_error) {
-            console.log(`Failed to refresh domain state: ${_error instanceof Error ? _error.message : 'Unknown error'}`);
+        if (!this.state.domain) {
+            this.create();
+            return;
         }
+        if (this.definition.domain !== this.state.domain || this.definition.user_pool_id !== this.state.user_pool_id) {
+            throw new Error(`A user pool domain cannot be renamed or moved (it is ${this.state.domain} on ${this.state.user_pool_id}); delete and recreate the entity instead`);
+        }
+        const info = this.describeDomain(this.state.domain);
+        if (info) Object.assign(this.state, this.formatDomainState(info, this.state.existing));
     }
-    
-    /**
-     * Delete the User Pool Domain
-     * Only deletes domains created by this entity (respects existing flag)
-     */
+
+    /** Deletes the domain if this entity created it; a domain already gone counts as deleted. */
     override delete(): void {
-        const domain = this.state.domain || this.definition.domain;
-        
-        try {
-            if (domain && !this.state.existing) {
-                console.log(`Deleting User Pool Domain: ${domain}`);
-                
-                this.makeCognitoIdpRequest('DeleteUserPoolDomain', {
-                    Domain: domain
-                });
-                
-                console.log(`Successfully deleted User Pool Domain: ${domain}`);
-                
-                // Clear domain-related state
-                this.state.domain = undefined;
-                this.state.cloudfront_distribution = undefined;
-                this.state.cloudfront_distribution_arn = undefined;
-                this.state.status = undefined;
-                this.state.custom_domain_config = undefined;
-                this.state.creation_date = undefined;
-                this.state.is_custom_domain = undefined;
-                
-            } else if (this.state.existing) {
-                console.log(`User Pool Domain ${domain} was pre-existing, not deleting`);
-                // Just clear our tracking
-                this.state.domain = undefined;
-            } else {
-                console.log('No User Pool Domain to delete');
+        const domain = this.state.domain;
+        if (!domain) return;
+        if (this.state.existing) {
+            cli.output(`User Pool Domain ${domain} was pre-existing, not deleting`);
+        } else {
+            try {
+                this.makeCognitoIdpRequest("DeleteUserPoolDomain", { Domain: domain, UserPoolId: this.state.user_pool_id || this.definition.user_pool_id });
+                cli.output(`User Pool Domain ${domain} deleted`);
+            } catch (error) {
+                if (!isNotFound(error)) throw error;
+                cli.output(`User Pool Domain ${domain} already gone`);
             }
-        } catch (error) {
-            throw new Error(`Failed to delete User Pool Domain ${domain}: ${error instanceof Error ? error.message : 'Unknown error'}`);
         }
+        this.state.domain = undefined;
+        this.state.cloudfront_distribution = undefined;
+        this.state.cloudfront_distribution_arn = undefined;
+        this.state.status = undefined;
+        this.state.custom_domain_config = undefined;
+        this.state.creation_date = undefined;
+        this.state.is_custom_domain = undefined;
     }
-    
-    /**
-     * Check if domain is ready
-     * Domain is ready when status is ACTIVE
-     */
+
+    /** Ready once the domain is ACTIVE; a FAILED domain throws. */
     override checkReadiness(): boolean {
-        const domain = this.state.domain || this.definition.domain;
-        if (!domain) {
-            console.log('User Pool Domain not specified');
-            return false;
-        }
-        
-        try {
-            console.log(`Checking readiness for User Pool Domain: ${domain}`);
-            const domainInfo = this.describeDomain(domain);
-            
-            if (!domainInfo) {
-                console.log(`User Pool Domain ${domain} not found in AWS - may still be provisioning`);
-                return false;
-            }
-            
-            const status = domainInfo.Status as string;
-            console.log(`User Pool Domain ${domain} current status: ${status || 'UNKNOWN'}`);
-            
-            if (status === 'ACTIVE') {
-                console.log(`User Pool Domain ${domain} is ready (status: ACTIVE)`);
-                // Update state with latest info now that it's active
-                if (!this.state.domain) {
-                    const state = this.formatDomainState(domainInfo, this.state.existing);
-                    Object.assign(this.state, state);
-                }
-                return true;
-            } else {
-                console.log(`User Pool Domain ${domain} not ready yet (status: ${status || 'UNKNOWN'})`);
-                if (status === 'FAILED') {
-                    console.log(`User Pool Domain ${domain} creation failed - check AWS console for details`);
-                }
-                return false;
-            }
-        } catch (error) {
-            console.log(`Failed to check User Pool Domain readiness: ${error instanceof Error ? error.message : 'Unknown error'}`);
-            return false;
-        }
+        const domain = this.state.domain;
+        if (!domain) return false;
+        const info = this.describeDomain(domain);
+        if (!info) return false;
+        Object.assign(this.state, this.formatDomainState(info, this.state.existing));
+        if (info.Status === "FAILED") throw new Error(`User Pool Domain ${domain} failed to be created`);
+        return info.Status === "ACTIVE";
     }
 
     checkLiveness(): boolean { return this.checkReadiness(); }
@@ -409,7 +301,7 @@ export class UserPoolDomain extends AWSCognitoEntity<UserPoolDomainDefinition, U
             }
             
             // Check if domain exists
-            const existingDomain = this.checkDomainExists(domain);
+            const existingDomain = this.describeDomain(domain);
             if (existingDomain) {
                 cli.output("✅ Domain exists in AWS");
                 cli.output(`Status: ${existingDomain.Status}`);
@@ -498,55 +390,21 @@ export class UserPoolDomain extends AWSCognitoEntity<UserPoolDomainDefinition, U
     }
     
     /**
-     * Check if a domain exists in AWS
-     */
-    private checkDomainExists(domain: string): Record<string, unknown> | null {
-        try {
-            console.log(`Checking if domain ${domain} exists...`);
-            const result = this.describeDomain(domain);
-            if (result && typeof result === 'object' && 'DomainDescription' in result) {
-                const domainDesc = result.DomainDescription as Record<string, unknown>;
-                console.log(`Domain ${domain} exists with status: ${domainDesc.Status}`);
-                return domainDesc;
-            } else {
-                console.log(`Domain ${domain} does not exist (no DomainDescription in response)`);
-                return null;
-            }
-        } catch (error) {
-            console.log(`Domain ${domain} does not exist (API error): ${error instanceof Error ? error.message : 'Unknown error'}`);
-            // Domain doesn't exist or API error
-            return null;
-        }
-    }
-    
-    /**
-     * Describe a User Pool Domain
+     * Describes a User Pool Domain; null when it does not exist. Cognito
+     * answers an unknown domain with an empty DomainDescription, not an error.
      */
     private describeDomain(domain: string): Record<string, unknown> | null {
         try {
-            console.log(`Describing domain: ${domain}`);
-            const response = this.makeCognitoIdpRequest('DescribeUserPoolDomain', {
-                Domain: domain
-            });
-            
-            const domainDescription = response?.DomainDescription as Record<string, unknown>;
-            if (domainDescription) {
-                console.log(`Domain ${domain} found with status: ${domainDescription.Status}`);
-                return domainDescription;
-            } else {
-                console.log(`Domain ${domain} - no DomainDescription in response`);
-                return null;
-            }
+            const response = this.makeCognitoIdpRequest("DescribeUserPoolDomain", { Domain: domain });
+            const description = response.DomainDescription as Record<string, unknown> | undefined;
+            if (!description || !description.Domain) return null;
+            return description;
         } catch (error) {
-            if (error instanceof Error && error.message.includes('ResourceNotFoundException')) {
-                console.log(`Domain ${domain} not found in AWS (ResourceNotFoundException)`);
-                return null;
-            }
-            console.log(`Error describing domain ${domain}: ${error instanceof Error ? error.message : 'Unknown error'}`);
+            if (isNotFound(error)) return null;
             throw error;
         }
     }
-    
+
     /**
      * Validate domain format according to AWS Cognito requirements
      */
@@ -624,7 +482,8 @@ export class UserPoolDomain extends AWSCognitoEntity<UserPoolDomainDefinition, U
             status: domainDescription.Status as string,
             custom_domain_config: (domainDescription.CustomDomainConfig as Record<string, unknown>) || undefined,
             creation_date: domainDescription.Version as string, // Version contains creation info
-            is_custom_domain: this.isCustomDomain(domainDescription.Domain as string)
+            is_custom_domain: this.isCustomDomain(domainDescription.Domain as string),
+            user_pool_id: (domainDescription.UserPoolId as string | undefined) || this.definition.user_pool_id,
         };
     }
 }
