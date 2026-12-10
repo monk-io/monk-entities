@@ -1,0 +1,443 @@
+{
+  "interactions": [
+    {
+      "body": {
+        "CertificateStatuses": [
+          "PENDING_VALIDATION",
+          "ISSUED"
+        ],
+        "Includes": {
+          "keyTypes": [
+            "RSA_2048"
+          ]
+        },
+        "MaxItems": 1000
+      },
+      "call": "CertificateManager.ListCertificates",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "CertificateSummaryList": []
+      },
+      "status": 200,
+      "step": "certificate-1 create",
+      "url": "https://acm.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "DomainName": "monk-entities-test.monk-entities-test-zone.com",
+        "IdempotencyToken": "redacted-1",
+        "SubjectAlternativeNames": [
+          "monk-entities-test.monk-entities-test-zone.com",
+          "www.monk-entities-test.monk-entities-test-zone.com"
+        ],
+        "Tags": [
+          {
+            "Key": "purpose",
+            "Value": "monk-entities-test"
+          },
+          {
+            "Key": "monk.io/owner",
+            "Value": "templates/local/enttest/certificate-1"
+          }
+        ],
+        "ValidationMethod": "DNS"
+      },
+      "call": "CertificateManager.RequestCertificate",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "CertificateArn": "arn:aws:acm:us-east-1:123456789012:certificate/34caefc6-12e6-4933-b247-09de4463897a"
+      },
+      "status": 200,
+      "step": "certificate-1 create",
+      "url": "https://acm.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "CertificateArn": "arn:aws:acm:us-east-1:123456789012:certificate/34caefc6-12e6-4933-b247-09de4463897a"
+      },
+      "call": "CertificateManager.DescribeCertificate",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Certificate": {
+          "CertificateArn": "arn:aws:acm:us-east-1:123456789012:certificate/34caefc6-12e6-4933-b247-09de4463897a",
+          "CertificateKeyPairOrigin": "AWS_MANAGED",
+          "CreatedAt": 1796906072.908,
+          "InUseBy": [],
+          "Issuer": "Amazon",
+          "Options": {
+            "CertificateTransparencyLoggingPreference": "ENABLED",
+            "Export": "DISABLED"
+          },
+          "RenewalEligibility": "INELIGIBLE",
+          "Status": "PENDING_VALIDATION",
+          "Type": "AMAZON_ISSUED"
+        }
+      },
+      "status": 200,
+      "step": "certificate-1 create",
+      "url": "https://acm.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "CertificateArn": "arn:aws:acm:us-east-1:123456789012:certificate/34caefc6-12e6-4933-b247-09de4463897a"
+      },
+      "call": "CertificateManager.DescribeCertificate",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Certificate": {
+          "CertificateArn": "arn:aws:acm:us-east-1:123456789012:certificate/34caefc6-12e6-4933-b247-09de4463897a",
+          "CertificateKeyPairOrigin": "AWS_MANAGED",
+          "CreatedAt": 1796906072.908,
+          "DomainName": "monk-entities-test.monk-entities-test-zone.com",
+          "DomainValidationOptions": [
+            {
+              "DomainName": "monk-entities-test.monk-entities-test-zone.com",
+              "ValidationDomain": "monk-entities-test.monk-entities-test-zone.com",
+              "ValidationMethod": "DNS",
+              "ValidationStatus": "PENDING_VALIDATION"
+            },
+            {
+              "DomainName": "www.monk-entities-test.monk-entities-test-zone.com",
+              "ValidationDomain": "www.monk-entities-test.monk-entities-test-zone.com",
+              "ValidationMethod": "DNS",
+              "ValidationStatus": "PENDING_VALIDATION"
+            }
+          ],
+          "ExtendedKeyUsages": [],
+          "InUseBy": [],
+          "Issuer": "Amazon",
+          "KeyAlgorithm": "RSA-2048",
+          "KeyUsages": [],
+          "Options": {
+            "CertificateTransparencyLoggingPreference": "ENABLED",
+            "Export": "DISABLED"
+          },
+          "RenewalEligibility": "INELIGIBLE",
+          "SignatureAlgorithm": "SHA256WITHRSA",
+          "Status": "PENDING_VALIDATION",
+          "Subject": "CN=monk-entities-test.monk-entities-test-zone.com",
+          "SubjectAlternativeNames": [
+            "monk-entities-test.monk-entities-test-zone.com",
+            "www.monk-entities-test.monk-entities-test-zone.com"
+          ],
+          "Type": "AMAZON_ISSUED"
+        }
+      },
+      "status": 200,
+      "step": "certificate-1 create",
+      "url": "https://acm.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "CertificateArn": "arn:aws:acm:us-east-1:123456789012:certificate/34caefc6-12e6-4933-b247-09de4463897a"
+      },
+      "call": "CertificateManager.DescribeCertificate",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Certificate": {
+          "CertificateArn": "arn:aws:acm:us-east-1:123456789012:certificate/34caefc6-12e6-4933-b247-09de4463897a",
+          "CertificateKeyPairOrigin": "AWS_MANAGED",
+          "CreatedAt": 1796906072.908,
+          "DomainName": "monk-entities-test.monk-entities-test-zone.com",
+          "DomainValidationOptions": [
+            {
+              "DomainName": "monk-entities-test.monk-entities-test-zone.com",
+              "ValidationDomain": "monk-entities-test.monk-entities-test-zone.com",
+              "ValidationMethod": "DNS",
+              "ValidationStatus": "PENDING_VALIDATION"
+            },
+            {
+              "DomainName": "www.monk-entities-test.monk-entities-test-zone.com",
+              "ValidationDomain": "www.monk-entities-test.monk-entities-test-zone.com",
+              "ValidationMethod": "DNS",
+              "ValidationStatus": "PENDING_VALIDATION"
+            }
+          ],
+          "ExtendedKeyUsages": [],
+          "InUseBy": [],
+          "Issuer": "Amazon",
+          "KeyAlgorithm": "RSA-2048",
+          "KeyUsages": [],
+          "Options": {
+            "CertificateTransparencyLoggingPreference": "ENABLED",
+            "Export": "DISABLED"
+          },
+          "RenewalEligibility": "INELIGIBLE",
+          "SignatureAlgorithm": "SHA256WITHRSA",
+          "Status": "PENDING_VALIDATION",
+          "Subject": "CN=monk-entities-test.monk-entities-test-zone.com",
+          "SubjectAlternativeNames": [
+            "monk-entities-test.monk-entities-test-zone.com",
+            "www.monk-entities-test.monk-entities-test-zone.com"
+          ],
+          "Type": "AMAZON_ISSUED"
+        }
+      },
+      "status": 200,
+      "step": "certificate-1 create",
+      "url": "https://acm.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "CertificateArn": "arn:aws:acm:us-east-1:123456789012:certificate/34caefc6-12e6-4933-b247-09de4463897a"
+      },
+      "call": "CertificateManager.DescribeCertificate",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Certificate": {
+          "CertificateArn": "arn:aws:acm:us-east-1:123456789012:certificate/34caefc6-12e6-4933-b247-09de4463897a",
+          "CertificateKeyPairOrigin": "AWS_MANAGED",
+          "CreatedAt": 1796906072.908,
+          "DomainName": "monk-entities-test.monk-entities-test-zone.com",
+          "DomainValidationOptions": [
+            {
+              "DomainName": "monk-entities-test.monk-entities-test-zone.com",
+              "ResourceRecord": {
+                "Name": "_ba959ae27c02f439a7cc8082c553890b.monk-entities-test.monk-entities-test-zone.com.",
+                "Type": "CNAME",
+                "Value": "_1712e569abf31244aab16854565e7519.wzccmgtwzk.acm-validations.aws."
+              },
+              "ValidationDomain": "monk-entities-test.monk-entities-test-zone.com",
+              "ValidationMethod": "DNS",
+              "ValidationStatus": "PENDING_VALIDATION"
+            },
+            {
+              "DomainName": "www.monk-entities-test.monk-entities-test-zone.com",
+              "ResourceRecord": {
+                "Name": "_c479dfed23ccb42f3e02cd4097db1113.www.monk-entities-test.monk-entities-test-zone.com.",
+                "Type": "CNAME",
+                "Value": "_0b9a8d61e03db76c9e234848820bd5f2.wzccmgtwzk.acm-validations.aws."
+              },
+              "ValidationDomain": "www.monk-entities-test.monk-entities-test-zone.com",
+              "ValidationMethod": "DNS",
+              "ValidationStatus": "PENDING_VALIDATION"
+            }
+          ],
+          "ExtendedKeyUsages": [],
+          "InUseBy": [],
+          "Issuer": "Amazon",
+          "KeyAlgorithm": "RSA-2048",
+          "KeyUsages": [],
+          "Options": {
+            "CertificateTransparencyLoggingPreference": "ENABLED",
+            "Export": "DISABLED"
+          },
+          "RenewalEligibility": "INELIGIBLE",
+          "SignatureAlgorithm": "SHA256WITHRSA",
+          "Status": "PENDING_VALIDATION",
+          "Subject": "CN=monk-entities-test.monk-entities-test-zone.com",
+          "SubjectAlternativeNames": [
+            "monk-entities-test.monk-entities-test-zone.com",
+            "www.monk-entities-test.monk-entities-test-zone.com"
+          ],
+          "Type": "AMAZON_ISSUED"
+        }
+      },
+      "status": 200,
+      "step": "certificate-1 create",
+      "url": "https://acm.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "CertificateArn": "arn:aws:acm:us-east-1:123456789012:certificate/34caefc6-12e6-4933-b247-09de4463897a"
+      },
+      "call": "CertificateManager.DescribeCertificate",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Certificate": {
+          "CertificateArn": "arn:aws:acm:us-east-1:123456789012:certificate/34caefc6-12e6-4933-b247-09de4463897a",
+          "CertificateKeyPairOrigin": "AWS_MANAGED",
+          "CreatedAt": 1796906072.908,
+          "DomainName": "monk-entities-test.monk-entities-test-zone.com",
+          "DomainValidationOptions": [
+            {
+              "DomainName": "monk-entities-test.monk-entities-test-zone.com",
+              "ResourceRecord": {
+                "Name": "_ba959ae27c02f439a7cc8082c553890b.monk-entities-test.monk-entities-test-zone.com.",
+                "Type": "CNAME",
+                "Value": "_1712e569abf31244aab16854565e7519.wzccmgtwzk.acm-validations.aws."
+              },
+              "ValidationDomain": "monk-entities-test.monk-entities-test-zone.com",
+              "ValidationMethod": "DNS",
+              "ValidationStatus": "PENDING_VALIDATION"
+            },
+            {
+              "DomainName": "www.monk-entities-test.monk-entities-test-zone.com",
+              "ResourceRecord": {
+                "Name": "_c479dfed23ccb42f3e02cd4097db1113.www.monk-entities-test.monk-entities-test-zone.com.",
+                "Type": "CNAME",
+                "Value": "_0b9a8d61e03db76c9e234848820bd5f2.wzccmgtwzk.acm-validations.aws."
+              },
+              "ValidationDomain": "www.monk-entities-test.monk-entities-test-zone.com",
+              "ValidationMethod": "DNS",
+              "ValidationStatus": "PENDING_VALIDATION"
+            }
+          ],
+          "ExtendedKeyUsages": [],
+          "InUseBy": [],
+          "Issuer": "Amazon",
+          "KeyAlgorithm": "RSA-2048",
+          "KeyUsages": [],
+          "Options": {
+            "CertificateTransparencyLoggingPreference": "ENABLED",
+            "Export": "DISABLED"
+          },
+          "RenewalEligibility": "INELIGIBLE",
+          "SignatureAlgorithm": "SHA256WITHRSA",
+          "Status": "PENDING_VALIDATION",
+          "Subject": "CN=monk-entities-test.monk-entities-test-zone.com",
+          "SubjectAlternativeNames": [
+            "monk-entities-test.monk-entities-test-zone.com",
+            "www.monk-entities-test.monk-entities-test-zone.com"
+          ],
+          "Type": "AMAZON_ISSUED"
+        }
+      },
+      "status": 200,
+      "step": "certificate-1 check-readiness",
+      "url": "https://acm.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "CertificateArn": "arn:aws:acm:us-east-1:123456789012:certificate/34caefc6-12e6-4933-b247-09de4463897a"
+      },
+      "call": "CertificateManager.DescribeCertificate",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Certificate": {
+          "CertificateArn": "arn:aws:acm:us-east-1:123456789012:certificate/34caefc6-12e6-4933-b247-09de4463897a",
+          "CertificateKeyPairOrigin": "AWS_MANAGED",
+          "CreatedAt": 1796906072.908,
+          "DomainName": "monk-entities-test.monk-entities-test-zone.com",
+          "DomainValidationOptions": [
+            {
+              "DomainName": "monk-entities-test.monk-entities-test-zone.com",
+              "ResourceRecord": {
+                "Name": "_ba959ae27c02f439a7cc8082c553890b.monk-entities-test.monk-entities-test-zone.com.",
+                "Type": "CNAME",
+                "Value": "_1712e569abf31244aab16854565e7519.wzccmgtwzk.acm-validations.aws."
+              },
+              "ValidationDomain": "monk-entities-test.monk-entities-test-zone.com",
+              "ValidationMethod": "DNS",
+              "ValidationStatus": "PENDING_VALIDATION"
+            },
+            {
+              "DomainName": "www.monk-entities-test.monk-entities-test-zone.com",
+              "ResourceRecord": {
+                "Name": "_c479dfed23ccb42f3e02cd4097db1113.www.monk-entities-test.monk-entities-test-zone.com.",
+                "Type": "CNAME",
+                "Value": "_0b9a8d61e03db76c9e234848820bd5f2.wzccmgtwzk.acm-validations.aws."
+              },
+              "ValidationDomain": "www.monk-entities-test.monk-entities-test-zone.com",
+              "ValidationMethod": "DNS",
+              "ValidationStatus": "PENDING_VALIDATION"
+            }
+          ],
+          "ExtendedKeyUsages": [],
+          "InUseBy": [],
+          "Issuer": "Amazon",
+          "KeyAlgorithm": "RSA-2048",
+          "KeyUsages": [],
+          "Options": {
+            "CertificateTransparencyLoggingPreference": "ENABLED",
+            "Export": "DISABLED"
+          },
+          "RenewalEligibility": "INELIGIBLE",
+          "SignatureAlgorithm": "SHA256WITHRSA",
+          "Status": "PENDING_VALIDATION",
+          "Subject": "CN=monk-entities-test.monk-entities-test-zone.com",
+          "SubjectAlternativeNames": [
+            "monk-entities-test.monk-entities-test-zone.com",
+            "www.monk-entities-test.monk-entities-test-zone.com"
+          ],
+          "Type": "AMAZON_ISSUED"
+        }
+      },
+      "status": 200,
+      "step": "certificate-1 update",
+      "url": "https://acm.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "CertificateArn": "arn:aws:acm:us-east-1:123456789012:certificate/34caefc6-12e6-4933-b247-09de4463897a"
+      },
+      "call": "CertificateManager.ListTagsForCertificate",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Tags": [
+          {
+            "Key": "purpose",
+            "Value": "monk-entities-test"
+          },
+          {
+            "Key": "monk.io/owner",
+            "Value": "templates/local/enttest/certificate-1"
+          }
+        ]
+      },
+      "status": 200,
+      "step": "certificate-1 update",
+      "url": "https://acm.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "CertificateArn": "arn:aws:acm:us-east-1:123456789012:certificate/34caefc6-12e6-4933-b247-09de4463897a",
+        "Tags": [
+          {
+            "Key": "step",
+            "Value": "updated"
+          }
+        ]
+      },
+      "call": "CertificateManager.AddTagsToCertificate",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "status": 200,
+      "step": "certificate-1 update",
+      "url": "https://acm.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "CertificateArn": "arn:aws:acm:us-east-1:123456789012:certificate/34caefc6-12e6-4933-b247-09de4463897a"
+      },
+      "call": "CertificateManager.DeleteCertificate",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "status": 200,
+      "step": "certificate-1 purge",
+      "url": "https://acm.us-east-1.amazonaws.com/"
+    }
+  ],
+  "recorded": "2026-12-10T12:34:32Z"
+}
