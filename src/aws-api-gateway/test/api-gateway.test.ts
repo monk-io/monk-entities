@@ -264,3 +264,23 @@ test("deleting an API that is already gone succeeds", (t) => {
     a.waitDeleted();
     expect(a.state.api_id ?? undefined).toBe(undefined);
 }, { explore: false });
+
+test("an API left by a create that failed is deleted", (t) => {
+    aws(t);
+    const gw = t.use(apigw);
+    const fns = t.use(lambda);
+    gw.fault("POST /v2/apis/:api/authorizers", 400, { body: JSON.stringify({ message: "Invalid issuer" }) });
+    const a = t.entity(APIGateway, SECURED);
+    expect(() => a.create()).toThrow(/400/);
+    expect(gw.state.apis.size).toBe(1);
+    a.waitDeleted();
+    expect(gw.state.apis.size).toBe(0);
+    expect(fns.state.policies.get("orders") ?? []).toEqual([]);
+
+    // Someone else's API of the same name is left alone.
+    const other = t.entity(APIGateway, BASIC);
+    other.create();
+    const stranger = t.entity(APIGateway, BASIC);
+    stranger.waitDeleted();
+    expect(gw.state.apis.size).toBe(1);
+}, { explore: false });

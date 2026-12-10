@@ -110,6 +110,9 @@ export const apigw = fakeApi<APIGWState>(APIGW, () => {
             const r = a.routes.get(param(req, "route"));
             if (!r) return error(404, "NotFoundException", "Invalid Route identifier specified");
             const b = req.json();
+            if (b.authorizationType === "NONE" && (r.authorizationScopes ?? []).length > 0 && !(Array.isArray(b.authorizationScopes) && b.authorizationScopes.length === 0)) {
+                return error(400, "BadRequestException", "Invalid Route authorization type specified. Authorization Scopes are only valid for COGNITO_USER_POOLS and JWT authorization types");
+            }
             Object.assign(r, b);
             if (r.authorizationType === "NONE") {
                 delete r.authorizerId;

@@ -1,4 +1,4 @@
-import { AWSAPIGatewayEntity, AWSAPIGatewayDefinition, AWSAPIGatewayState, awsErrorType } from "./api-gateway-base.ts";
+import { AWSAPIGatewayEntity, AWSAPIGatewayDefinition, AWSAPIGatewayState } from "./api-gateway-base.ts";
 import { action } from "monkec/base";
 import { ensureCreated, deleteIfExists, httpFailure } from "monkec/resilience";
 import cli from "cli";
@@ -492,6 +492,8 @@ export class APIGateway extends AWSAPIGatewayEntity<APIGatewayDefinition, APIGat
             }
         } else if (curType !== "NONE") {
             patch.authorizationType = "NONE";
+            // AWS refuses NONE while the route still has scopes.
+            if ((found.authorizationScopes ?? found.AuthorizationScopes ?? []).length > 0) patch.authorizationScopes = [];
         }
         if (Object.keys(patch).length === 0) {
             cli.output(`[aws-api-gateway] route already up to date: ${routeKey}`);
@@ -524,7 +526,8 @@ export class APIGateway extends AWSAPIGatewayEntity<APIGatewayDefinition, APIGat
             }, true, arn.region);
             cli.output(`[aws-api-gateway] allowed API Gateway to invoke ${functionArn}`);
         } catch (err) {
-            if (awsErrorType(err) !== "ResourceConflictException" || !/already exists/i.test(String((err as Error).message))) throw err;
+            // Lambda answers 409 (ResourceConflictException) for a statement ID in use.
+            if (httpFailure(err)?.status !== 409 || !/already exists/i.test(String((err as Error).message))) throw err;
             cli.output(`[aws-api-gateway] API Gateway may already invoke ${functionArn}`);
         }
         return { function_arn: functionArn, statement_id: statementId };
@@ -647,12 +650,12 @@ export class APIGateway extends AWSAPIGatewayEntity<APIGatewayDefinition, APIGat
     }
 
     override delete(): void {
-        if (!this.state.api_id) return;
+        if (!this.state.api_id && !this.adoptOwnLeftover()) return;
         for (const p of this.state.lambda_permissions ?? []) {
             this.removeLambdaPermission(p);
         }
         this.state.lambda_permissions = [];
-        const apiId = this.state.api_id;
+        const apiId = this.state.api_id!;
         if (!deleteIfExists(() => { this.v2("DELETE", `/v2/apis/${encodeURIComponent(apiId)}`); })) {
             cli.output(`[aws-api-gateway] API ${apiId} already deleted`);
         }
@@ -661,6 +664,27 @@ export class APIGateway extends AWSAPIGatewayEntity<APIGatewayDefinition, APIGat
         this.state.existing = false;
         this.state.authorizers = [];
         this.state.cors_managed = false;
+    }
+
+    /**
+     * A create that failed after making the API keeps no state, so delete
+     * would leave the API behind. This finds an API this entity made (its
+     * owner tag says so) by name, with the permissions it would have added.
+     */
+    private adoptOwnLeftover(): boolean {
+        if (!this.path) return false;
+        const found = this.findApiByName(this.getApiName());
+        const tags = found?.tags ?? found?.Tags ?? {};
+        if (!found || tags[OWNER_TAG] !== this.path) return false;
+        const apiId = String(found.ApiId ?? found.apiId);
+        cli.output(`[aws-api-gateway] deleting API ${apiId}, left by a create that failed`);
+        this.state.api_id = apiId;
+        const arns = new Set<string>();
+        for (const r of this.getConfiguredRoutes()) {
+            if (r.integration.function.startsWith("arn:")) arns.add(r.integration.function);
+        }
+        this.state.lambda_permissions = [...arns].map((a) => ({ function_arn: a, statement_id: this.statementId(apiId) }));
+        return true;
     }
 
     override checkReadiness(): boolean {
