@@ -306,6 +306,18 @@ Shows the complete distribution configuration.
 monk do aws-cloudfront-test/test-basic-distribution/get-distribution-config
 ```
 
+### wait-deployed
+
+Waits until the distribution's status is `Deployed`. It checks every 30 seconds.
+A new or changed distribution usually takes 5 to 15 minutes.
+
+```bash
+monk do aws-cloudfront-test/test-basic-distribution/wait-deployed timeout_minutes=30
+```
+
+**Parameters:**
+- `timeout_minutes` (optional): how long to wait before the action fails (default: 25)
+
 ### invalidate (alias: create-invalidation)
 
 Creates a cache invalidation (CreateInvalidation), e.g. after uploading a new
