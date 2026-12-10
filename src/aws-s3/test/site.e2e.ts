@@ -50,9 +50,15 @@ e2e("a site is deployed from a blob to a bucket Monk creates, then updated", (c)
     expect(site.state.deployments).toBe(2);
     expect(site.state.blob_hash).not.toBe(firstBuild);
 
-    // Nothing changed: an update deploys nothing.
+    // Nothing changed: an update deploys nothing. Compared with the count
+    // just before, as the secret change can make Monk update the site once
+    // more on its own after the update above.
+    const settled = c.entity(SiteDeployment, "aws-s3-e2e/site").state;
+    expect(settled.blob_hash).toBe(site.state.blob_hash);
     c.update("aws-s3-e2e/stack");
-    expect(c.entity(SiteDeployment, "aws-s3-e2e/site").state.deployments).toBe(2);
+    const after = c.entity(SiteDeployment, "aws-s3-e2e/site").state;
+    expect(after.deployments).toBe(settled.deployments);
+    expect(after.blob_hash).toBe(site.state.blob_hash);
 
     c.do("aws-s3-e2e/site", "get-info");
     c.do("aws-s3-e2e/bucket", "list-objects");

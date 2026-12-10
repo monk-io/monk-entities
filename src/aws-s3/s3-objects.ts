@@ -27,10 +27,26 @@ export function requestFailure(
  * without a checksum (lifecycle, CORS, tagging, DeleteObjects).
  */
 export function checksumHeader(body: string): Record<string, string> {
-    const hex = crypto.sha256(body);
-    let bin = "";
-    for (let i = 0; i < hex.length; i += 2) bin += String.fromCharCode(parseInt(hex.slice(i, i + 2), 16));
-    return { "x-amz-checksum-sha256": btoa(bin) };
+    return { "x-amz-checksum-sha256": hexToBase64(crypto.sha256(body)) };
+}
+
+const BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+/**
+ * Bytes given in hex, in base64. Not btoa of a binary string: Goja's btoa
+ * encodes the string's UTF-8, so bytes from 0x80 come out as two.
+ */
+export function hexToBase64(hex: string): string {
+    const bytes: number[] = [];
+    for (let i = 0; i + 1 < hex.length; i += 2) bytes.push(parseInt(hex.slice(i, i + 2), 16));
+    let out = "";
+    for (let i = 0; i < bytes.length; i += 3) {
+        const n = (bytes[i] << 16) | ((bytes[i + 1] ?? 0) << 8) | (bytes[i + 2] ?? 0);
+        out += BASE64[(n >> 18) & 63] + BASE64[(n >> 12) & 63];
+        out += i + 1 < bytes.length ? BASE64[(n >> 6) & 63] : "=";
+        out += i + 2 < bytes.length ? BASE64[n & 63] : "=";
+    }
+    return out;
 }
 
 /** The S3 error code of a failed request, e.g. NoSuchBucketPolicy. */
