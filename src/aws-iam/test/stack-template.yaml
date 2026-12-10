@@ -1,75 +1,79 @@
 namespace: aws-iam-test
 
-test-iam-policy:
+policy:
   defines: aws-iam/iam-policy
-  region: us-east-1
-  policy_name: test-iam-policy-entity
-  policy_description: "Test IAM policy for aws/iam entity integration testing"
-  path: "/test/"
+  policy_name: monk-entities-test-stack-policy
+  path: /monk-entities-test/
+  policy_description: monk-entities aws-iam test stack
   policy_document:
     Version: "2012-10-17"
     Statement:
-      - Sid: "S3ObjectAccess"
+      - Sid: ReadTestBucket
         Effect: Allow
-        Action:
-          - s3:GetObject
-          - s3:PutObject
+        Action: [s3:GetObject, s3:ListBucket]
         Resource:
-          - "arn:aws:s3:::monk-test-bucket/*"
-      - Sid: "S3BucketAccess"
-        Effect: Allow
-        Action:
-          - s3:ListBucket
-        Resource:
-          - "arn:aws:s3:::monk-test-bucket"
-        Condition:
-          StringEquals:
-            "s3:prefix": ["public/", "uploads/"]
-      - Sid: "CloudWatchLogsAccess"
-        Effect: Allow
-        Action:
-          - logs:CreateLogGroup
-          - logs:CreateLogStream
-          - logs:PutLogEvents
-        Resource:
-          - "arn:aws:logs:us-east-1:*:log-group:/monk/test/*"
+          - arn:aws:s3:::monk-entities-test-bucket
+          - arn:aws:s3:::monk-entities-test-bucket/*
   tags:
-    Environment: test
-    Entity: aws-iam
-    Purpose: integration-testing
-    Owner: monk-framework
+    purpose: monk-entities-test
+  services:
+    policy:
+      protocol: custom
+  permissions:
+    cloud: [aws]
 
-test-iam-user:
-  defines: aws-iam/iam-user
-  region: us-east-1
-  user_name: test-iam-user-entity
-  create_access_keys: true
-  access_key_id_secret_ref: test-iam-user-access-key-id
-  secret_access_key_secret_ref: test-iam-user-secret-access-key
-  attached_policy_arns:
-    - <- connection-target("test-policy") entity-state get-member("policy_arn")
+role:
+  defines: aws-iam/iam-role
+  role_name: monk-entities-test-stack-role
+  role_description: monk-entities aws-iam test stack
+  assume_role_policy_document:
+    Version: "2012-10-17"
+    Statement:
+      - Effect: Allow
+        Principal:
+          Service: lambda.amazonaws.com
+        Action: sts:AssumeRole
+  attached_policies:
+    - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+    - <- connection-target("policy") entity-state get-member("policy_arn")
+  tags:
+    purpose: monk-entities-test
   connections:
-    test-policy:
-      runnable: aws-iam-test/test-iam-policy
+    policy:
+      runnable: aws-iam-test/policy
       service: policy
   depends:
     wait-for:
-      runnables:
-        - aws-iam-test/test-iam-policy
-      timeout: 60
-  tags:
-    Environment: test
-    Entity: aws-iam
-    Purpose: integration-testing
-    Owner: monk-framework
+      runnables: [aws-iam-test/policy]
+      timeout: 120
+  permissions:
+    cloud: [aws]
 
-test-iam-user-standalone:
+user:
   defines: aws-iam/iam-user
-  region: us-east-1
-  user_name: test-iam-standalone-user
+  user_name: monk-entities-test-stack-user
   create_access_keys: true
+  access_key_id_secret_ref: aws-iam-test-key-id
+  secret_access_key_secret_ref: aws-iam-test-secret-key
+  attached_policy_arns:
+    - <- connection-target("policy") entity-state get-member("policy_arn")
   tags:
-    Environment: test
-    Entity: aws-iam
-    Purpose: standalone-testing
-    Owner: monk-framework
+    purpose: monk-entities-test
+  connections:
+    policy:
+      runnable: aws-iam-test/policy
+      service: policy
+  depends:
+    wait-for:
+      runnables: [aws-iam-test/policy]
+      timeout: 120
+  permissions:
+    cloud: [aws]
+    secrets: [aws-iam-test-key-id, aws-iam-test-secret-key]
+
+stack:
+  defines: group
+  members:
+    - aws-iam-test/policy
+    - aws-iam-test/role
+    - aws-iam-test/user
