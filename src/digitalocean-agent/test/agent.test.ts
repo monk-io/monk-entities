@@ -455,3 +455,19 @@ test("an update leaves attached knowledge bases and guardrails alone", (t) => {
     const sent = t.http.requests().slice(before);
     expect(sent.filter((r) => /\/(knowledge_bases|guardrails)/.test(r) && !r.startsWith("GET"))).toEqual([]);
 }, { explore: false }); // the lifecycle test explores update
+
+test("an agent on a model DigitalOcean no longer offers is updated, keeping its model; changing to one fails", (t) => {
+    const api = fake(t);
+    const a = agent(t);
+    a.create();
+    a.waitReady();
+    const model = api.state.agents.get(a.state.id!)!.model;
+    api.state.retired.add(model.uuid);
+    a.redefine({ ...a.definition, instruction: "be brief" });
+    a.update();
+    expect(api.state.agents.get(a.state.id!)!.instruction).toBe("be brief");
+    expect(api.state.agents.get(a.state.id!)!.model.uuid).toBe(model.uuid);
+    expect(a.output.join("\n")).toContain("no longer offered for agents");
+    a.redefine({ ...a.definition, model_id: "no-such-model" });
+    expect(() => a.update()).toThrow(/no agent model no-such-model/);
+}, { explore: false }); // the lifecycle test explores update

@@ -26,6 +26,8 @@ export interface AgentsState {
     listLag: number;
     /** New agents the listings still miss: how many more listings. */
     unlisted: Map<string, number>;
+    /** Models DigitalOcean no longer offers for agents (UUIDs): not listed, and refused in a create or update; agents on them keep running. */
+    retired: Set<string>;
     next: number;
 }
 
@@ -103,11 +105,11 @@ function agentOf(s: AgentsState, req: Request): any {
 export const agents = fakeApi<AgentsState>(DO, () => {
     const s: AgentsState = {
         agents: new Map(), keys: new Map(), deleting: new Map(), reads: new Map(), deployReads: 3, next: 1,
-        listLag: 0, unlisted: new Map(),
+        listLag: 0, unlisted: new Map(), retired: new Set(),
     };
     return { state: s, routes: {
         "GET /projects/default": () => json(200, { project: { id: "proj-default", name: "default", is_default: true } }),
-        "GET /gen-ai/models": () => page(MODELS, "models"),
+        "GET /gen-ai/models": () => page(MODELS.filter((m) => !s.retired.has(m.uuid)), "models"),
         "GET /gen-ai/agents": () => {
             const listed = [...s.agents.values()].filter((a) => {
                 const left = s.unlisted.get(a.uuid) ?? 0;
@@ -120,7 +122,7 @@ export const agents = fakeApi<AgentsState>(DO, () => {
             const b = req.json();
             if (!b.name) return invalid("name is required");
             if (!b.instruction) return invalid("instruction is required");
-            if (!MODELS.some((m) => m.uuid === b.model_uuid)) return invalid("model not found");
+            if (!MODELS.some((m) => m.uuid === b.model_uuid) || s.retired.has(b.model_uuid)) return invalid("model not found");
             for (const k of ["k", "temperature", "top_p", "max_tokens", "provide_citations", "retrieval_method", "guardrail_uuids"]) {
                 if (b[k] !== undefined) return invalid(`unknown field "${k}"`);
             }
@@ -155,7 +157,7 @@ export const agents = fakeApi<AgentsState>(DO, () => {
             if (b.uuid && b.uuid !== a.uuid) return invalid("uuid does not match");
             if (b.model_uuid !== undefined) {
                 const m = MODELS.find((x) => x.uuid === b.model_uuid);
-                if (!m) return invalid("model not found");
+                if (!m || s.retired.has(m.uuid)) return invalid("model not found");
                 a.model = m;
             }
             for (const k of ["name", "instruction", "description", "project_id", "tags", "k", "temperature", "top_p", "max_tokens", "provide_citations", "retrieval_method"]) {
