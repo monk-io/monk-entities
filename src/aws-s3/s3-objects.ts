@@ -116,6 +116,16 @@ export class BucketClient {
         }, { when: (e) => isRetryable(e, "PUT"), what: `setting the metadata of ${key}`, budgetMs: 30000 });
     }
 
+    /** An object's metadata headers (HeadObject); null when there is no such object. */
+    headObject(key: string): Record<string, string> | null {
+        try {
+            return this.send(`reading ${key}`, "HEAD", `/${encodeKey(key)}`).headers;
+        } catch (err) {
+            if (httpFailure(err)?.status === 404) return null;
+            throw err;
+        }
+    }
+
     /** Deletes an object; one that is gone counts as deleted. */
     deleteObject(key: string): void {
         try {
@@ -133,7 +143,15 @@ export class BucketClient {
     /** The bucket policy, or null when the bucket has none. */
     getPolicy(): string | null {
         try {
-            return this.send(`reading the policy of bucket ${this.bucket}`, "GET", "/?policy").body;
+            return retry(() => {
+                const answer = this.request("GET", "/?policy");
+                try {
+                    JSON.parse(answer.body);
+                } catch (_e) {
+                    throw requestFailure(`S3 GET policy of ${this.bucket}: the answer is not JSON`, "malformed", answer.status, "GET", this.url("/?policy"), answer.body, answer.headers);
+                }
+                return answer.body;
+            }, { when: (e) => isRetryable(e, "GET"), what: `reading the policy of bucket ${this.bucket}`, budgetMs: 30000 });
         } catch (err) {
             if (s3ErrorCode(err) === "NoSuchBucketPolicy") return null;
             throw err;

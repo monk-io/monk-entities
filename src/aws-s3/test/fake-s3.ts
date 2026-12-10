@@ -71,6 +71,11 @@ function bucketRoute(s: S3State, req: Request): Response {
         return xml(200, `<?xml version="1.0" encoding="UTF-8"?><ListBucketResult><Name>${BUCKET}</Name><Prefix>${esc(prefix)}</Prefix><KeyCount>${keys.length}</KeyCount><IsTruncated>false</IsTruncated>${keys.map((k) => `<Contents><Key>${esc(k)}</Key><Size>${s.objects.get(k)!.body.length}</Size></Contents>`).join("")}</ListBucketResult>`);
     }
     const sub = Object.keys(q)[0];
+    if (sub === "versioning" && req.method === "GET") {
+        if (!s.exists) return error(404, "NoSuchBucket", "The specified bucket does not exist");
+        const on = s.config.lastIndexOf("versioning") >= 0;
+        return xml(200, `<?xml version="1.0" encoding="UTF-8"?><VersioningConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/">${on ? "<Status>Enabled</Status>" : ""}</VersioningConfiguration>`);
+    }
     if (sub && req.method === "PUT") {
         if (!s.exists) return error(404, "NoSuchBucket", "The specified bucket does not exist");
         s.config.push(sub);

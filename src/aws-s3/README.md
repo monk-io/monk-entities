@@ -496,7 +496,17 @@ monk entity test src/aws-s3
 monk entity test --explore src/aws-s3   # with faults injected; see test/faults.snap
 ```
 
+`test/recorded.test.ts` replays a run against real S3 (`test/recordings/`):
+a bucket gets a CloudFront read policy, a site deployment uploads files (their
+Content-Type and Cache-Control are checked with the `get-object-info` action),
+a second deployment removes the stale files, and everything is deleted. See the
+file for how to record it again.
+
 ## Limitations
+
+- Creating a bucket fails on Monk runtimes that send `x-amz-expected-bucket-owner`
+  with every S3 request (seen on Monk v4.0.2): S3 answers that CreateBucket with
+  `NoSuchBucket`. Buckets that already exist are adopted and work normally.
 
 - Bucket tagging may require additional checksum headers for some AWS configurations
 - Lifecycle and encryption configuration methods are placeholder implementations

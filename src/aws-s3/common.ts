@@ -45,10 +45,11 @@ export function validateBucketName(bucketName: string): boolean {
  * Helper function to parse S3 API errors from response
  */
 export function parseS3Error(response: any): string {
-    if (response.error) {
+    // The S3 error in the body says more than the runtime's generic error.
+    if (response.error && !(response.body && /<Code>/.test(response.body))) {
         return response.error;
     }
-    
+
     if (response.body) {
         try {
             // Try to parse XML error response

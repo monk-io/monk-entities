@@ -1,0 +1,304 @@
+{
+  "interactions": [
+    {
+      "body": "Action=GetCallerIdentity\u0026Version=2011-06-15",
+      "call": "Action=GetCallerIdentity",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cGetCallerIdentityResponse xmlns=\"https://sts.amazonaws.com/doc/2011-06-15/\"\u003e\n  \u003cGetCallerIdentityResult\u003e\n    \u003cArn\u003earn:aws:iam::123456789012:user/monk\u003c/Arn\u003e\n    \u003cUserId\u003eAIDAEXAMPLEUSERID\u003c/UserId\u003e\n    \u003cAccount\u003e123456789012\u003c/Account\u003e\n  \u003c/GetCallerIdentityResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e3234dc5d-7c20-492f-b7df-04995814652a\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/GetCallerIdentityResponse\u003e\n",
+      "status": 200,
+      "step": "s3-bucket-1 create",
+      "url": "https://sts.us-east-1.amazonaws.com/"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/xml"
+      },
+      "method": "HEAD",
+      "status": 200,
+      "step": "s3-bucket-1 create",
+      "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cLocationConstraint xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"/\u003e",
+      "status": 200,
+      "step": "s3-bucket-1 create",
+      "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com?location="
+    },
+    {
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cVersioningConfiguration xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"/\u003e",
+      "status": 200,
+      "step": "s3-bucket-1 create",
+      "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com?versioning="
+    },
+    {
+      "body": "\u003cPublicAccessBlockConfiguration xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"\u003e\n            \u003cBlockPublicAcls\u003etrue\u003c/BlockPublicAcls\u003e\n            \u003cIgnorePublicAcls\u003etrue\u003c/IgnorePublicAcls\u003e\n            \u003cBlockPublicPolicy\u003etrue\u003c/BlockPublicPolicy\u003e\n            \u003cRestrictPublicBuckets\u003etrue\u003c/RestrictPublicBuckets\u003e\n        \u003c/PublicAccessBlockConfiguration\u003e",
+      "method": "PUT",
+      "status": 200,
+      "step": "s3-bucket-1 create",
+      "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com?publicAccessBlock="
+    },
+    {
+      "headers": {
+        "Content-Type": "application/xml"
+      },
+      "method": "HEAD",
+      "status": 200,
+      "step": "s3-bucket-1 check-readiness",
+      "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com"
+    },
+    {
+      "body": {
+        "Statement": [
+          {
+            "Action": "s3:GetObject",
+            "Condition": {
+              "StringEquals": {
+                "AWS:SourceArn": "arn:aws:cloudfront::123456789012:distribution/E2QWRUHEXAMPLE"
+              }
+            },
+            "Effect": "Allow",
+            "Principal": {
+              "Service": "cloudfront.amazonaws.com"
+            },
+            "Resource": "arn:aws:s3:::monk-entities-test-s3-recorded-a9a1/*",
+            "Sid": "AllowCloudFrontServicePrincipalReadOnly"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "method": "PUT",
+      "status": 204,
+      "step": "bucket-policy-2 create",
+      "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com/?policy="
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "Statement": [
+          {
+            "Action": "s3:GetObject",
+            "Condition": {
+              "StringEquals": {
+                "AWS:SourceArn": "arn:aws:cloudfront::123456789012:distribution/E2QWRUHEXAMPLE"
+              }
+            },
+            "Effect": "Allow",
+            "Principal": {
+              "Service": "cloudfront.amazonaws.com"
+            },
+            "Resource": "arn:aws:s3:::monk-entities-test-s3-recorded-a9a1/*",
+            "Sid": "AllowCloudFrontServicePrincipalReadOnly"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "status": 200,
+      "step": "bucket-policy-2 check-readiness",
+      "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com/?policy="
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "Statement": [
+          {
+            "Action": "s3:GetObject",
+            "Condition": {
+              "StringEquals": {
+                "AWS:SourceArn": "arn:aws:cloudfront::123456789012:distribution/E2QWRUHEXAMPLE"
+              }
+            },
+            "Effect": "Allow",
+            "Principal": {
+              "Service": "cloudfront.amazonaws.com"
+            },
+            "Resource": "arn:aws:s3:::monk-entities-test-s3-recorded-a9a1/*",
+            "Sid": "AllowCloudFrontServicePrincipalReadOnly"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "status": 200,
+      "step": "bucket-policy-2 get-policy",
+      "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com/?policy="
+    },
+    {
+      "body": "\u003c!doctype html\u003e\u003ctitle\u003emonk\u003c/title\u003e\u003cp\u003ev1\u003c/p\u003e",
+      "headers": {
+        "ETag": "\"1871fca95f3a711277a05ea9e1eb094f\""
+      },
+      "method": "PUT",
+      "status": 200,
+      "step": "site-deployment-3 create",
+      "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com/index.html"
+    },
+    {
+      "body": "console.log('v1 – ünïcödé');",
+      "headers": {
+        "ETag": "\"81f9860157e8c25c003d12e3a39d25c5\""
+      },
+      "method": "PUT",
+      "status": 200,
+      "step": "site-deployment-3 create",
+      "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com/assets/app-1.js"
+    },
+    {
+      "body": "PNGDATA",
+      "headers": {
+        "ETag": "\"0b75926ab9a9f9fe7d6008245c09352e\""
+      },
+      "method": "PUT",
+      "status": 200,
+      "step": "site-deployment-3 create",
+      "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com/favicon.png"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/xml"
+      },
+      "method": "PUT",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cCopyObjectResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"\u003e\u003cLastModified\u003e2026-12-10T12:34:32.000Z\u003c/LastModified\u003e\u003cETag\u003e\"0b75926ab9a9f9fe7d6008245c09352e\"\u003c/ETag\u003e\u003cChecksumCRC64NVME\u003e68AQNhtkZqQ=\u003c/ChecksumCRC64NVME\u003e\u003cChecksumType\u003eFULL_OBJECT\u003c/ChecksumType\u003e\u003c/CopyObjectResult\u003e",
+      "status": 200,
+      "step": "site-deployment-3 create",
+      "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com/favicon.png"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/xml"
+      },
+      "method": "HEAD",
+      "status": 200,
+      "step": "s3-bucket-1 list-objects",
+      "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cListBucketResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"\u003e\u003cName\u003emonk-entities-test-s3-recorded-a9a1\u003c/Name\u003e\u003cPrefix\u003e\u003c/Prefix\u003e\u003cKeyCount\u003e3\u003c/KeyCount\u003e\u003cMaxKeys\u003e1000\u003c/MaxKeys\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cContents\u003e\u003cKey\u003eassets/app-1.js\u003c/Key\u003e\u003cLastModified\u003e2026-12-10T12:34:32.000Z\u003c/LastModified\u003e\u003cETag\u003e\u0026quot;81f9860157e8c25c003d12e3a39d25c5\u0026quot;\u003c/ETag\u003e\u003cChecksumAlgorithm\u003eCRC64NVME\u003c/ChecksumAlgorithm\u003e\u003cChecksumType\u003eFULL_OBJECT\u003c/ChecksumType\u003e\u003cSize\u003e34\u003c/Size\u003e\u003cStorageClass\u003eSTANDARD\u003c/StorageClass\u003e\u003c/Contents\u003e\u003cContents\u003e\u003cKey\u003efavicon.png\u003c/Key\u003e\u003cLastModified\u003e2026-12-10T12:34:32.000Z\u003c/LastModified\u003e\u003cETag\u003e\u0026quot;0b75926ab9a9f9fe7d6008245c09352e\u0026quot;\u003c/ETag\u003e\u003cChecksumAlgorithm\u003eCRC64NVME\u003c/ChecksumAlgorithm\u003e\u003cChecksumType\u003eFULL_OBJECT\u003c/ChecksumType\u003e\u003cSize\u003e7\u003c/Size\u003e\u003cStorageClass\u003eSTANDARD\u003c/StorageClass\u003e\u003c/Contents\u003e\u003cContents\u003e\u003cKey\u003eindex.html\u003c/Key\u003e\u003cLastModified\u003e2026-12-10T12:34:32.000Z\u003c/LastModified\u003e\u003cETag\u003e\u0026quot;1871fca95f3a711277a05ea9e1eb094f\u0026quot;\u003c/ETag\u003e\u003cChecksumAlgorithm\u003eCRC64NVME\u003c/ChecksumAlgorithm\u003e\u003cChecksumType\u003eFULL_OBJECT\u003c/ChecksumType\u003e\u003cSize\u003e43\u003c/Size\u003e\u003cStorageClass\u003eSTANDARD\u003c/StorageClass\u003e\u003c/Contents\u003e\u003c/ListBucketResult\u003e",
+      "status": 200,
+      "step": "s3-bucket-1 list-objects",
+      "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com?list-type=2\u0026max-keys=1000"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8",
+        "ETag": "\"1871fca95f3a711277a05ea9e1eb094f\""
+      },
+      "method": "HEAD",
+      "status": 200,
+      "step": "s3-bucket-1 get-object-info",
+      "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com/index.html"
+    },
+    {
+      "headers": {
+        "Content-Type": "text/javascript; charset=utf-8",
+        "ETag": "\"81f9860157e8c25c003d12e3a39d25c5\""
+      },
+      "method": "HEAD",
+      "status": 200,
+      "step": "s3-bucket-1 get-object-info",
+      "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com/assets/app-1.js"
+    },
+    {
+      "headers": {
+        "Content-Type": "image/png",
+        "ETag": "\"0b75926ab9a9f9fe7d6008245c09352e\""
+      },
+      "method": "HEAD",
+      "status": 200,
+      "step": "s3-bucket-1 get-object-info",
+      "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com/favicon.png"
+    },
+    {
+      "body": "\u003c!doctype html\u003e\u003ctitle\u003emonk\u003c/title\u003e\u003cp\u003ev2\u003c/p\u003e",
+      "headers": {
+        "ETag": "\"07bdfc5cd6316c19ac82251cf8139a0b\""
+      },
+      "method": "PUT",
+      "status": 200,
+      "step": "site-deployment-3 update",
+      "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com/index.html"
+    },
+    {
+      "body": "console.log('v2');",
+      "headers": {
+        "ETag": "\"b0708d266e365be816bb4bf383f0dc56\""
+      },
+      "method": "PUT",
+      "status": 200,
+      "step": "site-deployment-3 update",
+      "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com/assets/app-2.js"
+    },
+    {
+      "method": "DELETE",
+      "status": 204,
+      "step": "site-deployment-3 update",
+      "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com/assets/app-1.js"
+    },
+    {
+      "method": "DELETE",
+      "status": 204,
+      "step": "site-deployment-3 update",
+      "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com/favicon.png"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/xml"
+      },
+      "method": "HEAD",
+      "status": 200,
+      "step": "s3-bucket-1 list-objects",
+      "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cListBucketResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"\u003e\u003cName\u003emonk-entities-test-s3-recorded-a9a1\u003c/Name\u003e\u003cPrefix\u003e\u003c/Prefix\u003e\u003cKeyCount\u003e2\u003c/KeyCount\u003e\u003cMaxKeys\u003e1000\u003c/MaxKeys\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cContents\u003e\u003cKey\u003eassets/app-2.js\u003c/Key\u003e\u003cLastModified\u003e2026-12-10T12:34:33.000Z\u003c/LastModified\u003e\u003cETag\u003e\u0026quot;b0708d266e365be816bb4bf383f0dc56\u0026quot;\u003c/ETag\u003e\u003cChecksumAlgorithm\u003eCRC64NVME\u003c/ChecksumAlgorithm\u003e\u003cChecksumType\u003eFULL_OBJECT\u003c/ChecksumType\u003e\u003cSize\u003e18\u003c/Size\u003e\u003cStorageClass\u003eSTANDARD\u003c/StorageClass\u003e\u003c/Contents\u003e\u003cContents\u003e\u003cKey\u003eindex.html\u003c/Key\u003e\u003cLastModified\u003e2026-12-10T12:34:33.000Z\u003c/LastModified\u003e\u003cETag\u003e\u0026quot;07bdfc5cd6316c19ac82251cf8139a0b\u0026quot;\u003c/ETag\u003e\u003cChecksumAlgorithm\u003eCRC64NVME\u003c/ChecksumAlgorithm\u003e\u003cChecksumType\u003eFULL_OBJECT\u003c/ChecksumType\u003e\u003cSize\u003e43\u003c/Size\u003e\u003cStorageClass\u003eSTANDARD\u003c/StorageClass\u003e\u003c/Contents\u003e\u003c/ListBucketResult\u003e",
+      "status": 200,
+      "step": "s3-bucket-1 list-objects",
+      "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com?list-type=2\u0026max-keys=1000"
+    },
+    {
+      "method": "DELETE",
+      "status": 204,
+      "step": "site-deployment-3 purge",
+      "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com/index.html"
+    },
+    {
+      "method": "DELETE",
+      "status": 204,
+      "step": "site-deployment-3 purge",
+      "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com/assets/app-2.js"
+    },
+    {
+      "method": "DELETE",
+      "status": 204,
+      "step": "bucket-policy-2 purge",
+      "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com/?policy="
+    },
+    {
+      "method": "DELETE",
+      "status": 204,
+      "step": "s3-bucket-1 purge",
+      "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com"
+    }
+  ],
+  "recorded": "2026-12-10T12:34:28Z"
+}
