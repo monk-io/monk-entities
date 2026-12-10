@@ -409,3 +409,14 @@ test("a delete tried again deletes what lost creates made, also one whose delete
     expect(live(api.state)).toHaveLength(0);
     expect(api.state.deleting.has(second.id)).toBe(true);
 }, { explore: false }); // pins down its own faults
+
+test("an update that changes nothing sends no PATCH, as DigitalOcean answers the spec (name on the instance, vpc_config)", (t) => {
+    const api = fake(t);
+    const d = di(t);
+    d.create();
+    d.waitReady();
+    // The default, now said: nothing changes, so nothing is redeployed.
+    d.redefine({ ...d.definition, enable_public_endpoint: true });
+    d.update();
+    expect(api.state.bodies.filter((b) => b.route === "PATCH /dedicated-inferences/:id")).toHaveLength(0);
+});
