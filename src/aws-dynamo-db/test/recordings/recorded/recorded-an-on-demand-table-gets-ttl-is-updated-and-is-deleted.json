@@ -1,0 +1,3220 @@
+{
+  "interactions": [
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "__type": "com.amazonaws.dynamodb.v20120810#ResourceNotFoundException",
+        "message": "Requested resource not found: Table: monk-entities-test-recorded-table not found"
+      },
+      "status": 400,
+      "step": "dynamo-db-table-1 create",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "AttributeDefinitions": [
+          {
+            "AttributeName": "id",
+            "AttributeType": "S"
+          }
+        ],
+        "BillingMode": "PAY_PER_REQUEST",
+        "DeletionProtectionEnabled": false,
+        "KeySchema": [
+          {
+            "AttributeName": "id",
+            "KeyType": "HASH"
+          }
+        ],
+        "TableClass": "STANDARD",
+        "TableName": "monk-entities-test-recorded-table",
+        "Tags": [
+          {
+            "Key": "purpose",
+            "Value": "monk-entities-test"
+          }
+        ]
+      },
+      "call": "DynamoDB_20120810.CreateTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "TableDescription": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 create",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST"
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "CREATING",
+          "TableThroughputModeSummary": {
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST",
+            "LastUpdateToPayPerRequestDateTime": 1796905804.162
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "ACTIVE",
+          "TableThroughputModeSummary": {
+            "LastUpdateToPayPerRequestDateTime": 1796905804.162,
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          },
+          "WarmThroughput": {
+            "ReadUnitsPerSecond": 12000,
+            "Status": "ACTIVE",
+            "WriteUnitsPerSecond": 4000
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTimeToLive",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "TimeToLiveDescription": {
+          "TimeToLiveStatus": "DISABLED"
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table",
+        "TimeToLiveSpecification": {
+          "AttributeName": "expires_at",
+          "Enabled": true
+        }
+      },
+      "call": "DynamoDB_20120810.UpdateTimeToLive",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "TimeToLiveSpecification": {
+          "AttributeName": "expires_at",
+          "Enabled": true
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 check-readiness",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Table": {
+          "AttributeDefinitions": [
+            {
+              "AttributeName": "id",
+              "AttributeType": "S"
+            }
+          ],
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST",
+            "LastUpdateToPayPerRequestDateTime": 1796905804.162
+          },
+          "CreationDateTime": 1796905804.162,
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "KeySchema": [
+            {
+              "AttributeName": "id",
+              "KeyType": "HASH"
+            }
+          ],
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "ACTIVE",
+          "TableThroughputModeSummary": {
+            "LastUpdateToPayPerRequestDateTime": 1796905804.162,
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          },
+          "WarmThroughput": {
+            "ReadUnitsPerSecond": 12000,
+            "Status": "ACTIVE",
+            "WriteUnitsPerSecond": 4000
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 update",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeContinuousBackups",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "ContinuousBackupsDescription": {
+          "ContinuousBackupsStatus": "DISABLED",
+          "PointInTimeRecoveryDescription": {
+            "PointInTimeRecoveryStatus": "DISABLED"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 update",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "ResourceArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.ListTagsOfResource",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "Tags": [
+          {
+            "Key": "purpose",
+            "Value": "monk-entities-test"
+          }
+        ]
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 update",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "ResourceArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+        "Tags": [
+          {
+            "Key": "purpose",
+            "Value": "monk-entities-test"
+          },
+          {
+            "Key": "step",
+            "Value": "updated"
+          }
+        ]
+      },
+      "call": "DynamoDB_20120810.TagResource",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "status": 200,
+      "step": "dynamo-db-table-1 update",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTimeToLive",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "TimeToLiveDescription": {
+          "AttributeName": "expires_at",
+          "TimeToLiveStatus": "ENABLED"
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 update",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table",
+        "TimeToLiveSpecification": {
+          "AttributeName": "expires_at",
+          "Enabled": false
+        }
+      },
+      "call": "DynamoDB_20120810.UpdateTimeToLive",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "__type": "com.amazon.coral.validate#ValidationException",
+        "message": "Time to live has been modified multiple times within a fixed interval"
+      },
+      "status": 400,
+      "step": "dynamo-db-table-1 update",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DescribeTimeToLive",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "TimeToLiveDescription": {
+          "AttributeName": "expires_at",
+          "TimeToLiveStatus": "ENABLED"
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 update",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DeleteTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "__type": "com.amazonaws.dynamodb.v20120810#ResourceInUseException",
+        "message": "Attempt to change a resource which is still in use: Table tags are being updated: monk-entities-test-recorded-table"
+      },
+      "status": 400,
+      "step": "dynamo-db-table-1 purge",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DeleteTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "__type": "com.amazonaws.dynamodb.v20120810#ResourceInUseException",
+        "message": "Attempt to change a resource which is still in use: Table tags are being updated: monk-entities-test-recorded-table"
+      },
+      "status": 400,
+      "step": "dynamo-db-table-1 purge",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DeleteTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "__type": "com.amazonaws.dynamodb.v20120810#ResourceInUseException",
+        "message": "Attempt to change a resource which is still in use: Table tags are being updated: monk-entities-test-recorded-table"
+      },
+      "status": 400,
+      "step": "dynamo-db-table-1 purge",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "TableName": "monk-entities-test-recorded-table"
+      },
+      "call": "DynamoDB_20120810.DeleteTable",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.0"
+      },
+      "method": "POST",
+      "response": {
+        "TableDescription": {
+          "BillingModeSummary": {
+            "BillingMode": "PAY_PER_REQUEST",
+            "LastUpdateToPayPerRequestDateTime": 1796905804.162
+          },
+          "DeletionProtectionEnabled": false,
+          "ItemCount": 0,
+          "ProvisionedThroughput": {
+            "NumberOfDecreasesToday": 0,
+            "ReadCapacityUnits": 0,
+            "WriteCapacityUnits": 0
+          },
+          "TableArn": "arn:aws:dynamodb:us-east-1:123456789012:table/monk-entities-test-recorded-table",
+          "TableClassSummary": {
+            "TableClass": "STANDARD"
+          },
+          "TableId": "f86f01d6-0a53-4331-ba5e-433b0f89feed",
+          "TableName": "monk-entities-test-recorded-table",
+          "TableSizeBytes": 0,
+          "TableStatus": "DELETING",
+          "TableThroughputModeSummary": {
+            "LastUpdateToPayPerRequestDateTime": 1796905804.162,
+            "TableThroughputMode": "PAY_PER_REQUEST"
+          }
+        }
+      },
+      "status": 200,
+      "step": "dynamo-db-table-1 purge",
+      "url": "https://dynamodb.us-east-1.amazonaws.com/"
+    }
+  ],
+  "recorded": "2026-12-10T12:30:03Z"
+}
