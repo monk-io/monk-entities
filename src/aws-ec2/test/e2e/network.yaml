@@ -1,0 +1,166 @@
+# A public network in us-east-1: a VPC, two subnets in different zones, a
+# security group, an internet gateway, and a route table sending 0.0.0.0/0
+# to the gateway for both subnets, all wired by connection-target. None of
+# it costs money. Used by network.e2e.ts; {{ id }} and {{ web_port }} are
+# filled in when it is loaded.
+namespace: aws-ec2-e2e
+
+vpc:
+  defines: aws-ec2/vpc
+  region: us-east-1
+  cidr_block: 10.232.0.0/16
+  enable_dns_support: true
+  enable_dns_hostnames: true
+  tags:
+    Name: monk-entities-test-e2e-{{ id }}
+    purpose: monk-entities-test
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
+
+subnet-a:
+  defines: aws-ec2/subnet
+  region: us-east-1
+  vpc_id: <- connection-target("vpc") entity-state get-member("vpc_id")
+  cidr_block: 10.232.1.0/24
+  availability_zone: us-east-1a
+  map_public_ip_on_launch: true
+  tags:
+    Name: monk-entities-test-e2e-{{ id }}-a
+    kubernetes.io/role/elb: "1"
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
+  connections:
+    vpc:
+      runnable: aws-ec2-e2e/vpc
+      service: data
+  depends:
+    wait-for:
+      runnables: [aws-ec2-e2e/vpc]
+      timeout: 300
+
+subnet-b:
+  defines: aws-ec2/subnet
+  region: us-east-1
+  vpc_id: <- connection-target("vpc") entity-state get-member("vpc_id")
+  cidr_block: 10.232.2.0/24
+  availability_zone: us-east-1b
+  tags:
+    Name: monk-entities-test-e2e-{{ id }}-b
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
+  connections:
+    vpc:
+      runnable: aws-ec2-e2e/vpc
+      service: data
+  depends:
+    wait-for:
+      runnables: [aws-ec2-e2e/vpc]
+      timeout: 300
+
+sg:
+  defines: aws-ec2/security-group
+  region: us-east-1
+  vpc_id: <- connection-target("vpc") entity-state get-member("vpc_id")
+  group_name: monk-entities-test-e2e-{{ id }}
+  group_description: monk-entities e2e test
+  ingress:
+    - ip_protocol: tcp
+      from_port: {{ web_port }}
+      to_port: {{ web_port }}
+      cidr_blocks: ["0.0.0.0/0"]
+    - ip_protocol: tcp
+      from_port: 22
+      to_port: 22
+      cidr_blocks: ["10.232.0.0/16"]
+  egress:
+    - ip_protocol: -1
+      cidr_blocks: ["0.0.0.0/0"]
+  tags:
+    purpose: monk-entities-test
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
+  connections:
+    vpc:
+      runnable: aws-ec2-e2e/vpc
+      service: data
+  depends:
+    wait-for:
+      runnables: [aws-ec2-e2e/vpc]
+      timeout: 300
+
+igw:
+  defines: aws-ec2/internet-gateway
+  region: us-east-1
+  vpc_id: <- connection-target("vpc") entity-state get-member("vpc_id")
+  tags:
+    Name: monk-entities-test-e2e-{{ id }}
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
+  connections:
+    vpc:
+      runnable: aws-ec2-e2e/vpc
+      service: data
+  depends:
+    wait-for:
+      runnables: [aws-ec2-e2e/vpc]
+      timeout: 300
+
+public-rt:
+  defines: aws-ec2/route-table
+  region: us-east-1
+  vpc_id: <- connection-target("vpc") entity-state get-member("vpc_id")
+  routes:
+    - destination_cidr_block: 0.0.0.0/0
+      gateway_id: <- connection-target("igw") entity-state get-member("internet_gateway_id")
+  subnet_ids:
+    - <- connection-target("subnet-a") entity-state get-member("subnet_id")
+    - <- connection-target("subnet-b") entity-state get-member("subnet_id")
+  tags:
+    Name: monk-entities-test-e2e-{{ id }}-public
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
+  connections:
+    vpc:
+      runnable: aws-ec2-e2e/vpc
+      service: data
+    igw:
+      runnable: aws-ec2-e2e/igw
+      service: data
+    subnet-a:
+      runnable: aws-ec2-e2e/subnet-a
+      service: data
+    subnet-b:
+      runnable: aws-ec2-e2e/subnet-b
+      service: data
+  depends:
+    wait-for:
+      runnables: [aws-ec2-e2e/igw, aws-ec2-e2e/subnet-a, aws-ec2-e2e/subnet-b]
+      timeout: 300
+
+stack:
+  defines: group
+  members:
+    - aws-ec2-e2e/vpc
+    - aws-ec2-e2e/subnet-a
+    - aws-ec2-e2e/subnet-b
+    - aws-ec2-e2e/sg
+    - aws-ec2-e2e/igw
+    - aws-ec2-e2e/public-rt

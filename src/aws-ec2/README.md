@@ -1,27 +1,48 @@
-# AWS EC2 Networking Entities
+# AWS EC2 networking entities
 
-This module provides basic EC2 networking entities for composing AWS stacks:
+Networking primitives for composing AWS stacks, on the EC2 Query API with
+the Monk cluster's AWS credentials:
 
-- VPC (create/adopt, attributes, tags)
-- Subnet (create, attributes, tags; reports its availability zone)
-- Security Group (create/adopt, ingress/egress rules, tags)
-- Internet Gateway (create, attach to a VPC)
-- Route Table (routes to gateways, subnet associations, kept in line with the definition)
+| Entity | What it does |
+|---|---|
+| `aws-ec2/vpc` | Creates a VPC (or adopts one by `vpc_id`), sets DNS support/hostnames and tags |
+| `aws-ec2/subnet` | Creates a subnet in a VPC, sets public IP on launch and tags; reports its availability zone |
+| `aws-ec2/security-group` | Creates a security group (or adopts one by `group_id`) and keeps its rules in line with the definition |
+| `aws-ec2/internet-gateway` | Creates an internet gateway and attaches it to a VPC |
+| `aws-ec2/route-table` | Creates a route table with routes to gateways, and makes subnets use it |
 
-These entities use the EC2 Query API directly via the built-in HTTP client.
+None of these resources is billed by AWS, so the package has no cost
+actions.
 
-What they make is tagged `monk.io/owner` with the entity's path, so a
-create whose response was lost finds what it made instead of making a
-second one. Deleting something already gone counts as done. Tag keys with
-slashes (`kubernetes.io/role/elb`) work. `aws-eks/example.yaml` builds a VPC
-for EKS from these.
+## Behaviour
 
-## Examples
+- Everything an entity makes is tagged `monk.io/owner` with the entity's
+  path. Creates look for that tag first, and again after a create whose
+  answer was lost, so a retried step never makes a second VPC, subnet,
+  group, gateway or route table.
+- Requests EC2 throttles (`RequestLimitExceeded`, 503) are sent again;
+  requests that may have gone through are sent again unless they make a new
+  resource. Deleting something already gone counts as done.
+- Deletes retry `DependencyViolation` for up to 10 minutes, so a stack can be
+  deleted in any order while what uses a resource goes.
+- An adopted VPC or security group (`state.existing: true`) is never changed
+  or deleted.
+- **Security group rules**: on create and update, inbound rules not in
+  `ingress` are revoked and missing ones allowed. Outbound rules are synced
+  the same way, except that the allow-all rule every new group has is
+  always kept. IPv6 and prefix-list rules made elsewhere are left alone.
+- **Route tables**: routes not in the definition (other than `local` and
+  ones AWS propagates) are removed; subnets not listed are let go. A subnet
+  that another route table has is moved over to this one.
+- Tag keys with slashes (`kubernetes.io/role/elb`) work. Tags are added and
+  changed, not removed.
+
+## Example
 
 ```yaml
 namespace: net-demo
 
-my-vpc:
+vpc:
   defines: aws-ec2/vpc
   region: us-east-1
   cidr_block: 10.0.0.0/16
@@ -29,32 +50,76 @@ my-vpc:
   enable_dns_hostnames: true
   tags:
     Name: demo-vpc
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
 
-public-subnet-a:
+public-a:
   defines: aws-ec2/subnet
   region: us-east-1
   vpc_id: <- connection-target("vpc") entity-state get-member("vpc_id")
   cidr_block: 10.0.1.0/24
   availability_zone: us-east-1a
   map_public_ip_on_launch: true
-  tags:
-    Name: public-a
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
+  connections:
+    vpc:
+      runnable: net-demo/vpc
+      service: data
 
 app-sg:
   defines: aws-ec2/security-group
   region: us-east-1
   vpc_id: <- connection-target("vpc") entity-state get-member("vpc_id")
   group_name: app-sg
-  description: App security group
+  group_description: App security group
   ingress:
     - ip_protocol: tcp
       from_port: 5432
       to_port: 5432
-      cidr_blocks:
-        - 10.0.0.0/16
-  egress:
-    - ip_protocol: -1
-      cidr_blocks: [ "0.0.0.0/0" ]
+      cidr_blocks: ["10.0.0.0/16"]
+  permissions:
+    cloud: [aws]
+  connections:
+    vpc:
+      runnable: net-demo/vpc
+      service: data
 ```
 
+`example.yaml` adds an internet gateway and a public route table;
+`test/e2e/network.yaml` is a full public network; `aws-eks/example.yaml`
+builds a VPC for EKS from these entities.
 
+## State fields for composition
+
+| Entity | Fields |
+|---|---|
+| vpc | `vpc_id`, `cidr_block`, `state` |
+| subnet | `subnet_id`, `cidr_block`, `availability_zone`, `state` |
+| security-group | `group_id`, `group_name` |
+| internet-gateway | `internet_gateway_id`, `vpc_id` |
+| route-table | `route_table_id`, `associations` |
+
+## Testing
+
+```bash
+monk entity test src/aws-ec2            # offline tests (fake EC2 and a recorded run)
+monk entity test --explore src/aws-ec2  # with faults injected
+
+# Record the live run again (creates and deletes a VPC, subnet, security
+# group, internet gateway and route table in us-east-1; all free):
+(set -a; . <file with AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY>; set +a;
+ monk entity test --record --run recorded src/aws-ec2)
+
+# End to end on a Monk cluster with AWS credentials:
+monk entity test --e2e src/aws-ec2
+```
+
+After recording, replace the AWS account ID in `test/recordings/` with
+`123456789012`.
