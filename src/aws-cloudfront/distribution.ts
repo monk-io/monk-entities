@@ -854,6 +854,9 @@ export class CloudFrontDistribution extends AWSCloudFrontEntity<CloudFrontDistri
                 return 0;
             }
 
+            // The highest price: tiered prices fall with volume, and the
+            // first tier is what a small distribution pays.
+            let highest = 0;
             for (const priceItem of data.PriceList) {
                 const product = typeof priceItem === 'string' ? JSON.parse(priceItem) : priceItem;
                 const terms = product.terms?.OnDemand;
@@ -863,12 +866,13 @@ export class CloudFrontDistribution extends AWSCloudFrontEntity<CloudFrontDistri
                     const priceDimensions = terms[termKey].priceDimensions;
                     for (const dimKey of Object.keys(priceDimensions)) {
                         const pricePerUnit = parseFloat(priceDimensions[dimKey].pricePerUnit?.USD || '0');
-                        if (pricePerUnit > 0) {
-                            return pricePerUnit;
+                        if (pricePerUnit > highest) {
+                            highest = pricePerUnit;
                         }
                     }
                 }
             }
+            return highest;
         } catch (error) {
             cli.output(`Warning: Failed to parse pricing: ${(error as Error).message}`);
         }
@@ -927,11 +931,14 @@ export class CloudFrontDistribution extends AWSCloudFrontEntity<CloudFrontDistri
         const pricingRegion = 'us-east-1';
         const url = `https://api.pricing.${pricingRegion}.amazonaws.com/`;
 
-        // Fetch data transfer pricing (US/Europe)
+        // Data transfer out to viewers from US edge locations. Data transfer
+        // products have fromLocation, not location; their first tier is the
+        // highest price, which parsePricingResponse returns.
         const transferFilters = [
             { Type: 'TERM_MATCH', Field: 'serviceCode', Value: 'AmazonCloudFront' },
-            { Type: 'TERM_MATCH', Field: 'location', Value: 'United States' },
-            { Type: 'TERM_MATCH', Field: 'productFamily', Value: 'Data Transfer' }
+            { Type: 'TERM_MATCH', Field: 'fromLocation', Value: 'United States' },
+            { Type: 'TERM_MATCH', Field: 'productFamily', Value: 'Data Transfer' },
+            { Type: 'TERM_MATCH', Field: 'usagetype', Value: 'US-DataTransfer-Out-Bytes' }
         ];
 
         const transferResponse = aws.post(url, {
@@ -961,7 +968,8 @@ export class CloudFrontDistribution extends AWSCloudFrontEntity<CloudFrontDistri
         const requestFilters = [
             { Type: 'TERM_MATCH', Field: 'serviceCode', Value: 'AmazonCloudFront' },
             { Type: 'TERM_MATCH', Field: 'location', Value: 'United States' },
-            { Type: 'TERM_MATCH', Field: 'productFamily', Value: 'Request' }
+            { Type: 'TERM_MATCH', Field: 'productFamily', Value: 'Request' },
+            { Type: 'TERM_MATCH', Field: 'usagetype', Value: 'US-Requests-Tier2-HTTPS' }
         ];
 
         const requestResponse = aws.post(url, {
