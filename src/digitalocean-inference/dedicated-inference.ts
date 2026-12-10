@@ -79,11 +79,15 @@ export interface DedicatedInferenceState extends PendingCreate {
 
 const BASE = "/v2/dedicated-inferences";
 
-/** What of a spec an update can change, in a form that compares. */
-function specKey(s: any): string {
+/**
+ * What of a spec an update can change, in a form that compares. DigitalOcean
+ * answers a spec without its name (the instance carries it: name) and with
+ * the VPC as vpc_config.vpc_uuid, not vpc.uuid as it is sent (seen live).
+ */
+function specKey(s: any, name?: string): string {
     return JSON.stringify({
-        name: s.name,
-        vpc: s.vpc?.uuid,
+        name: s.name ?? name,
+        vpc: s.vpc?.uuid ?? s.vpc_config?.vpc_uuid,
         // Unset is the API's default, true, as create sends it.
         public: s.enable_public_endpoint !== false,
         models: (s.model_deployments || []).map((m: any) => ({
@@ -98,13 +102,14 @@ function specKey(s: any): string {
     });
 }
 
-function sameSpec(a: any, b: any): boolean {
-    return specKey(a) === specKey(b);
+/** Whether spec have (as answered for the instance named name) is spec want. */
+function sameSpec(have: any, want: any, name?: string): boolean {
+    return specKey(have, name) === specKey(want);
 }
 
-/** The name of a Dedicated Inference, from whichever spec it carries. */
+/** The name of a Dedicated Inference: the instance's (as DigitalOcean answers it), else from whichever spec carries it. */
 function nameOf(d: any): string | undefined {
-    return d?.spec?.name ?? d?.pending_deployment_spec?.name;
+    return d?.name ?? d?.spec?.name ?? d?.pending_deployment_spec?.name;
 }
 
 /**
@@ -366,7 +371,7 @@ export class DedicatedInference extends MonkEntity<DedicatedInferenceDefinition,
         // An update that changes nothing would still redeploy; and a PATCH
         // whose response was lost has made the change already.
         const have = current.pending_deployment_spec ?? current.spec;
-        if (have && sameSpec(have, spec)) {
+        if (have && sameSpec(have, spec, nameOf(current))) {
             this.record(current);
             cli.output(`Dedicated Inference ${this.definition.name} is up to date`);
         } else {

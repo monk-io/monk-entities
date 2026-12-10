@@ -118,6 +118,22 @@ function listed(i: any): any {
     return rest;
 }
 
+/**
+ * A spec as DigitalOcean answers it (seen live, see the lifecycle
+ * recording): without the name (the instance carries it), and with the VPC
+ * as vpc_config.vpc_uuid rather than vpc.uuid as it is sent.
+ */
+function answeredSpec(spec: any): any {
+    if (!spec) return spec;
+    const { name: _name, vpc, ...rest } = spec;
+    return { ...rest, vpc_config: { vpc_uuid: vpc?.uuid } };
+}
+
+/** An instance as a read, create or update answers it: its name on the instance, its spec as answered. */
+function answered(i: any): any {
+    return { ...i, name: i.spec?.name, spec: answeredSpec(i.spec) };
+}
+
 function page(items: any[], key: string): Response {
     return json(200, { [key]: items, links: {}, meta: { total: items.length } });
 }
@@ -144,7 +160,7 @@ export const inference = fakeApi<InferenceState>(DO, () => {
             const i = addInstance(s, b.spec);
             i.created_at = new Date().toISOString();
             const t = makeToken(s, i.id, "default", true);
-            return json(202, { dedicated_inference: i, token: shown(t, true) });
+            return json(202, { dedicated_inference: answered(i), token: shown(t, true) });
         },
         "GET /dedicated-inferences/:id": (req) => {
             if (req.params.id === "sizes") {
@@ -161,12 +177,12 @@ export const inference = fakeApi<InferenceState>(DO, () => {
                     return notFound();
                 }
                 s.deleting.set(req.params.id, left - 1);
-                return json(200, { dedicated_inference: { ...s.instances.get(req.params.id), status: "deleting" } });
+                return json(200, { dedicated_inference: { ...answered(s.instances.get(req.params.id)), status: "deleting" } });
             }
             const i = s.instances.get(req.params.id);
             if (!i) return notFound();
             advance(s, i);
-            return json(200, { dedicated_inference: i });
+            return json(200, { dedicated_inference: answered(i) });
         },
         "PATCH /dedicated-inferences/:id": (req) => {
             const i = live(s, req);
@@ -180,7 +196,7 @@ export const inference = fakeApi<InferenceState>(DO, () => {
             }
             i.status = "updating";
             s.reads.set(i.id, 0);
-            return json(202, { dedicated_inference: i });
+            return json(202, { dedicated_inference: answered(i) });
         },
         "DELETE /dedicated-inferences/:id": (req) => {
             // Seen live: a delete sent again while one is going is refused.
