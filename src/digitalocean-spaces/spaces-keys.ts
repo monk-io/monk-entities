@@ -177,6 +177,19 @@ export class SpacesKeys extends MonkEntity<DOSpacesKeysDefinition, DOSpacesKeysS
         return held === null || held === this.state.access_key || (held !== undefined && held === this.state.others_key);
     }
 
+    /**
+     * Keys this instance's lost create made since sentAt, looked for 3
+     * times 5s apart (listing may lag); undefined when none shows. Kept out
+     * of create's catch block: goja breaks a catch parameter when an arrow
+     * function in that block uses `this`.
+     */
+    private lookForOwn(sentAt: number): any[] | undefined {
+        return lookFor(() => {
+            const own = this.lookup().find().filter((k: any) => this.lookup().owned(k, sentAt));
+            return own.length > 0 ? own : undefined;
+        }, 3, 5000);
+    }
+
     override create(): void {
         const grants = this.grants();
         if (!this.definition.name && !this.state.name_marker) this.state.name_marker = randomMarker();
@@ -208,10 +221,7 @@ export class SpacesKeys extends MonkEntity<DOSpacesKeysDefinition, DOSpacesKeysS
                 // make another.
                 let found: any[] | undefined;
                 try {
-                    found = lookFor(() => {
-                        const own = this.lookup().find().filter((k: any) => this.lookup().owned(k, firstSent!));
-                        return own.length > 0 ? own : undefined;
-                    }, 3, 5000);
+                    found = this.lookForOwn(firstSent);
                 } catch (_e) {
                     return this.leavePending(firstSent, `it failed midway (${why}), and the keys can't be listed`);
                 }
