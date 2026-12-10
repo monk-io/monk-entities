@@ -44,7 +44,7 @@ my-cluster:
   defines: aws-neptune/cluster
   region: us-east-1
   db_cluster_identifier: neptune-example-cluster-2
-  engine_version: "1.2.1.0"
+  engine_version: "1.4.8.0"
   
   # Security: Auto-create security group
   # The security group starts with NO inbound rules for security.
@@ -62,6 +62,11 @@ my-cluster:
   tags:
     environment: development
     managed-by: monk
+  services:
+    data:
+      protocol: custom
+  permissions:
+    cloud: [aws]
 
 # =============================================================================
 # NEPTUNE INSTANCE
@@ -71,7 +76,7 @@ my-cluster:
 # Key features:
 #   - Must wait for cluster to be available (depends.wait-for)
 #   - Gets cluster identifier from cluster state via connection-target
-#   - db.t3.medium is the smallest instance class for Neptune
+#   - db.t4g.medium is the smallest (and cheapest) instance class for Neptune
 #
 # State outputs:
 #   - endpoint_address: Instance-specific endpoint
@@ -89,7 +94,7 @@ my-instance:
     wait-for:
       runnables:
         - aws-neptune-example/my-cluster
-      timeout: 900  # 15 minutes
+      timeout: 1800  # clusters take 5-15 minutes
   
   # Connection to retrieve cluster identifier from state
   connections:
@@ -104,13 +109,18 @@ my-instance:
   # This ensures the instance is associated with the correct cluster
   db_cluster_identifier: <- connection-target("cluster") entity-state get-member("db_cluster_identifier")
   
-  # Instance size - db.t3.medium is smallest for Neptune
-  # For production, use db.r5.large or larger
-  db_instance_class: db.t3.medium
+  # Instance size - db.t4g.medium is the smallest for Neptune (about $0.09/hour)
+  # For production, use db.r6g.large or larger
+  db_instance_class: db.t4g.medium
   
   tags:
     environment: development
     managed-by: monk
+  services:
+    data:
+      protocol: custom
+  permissions:
+    cloud: [aws]
 
 # =============================================================================
 # CLIENT APPLICATION (Placeholder)
@@ -142,7 +152,7 @@ my-client:
       runnables:
         - aws-neptune-example/my-cluster
         - aws-neptune-example/my-instance
-      timeout: 900
+      timeout: 2400
   
   # Variables automatically populated from cluster state
   variables:
@@ -214,4 +224,6 @@ my-access-list:
       runnables:
         - aws-neptune-example/my-cluster
         - aws-neptune-example/my-client
-      timeout: 900
+      timeout: 1800
+  permissions:
+    cloud: [aws]

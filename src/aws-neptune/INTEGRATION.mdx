@@ -1,0 +1,84 @@
+---
+title: Amazon Neptune
+description: Managed graph database for Gremlin, openCypher and SPARQL, in your VPC.
+website_url: https://aws.amazon.com/neptune/
+docs_url: https://docs.aws.amazon.com/neptune/latest/userguide/
+primary_category: database
+tags: [aws, neptune, graph, database, gremlin, sparql, opencypher]
+hosting_models: [managed]
+---
+
+## What is this integration?
+Amazon Neptune is a managed graph database. A cluster holds the data; its instances answer
+Gremlin, openCypher and SPARQL queries. Neptune runs only inside a VPC: clients must run there too.
+
+## What Monk manages
+- Cluster: create, update (backups, windows, parameter group, security groups, log exports, serverless capacity, tags), delete; a security group made for it
+- Instance: create, update (class, parameter group, promotion tier, tags), delete
+- Access list: the inbound rules on the cluster's security group
+- Subnet group and cluster parameter group: create, update, delete
+
+## What the Agent can do and how to use it
+- **Graph database**: Run a cluster with one or more instances, wired to apps by connections
+- **Access control**: Let clients' security groups or CIDR blocks in with an access list
+- **Operations**: Snapshots, failover, start/stop, reboot, parameter changes
+- **Costs**: Estimate instance compute and cluster storage and I/O costs from usage
+
+Steps:
+1) Ensure AWS provider is added: monk cluster provider add -p aws
+2) monk update \<namespace>/\<name>
+
+## Auth
+- Uses AWS provider credentials configured via monk cluster provider add -p aws
+
+## Getting Started
+
+1) Ensure AWS provider is added:
+```bash
+monk cluster provider add -p aws
+```
+
+2) Define a cluster and an instance (save as neptune.yaml):
+```yaml
+namespace: aws-neptune-examples
+
+graph:
+  defines: aws-neptune/cluster
+  region: us-east-1
+  db_cluster_identifier: my-graph
+  engine_version: "1.4.8.0"
+  backup_retention_period: 1
+  services:
+    data:
+      protocol: custom
+  permissions:
+    cloud: [aws]
+
+graph-writer:
+  defines: aws-neptune/instance
+  region: us-east-1
+  db_instance_identifier: my-graph-1
+  db_cluster_identifier: <- connection-target("cluster") entity-state get-member("db_cluster_identifier")
+  db_instance_class: db.t4g.medium
+  connections:
+    cluster:
+      runnable: aws-neptune-examples/graph
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - aws-neptune-examples/graph
+      timeout: 1800
+  permissions:
+    cloud: [aws]
+```
+
+3) Create it (clusters and instances take 5-15 minutes each), and look at it:
+```bash
+monk load neptune.yaml
+monk update aws-neptune-examples/graph aws-neptune-examples/graph-writer
+monk do aws-neptune-examples/graph/get-info
+```
+
+Then add an `aws-neptune/neptune-access-list` to let your app's nodes in, and give the app the
+cluster's `endpoint` and `port` through a connection. See the package README for all fields.

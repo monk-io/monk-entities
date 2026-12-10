@@ -2,16 +2,28 @@ import {
     AWSNeptuneEntity,
     AWSNeptuneDefinition,
     AWSNeptuneState,
-    action
+    XmlNode,
+    child,
+    errorCode,
+    isNotFound,
+    listOf,
+    setParam,
+    tagParams,
+    textOf,
+    textsOf,
 } from "./neptune-base.ts";
+import { action, Args } from "monkec/base";
+import { ensureCreated, deleteIfExists } from "monkec/resilience";
 import cli from "cli";
-import aws from "cloud/aws";
 import {
     InstanceStatus,
     InstanceClass,
+    INSTANCE_FAILED,
     validateInstanceIdentifier,
-    NEPTUNE_ENGINE
+    NEPTUNE_DEFAULT_PORT,
+    NEPTUNE_ENGINE,
 } from "./common.ts";
+import { instanceRate, neptuneMetric, HOURS_PER_MONTH, InstanceRate } from "./pricing.ts";
 
 /**
  * Definition interface for AWS Neptune Instance entity.
@@ -21,37 +33,40 @@ import {
 export interface InstanceDefinition extends AWSNeptuneDefinition {
     /** @description Unique identifier for the Neptune instance (1-63 chars, starts with letter) */
     db_instance_identifier: string;
-    
+
     /** @description Cluster identifier this instance belongs to */
     db_cluster_identifier: string;
-    
-    /** @description Instance class (e.g., db.r5.large, db.serverless) */
+
+    /** @description Instance class (e.g., db.t4g.medium, db.r6g.large, db.serverless) */
     db_instance_class: InstanceClass | string;
-    
-    /** @description Neptune engine version */
+
+    /** @description Neptune engine version (the cluster's by default) */
     engine_version?: string;
-    
+
     /** @description Availability zone for the instance */
     availability_zone?: string;
-    
+
     /** @description DB parameter group name */
     db_parameter_group_name?: string;
-    
+
     /** @description Preferred maintenance window (UTC, ddd:hh24:mi-ddd:hh24:mi) */
     preferred_maintenance_window?: string;
-    
+
     /** @description Enable automatic minor version upgrades */
     auto_minor_version_upgrade?: boolean;
-    
+
     /** @description Promotion tier for failover (0-15, lower = higher priority) */
     promotion_tier?: number;
-    
+
     /** @description Enable Performance Insights */
     enable_performance_insights?: boolean;
-    
+
     /** @description Performance Insights retention period (7 or 731 days) */
     performance_insights_retention_period?: number;
-    
+
+    /** @description Apply changes (such as a new instance class) at once rather than in the next maintenance window (default: true) */
+    apply_immediately?: boolean;
+
     /** @description Resource tags for the instance */
     tags?: Record<string, string>;
 }
@@ -64,66 +79,123 @@ export interface InstanceDefinition extends AWSNeptuneDefinition {
 export interface InstanceState extends AWSNeptuneState {
     /** @description Full ARN of the instance */
     db_instance_arn?: string;
-    
+
     /** @description Instance identifier */
     db_instance_identifier?: string;
-    
+
     /** @description Cluster identifier */
     db_cluster_identifier?: string;
-    
+
     /** @description Current status of the instance */
     status?: InstanceStatus;
-    
+
     /** @description Instance endpoint address */
     endpoint_address?: string;
-    
+
     /** @description Instance endpoint port */
     endpoint_port?: number;
-    
+
     /** @description Instance class */
     db_instance_class?: string;
-    
+
     /** @description Engine version */
     engine_version?: string;
-    
+
     /** @description Availability zone */
     availability_zone?: string;
-    
+
     /** @description Instance creation timestamp */
     instance_create_time?: string;
-    
+
     /** @description Resource ID */
     dbi_resource_id?: string;
-    
+
     /** @description Whether this is the primary writer instance */
     is_cluster_writer?: boolean;
 }
 
+/** An instance as DescribeDBInstances reports it. */
+interface InstanceInfo {
+    arn?: string;
+    id: string;
+    clusterId?: string;
+    status: string;
+    engine?: string;
+    instanceClass?: string;
+    engineVersion?: string;
+    address?: string;
+    port?: number;
+    availabilityZone?: string;
+    createTime?: string;
+    resourceId?: string;
+    parameterGroup?: string;
+    maintenanceWindow?: string;
+    autoMinorVersionUpgrade: boolean;
+    promotionTier?: number;
+    performanceInsights: boolean;
+    pendingClass?: string;
+}
+
+
 /**
  * @description AWS Neptune Instance entity.
  * Creates and manages Amazon Neptune database instances within a cluster.
- * Instances provide the compute capacity for graph queries.
- * 
+ * Instances provide the compute capacity for graph queries; the first one is the writer.
+ *
  * ## Secrets
  * - Reads: none (authenticated via AWS provider)
  * - Writes: none
- * 
+ *
  * ## State Fields for Composition
  * - `state.db_instance_arn` - Instance ARN for IAM policies
  * - `state.db_instance_identifier` - Instance identifier
  * - `state.endpoint_address` - Instance endpoint for direct connections
  * - `state.endpoint_port` - Connection port
  * - `state.is_cluster_writer` - Whether this is the primary writer
- * 
+ *
  * ## Composing with Other Entities
  * Works with:
  * - `aws-neptune/cluster` - Parent cluster for this instance
- * - `aws-neptune/parameter-group` - Instance parameter configuration
- * - `aws-iam/role` - Grant instance access to other services
+ * - `aws-iam/iam-role` - Grant access to other services
  */
 export class Instance extends AWSNeptuneEntity<InstanceDefinition, InstanceState> {
-    
-    static readonly readiness = { period: 10, initialDelay: 60, attempts: 90 };
+
+    private parseInstance(n: XmlNode): InstanceInfo {
+        const endpoint = child(n, "Endpoint");
+        const port = textOf(endpoint, "Port");
+        const tier = textOf(n, "PromotionTier");
+        return {
+            arn: textOf(n, "DBInstanceArn"),
+            id: textOf(n, "DBInstanceIdentifier") ?? "",
+            clusterId: textOf(n, "DBClusterIdentifier"),
+            status: textOf(n, "DBInstanceStatus") ?? "",
+            engine: textOf(n, "Engine"),
+            instanceClass: textOf(n, "DBInstanceClass"),
+            engineVersion: textOf(n, "EngineVersion"),
+            address: textOf(endpoint, "Address"),
+            port: port ? Number(port) : undefined,
+            availabilityZone: textOf(n, "AvailabilityZone"),
+            createTime: textOf(n, "InstanceCreateTime"),
+            resourceId: textOf(n, "DbiResourceId"),
+            parameterGroup: textOf(listOf(n, "DBParameterGroups")[0], "DBParameterGroupName"),
+            maintenanceWindow: textOf(n, "PreferredMaintenanceWindow"),
+            autoMinorVersionUpgrade: textOf(n, "AutoMinorVersionUpgrade") === "true",
+            promotionTier: tier !== undefined && tier !== "" ? Number(tier) : undefined,
+            performanceInsights: textOf(n, "PerformanceInsightsEnabled") === "true",
+            pendingClass: textOf(child(n, "PendingModifiedValues"), "DBInstanceClass"),
+        };
+    }
+
+
+    // Instances take 10-15 minutes to create.
+    static readonly readiness = { period: 30, initialDelay: 60, attempts: 60 };
+    // Deleting takes 5-10 minutes; the cluster can only go after its instances.
+    static readonly deletion = { period: 30, attempts: 60 };
+
+    /** update() reconciles the instance with AWS, so it runs every time. */
+    protected override isIdempotentUpdateEnabled(): boolean {
+        return false;
+    }
 
     private validateDefinition(): void {
         if (!validateInstanceIdentifier(this.definition.db_instance_identifier)) {
@@ -132,125 +204,68 @@ export class Instance extends AWSNeptuneEntity<InstanceDefinition, InstanceState
                 `Must be 1-63 characters, start with a letter, contain only letters, numbers, and hyphens.`
             );
         }
+        if (!this.definition.db_cluster_identifier) {
+            throw new Error("db_cluster_identifier is required: Neptune instances belong to a cluster");
+        }
     }
 
     override create(): void {
         this.validateDefinition();
-        
-        // Check if instance already exists
-        try {
-            const existing = this.getInstanceInfo(this.definition.db_instance_identifier);
-            if (existing) {
-                this.state = {
-                    db_instance_arn: existing.db_instance_arn,
-                    db_instance_identifier: existing.db_instance_identifier,
-                    db_cluster_identifier: existing.db_cluster_identifier,
-                    status: existing.status,
-                    endpoint_address: existing.endpoint_address,
-                    endpoint_port: existing.endpoint_port,
-                    db_instance_class: existing.db_instance_class,
-                    engine_version: existing.engine_version,
-                    availability_zone: existing.availability_zone,
-                    instance_create_time: existing.instance_create_time,
-                    dbi_resource_id: existing.dbi_resource_id,
-                    is_cluster_writer: existing.is_cluster_writer,
-                    existing: true
-                };
-                return;
-            }
-        } catch (error) {
-            if (!this.isNotFoundError(error)) {
-                throw error;
-            }
+        const id = this.definition.db_instance_identifier;
+        const { resource: info, adopted } = ensureCreated<InstanceInfo>({
+            find: () => this.describeInstance(id),
+            create: () => this.createInstance(id),
+            what: `Neptune instance ${id}`,
+        });
+        if (info.engine && info.engine !== NEPTUNE_ENGINE) {
+            throw new Error(`DB instance ${id} exists but is an ${info.engine} instance, not a Neptune one`);
         }
+        if (info.clusterId && info.clusterId !== this.definition.db_cluster_identifier) {
+            throw new Error(`Neptune instance ${id} exists in cluster ${info.clusterId}, not ${this.definition.db_cluster_identifier}`);
+        }
+        const owned = !adopted || this.ownerOf(info.arn) === this.path;
+        this.state.existing = !owned;
+        this.applyInfo(info);
+        if (!owned) {
+            cli.output(`Neptune instance ${id} already exists; adopting it, it is left in place on delete`);
+        } else {
+            cli.output(`Neptune instance ${id} is ${info.status}`);
+        }
+    }
 
-        // Build create parameters
-        const params: Record<string, any> = {
-            DBInstanceIdentifier: this.definition.db_instance_identifier,
-            DBClusterIdentifier: this.definition.db_cluster_identifier,
-            DBInstanceClass: this.definition.db_instance_class,
-            Engine: NEPTUNE_ENGINE
+    private createInstance(id: string): InstanceInfo {
+        const d = this.definition;
+        const params: Record<string, string> = {
+            DBInstanceIdentifier: id,
+            DBClusterIdentifier: d.db_cluster_identifier,
+            DBInstanceClass: d.db_instance_class,
+            Engine: NEPTUNE_ENGINE,
         };
-
-        if (this.definition.engine_version) {
-            params.EngineVersion = this.definition.engine_version;
-        }
-
-        if (this.definition.availability_zone) {
-            params.AvailabilityZone = this.definition.availability_zone;
-        }
-
-        if (this.definition.db_parameter_group_name) {
-            params.DBParameterGroupName = this.definition.db_parameter_group_name;
-        }
-
-        if (this.definition.preferred_maintenance_window) {
-            params.PreferredMaintenanceWindow = this.definition.preferred_maintenance_window;
-        }
-
-        if (this.definition.auto_minor_version_upgrade !== undefined) {
-            params.AutoMinorVersionUpgrade = this.definition.auto_minor_version_upgrade;
-        }
-
-        if (this.definition.promotion_tier !== undefined) {
-            params.PromotionTier = this.definition.promotion_tier;
-        }
-
-        if (this.definition.enable_performance_insights !== undefined) {
-            params.EnablePerformanceInsights = this.definition.enable_performance_insights;
-        }
-
-        if (this.definition.performance_insights_retention_period !== undefined) {
-            params.PerformanceInsightsRetentionPeriod = this.definition.performance_insights_retention_period;
-        }
-
-        if (this.definition.tags && Object.keys(this.definition.tags).length > 0) {
-            params.Tags = Object.entries(this.definition.tags).map(([key, value]) => ({
-                Key: key,
-                Value: value
-            }));
-        }
-
-        const response = this.makeNeptuneRequest("CreateDBInstance", params);
-        
-        // Parse response
-        const instanceArn = this.extractXmlValue(response, 'DBInstanceArn');
-
-        this.state = {
-            db_instance_arn: instanceArn,
-            db_instance_identifier: this.definition.db_instance_identifier,
-            db_cluster_identifier: this.definition.db_cluster_identifier,
-            db_instance_class: this.definition.db_instance_class,
-            status: 'creating',
-            existing: false
-        };
+        setParam(params, "EngineVersion", d.engine_version);
+        setParam(params, "AvailabilityZone", d.availability_zone);
+        setParam(params, "DBParameterGroupName", d.db_parameter_group_name);
+        setParam(params, "PreferredMaintenanceWindow", d.preferred_maintenance_window);
+        setParam(params, "AutoMinorVersionUpgrade", d.auto_minor_version_upgrade);
+        setParam(params, "PromotionTier", d.promotion_tier);
+        setParam(params, "EnablePerformanceInsights", d.enable_performance_insights);
+        setParam(params, "PerformanceInsightsRetentionPeriod", d.performance_insights_retention_period);
+        tagParams(params, this.createTags(d.tags));
+        cli.output(`Creating Neptune instance ${id} (${d.db_instance_class}) in cluster ${d.db_cluster_identifier}`);
+        // Not resent: a create that may have gone through is looked up instead.
+        const created = child(this.send("CreateDBInstance", params, false), "DBInstance");
+        if (!created) throw new Error("CreateDBInstance answered without a DBInstance");
+        return this.parseInstance(created);
     }
 
     override checkReadiness(): boolean {
-        if (!this.state.db_instance_identifier) {
-            return false;
+        if (!this.state.db_instance_identifier) return false;
+        const info = this.describeInstance(this.state.db_instance_identifier);
+        if (!info) return false;
+        this.applyInfo(info);
+        if (INSTANCE_FAILED.indexOf(info.status) >= 0) {
+            throw new Error(`Neptune instance ${info.id} is ${info.status}`);
         }
-
-        try {
-            const info = this.getInstanceInfo(this.state.db_instance_identifier);
-            if (!info) {
-                return false;
-            }
-
-            // Update state with latest info
-            this.state.status = info.status;
-            this.state.endpoint_address = info.endpoint_address;
-            this.state.endpoint_port = info.endpoint_port;
-            this.state.engine_version = info.engine_version;
-            this.state.availability_zone = info.availability_zone;
-            this.state.instance_create_time = info.instance_create_time;
-            this.state.dbi_resource_id = info.dbi_resource_id;
-            this.state.is_cluster_writer = info.is_cluster_writer;
-
-            return info.status === 'available';
-        } catch (error) {
-            return false;
-        }
+        return info.status === "available";
     }
 
     checkLiveness(): boolean {
@@ -258,144 +273,190 @@ export class Instance extends AWSNeptuneEntity<InstanceDefinition, InstanceState
     }
 
     override update(): void {
-        if (!this.state.db_instance_identifier) {
-            throw new Error("Instance not created yet");
-        }
-
         this.validateDefinition();
-
-        const params: Record<string, any> = {
-            DBInstanceIdentifier: this.state.db_instance_identifier
-        };
-
-        let hasChanges = false;
-
-        if (this.definition.db_instance_class && this.definition.db_instance_class !== this.state.db_instance_class) {
-            params.DBInstanceClass = this.definition.db_instance_class;
-            hasChanges = true;
+        const id = this.state.db_instance_identifier;
+        const live = id ? this.describeInstance(id) : undefined;
+        if (!live) {
+            cli.output("Neptune instance not found; creating it");
+            this.create();
+            return;
         }
-
-        if (this.definition.db_parameter_group_name) {
-            params.DBParameterGroupName = this.definition.db_parameter_group_name;
-            hasChanges = true;
+        if (live.clusterId && live.clusterId !== this.definition.db_cluster_identifier) {
+            cli.output(`db_cluster_identifier changed to ${this.definition.db_cluster_identifier}; an instance can't move to another cluster, it stays in ${live.clusterId}`);
         }
-
-        if (this.definition.preferred_maintenance_window) {
-            params.PreferredMaintenanceWindow = this.definition.preferred_maintenance_window;
-            hasChanges = true;
+        const d = this.definition;
+        const p: Record<string, string> = {};
+        const wantClass = d.db_instance_class;
+        if (wantClass && wantClass !== live.instanceClass && wantClass !== live.pendingClass) {
+            p.DBInstanceClass = wantClass;
         }
-
-        if (this.definition.auto_minor_version_upgrade !== undefined) {
-            params.AutoMinorVersionUpgrade = this.definition.auto_minor_version_upgrade;
-            hasChanges = true;
+        if (d.db_parameter_group_name && d.db_parameter_group_name !== live.parameterGroup) {
+            p.DBParameterGroupName = d.db_parameter_group_name;
         }
-
-        if (this.definition.promotion_tier !== undefined) {
-            params.PromotionTier = this.definition.promotion_tier;
-            hasChanges = true;
+        if (d.preferred_maintenance_window && d.preferred_maintenance_window.toLowerCase() !== (live.maintenanceWindow ?? "").toLowerCase()) {
+            p.PreferredMaintenanceWindow = d.preferred_maintenance_window;
         }
-
-        if (this.definition.enable_performance_insights !== undefined) {
-            params.EnablePerformanceInsights = this.definition.enable_performance_insights;
-            hasChanges = true;
+        if (d.auto_minor_version_upgrade !== undefined && d.auto_minor_version_upgrade !== live.autoMinorVersionUpgrade) {
+            p.AutoMinorVersionUpgrade = String(d.auto_minor_version_upgrade);
         }
-
-        if (hasChanges) {
-            this.makeNeptuneRequest("ModifyDBInstance", params);
+        if (d.promotion_tier !== undefined && Number(d.promotion_tier) !== live.promotionTier) {
+            p.PromotionTier = String(d.promotion_tier);
         }
+        if (d.enable_performance_insights !== undefined && d.enable_performance_insights !== live.performanceInsights) {
+            p.EnablePerformanceInsights = String(d.enable_performance_insights);
+        }
+        if (Object.keys(p).length > 0) {
+            const immediately = d.apply_immediately !== false;
+            cli.output(`Modifying Neptune instance ${live.id}: ${Object.keys(p).join(", ")}${immediately ? "" : " (in the next maintenance window)"}`);
+            this.send("ModifyDBInstance", { DBInstanceIdentifier: live.id, ApplyImmediately: String(immediately), ...p }, true);
+        }
+        if (live.arn) this.syncTags(live.arn, d.tags, this.state.existing === true);
+        this.applyInfo(this.describeInstance(live.id) ?? live);
+        cli.output(`Neptune instance ${live.id} is up to date`);
     }
 
     override delete(): void {
-        if (!this.state.db_instance_identifier) {
+        const id = this.state.db_instance_identifier;
+        if (!id) {
+            cli.output("Neptune instance was never created; nothing to delete");
             return;
         }
-
         if (this.state.existing) {
+            cli.output(`Neptune instance ${id} existed before; leaving it in place`);
             return;
         }
-
+        const live = this.describeInstance(id);
+        if (!live) {
+            cli.output(`Neptune instance ${id} is gone already`);
+            return;
+        }
+        if (live.status === "deleting") {
+            cli.output(`Neptune instance ${id} is being deleted`);
+            return;
+        }
+        cli.output(`Deleting Neptune instance ${id}`);
         try {
-            this.makeNeptuneRequest("DeleteDBInstance", {
-                DBInstanceIdentifier: this.state.db_instance_identifier,
-                SkipFinalSnapshot: true
-            });
-            this.state.status = 'deleting';
-        } catch (error) {
-            if (this.isNotFoundError(error)) {
-                return;
-            }
-            throw error;
+            deleteIfExists(() => { this.send("DeleteDBInstance", { DBInstanceIdentifier: id, SkipFinalSnapshot: "true" }, true); });
+        } catch (e) {
+            // A delete resent after a lost answer finds the instance being deleted.
+            if (!/^InvalidDBInstanceState/.test(errorCode(e) ?? "") || this.describeInstance(id)?.status !== "deleting") throw e;
+        }
+        this.state.status = "deleting";
+    }
+
+    /** The instance is gone. */
+    checkDeleted(): boolean {
+        const id = this.state.db_instance_identifier;
+        if (!id || this.state.existing) return true;
+        const live = this.describeInstance(id);
+        if (!live) return true;
+        this.state.status = live.status as InstanceStatus;
+        return false;
+    }
+
+    /** The instance with this identifier, or undefined if there is none. */
+    private describeInstance(id: string): InstanceInfo | undefined {
+        try {
+            const result = this.send("DescribeDBInstances", { DBInstanceIdentifier: id }, true);
+            const n = listOf(result, "DBInstances")[0];
+            return n ? this.parseInstance(n) : undefined;
+        } catch (e) {
+            if (isNotFound(e)) return undefined;
+            throw e;
         }
     }
 
-    /**
-     * Get instance information from AWS
-     */
-    private getInstanceInfo(instanceIdentifier: string): InstanceState | null {
+    /** Whether the instance is its cluster's writer, as the cluster says. */
+    private isWriter(instanceId: string, clusterId: string | undefined): boolean | undefined {
+        if (!clusterId) return undefined;
         try {
-            const response = this.makeNeptuneRequest("DescribeDBInstances", {
-                DBInstanceIdentifier: instanceIdentifier
-            });
-
-            const status = this.extractXmlValue(response, 'DBInstanceStatus');
-            if (!status) {
-                return null;
-            }
-
-            return {
-                db_instance_arn: this.extractXmlValue(response, 'DBInstanceArn'),
-                db_instance_identifier: this.extractXmlValue(response, 'DBInstanceIdentifier'),
-                db_cluster_identifier: this.extractXmlValue(response, 'DBClusterIdentifier'),
-                status: status as InstanceStatus,
-                endpoint_address: this.extractXmlValue(response, 'Address'),
-                endpoint_port: parseInt(this.extractXmlValue(response, 'Port') || '8182'),
-                db_instance_class: this.extractXmlValue(response, 'DBInstanceClass'),
-                engine_version: this.extractXmlValue(response, 'EngineVersion'),
-                availability_zone: this.extractXmlValue(response, 'AvailabilityZone'),
-                instance_create_time: this.extractXmlValue(response, 'InstanceCreateTime'),
-                dbi_resource_id: this.extractXmlValue(response, 'DbiResourceId'),
-                is_cluster_writer: this.extractXmlValue(response, 'IsClusterWriter') === 'true'
-            };
-        } catch (error) {
-            if (this.isNotFoundError(error)) {
-                return null;
-            }
-            throw error;
+            const result = this.send("DescribeDBClusters", { DBClusterIdentifier: clusterId }, true);
+            const member = listOf(listOf(result, "DBClusters")[0], "DBClusterMembers")
+                .find((m) => textOf(m, "DBInstanceIdentifier") === instanceId);
+            return member ? textOf(member, "IsClusterWriter") === "true" : undefined;
+        } catch (e) {
+            if (isNotFound(e)) return undefined;
+            throw e;
         }
+    }
+
+    private applyInfo(info: InstanceInfo): void {
+        this.state.db_instance_arn = info.arn;
+        this.state.db_instance_identifier = info.id;
+        this.state.db_cluster_identifier = info.clusterId ?? this.definition.db_cluster_identifier;
+        this.state.status = info.status as InstanceStatus;
+        this.state.endpoint_address = info.address;
+        this.state.endpoint_port = info.port ?? (info.address ? NEPTUNE_DEFAULT_PORT : undefined);
+        this.state.db_instance_class = info.instanceClass;
+        this.state.engine_version = info.engineVersion;
+        this.state.availability_zone = info.availabilityZone;
+        this.state.instance_create_time = info.createTime;
+        this.state.dbi_resource_id = info.resourceId;
+        // Only the cluster says which instance is the writer; ask it once the instance runs.
+        if (info.status === "available") {
+            const writer = this.isWriter(info.id, info.clusterId);
+            if (writer !== undefined) this.state.is_cluster_writer = writer;
+        }
+    }
+
+    private requireInstance(): InstanceInfo {
+        const id = this.state.db_instance_identifier;
+        if (!id) throw new Error("Instance not created yet");
+        const info = this.describeInstance(id);
+        if (!info) throw new Error(`Instance ${id} not found`);
+        return info;
     }
 
     // ==================== Actions ====================
 
     /**
+     * Wait until the instance has a status (default available; "deleted"
+     * waits until it is gone), checking every 30 seconds for up to timeout
+     * seconds (default 1800)
+     */
+    @action("wait-status")
+    waitStatus(args?: Args): void {
+        const id = this.state.db_instance_identifier;
+        if (!id) throw new Error("Instance not created yet");
+        const want = args?.status || "available";
+        const attempts = Math.ceil((Number(args?.timeout) || 1800) / 30);
+        for (let attempt = 1; ; attempt++) {
+            const info = this.describeInstance(id);
+            const status = info ? info.status : "deleted";
+            if (info) this.applyInfo(info);
+            if (status === want) {
+                cli.output(`Neptune instance ${id} is ${status}`);
+                return;
+            }
+            if (INSTANCE_FAILED.indexOf(status) >= 0) throw new Error(`Neptune instance ${id} is ${status}`);
+            if (status === "deleted" || attempt >= attempts) throw new Error(`Neptune instance ${id} is ${status}, not ${want}`);
+            sleep(30000);
+        }
+    }
+
+    /**
      * Get detailed instance information
      */
     @action("get-info")
-    getInfo(): void {
-        if (!this.state.db_instance_identifier) {
-            throw new Error("Instance not created yet");
-        }
-
-        const info = this.getInstanceInfo(this.state.db_instance_identifier);
-        if (!info) {
-            throw new Error(`Instance ${this.state.db_instance_identifier} not found`);
-        }
-
+    getInfo(_args?: Args): void {
+        const info = this.requireInstance();
+        const writer = this.isWriter(info.id, info.clusterId);
         cli.output("==================================================");
-        cli.output(`Neptune Instance: ${info.db_instance_identifier}`);
+        cli.output(`Neptune Instance: ${info.id}`);
         cli.output("==================================================");
-        cli.output(`ARN: ${info.db_instance_arn}`);
-        cli.output(`Cluster: ${info.db_cluster_identifier}`);
+        cli.output(`ARN: ${info.arn}`);
+        cli.output(`Cluster: ${info.clusterId}`);
         cli.output(`Status: ${info.status}`);
-        cli.output(`Class: ${info.db_instance_class}`);
-        cli.output(`Engine Version: ${info.engine_version}`);
+        cli.output(`Class: ${info.instanceClass}${info.pendingClass ? ` (changing to ${info.pendingClass})` : ""}`);
+        cli.output(`Engine Version: ${info.engineVersion}`);
         cli.output("");
         cli.output("Endpoint:");
-        cli.output(`  Address: ${info.endpoint_address}`);
-        cli.output(`  Port: ${info.endpoint_port}`);
+        cli.output(`  Address: ${info.address ?? "(not yet assigned)"}`);
+        cli.output(`  Port: ${info.port ?? NEPTUNE_DEFAULT_PORT}`);
         cli.output("");
-        cli.output(`Availability Zone: ${info.availability_zone}`);
-        cli.output(`Is Writer: ${info.is_cluster_writer}`);
-        cli.output(`Created: ${info.instance_create_time}`);
+        cli.output(`Availability Zone: ${info.availabilityZone}`);
+        cli.output(`Is Writer: ${writer ?? "unknown"}`);
+        cli.output(`Created: ${info.createTime}`);
         cli.output("==================================================");
     }
 
@@ -403,524 +464,108 @@ export class Instance extends AWSNeptuneEntity<InstanceDefinition, InstanceState
      * Reboot the instance
      */
     @action("reboot")
-    reboot(args?: { force_failover?: string }): void {
-        if (!this.state.db_instance_identifier) {
-            throw new Error("Instance not created yet");
-        }
-
-        const params: Record<string, any> = {
-            DBInstanceIdentifier: this.state.db_instance_identifier
-        };
-
-        if (args?.force_failover === 'true') {
-            params.ForceFailover = true;
-        }
-
-        this.makeNeptuneRequest("RebootDBInstance", params);
-
-        cli.output(`✅ Instance ${this.state.db_instance_identifier} is rebooting`);
+    reboot(args?: Args): void {
+        const info = this.requireInstance();
+        const params: Record<string, string> = { DBInstanceIdentifier: info.id };
+        if (args?.force_failover === "true") params.ForceFailover = "true";
+        this.send("RebootDBInstance", params, false);
+        cli.output(`Instance ${info.id} is rebooting`);
     }
 
     /**
-     * Promote a read replica to standalone (for Aurora replicas)
+     * Make this instance the cluster's writer, by failing the cluster over to it
      */
     @action("promote")
-    promote(): void {
-        if (!this.state.db_instance_identifier) {
-            throw new Error("Instance not created yet");
-        }
-
-        if (this.state.is_cluster_writer) {
-            cli.output("⚠️ This instance is already the cluster writer");
+    promote(_args?: Args): void {
+        const info = this.requireInstance();
+        if (!info.clusterId) throw new Error("Cannot promote: cluster identifier not found");
+        if (this.isWriter(info.id, info.clusterId)) {
+            cli.output("This instance is already the cluster writer");
             return;
         }
-
-        // For Neptune, promotion is done via cluster failover
-        if (this.state.db_cluster_identifier) {
-            this.makeNeptuneRequest("FailoverDBCluster", {
-                DBClusterIdentifier: this.state.db_cluster_identifier,
-                TargetDBInstanceIdentifier: this.state.db_instance_identifier
-            });
-            cli.output(`✅ Failover initiated to promote ${this.state.db_instance_identifier} to writer`);
-        } else {
-            throw new Error("Cannot promote: cluster identifier not found");
-        }
+        this.send("FailoverDBCluster", {
+            DBClusterIdentifier: info.clusterId,
+            TargetDBInstanceIdentifier: info.id,
+        }, false);
+        cli.output(`Failover initiated to promote ${info.id} to writer`);
     }
 
     /**
-     * Get instance logs
+     * Where the instance's logs are: Neptune publishes audit and slow query
+     * logs to CloudWatch Logs when the cluster exports them.
      */
     @action("get-logs")
-    getLogs(_args?: { log_file?: string }): void {
-        if (!this.state.db_instance_identifier) {
-            throw new Error("Instance not created yet");
-        }
-
-        const response = this.makeNeptuneRequest("DescribeDBLogFiles", {
-            DBInstanceIdentifier: this.state.db_instance_identifier
-        });
-
+    getLogs(_args?: Args): void {
+        const info = this.requireInstance();
+        const result = info.clusterId ? this.send("DescribeDBClusters", { DBClusterIdentifier: info.clusterId }, true) : undefined;
+        const exports = textsOf(listOf(result, "DBClusters")[0], "EnabledCloudwatchLogsExports");
         cli.output("==================================================");
-        cli.output(`Log Files for Instance: ${this.state.db_instance_identifier}`);
+        cli.output(`Logs of Instance: ${info.id}`);
         cli.output("==================================================");
-
-        const logFiles = this.extractXmlValues(response, 'LogFileName');
-        const sizes = this.extractXmlValues(response, 'Size');
-
-        if (logFiles.length > 0) {
-            for (let i = 0; i < logFiles.length; i++) {
-                cli.output(`📄 ${logFiles[i]}`);
-                cli.output(`   Size: ${sizes[i] || 'unknown'} bytes`);
-                cli.output("");
-            }
+        if (exports.length === 0) {
+            cli.output("The cluster exports no logs to CloudWatch Logs.");
+            cli.output("Set enable_cloudwatch_logs_exports: [audit, slowquery] on the cluster to export them.");
         } else {
-            cli.output("No log files found.");
+            for (const log of exports) {
+                cli.output(`${log}: CloudWatch Logs group /aws/neptune/${info.clusterId}/${log}, stream ${info.id}`);
+            }
         }
-
         cli.output("==================================================");
     }
 
     // ==================== Cost Estimation ====================
 
-    /**
-     * Map AWS region codes to location names for Pricing API
-     */
-    private getRegionToLocationMap(): Record<string, string> {
-        return {
-            'us-east-1': 'US East (N. Virginia)',
-            'us-east-2': 'US East (Ohio)',
-            'us-west-1': 'US West (N. California)',
-            'us-west-2': 'US West (Oregon)',
-            'af-south-1': 'Africa (Cape Town)',
-            'ap-east-1': 'Asia Pacific (Hong Kong)',
-            'ap-south-1': 'Asia Pacific (Mumbai)',
-            'ap-south-2': 'Asia Pacific (Hyderabad)',
-            'ap-southeast-1': 'Asia Pacific (Singapore)',
-            'ap-southeast-2': 'Asia Pacific (Sydney)',
-            'ap-southeast-3': 'Asia Pacific (Jakarta)',
-            'ap-southeast-4': 'Asia Pacific (Melbourne)',
-            'ap-northeast-1': 'Asia Pacific (Tokyo)',
-            'ap-northeast-2': 'Asia Pacific (Seoul)',
-            'ap-northeast-3': 'Asia Pacific (Osaka)',
-            'ca-central-1': 'Canada (Central)',
-            'eu-central-1': 'EU (Frankfurt)',
-            'eu-central-2': 'EU (Zurich)',
-            'eu-west-1': 'EU (Ireland)',
-            'eu-west-2': 'EU (London)',
-            'eu-west-3': 'EU (Paris)',
-            'eu-south-1': 'EU (Milan)',
-            'eu-south-2': 'EU (Spain)',
-            'eu-north-1': 'EU (Stockholm)',
-            'il-central-1': 'Israel (Tel Aviv)',
-            'me-south-1': 'Middle East (Bahrain)',
-            'me-central-1': 'Middle East (UAE)',
-            'sa-east-1': 'South America (Sao Paulo)'
-        };
-    }
-
-    /**
-     * Parse pricing response from AWS Price List API
-     */
-    private parsePricingResponse(responseBody: string): number {
-        try {
-            const data = JSON.parse(responseBody);
-            if (!data.PriceList || data.PriceList.length === 0) {
-                return 0;
-            }
-
-            for (const priceItem of data.PriceList) {
-                const product = typeof priceItem === 'string' ? JSON.parse(priceItem) : priceItem;
-                const terms = product.terms?.OnDemand;
-                if (!terms) continue;
-
-                for (const termKey of Object.keys(terms)) {
-                    const priceDimensions = terms[termKey].priceDimensions;
-                    for (const dimKey of Object.keys(priceDimensions)) {
-                        const pricePerUnit = parseFloat(priceDimensions[dimKey].pricePerUnit?.USD || '0');
-                        if (pricePerUnit > 0) {
-                            return pricePerUnit;
-                        }
-                    }
-                }
-            }
-        } catch (error) {
-            cli.output(`Warning: Failed to parse pricing: ${(error as Error).message}`);
+    /** The instance's monthly compute cost. */
+    private estimate(): { info: InstanceInfo; rate: InstanceRate; units: number; total: number; ioOptimized: boolean; note: string } {
+        const info = this.requireInstance();
+        const instanceClass = info.instanceClass || this.definition.db_instance_class;
+        if (!instanceClass) throw new Error("Instance class not available for cost estimation");
+        const result = info.clusterId ? this.send("DescribeDBClusters", { DBClusterIdentifier: info.clusterId }, true) : undefined;
+        const cluster = listOf(result, "DBClusters")[0];
+        const ioOptimized = textOf(cluster, "StorageType") === "iopt1";
+        const rate = instanceRate(this.region, instanceClass, ioOptimized);
+        let units = 1;
+        let note = "running all month";
+        if (instanceClass === "db.serverless") {
+            const used = neptuneMetric(this.region, "ServerlessDatabaseCapacity", "Average", "DBInstanceIdentifier", info.id);
+            const min = Number(textOf(child(cluster, "ServerlessV2ScalingConfiguration"), "MinCapacity") ?? "1") || 1;
+            units = used ?? min;
+            note = used !== undefined ? `${units.toFixed(2)} NCUs on average over the last 30 days` : `the cluster's minimum of ${min} NCUs (no CloudWatch data yet)`;
         }
-        return 0;
-    }
-
-    /**
-     * Extract the unit string from the first non-zero price dimension in an AWS
-     * Price List API response body.  Used to detect whether a price is already
-     * expressed per-bulk-quantity (e.g. "per 1 million requests") so we can
-     * avoid applying an extra multiplier and causing a massive overcharge.
-     */
-    private parsePricingUnit(responseBody: string): string {
-        try {
-            const data = JSON.parse(responseBody);
-            if (!data.PriceList || data.PriceList.length === 0) return '';
-            for (const priceItem of data.PriceList) {
-                const product = typeof priceItem === 'string' ? JSON.parse(priceItem) : priceItem;
-                const terms = product.terms?.OnDemand;
-                if (!terms) continue;
-                for (const termKey of Object.keys(terms)) {
-                    const priceDimensions = terms[termKey].priceDimensions;
-                    for (const dimKey of Object.keys(priceDimensions)) {
-                        const dim = priceDimensions[dimKey];
-                        const p = parseFloat(dim.pricePerUnit?.USD || '0');
-                        if (p > 0) {
-                            return (dim.unit || '').toLowerCase();
-                        }
-                    }
-                }
-            }
-        } catch {
-            // Ignore parse errors — caller will use the safe default (per-unit)
-        }
-        return '';
-    }
-
-    /**
-     * Fetch Neptune instance pricing from AWS Price List API
-     */
-    private fetchNeptunePricing(instanceClass: string): {
-        instanceHourly: number;
-        storagePerGBMonth: number;
-        ioPerMillion: number;
-        source: string;
-    } | null {
-        const pricingRegion = 'us-east-1';
-        const url = `https://api.pricing.${pricingRegion}.amazonaws.com/`;
-        const location = this.getRegionToLocationMap()[this.region];
-        if (!location) {
-            throw new Error(`Unsupported region for Neptune pricing: ${this.region}`);
-        }
-
-        // Fetch instance pricing
-        const instanceFilters = [
-            { Type: 'TERM_MATCH', Field: 'serviceCode', Value: 'AmazonNeptune' },
-            { Type: 'TERM_MATCH', Field: 'location', Value: location },
-            { Type: 'TERM_MATCH', Field: 'instanceType', Value: instanceClass }
-        ];
-
-        const instanceResponse = aws.post(url, {
-            service: 'pricing',
-            region: pricingRegion,
-            headers: {
-                'Content-Type': 'application/x-amz-json-1.1',
-                'X-Amz-Target': 'AWSPriceListService.GetProducts'
-            },
-            body: JSON.stringify({
-                ServiceCode: 'AmazonNeptune',
-                Filters: instanceFilters,
-                MaxResults: 10
-            })
-        });
-
-        if (instanceResponse.statusCode !== 200) {
-            cli.output(`AWS Pricing API returned status ${instanceResponse.statusCode} for Neptune instance pricing`);
-            return null;
-        }
-
-        const instanceHourly = this.parsePricingResponse(instanceResponse.body);
-        if (instanceHourly === 0) {
-            cli.output(`No pricing found for Neptune instance class ${instanceClass} in ${location}`);
-            return null;
-        }
-
-        // Fetch storage pricing
-        const storageFilters = [
-            { Type: 'TERM_MATCH', Field: 'serviceCode', Value: 'AmazonNeptune' },
-            { Type: 'TERM_MATCH', Field: 'location', Value: location },
-            { Type: 'TERM_MATCH', Field: 'productFamily', Value: 'Database Storage' }
-        ];
-
-        const storageResponse = aws.post(url, {
-            service: 'pricing',
-            region: pricingRegion,
-            headers: {
-                'Content-Type': 'application/x-amz-json-1.1',
-                'X-Amz-Target': 'AWSPriceListService.GetProducts'
-            },
-            body: JSON.stringify({
-                ServiceCode: 'AmazonNeptune',
-                Filters: storageFilters,
-                MaxResults: 10
-            })
-        });
-
-        if (storageResponse.statusCode !== 200) {
-            throw new Error(`AWS Pricing API returned status ${storageResponse.statusCode} for Neptune storage pricing`);
-        }
-        const storagePerGBMonth = this.parsePricingResponse(storageResponse.body);
-        if (storagePerGBMonth <= 0) {
-            throw new Error('Could not parse Neptune storage pricing from AWS Price List API response');
-        }
-
-        // Fetch I/O pricing
-        const ioFilters = [
-            { Type: 'TERM_MATCH', Field: 'serviceCode', Value: 'AmazonNeptune' },
-            { Type: 'TERM_MATCH', Field: 'location', Value: location },
-            { Type: 'TERM_MATCH', Field: 'productFamily', Value: 'System Operation' }
-        ];
-
-        const ioResponse = aws.post(url, {
-            service: 'pricing',
-            region: pricingRegion,
-            headers: {
-                'Content-Type': 'application/x-amz-json-1.1',
-                'X-Amz-Target': 'AWSPriceListService.GetProducts'
-            },
-            body: JSON.stringify({
-                ServiceCode: 'AmazonNeptune',
-                Filters: ioFilters,
-                MaxResults: 10
-            })
-        });
-
-        if (ioResponse.statusCode !== 200) {
-            throw new Error(`AWS Pricing API returned status ${ioResponse.statusCode} for Neptune I/O pricing`);
-        }
-        const ioPerRequest = this.parsePricingResponse(ioResponse.body);
-        if (ioPerRequest <= 0) {
-            throw new Error('Could not parse Neptune I/O pricing from AWS Price List API response');
-        }
-        // Guard against a 1,000,000× overcharge: if the API already returns the
-        // price per million requests (unit contains "million"), use it as-is.
-        const ioUnit = this.parsePricingUnit(ioResponse.body);
-        const ioPerMillion = ioUnit.includes('million') ? ioPerRequest : ioPerRequest * 1_000_000;
-
-        return {
-            instanceHourly,
-            storagePerGBMonth,
-            ioPerMillion,
-            source: 'AWS Price List API'
-        };
-    }
-
-    /**
-     * Get CloudWatch metrics for Neptune instance (last 30 days)
-     *
-     * I/O metrics use VolumeReadIOPs and VolumeWriteIOPs (Sum over the period),
-     * which measure actual billed storage-level I/O operations. These are fetched
-     * with a single 30-day period so the Sum equals total monthly I/O ops directly.
-     * GremlinRequestsPerSec / SparqlRequestsPerSec are API-level request counts and
-     * do NOT map 1:1 to storage I/O — a single query can generate many storage ops.
-     */
-    private getCloudWatchNeptuneMetrics(): {
-        volumeReadIOPs: number;
-        volumeWriteIOPs: number;
-        volumeBytesUsed: number;
-    } | null {
-        try {
-            const endTime = new Date();
-            const startTime = new Date();
-            startTime.setDate(startTime.getDate() - 30);
-
-            const startTimeISO = startTime.toISOString();
-            const endTimeISO = endTime.toISOString();
-            const url = `https://monitoring.${this.region}.amazonaws.com/`;
-
-            const getMetric = (metricName: string, stat: string = 'Average'): number => {
-                try {
-                    const queryParams = [
-                        'Action=GetMetricStatistics',
-                        'Version=2010-08-01',
-                        'Namespace=AWS%2FNeptune',
-                        `MetricName=${encodeURIComponent(metricName)}`,
-                        `StartTime=${encodeURIComponent(startTimeISO)}`,
-                        `EndTime=${encodeURIComponent(endTimeISO)}`,
-                        'Period=2592000',
-                        `Statistics.member.1=${stat}`,
-                        'Dimensions.member.1.Name=DBInstanceIdentifier',
-                        `Dimensions.member.1.Value=${encodeURIComponent(this.state.db_instance_identifier!)}`
-                    ];
-
-                    const response = aws.get(`${url}?${queryParams.join('&')}`, {
-                        service: 'monitoring',
-                        region: this.region
-                    });
-
-                    if (response.statusCode !== 200) return 0;
-
-                    const match = stat === 'Sum'
-                        ? response.body.match(/<Sum>([\d.]+)<\/Sum>/)
-                        : response.body.match(/<Average>([\d.]+)<\/Average>/);
-                    return match ? parseFloat(match[1]) : 0;
-                } catch (_e) {
-                    return 0;
-                }
-            };
-
-            return {
-                // Sum over the 30-day period = total I/O operations billed this month
-                volumeReadIOPs: getMetric('VolumeReadIOPs', 'Sum'),
-                volumeWriteIOPs: getMetric('VolumeWriteIOPs', 'Sum'),
-                volumeBytesUsed: getMetric('VolumeBytesUsed', 'Average')
-            };
-        } catch (error) {
-            return null;
-        }
+        return { info, rate, units, total: rate.hourly * units * HOURS_PER_MONTH, ioOptimized, note };
     }
 
     @action("get-cost-estimate")
-    getCostEstimate(): void {
-        if (!this.state.db_instance_identifier) {
-            throw new Error("Neptune instance not created yet");
-        }
-
-        const instanceClass = this.state.db_instance_class || this.definition.db_instance_class;
-        if (!instanceClass) {
-            throw new Error("Instance class not available for cost estimation");
-        }
-
-        cli.output(`\n💰 Cost Estimate for Neptune Instance: ${this.state.db_instance_identifier}`);
-        cli.output(`${'='.repeat(60)}`);
-
-        cli.output(`\n📊 Instance Configuration:`);
-        cli.output(`   Instance: ${this.state.db_instance_identifier}`);
-        cli.output(`   Cluster: ${this.state.db_cluster_identifier || 'N/A'}`);
-        cli.output(`   Instance Class: ${instanceClass}`);
-        cli.output(`   Engine Version: ${this.state.engine_version || 'N/A'}`);
-        cli.output(`   Region: ${this.region}`);
-        cli.output(`   Is Writer: ${this.state.is_cluster_writer || false}`);
-
-        // Get pricing from AWS Price List API
-        const pricing = this.fetchNeptunePricing(instanceClass);
-        if (!pricing) {
-            throw new Error("Failed to fetch pricing from AWS Price List API. Ensure you have pricing:GetProducts permission.");
-        }
-
-        const hoursPerMonth = 730;
-
-        // Compute cost
-        const instanceCostMonthly = pricing.instanceHourly * hoursPerMonth;
-
-        cli.output(`\n💻 Compute Costs:`);
-        cli.output(`   Instance Class: ${instanceClass}`);
-        cli.output(`   Hourly Rate: $${pricing.instanceHourly.toFixed(4)}`);
-        cli.output(`   Monthly Cost: $${instanceCostMonthly.toFixed(2)}`);
-
-        // Storage and I/O are cluster-level costs billed once per cluster, not per instance.
-        // Only the writer instance includes them to avoid double-counting when costs are
-        // aggregated across all instances in the cluster.
-        const isWriter = this.state.is_cluster_writer === true;
-        let storageCostMonthly = 0;
-        let ioCostMonthly = 0;
-        const metrics = isWriter ? this.getCloudWatchNeptuneMetrics() : null;
-
-        if (isWriter) {
-            if (metrics && metrics.volumeBytesUsed > 0) {
-                const storageGB = metrics.volumeBytesUsed / (1024 * 1024 * 1024);
-                storageCostMonthly = storageGB * pricing.storagePerGBMonth;
-
-                cli.output(`\n💾 Storage Costs (cluster-level, writer only):`);
-                cli.output(`   Volume Used: ${storageGB.toFixed(2)} GB`);
-                cli.output(`   Rate: $${pricing.storagePerGBMonth.toFixed(3)}/GB-month`);
-                cli.output(`   Monthly Cost: $${storageCostMonthly.toFixed(2)}`);
-            } else {
-                cli.output(`\n💾 Storage Costs (cluster-level, writer only):`);
-                cli.output(`   Rate: $${pricing.storagePerGBMonth.toFixed(3)}/GB-month`);
-                cli.output(`   ⚠️ CloudWatch metrics unavailable - storage cost not included`);
-            }
-
-            // I/O cost (from CloudWatch if available)
-            // VolumeReadIOPs and VolumeWriteIOPs are fetched as Sum over the 30-day period,
-            // so they directly represent total billed storage I/O operations for the month.
-            cli.output(`\n📈 I/O Costs (cluster-level, writer only):`);
-            cli.output(`   Rate: $${pricing.ioPerMillion.toFixed(2)} per million I/O operations`);
-            if (metrics) {
-                const totalMonthlyIOPs = metrics.volumeReadIOPs + metrics.volumeWriteIOPs;
-                ioCostMonthly = (totalMonthlyIOPs / 1_000_000) * pricing.ioPerMillion;
-                cli.output(`   Volume Read I/O ops (30d): ${Math.round(metrics.volumeReadIOPs).toLocaleString()}`);
-                cli.output(`   Volume Write I/O ops (30d): ${Math.round(metrics.volumeWriteIOPs).toLocaleString()}`);
-                cli.output(`   Total Monthly I/O ops: ~${Math.round(totalMonthlyIOPs).toLocaleString()}`);
-                cli.output(`   Monthly I/O Cost: $${ioCostMonthly.toFixed(2)}`);
-            } else {
-                cli.output(`   ⚠️ CloudWatch metrics unavailable - I/O cost not included`);
-            }
-        } else {
-            cli.output(`\n💾 Storage & I/O Costs:`);
-            cli.output(`   ℹ️ Skipped for reader instances — storage is shared and billed once per cluster`);
-            cli.output(`   ℹ️ These costs are reported by the writer instance to avoid double-counting`);
-        }
-
-        // Backup cost info
-        cli.output(`\n🔒 Backup Storage:`);
-        cli.output(`   Rate: $0.023/GB-month (beyond free retention)`);
-
-        const totalMonthlyCost = instanceCostMonthly + storageCostMonthly + ioCostMonthly;
-
-        cli.output(`\n${'='.repeat(60)}`);
-        cli.output(`💰 ESTIMATED MONTHLY COST: $${totalMonthlyCost.toFixed(2)}`);
-        cli.output(`${'='.repeat(60)}`);
-
-        cli.output(`\n📝 Notes:`);
-        cli.output(`   - Pricing from ${pricing.source}`);
-        cli.output(`   - Compute cost is for this instance only (cluster may have multiple instances)`);
-        cli.output(`   - Storage and I/O are cluster-level costs included only on the writer instance`);
-        cli.output(`   - Does not include: backup beyond retention, data transfer`);
+    getCostEstimate(_args?: Args): void {
+        const e = this.estimate();
+        cli.output(`Cost estimate for Neptune instance ${e.info.id} (${this.region})`);
+        cli.output("============================================================");
+        cli.output(`Cluster: ${e.info.clusterId ?? "N/A"}`);
+        cli.output(`Instance class: ${e.info.instanceClass}`);
+        cli.output(`Cluster storage: ${e.ioOptimized ? "I/O-Optimized" : "Standard"}`);
+        cli.output("");
+        cli.output(`Compute: $${e.rate.hourly.toFixed(4)} per ${e.rate.unit}, ${e.note}`);
+        cli.output("============================================================");
+        cli.output(`Estimated monthly cost: $${e.total.toFixed(2)}`);
+        cli.output("");
+        cli.output(`Prices: ${e.rate.source}`);
+        cli.output("Storage, I/O and backups are billed once per cluster: see the aws-neptune/cluster's costs.");
+        cli.output("T3/T4g instances may also pay for CPU credits beyond their baseline. Data transfer is not included.");
     }
 
     /**
-     * Returns cost information in standardized format for Monk's billing system.
+     * Returns cost information in standardized format for Monk's billing system:
+     * the instance's compute (the cluster reports storage and I/O).
      */
     @action("costs")
-    costs(): void {
-        const instanceClass = this.state.db_instance_class || this.definition.db_instance_class;
-
-        if (!instanceClass || !this.state.db_instance_identifier) {
-            const result = {
-                type: "aws-neptune-instance",
-                costs: { month: { amount: "0", currency: "USD" } }
-            };
-            cli.output(JSON.stringify(result));
-            return;
-        }
-
+    costs(_args?: Args): void {
+        let result: any;
         try {
-            const pricing = this.fetchNeptunePricing(instanceClass);
-            if (!pricing) {
-                const result = {
-                    type: "aws-neptune-instance",
-                    costs: { month: { amount: "0", currency: "USD" } }
-                };
-                cli.output(JSON.stringify(result));
-                return;
-            }
-
-            const hoursPerMonth = 730;
-            let totalMonthlyCost = pricing.instanceHourly * hoursPerMonth;
-
-            // Storage and I/O are cluster-level costs billed once per cluster.
-            // Only include them on the writer instance to avoid double-counting when
-            // costs() results are aggregated across all instances in the cluster.
-            const isWriter = this.state.is_cluster_writer === true;
-            if (isWriter) {
-                const metrics = this.getCloudWatchNeptuneMetrics();
-                if (metrics) {
-                    if (metrics.volumeBytesUsed > 0) {
-                        const storageGB = metrics.volumeBytesUsed / (1024 * 1024 * 1024);
-                        totalMonthlyCost += storageGB * pricing.storagePerGBMonth;
-                    }
-                    // VolumeReadIOPs and VolumeWriteIOPs are fetched as Sum over 30 days,
-                    // so they directly represent total billed storage I/O ops for the month.
-                    const totalMonthlyIOPs = metrics.volumeReadIOPs + metrics.volumeWriteIOPs;
-                    totalMonthlyCost += (totalMonthlyIOPs / 1_000_000) * pricing.ioPerMillion;
-                }
-            }
-
-            const result = {
-                type: "aws-neptune-instance",
-                costs: { month: { amount: totalMonthlyCost.toFixed(2), currency: "USD" } }
-            };
-            cli.output(JSON.stringify(result));
-        } catch (error) {
-            const result = {
-                type: "aws-neptune-instance",
-                costs: { month: { amount: "0", currency: "USD", error: (error as Error).message } }
-            };
-            cli.output(JSON.stringify(result));
+            const e = this.estimate();
+            result = { type: "aws-neptune-instance", costs: { month: { amount: e.total.toFixed(2), currency: "USD" } } };
+        } catch (err) {
+            result = { type: "aws-neptune-instance", costs: { month: { amount: "0", currency: "USD", error: err instanceof Error ? err.message : String(err) } } };
         }
+        cli.output(JSON.stringify(result));
     }
 }
