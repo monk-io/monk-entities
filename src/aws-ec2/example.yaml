@@ -8,6 +8,11 @@ vpc:
   enable_dns_hostnames: true
   tags:
     Environment: demo
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
 
 subnet:
   defines: aws-ec2/subnet
@@ -16,6 +21,19 @@ subnet:
   cidr_block: 10.1.1.0/24
   availability_zone: us-east-1a
   map_public_ip_on_launch: true
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
+  connections:
+    vpc:
+      runnable: aws-ec2-examples/vpc
+      service: data
+  depends:
+    wait-for:
+      runnables: [aws-ec2-examples/vpc]
+      timeout: 300
 
 sg:
   defines: aws-ec2/security-group
@@ -27,9 +45,70 @@ sg:
     - ip_protocol: tcp
       from_port: 80
       to_port: 80
-      cidr_blocks: [ "0.0.0.0/0" ]
+      cidr_blocks: ["0.0.0.0/0"]
   egress:
     - ip_protocol: -1
-      cidr_blocks: [ "0.0.0.0/0" ]
+      cidr_blocks: ["0.0.0.0/0"]
+  permissions:
+    cloud: [aws]
+  connections:
+    vpc:
+      runnable: aws-ec2-examples/vpc
+      service: data
+  depends:
+    wait-for:
+      runnables: [aws-ec2-examples/vpc]
+      timeout: 300
 
+igw:
+  defines: aws-ec2/internet-gateway
+  region: us-east-1
+  vpc_id: <- connection-target("vpc") entity-state get-member("vpc_id")
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
+  connections:
+    vpc:
+      runnable: aws-ec2-examples/vpc
+      service: data
+  depends:
+    wait-for:
+      runnables: [aws-ec2-examples/vpc]
+      timeout: 300
 
+public-rt:
+  defines: aws-ec2/route-table
+  region: us-east-1
+  vpc_id: <- connection-target("vpc") entity-state get-member("vpc_id")
+  routes:
+    - destination_cidr_block: 0.0.0.0/0
+      gateway_id: <- connection-target("igw") entity-state get-member("internet_gateway_id")
+  subnet_ids:
+    - <- connection-target("subnet") entity-state get-member("subnet_id")
+  permissions:
+    cloud: [aws]
+  connections:
+    vpc:
+      runnable: aws-ec2-examples/vpc
+      service: data
+    igw:
+      runnable: aws-ec2-examples/igw
+      service: data
+    subnet:
+      runnable: aws-ec2-examples/subnet
+      service: data
+  depends:
+    wait-for:
+      runnables: [aws-ec2-examples/igw, aws-ec2-examples/subnet]
+      timeout: 300
+
+stack:
+  defines: group
+  members:
+    - aws-ec2-examples/vpc
+    - aws-ec2-examples/subnet
+    - aws-ec2-examples/sg
+    - aws-ec2-examples/igw
+    - aws-ec2-examples/public-rt

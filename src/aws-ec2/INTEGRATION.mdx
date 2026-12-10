@@ -1,70 +1,92 @@
 ---
-title: Amazon EC2
-description: Compute capacity in the AWS cloud.
-website_url: https://aws.amazon.com/ec2/
-docs_url: https://docs.aws.amazon.com/ec2/
+title: Amazon EC2 networking
+description: VPCs, subnets, security groups, internet gateways and route tables.
+website_url: https://aws.amazon.com/vpc/
+docs_url: https://docs.aws.amazon.com/vpc/
 primary_category: compute
-tags: [aws, compute, ec2, vpc, subnet, security-group]
+tags: [aws, compute, ec2, vpc, subnet, security-group, internet-gateway, route-table]
 hosting_models: [managed]
 ---
 
 ## What is this integration?
-Amazon EC2 provides secure, resizable compute capacity.
+Amazon VPC networking, managed through the EC2 API: the private network that
+EC2 instances, databases, Lambda functions and EKS clusters run in.
 
 ## What Monk manages
-- VPC, Subnet, Security Group
+- **VPC** (`aws-ec2/vpc`): created or adopted by ID; CIDR block, DNS support and hostnames, tags
+- **Subnet** (`aws-ec2/subnet`): CIDR block, availability zone, public IP on launch, tags
+- **Security group** (`aws-ec2/security-group`): created or adopted by ID; inbound and outbound rules kept in line with the definition
+- **Internet gateway** (`aws-ec2/internet-gateway`): created and attached to a VPC
+- **Route table** (`aws-ec2/route-table`): routes to internet or NAT gateways, and the subnets that use it
+
+None of these is billed by AWS.
 
 ## What the Agent can do and how to use it
-- **VPC Management**: Create, configure, and delete Virtual Private Clouds
-- **Subnet Configuration**: Set up public, private, and isolated subnets across availability zones
-- **Security Groups**: Define inbound/outbound traffic rules and network access controls
-- **Internet Gateways**: Configure internet connectivity and routing
-- **Route Tables**: Manage routing between subnets and external networks
-- **Network ACLs**: Set up stateless network access control lists
-- **NAT Gateways**: Enable private subnet internet access for updates and external APIs
-- **VPC Endpoints**: Create private connections to AWS services without internet gateways
-
-Steps:
-1) Ensure AWS provider is added: monk cluster provider add -p aws
-2) monk update \<namespace>/\<name>
+- Build a public or private network for other AWS entities and wire it in with `connection-target`
+- Change security group rules, subnet and VPC attributes, routes and route table subnets with `monk update`
+- Tear a network down in any order: deletes wait while what uses a resource is removed
 
 ## Auth
-- Uses AWS provider credentials configured via monk cluster provider add -p aws
+- Uses the AWS provider credentials of the Monk cluster (`monk cluster provider add -p aws`); each entity needs `permissions: cloud: [aws]`
 
 ## Getting Started
 
-1) Ensure AWS provider is added:
+1) Ensure the AWS provider is added:
 ```bash
 monk cluster provider add -p aws
 ```
 
-2) Define networking primitives (save as ec2.yaml):
+2) Define a network (save as net.yaml):
 ```yaml
-namespace: aws-ec2-examples
+namespace: net-demo
 
 vpc:
   defines: aws-ec2/vpc
   region: us-east-1
   cidr_block: 10.1.0.0/16
+  enable_dns_hostnames: true
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
 
 subnet:
   defines: aws-ec2/subnet
   region: us-east-1
   vpc_id: \<- connection-target("vpc") entity-state get-member("vpc_id")
   cidr_block: 10.1.1.0/24
+  availability_zone: us-east-1a
+  permissions:
+    cloud: [aws]
+  connections:
+    vpc:
+      runnable: net-demo/vpc
+      service: data
 
 sg:
   defines: aws-ec2/security-group
   region: us-east-1
   vpc_id: \<- connection-target("vpc") entity-state get-member("vpc_id")
   group_name: demo-sg
-  description: Demo security group
+  group_description: Demo security group
+  ingress:
+    - ip_protocol: tcp
+      from_port: 443
+      to_port: 443
+      cidr_blocks: ["0.0.0.0/0"]
+  permissions:
+    cloud: [aws]
+  connections:
+    vpc:
+      runnable: net-demo/vpc
+      service: data
 ```
 
-3) Create/update:
+3) Load and run:
 ```bash
-monk update aws-ec2-examples/vpc
-monk update aws-ec2-examples/subnet
-monk update aws-ec2-examples/sg
+monk load net.yaml
+monk run net-demo/vpc
+monk run net-demo/subnet
+monk run net-demo/sg
 ```
-
