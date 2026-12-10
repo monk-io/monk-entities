@@ -175,7 +175,12 @@ export class DigitalOceanMonitoring extends MonkEntity<DigitalOceanMonitoringDef
         if (d.create_when_missing === false) {
             throw new Error("create_when_missing: false is gone (it made a fake policy, not a DigitalOcean one); remove it");
         }
-        if (!(d.entities?.length) && !(d.tags?.length)) throw new Error("set entities or tags: what the policy watches");
+        // DigitalOcean takes a policy that names no entities or tags, and the
+        // older version made such policies (its example had two), so it is
+        // made as it is defined, with a note.
+        if (!(d.entities?.length) && !(d.tags?.length)) {
+            cli.output(`Alert policy ${d.name} names no entities or tags: set entities or tags for what it watches`);
+        }
         return {
             type: d.metric_type,
             description: this.description(),

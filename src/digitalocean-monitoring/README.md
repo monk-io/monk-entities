@@ -34,7 +34,7 @@ cpu-alert:
 | `compare` | yes | `GreaterThan` or `LessThan` |
 | `value` | yes | Threshold |
 | `window` | yes | `5m`, `10m`, `30m` or `1h` |
-| `entities`, `tags` | one of them | Resource IDs to watch, or droplet tags whose droplets to watch |
+| `entities`, `tags` | no | Resource IDs to watch, or droplet tags whose droplets to watch. A policy with neither is made as DigitalOcean takes it, with a note |
 | `emails` | no | Who to email (default: the account's email, if verified) |
 | `slack_channels` | no | `channel` and `url_secret_ref`, a secret holding the webhook URL |
 | `enabled` | no | Whether it alerts (default `true`) |
