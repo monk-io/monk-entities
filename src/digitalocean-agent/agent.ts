@@ -53,7 +53,10 @@ export interface DOAgentDefinition {
     publish?: boolean;
     /** @description Whether to make an API key for the endpoint (default: true) */
     create_api_key?: boolean;
-    /** @description Secret the endpoint API key is written to (default: <name>-agent-api-key) */
+    /**
+     * @description Secret the endpoint API key is written to (default: <name>-agent-api-key).
+     * Without it the key is also kept in state as endpoint_api_key, as older versions did.
+     */
     api_key_secret_ref?: string;
     /** @description Deprecated and ignored: readiness checks wait for the deployment */
     wait_ready?: boolean;
@@ -88,7 +91,10 @@ export interface DOAgentState extends PendingCreate {
     pending_digest?: string;
     /** @description Whether create left settings, guardrails or the API key for the readiness check to finish */
     setup_pending?: boolean;
-    /** @description Removed: the API key is in the api_key_secret secret */
+    /**
+     * @description The endpoint API key, kept as older versions did only while
+     * api_key_secret_ref isn't set; it is always in the api_key_secret secret too
+     */
     endpoint_api_key?: string;
 }
 
@@ -167,6 +173,8 @@ function isModel(model: any, want: string): boolean {
  * - `state.id` - Agent UUID
  * - `state.endpoint` - Agent endpoint URL
  * - `state.api_key_secret` - Secret holding the endpoint API key
+ * - `state.endpoint_api_key` - The endpoint API key itself, only while `api_key_secret_ref`
+ *   isn't set (as older versions kept it); set `api_key_secret_ref` to keep it out of state
  *
  * ## Composing with Other Entities
  * Works with:
@@ -192,6 +200,21 @@ export class Agent extends MonkEntity<DOAgentDefinition, DOAgentState> {
         if (this.definition.api_key_secret_ref) return this.definition.api_key_secret_ref;
         const base = this.definition.name.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
         return `${base || "agent"}-agent-api-key`;
+    }
+
+    /**
+     * Whether the key is also kept in state as endpoint_api_key: templates
+     * written for older versions read it from there. A definition that names
+     * its secret gets it only in the secret.
+     */
+    private keyInState(): boolean {
+        return !this.definition.api_key_secret_ref;
+    }
+
+    /** Writes the endpoint API key to its secret, and to state when keyInState. */
+    private writeKey(name: string, value: string): void {
+        secret.set(name, value);
+        this.state.endpoint_api_key = this.keyInState() ? value : undefined;
     }
 
     private wantsApiKey(): boolean {
@@ -449,7 +472,10 @@ export class Agent extends MonkEntity<DOAgentDefinition, DOAgentState> {
     /** Makes the endpoint API key and writes it to its secret, unless there is one. */
     private ensureApiKey(): void {
         if (!this.wantsApiKey()) return;
-        if (this.state.api_key_uuid && this.state.api_key_secret === this.secretName()) return;
+        if (this.state.api_key_uuid && this.state.api_key_secret === this.secretName()) {
+            this.keyStateFollowsDefinition();
+            return;
+        }
         if (this.state.api_key_uuid) {
             this.moveApiKey();
             return;
@@ -470,7 +496,7 @@ export class Agent extends MonkEntity<DOAgentDefinition, DOAgentState> {
         // A key found by name has no secret in it; a new secret is the only way to have one.
         const key = adopted || !resource.secret_key ? this.regenerate(resource.uuid) : resource;
         const old = this.state.api_key_secret;
-        secret.set(name, key.secret_key);
+        this.writeKey(name, key.secret_key);
         this.state.api_key_uuid = key.uuid;
         this.state.api_key_secret = name;
         if (old && old !== name) removeSecret(old);
@@ -514,7 +540,7 @@ export class Agent extends MonkEntity<DOAgentDefinition, DOAgentState> {
             this.ensureApiKey();
             return;
         }
-        secret.set(name, key.secret_key);
+        this.writeKey(name, key.secret_key);
         this.state.api_key_secret = name;
         cli.output(`API key moved to secret ${name}`);
         // Not thrown: a failing step would lose the state that says the
@@ -526,19 +552,37 @@ export class Agent extends MonkEntity<DOAgentDefinition, DOAgentState> {
         }
     }
 
-    /** Moves an API key that an older version kept in state into its secret. */
+    /**
+     * Keeps endpoint_api_key as the definition says: set, from the secret,
+     * while api_key_secret_ref isn't set; cleared once it is.
+     */
+    private keyStateFollowsDefinition(): void {
+        if (!this.keyInState()) {
+            this.state.endpoint_api_key = undefined;
+            return;
+        }
+        if (this.state.endpoint_api_key || !this.state.api_key_secret) return;
+        const value = secretThere(this.state.api_key_secret);
+        if (value !== undefined) this.state.endpoint_api_key = value;
+    }
+
+    /**
+     * Writes an API key that an older version kept only in state to its
+     * secret. Without api_key_secret_ref it stays in state too.
+     */
     private migrate(): void {
-        if (this.state.endpoint_api_key) {
+        if (this.state.endpoint_api_key && !this.state.api_key_secret) {
             // One holding this key was written by an earlier try of this step.
             const there = secretThere(this.secretName());
             if (there !== undefined && there !== this.state.endpoint_api_key) this.refuseForeignSecret(this.secretName());
-            secret.set(this.secretName(), this.state.endpoint_api_key);
+            this.writeKey(this.secretName(), this.state.endpoint_api_key);
             this.state.api_key_secret = this.secretName();
             // The key is the entity's: without its UUID, ensureApiKey would
             // make another and write it over the secret, leaving this one behind.
             this.state.api_key_uuid = olderVersionKey(listAll(`${AGENTS}/${this.state.id}/api_keys`, "api_key_infos"));
-            this.state.endpoint_api_key = undefined;
-            cli.output(`Moved the endpoint API key from state to secret ${this.secretName()}`);
+            cli.output(this.keyInState()
+                ? `Wrote the endpoint API key to secret ${this.secretName()}; it stays in state as endpoint_api_key until api_key_secret_ref is set`
+                : `Moved the endpoint API key from state to secret ${this.secretName()}`);
         }
     }
 
@@ -709,7 +753,7 @@ export class Agent extends MonkEntity<DOAgentDefinition, DOAgentState> {
             throw new Error("The entity made no API key; set create_api_key and update, or use create-api-key");
         }
         const key = this.regenerate(this.state.api_key_uuid);
-        secret.set(this.state.api_key_secret, key.secret_key);
+        this.writeKey(this.state.api_key_secret, key.secret_key);
         cli.output(`Regenerated API key ${key.uuid}, written to secret ${this.state.api_key_secret}`);
     }
 

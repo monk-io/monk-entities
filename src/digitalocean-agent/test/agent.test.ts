@@ -51,7 +51,11 @@ test("an agent goes through its lifecycle", (t) => {
     expect(made.tags.some((x: string) => x.startsWith("monk:"))).toBe(true);
     expect(a.state.api_key_secret).toBe("weather-agent-agent-api-key");
     expect(api.state.keys.get(made.uuid)).toHaveLength(1);
-    expectNoSecrets(api.state, [...a.output, JSON.stringify(a.state)]);
+    // Without api_key_secret_ref the key is in state too, as older versions
+    // kept it; nowhere else.
+    const { endpoint_api_key, ...rest } = a.state;
+    expect(endpoint_api_key).toBe(api.state.keys.get(made.uuid)![0].secret_key);
+    expectNoSecrets(api.state, [...a.output, JSON.stringify(rest)]);
     expect(a.state.status).toBe("running");
     expect(a.state.visibility).toBe("public");
     expect(a.state.endpoint).toContain("agents.do-ai.run");
@@ -278,7 +282,32 @@ test("the API key goes to the secret named by api_key_secret_ref", (t) => {
     a.create();
     expect(a.state.api_key_secret).toBe("my-agent-key");
     expect(api.state.keys.get(a.state.id!)!.map((k) => k.name)).toEqual(["my-agent-key"]);
+    expect(a.state.endpoint_api_key ?? undefined).toBe(undefined);
+    expectNoSecrets(api.state, [...a.output, JSON.stringify(a.state)]);
 }, { explore: false }); // same requests as the lifecycle test, which is explored
+
+test("the key is kept in state as older versions did until api_key_secret_ref is set", (t) => {
+    const api = fake(t);
+    const a = agent(t);
+    a.create();
+    const secretOf = () => api.state.keys.get(a.state.id!)![0].secret_key;
+    expect(a.state.endpoint_api_key).toBe(secretOf());
+    // A regenerated key is in state too.
+    a.do("regenerate-api-key");
+    expect(a.state.endpoint_api_key).toBe(secretOf());
+    expectNoSecrets(api.state, a.output);
+    // Naming the secret moves the key there and clears it from state.
+    a.redefine({ ...a.definition, api_key_secret_ref: "my-agent-key" });
+    a.update();
+    expect(a.state.api_key_secret).toBe("my-agent-key");
+    expect(a.state.endpoint_api_key ?? undefined).toBe(undefined);
+    expectNoSecrets(api.state, [...a.output, JSON.stringify(a.state)]);
+    // And removing the name again puts it back in state.
+    a.redefine({ ...a.definition, api_key_secret_ref: undefined });
+    a.update();
+    expect(a.state.endpoint_api_key).toBe(secretOf());
+    expect(api.state.keys.get(a.state.id!)).toHaveLength(1);
+}, { explore: false }); // the lifecycle test explores create and update
 
 test("a lost API key create makes one key, with a fresh secret", (t) => {
     const api = fake(t);
