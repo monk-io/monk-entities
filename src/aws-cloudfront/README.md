@@ -29,6 +29,10 @@ The AWS CloudFront entity follows the established Monk entity pattern with three
   - Helper functions for distribution configuration
   - Validation utilities for domain names, origin IDs, and aliases
 
+- **`origin-access-control.ts`**: The `aws-cloudfront/origin-access-control` entity (OAC), which lets a distribution read a private S3 bucket
+
+- **`cloudfront-api.ts`**: Signed CloudFront API requests with errors `monkec/resilience` understands, XML helpers, invalidation batches
+
 - **`distribution.ts`**: Main CloudFront distribution entity implementation
   - Extends `AWSCloudFrontEntity` base class
   - Implements lifecycle methods: create, start, stop, update, delete, checkReadiness
@@ -160,6 +164,115 @@ advanced-cdn:
     Team: "frontend"
 ```
 
+### Private S3 Bucket with Origin Access Control (OAC)
+
+Origin access control replaces the legacy origin access identity (OAI): the
+bucket stays private, and CloudFront signs its requests to it with SigV4.
+Three pieces work together:
+
+1. `aws-cloudfront/origin-access-control` creates the OAC.
+2. The distribution's S3 origin sets `origin_access_control_id` (CloudFront then
+   gets an empty `S3OriginConfig.OriginAccessIdentity`, as it requires).
+3. `aws-s3/bucket-policy` lets `cloudfront.amazonaws.com` read the bucket, for
+   this distribution only (`AWS:SourceArn`). It is a separate entity because
+   the policy names the distribution, which itself depends on the bucket.
+
+```yaml
+namespace: my-app
+
+site-oac:
+  defines: aws-cloudfront/origin-access-control
+  name: my-site-bucket
+  comment: "CloudFront access to my-site-bucket"
+
+site-cdn:
+  defines: aws-cloudfront/cloud-front-distribution
+  region: us-east-1
+  default_root_object: index.html
+  origins:
+    - id: site
+      domain_name: my-site-bucket.s3.us-east-1.amazonaws.com
+      origin_access_control_id: <- connection-target("oac") entity-state get-member("id")
+  default_cache_behavior:
+    target_origin_id: site
+    viewer_protocol_policy: redirect-to-https
+  custom_error_responses:   # SPA routing: S3 answers 403 for missing keys
+    - { error_code: 403, response_page_path: /index.html, response_code: 200, error_caching_min_ttl: 0 }
+    - { error_code: 404, response_page_path: /index.html, response_code: 200, error_caching_min_ttl: 0 }
+  connections:
+    oac:
+      runnable: my-app/site-oac
+      service: default
+  depends:
+    wait-for:
+      runnables: [my-app/site-oac]
+      timeout: 300
+
+site-bucket-policy:
+  defines: aws-s3/bucket-policy
+  region: us-east-1
+  bucket_name: my-site-bucket
+  cloudfront_distribution_arn: <- connection-target("cdn") entity-state get-member("distribution_arn")
+  connections:
+    cdn:
+      runnable: my-app/site-cdn
+      service: default
+  depends:
+    wait-for:
+      runnables: [my-app/site-cdn]
+      timeout: 1800
+```
+
+The policy `aws-s3/bucket-policy` sets:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Sid": "AllowCloudFrontServicePrincipalReadOnly",
+    "Effect": "Allow",
+    "Principal": { "Service": "cloudfront.amazonaws.com" },
+    "Action": "s3:GetObject",
+    "Resource": "arn:aws:s3:::my-site-bucket/*",
+    "Condition": { "StringEquals": { "AWS:SourceArn": "arn:aws:cloudfront::123456789012:distribution/E2QWRUHEXAMPLE" } }
+  }]
+}
+```
+
+A legacy OAI (`s3_origin_config.origin_access_identity`) keeps working; an
+origin can't set both. See `example.yaml` (`spa-stack`) for a whole stack with
+a custom domain and `aws-s3/site-deployment` uploading the build.
+
+#### origin-access-control fields
+
+| Field | Default | Description |
+|-------|---------|-------------|
+| `name` | (required) | Name, unique in the account (1-64 characters). An existing OAC of this name is used and left in place on delete |
+| `comment` | `""` | Description kept with the OAC |
+| `origin_type` | `s3` | `s3`, `mediastore`, `mediapackagev2` or `lambda` |
+| `signing_behavior` | `always` | `always`, `never` or `no-override` |
+| `signing_protocol` | `sigv4` | The only protocol CloudFront supports |
+
+State: `id` (for `origin_access_control_id`), `etag`, `existing`. Action: `get-info`.
+
+### Custom Domain (aliases and certificate)
+
+```yaml
+  aliases:
+    - app.example.com
+  acm_certificate_arn: arn:aws:acm:us-east-1:123456789012:certificate/12345678-1234-1234-1234-123456789012
+  ssl_support_method: sni-only          # default
+  minimum_protocol_version: TLSv1.2_2021  # default
+```
+
+- The certificate must be an ACM certificate in **us-east-1**, whatever region
+  the rest of the stack is in; others are refused before anything is sent.
+- `aliases` need a certificate that covers them; without one they are refused.
+- The top-level fields take precedence over `viewer_certificate`, which keeps
+  working as before (`viewer_certificate.acm_certificate_arn` is now sent to
+  CloudFront too).
+- Point the domain's DNS (a CNAME, or a Route 53 alias) at `state.domain_name`.
+
 ## Custom Actions
 
 The CloudFront entity provides several custom actions for distribution management:
@@ -193,21 +306,22 @@ Shows the complete distribution configuration.
 monk do aws-cloudfront-test/test-basic-distribution/get-distribution-config
 ```
 
-### create-invalidation
+### invalidate (alias: create-invalidation)
 
-Creates a cache invalidation for specified paths.
+Creates a cache invalidation (CreateInvalidation), e.g. after uploading a new
+build. `aws-s3/site-deployment` does this by itself after each deployment.
 
 ```bash
 # Invalidate all files
-monk do aws-cloudfront-test/test-basic-distribution/create-invalidation
+monk do aws-cloudfront-test/test-basic-distribution/invalidate
 
 # Invalidate specific paths
-monk do aws-cloudfront-test/test-basic-distribution/create-invalidation paths='["/index.html", "/css/*"]'
+monk do aws-cloudfront-test/test-basic-distribution/invalidate paths="/index.html,/css/*"
 ```
 
 **Parameters:**
-- `paths` (optional): Array of paths to invalidate (default: `["/*"]`)
-- `caller_reference` (optional): Unique reference for the invalidation
+- `paths` (optional): comma-separated paths to invalidate (default: `/*`); a leading `/` is added when missing
+- `caller_reference` (optional): unique reference for the invalidation; CloudFront answers a repeated one with the invalidation it already made
 
 ### list-invalidations
 
@@ -228,7 +342,7 @@ The entity uses Monk's built-in AWS module which handles AWS credential manageme
 - SNI and VIP SSL support methods
 
 ### Access Control
-- Origin access identity support for S3 origins
+- Origin access control (OAC) for private S3 buckets, and the legacy origin access identity
 - Web ACL integration for AWS WAF
 - Viewer protocol policies (HTTP, HTTPS, redirect)
 
@@ -250,7 +364,13 @@ The AWS user or role must have the following CloudFront permissions:
                 "cloudfront:ListDistributions",
                 "cloudfront:CreateInvalidation",
                 "cloudfront:GetInvalidation",
-                "cloudfront:ListInvalidations"
+                "cloudfront:ListInvalidations",
+                "cloudfront:CreateOriginAccessControl",
+                "cloudfront:GetOriginAccessControl",
+                "cloudfront:GetOriginAccessControlConfig",
+                "cloudfront:UpdateOriginAccessControl",
+                "cloudfront:DeleteOriginAccessControl",
+                "cloudfront:ListOriginAccessControls"
             ],
             "Resource": "*"
         }
@@ -285,6 +405,18 @@ The entity automatically detects and protects pre-existing CloudFront distributi
 - HTTP/2 protocol support
 
 ## Testing
+
+### Offline tests
+
+`test/cloudfront.test.ts` runs the OAC and distribution entities against a fake
+CloudFront API (`test/fake-cloudfront.ts`): OAC lifecycle and adoption, a
+distribution with an OAC origin, custom domain and SPA error pages, updates,
+the legacy OAI, validation, and invalidations.
+
+```bash
+monk entity test src/aws-cloudfront
+monk entity test --explore src/aws-cloudfront   # with faults injected; see test/faults.snap
+```
 
 ### Running Tests
 

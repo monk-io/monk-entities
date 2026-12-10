@@ -8,6 +8,8 @@ import {
     formatDistributionState,
     generateCallerReference
 } from "./common.ts";
+import { cloudFrontSend, invalidationBatchXml, parsePaths } from "./cloudfront-api.ts";
+import { retry, isRetryable } from "monkec/resilience";
 
 /**
  * Definition interface for AWS CloudFront Distribution entity.
@@ -183,21 +185,33 @@ export class CloudFrontDistribution extends AWSCloudFrontEntity<CloudFrontDistri
             throw new Error('Distribution ID not available for update');
         }
 
-        if (!this.state.etag) {
-            throw new Error('ETag not available for update - cannot update without current ETag');
+        // Process the definition to extract arrays from indexed fields
+        const processedDefinition = this.processNestedIndexedFields(this.definition);
+        const validationErrors = validateDistributionConfig(processedDefinition);
+        if (validationErrors.length > 0) {
+            throw new Error(`Invalid distribution configuration: ${validationErrors.join(', ')}`);
         }
 
         try {
-            // Process the definition to extract arrays from indexed fields
-            const processedDefinition = this.processNestedIndexedFields(this.definition);
-            
+            // UpdateDistribution needs the current ETag and the CallerReference
+            // the distribution was created with.
+            const current = this.getDistributionConfigForUpdate(this.state.distribution_id);
+            const callerReference = current.DistributionConfig?.CallerReference || processedDefinition.caller_reference;
+            const etag = current.ETag || this.state.etag;
+            if (!etag) {
+                throw new Error('ETag not available for update - cannot update without current ETag');
+            }
+
             // Build updated distribution configuration
-            const distributionConfig = buildDistributionConfig(processedDefinition);
+            const distributionConfig = buildDistributionConfig({
+                ...processedDefinition,
+                caller_reference: callerReference
+            });
 
             const response = this.updateDistribution(
                 this.state.distribution_id,
                 { DistributionConfig: distributionConfig },
-                this.state.etag
+                etag
             );
 
             // Update state with new information
@@ -268,7 +282,14 @@ export class CloudFrontDistribution extends AWSCloudFrontEntity<CloudFrontDistri
             }
 
 // Debug removed Deleting distribution with ETag: ${finalDistribution.ETag}`);
-            this.deleteDistribution(this.state.distribution_id, finalDistribution.ETag);
+            try {
+                this.deleteDistribution(this.state.distribution_id, finalDistribution.ETag);
+            } catch (error) {
+                // Gone already: an earlier delete went through and its answer was lost.
+                if ((error as any)?.status !== 404) {
+                    throw error;
+                }
+            }
             
             cli.output(`✅ CloudFront distribution deleted successfully`);
             
@@ -488,39 +509,38 @@ export class CloudFrontDistribution extends AWSCloudFrontEntity<CloudFrontDistri
     }
 
 
+    /**
+     * Invalidates cached paths, e.g. after uploading a new build of a site.
+     * Args: paths (comma-separated, default "/*"), caller_reference (optional).
+     */
+    @action("invalidate")
+    invalidate(args?: Args): void {
+        this.runInvalidation(args);
+    }
+
     @action("create-invalidation")
     createInvalidation(args?: Args): void {
+        this.runInvalidation(args);
+    }
+
+    private runInvalidation(args?: Args): void {
         if (!this.state.distribution_id) {
             cli.output('Distribution not created yet');
             throw new Error('Distribution not created yet');
         }
 
-        const pathsArg = args?.paths;
-        const paths: string[] = Array.isArray(pathsArg) ? pathsArg : (typeof pathsArg === 'string' ? [pathsArg] : ['/*']);
-        const callerReference = args?.caller_reference as string || `invalidation-${Date.now()}`;
+        const paths = parsePaths(args?.paths);
+        const callerReference = (args?.caller_reference as string) || `monk-invalidation-${Date.now()}`;
 
-        if (!Array.isArray(paths) || paths.length === 0) {
-            cli.output('At least one path is required for invalidation');
-            throw new Error('At least one path is required for invalidation');
-        }
-
-        try {
-            cli.output(`Creating invalidation for distribution ${this.state.distribution_id}`);
-            cli.output(`Paths: ${paths.join(', ')}`);
-            
-            const invalidationResponse = this.createDistributionInvalidation(
-                this.state.distribution_id,
-                paths,
-                callerReference
-            );
-
-            cli.output('=== Invalidation Created ===');
-            cli.output(JSON.stringify(invalidationResponse, null, 2));
-        } catch (error) {
-            const errorMsg = `Failed to create invalidation: ${error instanceof Error ? error.message : 'Unknown error'}`;
-            cli.output(errorMsg);
-            throw new Error(errorMsg);
-        }
+        cli.output(`Creating invalidation for distribution ${this.state.distribution_id}`);
+        cli.output(`Paths: ${paths.join(', ')}`);
+        const invalidationResponse = this.createDistributionInvalidation(
+            this.state.distribution_id,
+            paths,
+            callerReference
+        );
+        cli.output(`Invalidation created: invalidation_id=${invalidationResponse.id} status=${invalidationResponse.status}`);
+        cli.output(JSON.stringify(invalidationResponse, null, 2));
     }
 
     @action("list-invalidations")
@@ -545,19 +565,55 @@ export class CloudFrontDistribution extends AWSCloudFrontEntity<CloudFrontDistri
     // Implementation of abstract methods from base class
 
     protected checkDistributionExists(distributionId: string): any {
-        return this.makeCloudFrontRequest('GetDistribution', { Id: distributionId });
+        let response: any;
+        try {
+            response = this.makeCloudFrontRequest('GetDistribution', { Id: distributionId });
+        } catch (error) {
+            if ((error as any)?.status === 404) {
+                return null;
+            }
+            throw error;
+        }
+        if (!response || !response.Distribution || !response.Distribution.Id) {
+            throw new Error(`GetDistribution ${distributionId}: the answer holds no distribution`);
+        }
+        return response;
     }
 
     protected createDistribution(params: any): any {
-        return this.makeCloudFrontRequest('CreateDistribution', params);
+        // CloudFront answers a create sent again with the same CallerReference
+        // and config with the distribution it already made, so retrying a
+        // create whose answer was lost doesn't make a second distribution.
+        return retry(() => {
+            const response = this.makeCloudFrontRequest('CreateDistribution', params);
+            if (!response || !response.Distribution || !response.Distribution.Id) {
+                const err: any = new Error('CreateDistribution: the answer holds no distribution');
+                err.kind = 'malformed';
+                err.status = 201;
+                err.method = 'POST';
+                err.url = '';
+                err.body = '';
+                err.headers = {};
+                throw err;
+            }
+            return response;
+        }, {
+            when: (e) => isRetryable(e, 'PUT'),
+            what: 'creating CloudFront distribution',
+            budgetMs: 30000
+        });
     }
 
     protected updateDistribution(distributionId: string, params: any, etag: string): any {
-        return this.makeCloudFrontRequest('UpdateDistribution', {
+        const response = this.makeCloudFrontRequest('UpdateDistribution', {
             Id: distributionId,
             IfMatch: etag,
             ...params
         });
+        if (!response || !response.Distribution || !response.Distribution.Id) {
+            throw new Error(`UpdateDistribution ${distributionId}: the answer holds no distribution`);
+        }
+        return response;
     }
 
     protected updateDistributionWithRawXML(distributionId: string, rawXml: string, etag: string): any {
@@ -598,29 +654,17 @@ export class CloudFrontDistribution extends AWSCloudFrontEntity<CloudFrontDistri
     // Additional helper methods for custom actions
 
     private createDistributionInvalidation(distributionId: string, paths: string[], callerReference: string): any {
-        const url = `https://cloudfront.amazonaws.com/2020-05-31/distribution/${distributionId}/invalidation`;
-        
-        const invalidationXml = this.buildInvalidationXml(paths, callerReference);
-        
-// Debug removed Creating invalidation for distribution: ${distributionId}`);
-// Debug removed Invalidation XML:`, invalidationXml);
-        
-        const response = aws.post(url, {
-            service: 'cloudfront',
-            region: 'us-east-1',
-            headers: {
-                'Content-Type': 'application/xml'
-            },
-            body: invalidationXml
-        });
-
-// Debug removed Invalidation response:`, response.statusCode, response.body);
-
-        if (response.statusCode >= 400) {
-            this.handleCloudFrontError(response, 'CreateInvalidation');
-        }
-
-        return this.parseInvalidationResponse(response.body);
+        // CloudFront answers a repeated CallerReference with the invalidation
+        // it already made, so sending it again is safe.
+        const answer = cloudFrontSend(
+            `invalidating ${paths.join(', ')} on distribution ${distributionId}`,
+            'POST',
+            `/distribution/${encodeURIComponent(distributionId)}/invalidation`,
+            invalidationBatchXml(paths, callerReference),
+            undefined,
+            true
+        );
+        return this.parseInvalidationResponse(answer.body);
     }
 
     private listDistributionInvalidations(distributionId: string): any {
@@ -642,25 +686,10 @@ export class CloudFrontDistribution extends AWSCloudFrontEntity<CloudFrontDistri
         return this.parseInvalidationListResponse(response.body);
     }
 
-    private buildInvalidationXml(paths: string[], callerReference: string): string {
-        const pathsXml = paths.map(path => `      <member>${this.escapeXml(path)}</member>`).join('\n');
-        
-        return `<?xml version="1.0" encoding="UTF-8"?>
-<InvalidationBatch xmlns="http://cloudfront.amazonaws.com/doc/2020-05-31/">
-  <Paths>
-    <Quantity>${paths.length}</Quantity>
-    <Items>
-${pathsXml}
-    </Items>
-  </Paths>
-  <CallerReference>${this.escapeXml(callerReference)}</CallerReference>
-</InvalidationBatch>`;
-    }
-
     private parseInvalidationResponse(xmlBody: string): any {
         const result: any = {};
         
-        const invalidationMatch = /<Invalidation>([\s\S]*?)<\/Invalidation>/.exec(xmlBody);
+        const invalidationMatch = /<Invalidation[^>]*>([\s\S]*?)<\/Invalidation>/.exec(xmlBody);
         if (invalidationMatch) {
             const invalidationXml = invalidationMatch[1];
             

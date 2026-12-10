@@ -177,6 +177,53 @@ tests:
       contains:
         - "Invalidations for distribution"
 
+  # Origin access control and a distribution using it
+  - name: "Create origin access control"
+    action: "run"
+    target: "aws-cloudfront-test/test-oac"
+    expect:
+      exitCode: 0
+
+  - name: "Wait for origin access control readiness"
+    action: "wait"
+    target: "aws-cloudfront-test/test-oac"
+    waitFor:
+      condition: "ready"
+      timeout: 60000
+
+  - name: "Test origin access control get-info"
+    action: "do"
+    target: "aws-cloudfront-test/test-oac/get-info"
+    expect:
+      exitCode: 0
+      contains:
+        - "monk-cloudfront-integration-test-oac"
+        - "sigv4"
+        - "always"
+
+  - name: "Create distribution with an OAC origin"
+    action: "run"
+    target: "aws-cloudfront-test/test-oac-distribution"
+    expect:
+      exitCode: 0
+
+  - name: "Wait for OAC distribution readiness"
+    action: "wait"
+    target: "aws-cloudfront-test/test-oac-distribution"
+    waitFor:
+      condition: "ready"
+      timeout: 1500000
+
+  - name: "Test invalidate action on the OAC distribution"
+    action: "do"
+    target: "aws-cloudfront-test/test-oac-distribution/invalidate"
+    args:
+      paths: "/index.html,/assets/*"
+    expect:
+      exitCode: 0
+      contains:
+        - "Invalidation created"
+
   # Test entity state and management
   - name: "Verify all distributions are running"
     action: "ps"
@@ -252,6 +299,18 @@ tests:
       exitCode: 1  # Should fail with empty paths
 
 cleanup:
+  - name: "Delete OAC distribution (before its origin access control)"
+    action: "delete"
+    target: "aws-cloudfront-test/test-oac-distribution"
+    expect:
+      exitCode: 0
+
+  - name: "Delete origin access control"
+    action: "delete"
+    target: "aws-cloudfront-test/test-oac"
+    expect:
+      exitCode: 0
+
   - name: "Delete custom origin distribution"
     action: "delete"
     target: "aws-cloudfront-test/test-custom-origin-distribution"

@@ -1,4 +1,4 @@
 REPO aws-cloudfront
-DESCRIPTION Global CDN and edge delivery.
+DESCRIPTION Global CDN and edge delivery: distributions and origin access controls (OAC) for private S3 origins.
 HOSTING managed
-TAGS aws,cloudfront,cdn,edge
+TAGS aws,cloudfront,cdn,edge,oac,static-site
