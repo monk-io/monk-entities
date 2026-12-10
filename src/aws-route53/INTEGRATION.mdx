@@ -1,0 +1,84 @@
+---
+title: Amazon Route 53
+description: Managed DNS with hosted zones, record sets, and endpoint health checks.
+website_url: https://aws.amazon.com/route53/
+docs_url: https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/Welcome.html
+primary_category: cdn-dns
+tags: [aws, dns, route53, hosted-zone, health-check, failover]
+hosting_models: [managed]
+---
+
+## What is this integration?
+Amazon Route 53 is AWS's DNS service: it hosts DNS zones, answers queries for
+their records, and can route traffic by weight, latency or endpoint health.
+
+## What Monk manages
+- Hosted zones: public and private (VPC) zones, with comments and tags
+- Record sets: A, AAAA, CNAME, MX, TXT and other types, alias records, and weighted, latency, failover and multi-value routing
+- Health checks: HTTP, HTTPS, TCP and string-match checks of an IP or domain name
+
+## What the Agent can do and how to use it
+- **DNS for an app**: Create a zone and records whose values come from other entities (load balancers, CloudFront distributions) through connections
+- **Certificate validation**: Wire a zone's `zone_id` into `aws-acm/certificate` (`hosted_zone_id`) so the certificate's DNS validation records are written into it
+- **Failover and weighted routing**: Attach a health check to records with `health_check_id`
+- **Inspection**: List a zone's records, show its name servers, a health check's status and last failure
+- **Costs**: Report the monthly cost of zones (plus their queries) and health checks
+
+Steps:
+1) Ensure AWS provider is added: monk cluster provider add -p aws
+2) monk update \<namespace>/\<name>
+
+## Auth
+- Uses AWS provider credentials configured via monk cluster provider add -p aws
+
+## Links
+- Provider docs: https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/Welcome.html
+- Pricing: https://aws.amazon.com/route53/pricing/
+
+## Getting Started
+
+1) Ensure AWS provider is added:
+```bash
+monk cluster provider add -p aws
+```
+
+2) Define a zone and a record (save as dns.yaml):
+```yaml
+namespace: dns-example
+
+zone:
+  defines: aws-route53/hosted-zone
+  zone_name: my-domain.com
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
+
+www:
+  defines: aws-route53/record
+  zone_id: <- connection-target("zone") entity-state get-member("zone_id")
+  record_name: www.my-domain.com
+  record_type: A
+  ttl: 300
+  record_values:
+    - 203.0.113.10
+  permissions:
+    cloud: [aws]
+  connections:
+    zone:
+      runnable: dns-example/zone
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - dns-example/zone
+      timeout: 600
+```
+
+3) Run it and point your registrar at the zone's name servers:
+```bash
+monk load dns.yaml
+monk update dns-example/www
+monk do dns-example/zone/get-zone-info
+```

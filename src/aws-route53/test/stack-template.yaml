@@ -1,9 +1,12 @@
+# Instances for trying the entities by hand (monk load, monk run -l).
+# The automated tests are test/*.test.ts (offline) and test/zone.e2e.ts (cluster).
 namespace: aws-route53-test
 
 test-zone:
   defines: aws-route53/hosted-zone
-  region: us-east-1
-  zone_name: monk-test-route53.io
+  permissions:
+    cloud: [aws]
+  zone_name: monk-entities-test-r53.com
   zone_comment: "Monk integration test zone"
   tags:
     Environment: test
@@ -15,18 +18,19 @@ test-zone:
 
 test-record:
   defines: aws-route53/record
+  permissions:
+    cloud: [aws]
   depends:
     wait-for:
       runnables:
         - aws-route53-test/test-zone
-      timeout: 120
+      timeout: 600
   connections:
     test-zone:
       runnable: aws-route53-test/test-zone
       service: data
-  region: us-east-1
   zone_id: <- connection-target("test-zone") entity-state get-member("zone_id")
-  record_name: www.monk-test-route53.io
+  record_name: www.monk-entities-test-r53.com
   record_type: A
   ttl: 300
   record_values:
@@ -34,18 +38,19 @@ test-record:
 
 test-txt-record:
   defines: aws-route53/record
+  permissions:
+    cloud: [aws]
   depends:
     wait-for:
       runnables:
         - aws-route53-test/test-zone
-      timeout: 120
+      timeout: 600
   connections:
     test-zone:
       runnable: aws-route53-test/test-zone
       service: data
-  region: us-east-1
   zone_id: <- connection-target("test-zone") entity-state get-member("zone_id")
-  record_name: monk-test-route53.io
+  record_name: monk-entities-test-r53.com
   record_type: TXT
   ttl: 300
   record_values:
@@ -53,7 +58,8 @@ test-txt-record:
 
 test-health-check:
   defines: aws-route53/health-check
-  region: us-east-1
+  permissions:
+    cloud: [aws]
   check_type: HTTP
   fqdn: www.example.com
   port: 80
