@@ -268,6 +268,10 @@ monk blobs store ./dist --name my-site-build
 monk update my-app/site
 ```
 
+When the deployment is a member of a group, update the group instead
+(`monk update my-app/stack`): Monk doesn't update a group's members on their
+own.
+
 ```yaml
 site:
   defines: aws-s3/site-deployment
@@ -423,24 +427,19 @@ The entity provides comprehensive error handling:
 
 ## Testing
 
-The entity includes comprehensive integration tests:
+Offline tests are described under [Offline tests](#offline-tests). The
+end-to-end test (`test/site.e2e.ts`, `test/e2e/site.yaml`) runs a bucket, a
+CloudFront read policy and a site deployed from a blob on a Monk cluster, then
+deploys a new build. Store the two builds as blobs first:
 
 ```bash
-# Build the entity
-./build.sh aws-s3
-
-# Load the entity templates
-sudo /home/ivan/Work/monk/dist/monk load ./dist/aws-s3/MANIFEST
-
-# Load test templates
-sudo /home/ivan/Work/monk/dist/monk load ./src/aws-s3/test/stack-template.yaml
-
-# Run tests
-sudo /home/ivan/Work/monk/dist/monk run aws-s3-test/stack
-
-# Test custom actions
-sudo /home/ivan/Work/monk/dist/monk do aws-s3-test/test-bucket/get-bucket-info
+monk blobs store --name monk-entities-test-spa-v1 src/aws-s3/test/e2e/spa-v1
+monk blobs store --name monk-entities-test-spa-v2 src/aws-s3/test/e2e/spa-v2
+monk entity test --e2e -v src/aws-s3
 ```
+
+`test/stack-template.yaml` is an example stack to run by hand; see
+`test/README.md`.
 
 ## AWS Permissions
 

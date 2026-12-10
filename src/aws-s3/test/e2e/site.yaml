@@ -1,0 +1,65 @@
+# A private bucket made by Monk, a policy that lets a CloudFront distribution
+# read it, and a site deployed to it from a blob. Used by site.e2e.ts;
+# {{ id }} is filled in when it is loaded.
+#
+# The blob the site deploys is named by the secret spa-build-<id>, so the test can
+# switch builds and update; users store a new build under the same blob name
+# instead (monk blobs store <dir> --name <blob>, then monk update).
+namespace: aws-s3-e2e
+
+bucket:
+  defines: aws-s3/s3-bucket
+  region: us-east-1
+  bucket_name: monk-entities-test-{{ id }}
+  tags:
+    purpose: monk-entities-test
+  permissions:
+    cloud: [aws]
+
+# The distribution ARN need not exist for S3 to accept the policy.
+policy:
+  defines: aws-s3/bucket-policy
+  region: us-east-1
+  bucket_name: <- connection-target("bucket") entity-state get-member("bucket_name")
+  cloudfront_distribution_arn: arn:aws:cloudfront::123456789012:distribution/E2QWRUHEXAMPLE
+  permissions:
+    cloud: [aws]
+  connections:
+    bucket:
+      runnable: aws-s3-e2e/bucket
+      service: default
+  depends:
+    wait-for:
+      runnables:
+        - aws-s3-e2e/bucket
+      timeout: 120
+
+site:
+  defines: aws-s3/site-deployment
+  region: us-east-1
+  bucket_name: <- connection-target("bucket") entity-state get-member("bucket_name")
+  blob_name: <- secret("spa-build-{{ id }}")
+  files:
+    - path: config.json
+      content: '{"env": "e2e-{{ id }}"}'
+  cache_control: "public, max-age=60"
+  permissions:
+    cloud: [aws]
+    secrets: [spa-build-{{ id }}]
+    blobs: [monk-entities-test-spa-*]
+  connections:
+    bucket:
+      runnable: aws-s3-e2e/bucket
+      service: default
+  depends:
+    wait-for:
+      runnables:
+        - aws-s3-e2e/bucket
+      timeout: 120
+
+stack:
+  defines: group
+  members:
+    - aws-s3-e2e/bucket
+    - aws-s3-e2e/policy
+    - aws-s3-e2e/site
