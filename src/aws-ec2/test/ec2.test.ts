@@ -72,8 +72,9 @@ test("a VPC whose create response was lost is not created twice", (t) => {
     const api = t.use(ec2);
     api.fault("POST /", "lost", { times: 1, when: (req) => req.body.indexOf("Action=CreateVpc") >= 0 });
     const v = t.entity(VPC, { region: REGION, cidr_block: "10.1.0.0/16" });
-    expect(() => v.create()).toThrow();
+    // The VPC is found by its owner tag rather than made again.
     v.create();
+    expect(v.output.join("\n")).toContain("failed midway, but it was created");
     expect(api.state.vpcs.size).toBe(1);
     v.delete();
     // Deleting what is gone already is done.
@@ -105,8 +106,7 @@ test("an internet gateway is attached, and a lost create does not make two", (t)
     const net = network(api.state);
     api.fault("POST /", "lost", { times: 1, when: (req) => req.body.indexOf("Action=CreateInternetGateway") >= 0 });
     const g = t.entity(InternetGateway, { region: REGION, vpc_id: net.vpc });
-    expect(() => g.create()).toThrow();
-    // The next reconcile finds the gateway by its owner tag.
+    // The gateway is found by its owner tag rather than made again.
     g.create();
     expect(api.state.igws.size).toBe(1);
     g.waitReady();
@@ -145,3 +145,102 @@ test("a route table routes to the gateway, follows its definition, and lets go o
     rt.delete();
     expect(api.state.tables.size).toBe(0);
 });
+
+test("a security group update adds and removes rules, and keeps the default egress", (t) => {
+    aws(t);
+    const api = t.use(ec2);
+    const net = network(api.state);
+    const def = {
+        region: REGION, vpc_id: net.vpc, group_name: "web", group_description: "web servers",
+        ingress: [{ ip_protocol: "tcp", from_port: 80, to_port: 80, cidr_blocks: ["0.0.0.0/0"] }],
+    };
+    const g = t.entity(SecurityGroup, def);
+    g.create();
+    g.waitReady();
+    const live = () => api.state.groups.get(g.state.group_id ?? "");
+
+    g.redefine({
+        ...def,
+        ingress: [
+            { ip_protocol: "tcp", from_port: 443, to_port: 443, cidr_blocks: ["0.0.0.0/0", "10.0.0.0/8"] },
+            { ip_protocol: "-1", source_security_group_id: g.state.group_id },
+        ],
+        egress: [{ ip_protocol: "udp", from_port: 53, to_port: 53, cidr_blocks: ["10.0.0.2/32"] }],
+        tags: { Team: "web" },
+    });
+    g.update();
+    expect([...(live()?.ingress ?? [])].sort()).toEqual([`-1 - ${g.state.group_id}`, "tcp 443-443 0.0.0.0/0", "tcp 443-443 10.0.0.0/8"]);
+    expect(live()?.egress).toEqual(["-1 - 0.0.0.0/0", "udp 53-53 10.0.0.2/32"]);
+    expect(api.state.tags.get(g.state.group_id ?? "")?.Team).toBe("web");
+
+    // Nothing to change: only the look is sent.
+    const before = api.state.actions.length;
+    g.update();
+    if (!t.exploring) expect(api.state.actions.slice(before).filter((a) => a.indexOf("SecurityGroup") >= 0 && a !== "DescribeSecurityGroups")).toEqual([]);
+
+    g.redefine({ ...def, ingress: [] });
+    g.update();
+    expect(live()?.ingress).toEqual([]);
+    expect(live()?.egress).toEqual(["-1 - 0.0.0.0/0"]);
+
+    g.delete();
+    expect(api.state.groups.size).toBe(0);
+});
+
+test("an adopted security group is neither changed nor deleted", (t) => {
+    aws(t);
+    const api = t.use(ec2);
+    const net = network(api.state);
+    api.state.groups.set("sg-theirs", { vpc: net.vpc, name: "theirs", ingress: ["tcp 22-22 0.0.0.0/0"], egress: [] });
+    const g = t.entity(SecurityGroup, { region: REGION, vpc_id: net.vpc, group_name: "theirs", group_description: "x", group_id: "sg-theirs" });
+    g.create();
+    expect(g.state.existing).toBe(true);
+    g.redefine({ region: REGION, vpc_id: net.vpc, group_name: "theirs", group_description: "x", group_id: "sg-theirs", ingress: [] });
+    g.update();
+    expect(api.state.groups.get("sg-theirs")?.ingress).toEqual(["tcp 22-22 0.0.0.0/0"]);
+    g.delete();
+    expect(api.state.groups.has("sg-theirs")).toBe(true);
+});
+
+test("a route table takes over a subnet another route table has", (t) => {
+    aws(t);
+    const api = t.use(ec2);
+    const net = network(api.state);
+    api.state.tables.set("rtb-other", { vpc: net.vpc, routes: [], associations: new Map([["rtbassoc-old", net.a]]) });
+    const rt = t.entity(RouteTable, { region: REGION, vpc_id: net.vpc, subnet_ids: [net.a] });
+    rt.create();
+    rt.waitReady();
+    expect(api.state.tables.get("rtb-other")?.associations.size).toBe(0);
+    expect([...(api.state.tables.get(rt.state.route_table_id ?? "")?.associations.values() ?? [])]).toEqual([net.a]);
+    expect(rt.state.associations?.[0]?.subnet_id).toBe(net.a);
+});
+
+const NOT_FOUND_VPC = `<?xml version="1.0" encoding="UTF-8"?>\n<Response><Errors><Error><Code>InvalidVpcID.NotFound</Code><Message>The vpc ID does not exist</Message></Error></Errors><RequestID>r-1</RequestID></Response>`;
+
+test("a VPC just made that EC2 does not show yet is not ready, rather than failed", (t) => {
+    aws(t);
+    const api = t.use(ec2);
+    const v = t.entity(VPC, { region: REGION, cidr_block: "10.1.0.0/16" });
+    v.create();
+    api.fault("POST /", 400, {
+        times: 1,
+        when: (req) => req.body.indexOf("Action=DescribeVpcs") >= 0 && req.body.indexOf("VpcId.1") >= 0,
+        body: NOT_FOUND_VPC,
+    });
+    expect(() => v.checkReadiness()).toThrow(/not ready/);
+    v.waitReady();
+    expect(v.state.state).toBe("available");
+}, { explore: false });
+
+test("a throttled create is sent again", (t) => {
+    aws(t);
+    const api = t.use(ec2);
+    api.fault("POST /", 503, {
+        times: 2,
+        when: (req) => req.body.indexOf("Action=CreateVpc") >= 0,
+        body: `<?xml version="1.0" encoding="UTF-8"?>\n<Response><Errors><Error><Code>RequestLimitExceeded</Code><Message>Request limit exceeded.</Message></Error></Errors><RequestID>r-1</RequestID></Response>`,
+    });
+    const v = t.entity(VPC, { region: REGION, cidr_block: "10.1.0.0/16" });
+    v.create();
+    expect(api.state.vpcs.size).toBe(1);
+}, { explore: false });
