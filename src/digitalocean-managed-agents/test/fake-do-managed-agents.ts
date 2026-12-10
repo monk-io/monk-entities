@@ -255,7 +255,7 @@ function newVersion(tb: any, tools: string[]): any {
     return v;
 }
 
-function details(s: ManagedAgentsState, v: any): any[] {
+function details(_s: ManagedAgentsState, v: any): any[] {
     return v.tools.map((e: string) => {
         const at = e.lastIndexOf("@");
         const slug = e.slice(0, at);

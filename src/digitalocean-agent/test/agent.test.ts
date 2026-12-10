@@ -237,7 +237,7 @@ test("another agent with the same name is left alone", (t) => {
 }, { explore: false }); // same requests as the lifecycle test, which is explored
 
 test("an agent is not ready until its deployment runs", (t) => {
-    const api = fake(t);
+    fake(t);
     const a = agent(t, { visibility: "public" });
     a.create();
     expect(() => a.checkReadiness()).toThrow();
@@ -466,7 +466,7 @@ test("a secret an earlier try wrote is written again", (t) => {
     expect(a.state.api_key_uuid).toBe(api.state.keys.get(made.uuid)![0].uuid);
 }, { explore: false }); // the test makes its own fault
 
-test("the API key an older version made is found as the entity's", (t) => {
+test("the API key an older version made is found as the entity's", (_t) => {
     // The test API can't seed state (an older version's endpoint_api_key),
     // so the choice is checked on its own.
     expect(olderVersionKey([{ uuid: "k1", name: "default-key" }, { uuid: "k2", name: "ci" }])).toBe("k1");
