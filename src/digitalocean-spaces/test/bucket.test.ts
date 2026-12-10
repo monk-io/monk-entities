@@ -332,3 +332,16 @@ test("public access settings warn only when they ask for access", (t) => {
     b.update();
     expect(b.output.join("\n")).toContain("Public Access Block");
 }, { explore: false }); // checks output only
+
+test("changing the region of a Space is refused, and delete still deletes it where it is", (t) => {
+    const s = fakeSpaces(t);
+    // Like DigitalOcean: a Space asked for in another region isn't there.
+    t.http.handle(`* https://${BUCKET}.fra1.digitaloceanspaces.com/`, () => res(404, "<Error><Code>NoSuchBucket</Code></Error>"));
+    t.http.handle(`* https://${BUCKET}.fra1.digitaloceanspaces.com/*`, () => res(404, "<Error><Code>NoSuchBucket</Code></Error>"));
+    const b = space(t);
+    b.create();
+    b.redefine({ ...b.definition, region: "fra1" });
+    expect(() => b.update()).toThrow(/can't be moved/);
+    b.delete();
+    expect(s.exists).toBe(false);
+}, { explore: false }); // expects the update to fail
