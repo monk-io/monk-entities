@@ -83,7 +83,8 @@ export function keyNameFor(
     if (!state.name_marker && !state.access_key_secret && state.name) return state.name;
     const marker = state.name_marker ? `-${state.name_marker}` : "";
     const base = `monk-${String(path || "spaces-keys").replace(/[^A-Za-z0-9_-]/g, "-")}`;
-    return `${base.slice(0, 200 - marker.length)}${marker}`;
+    // DigitalOcean takes key names of 3 to 128 characters.
+    return `${base.slice(0, 128 - marker.length)}${marker}`;
 }
 
 /**

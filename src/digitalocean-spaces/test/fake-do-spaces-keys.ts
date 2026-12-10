@@ -30,6 +30,9 @@ export const spacesKeys = fakeApi<KeysState>(DO, () => {
         },
         "POST /spaces/keys": (req) => {
             const b = req.json();
+            if (typeof b.name !== "string" || b.name.length < 3 || b.name.length > 128) {
+                return json(400, { id: "bad_request", message: "key name must be 3-128 characters long" });
+            }
             for (const g of b.grants || []) {
                 if (!["read", "readwrite", "fullaccess", ""].includes(g.permission)) return json(400, { id: "bad_request", message: "invalid permission" });
             }
@@ -49,6 +52,9 @@ export const spacesKeys = fakeApi<KeysState>(DO, () => {
             const k = s.keys.get(req.params.key);
             if (!k) return notFound();
             const b = req.json();
+            if (b.name !== undefined && (b.name.length < 3 || b.name.length > 128)) {
+                return json(400, { id: "bad_request", message: "key name must be 3-128 characters long" });
+            }
             // DigitalOcean renames a key, but won't change its grants.
             k.name = b.name ?? k.name;
             return json(200, { key: shown(k) });
