@@ -15,6 +15,9 @@ hello-world:
   tags:
     Environment: example
     Project: monk-entities
+  services:
+    function:
+      protocol: custom
 
 # Advanced Lambda function with full configuration
 data-processor:
@@ -172,3 +175,38 @@ serverless-api:
     Environment: production
     Framework: micronaut
     Performance: snapstart 
+# Let Cognito invoke a Lambda trigger (e.g. pre sign-up)
+cognito-trigger-permission:
+  defines: aws-lambda/permission
+  region: us-east-1
+  function_name: <- connection-target("fn") entity-state get-member("function_name")
+  statement_id: allow-cognito-pre-signup
+  principal: cognito-idp.amazonaws.com
+  source_arn: arn:aws:cognito-idp:us-east-1:123456789012:userpool/us-east-1_AbCdEf123
+  connections:
+    fn:
+      runnable: aws-lambda-examples/hello-world
+      service: function
+  depends:
+    wait-for:
+      runnables:
+        - aws-lambda-examples/hello-world
+      timeout: 120
+
+# Invoke a function once per deploy (e.g. migrations); re-invoked when the
+# payload or the function's code changes
+run-once:
+  defines: aws-lambda/invocation
+  region: us-east-1
+  function_name: <- connection-target("fn") entity-state get-member("function_name")
+  payload: '{"action": "migrate"}'
+  trigger: <- connection-target("fn") entity-state get-member("code_sha256")
+  connections:
+    fn:
+      runnable: aws-lambda-examples/hello-world
+      service: function
+  depends:
+    wait-for:
+      runnables:
+        - aws-lambda-examples/hello-world
+      timeout: 120

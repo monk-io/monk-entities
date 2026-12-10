@@ -14,9 +14,94 @@ This entity manages AWS Lambda functions using the AWS REST API. The Lambda code
 
 ## Entity Types
 
-### LambdaFunction
+### LambdaFunction (`aws-lambda/lambda-function`)
 
 Manages individual AWS Lambda functions with their code, configuration, and lifecycle.
+
+### Permission (`aws-lambda/permission`)
+
+Adds one statement to a function's resource-based policy (`lambda:AddPermission`), so a
+service such as Cognito (`cognito-idp.amazonaws.com`), API Gateway, S3 or EventBridge, or
+another account, may invoke the function. The statement is removed on delete
+(`lambda:RemovePermission`); readiness reads it back with `lambda:GetPolicy`.
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `region` | yes | Region of the function |
+| `function_name` | yes | Function name or ARN |
+| `statement_id` | yes | Statement ID, unique within the function's policy |
+| `principal` | yes | Service principal (e.g. `cognito-idp.amazonaws.com`) or account ID |
+| `action` | no | Default `lambda:InvokeFunction` |
+| `source_arn` | no | Only allow calls on behalf of this resource (e.g. the user pool ARN) |
+| `source_account` | no | Only allow calls from resources in this account |
+| `qualifier` | no | Version or alias |
+| `principal_org_id` | no | Only allow principals in this AWS Organization |
+
+A statement that already exists with the same ID is adopted and left in place on delete.
+Changing the definition replaces the statement (Lambda can't edit one in place).
+
+```yaml
+cognito-pre-signup-permission:
+  defines: aws-lambda/permission
+  region: us-east-1
+  function_name: <- connection-target("fn") entity-state get-member("function_name")
+  statement_id: allow-cognito-pre-signup
+  principal: cognito-idp.amazonaws.com
+  source_arn: <- connection-target("pool") entity-state get-member("user_pool_arn")
+  connections:
+    fn:
+      runnable: my-app/pre-signup-function
+      service: function
+    pool:
+      runnable: my-app/user-pool
+      service: user-pool
+```
+
+Action: `get-policy` prints the statement.
+
+### Invocation (`aws-lambda/invocation`)
+
+Invokes a function once with a JSON payload when it is created, and again only when its
+definition changes (payload, function, qualifier, invocation type or `trigger`). Use it for
+migrations, seeding and other one-off deploy steps. The result is kept in state:
+`status_code`, `function_error`, `response_payload` (up to 32 KiB), `executed_version`,
+`invoked_at`. Deleting it changes nothing in AWS.
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `region` | yes | Region of the function |
+| `function_name` | yes | Function name or ARN |
+| `payload` | no | JSON event (default `{}`) |
+| `qualifier` | no | Version or alias |
+| `invocation_type` | no | `RequestResponse` (default) or `Event` |
+| `fail_on_error` | no | A function error fails the deploy (default `true`) |
+| `trigger` | no | Any value; changing it invokes again (e.g. the function's `code_sha256`) |
+| `timeout_seconds` | no | How long to wait for the function (default 300) |
+
+The invoke is never sent twice within a step: if a timeout or lost response leaves it
+unknown whether the function ran, the step fails and the next reconcile invokes again, so
+the handler should be idempotent. A function still being created (409) or throttled is
+retried.
+
+```yaml
+run-migrations:
+  defines: aws-lambda/invocation
+  region: us-east-1
+  function_name: <- connection-target("fn") entity-state get-member("function_name")
+  payload: '{"action": "migrate"}'
+  trigger: <- connection-target("fn") entity-state get-member("code_sha256")
+  connections:
+    fn:
+      runnable: my-app/migrations-function
+      service: function
+  depends:
+    wait-for:
+      runnables:
+        - my-app/migrations-function
+      timeout: 300
+```
+
+Actions: `invoke` (invoke again now), `get-result` (print the last result).
 
 ## Usage
 
@@ -201,12 +286,16 @@ container-lambda:
 Invokes the Lambda function with optional payload and invocation type.
 
 ```bash
-monk do my-app/my-lambda invoke payload='{"key": "value"}' invocationType=RequestResponse
+monk do my-app/my-lambda/invoke payload='{"key": "value"}' invocation_type=RequestResponse
 ```
 
 **Parameters:**
-- `payload`: JSON payload to send (default: "{}")
-- `invocationType`: Invocation type - RequestResponse, Event, or DryRun (default: RequestResponse)
+- `payload`: JSON payload to send as the event (default: "{}")
+- `invocation_type` (or `invocationType`): RequestResponse, Event, or DryRun (default: RequestResponse)
+- `qualifier`: version or alias to invoke
+
+Prints the status code, executed version and the function's response. Fails if the
+function returns an error (`X-Amz-Function-Error`).
 
 ### update-code
 
@@ -357,6 +446,16 @@ api-lambda:
     mode: Active
 ```
 
+## Offline tests
+
+`test/lambda.test.ts` covers the permission and invocation entities and the function's
+`invoke` action against a fake Lambda API (`test/fake-lambda.ts`):
+
+```bash
+monk entity test src/aws-lambda
+monk entity test --explore src/aws-lambda
+```
+
 ## Integration testing
 
 See the `test/` directory for comprehensive integration tests that demonstrate:
@@ -401,6 +500,9 @@ The AWS credentials need the following Lambda permissions:
         "lambda:UpdateFunctionConfiguration",
         "lambda:DeleteFunction",
         "lambda:InvokeFunction",
+        "lambda:AddPermission",
+        "lambda:RemovePermission",
+        "lambda:GetPolicy",
         "lambda:TagResource",
         "lambda:UntagResource"
       ],

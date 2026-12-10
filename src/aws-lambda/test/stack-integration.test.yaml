@@ -91,6 +91,36 @@ tests:
       contains:
         - "Hello from Lambda!"
 
+  - name: "Wait for Lambda permission readiness"
+    action: "wait"
+    target: "aws-lambda-test/lambda-permission"
+    waitFor:
+      condition: "ready"
+      timeout: 60000
+
+  - name: "Show the Lambda permission statement"
+    action: "do"
+    target: "aws-lambda-test/lambda-permission/get-policy"
+    expect:
+      exitCode: 0
+      contains:
+        - "cognito-idp.amazonaws.com"
+
+  - name: "Wait for the one-off invocation"
+    action: "wait"
+    target: "aws-lambda-test/lambda-invocation"
+    waitFor:
+      condition: "ready"
+      timeout: 60000
+
+  - name: "Show the one-off invocation result"
+    action: "do"
+    target: "aws-lambda-test/lambda-invocation/get-result"
+    expect:
+      exitCode: 0
+      contains:
+        - "Hello from AWS Lambda test function!"
+
   - name: "Test update-code action"
     action: "do"
     target: "aws-lambda-test/lambda-function/update-code"
