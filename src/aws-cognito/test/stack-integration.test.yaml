@@ -260,6 +260,54 @@ tests:
         - "User Pool Client Information"
         - "Client Name: monk-test-client"
 
+  # Resource server and machine-to-machine client
+  - name: "Create resource server"
+    action: "run"
+    target: "cognito-test/test-resource-server"
+    args:
+      tag: "local"
+    expect:
+      exitCode: 0
+
+  - name: "Wait for resource server readiness"
+    action: "wait"
+    target: "cognito-test/test-resource-server"
+    waitFor:
+      condition: "ready"
+      timeout: 60000
+
+  - name: "Get resource server scopes"
+    action: "do"
+    target: "cognito-test/test-resource-server/get-resource-server"
+    expect:
+      exitCode: 0
+      output:
+        - "monk-test-api/read"
+
+  - name: "Create machine-to-machine client"
+    action: "run"
+    target: "cognito-test/test-m2m-client"
+    args:
+      tag: "local"
+    expect:
+      exitCode: 0
+
+  - name: "Wait for machine-to-machine client readiness"
+    action: "wait"
+    target: "cognito-test/test-m2m-client"
+    waitFor:
+      condition: "ready"
+      timeout: 60000
+
+  - name: "Get machine-to-machine OAuth configuration"
+    action: "do"
+    target: "cognito-test/test-m2m-client/get-oauth-config"
+    expect:
+      exitCode: 0
+      output:
+        - "Allowed OAuth Flows: client_credentials"
+        - "Allowed OAuth Scopes: monk-test-api/read"
+
   # User Pool Domain Tests
   - name: "Create and start User Pool Domain"
     action: "run"
@@ -314,6 +362,18 @@ cleanup:
   - name: "Stop and delete User Pool Domain"
     action: "delete"
     target: "cognito-test/test-user-pool-domain"
+    expect:
+      exitCode: 0
+
+  - name: "Delete machine-to-machine client"
+    action: "delete"
+    target: "cognito-test/test-m2m-client"
+    expect:
+      exitCode: 0
+
+  - name: "Delete resource server"
+    action: "delete"
+    target: "cognito-test/test-resource-server"
     expect:
       exitCode: 0
 

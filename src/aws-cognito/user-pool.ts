@@ -1,6 +1,94 @@
 import { action, type Args } from "monkec/base";
 import cli from "cli";
-import { AWSCognitoEntity, type AWSCognitoDefinition, type AWSCognitoState } from "./cognito-base.ts";
+import { ensureCreated } from "monkec/resilience";
+import { AWSCognitoEntity, isNotFound, type AWSCognitoDefinition, type AWSCognitoState } from "./cognito-base.ts";
+
+/**
+ * A versioned Lambda trigger (pre token generation, custom senders).
+ * @interface UserPoolLambdaVersionedTrigger
+ */
+export interface UserPoolLambdaVersionedTrigger {
+    /** @description ARN of the Lambda function */
+    lambda_arn: string;
+    /**
+     * @description Event version the function is sent: V1_0, V2_0 or V3_0 for pre token generation; V1_0 for custom senders
+     * @example "V2_0"
+     */
+    lambda_version?: string;
+}
+
+/**
+ * Lambda triggers of a User Pool, by Cognito trigger. Values are Lambda ARNs.
+ * @interface UserPoolLambdaConfig
+ */
+export interface UserPoolLambdaConfig {
+    /** @description Pre sign-up trigger (PreSignUp) */
+    pre_sign_up?: string;
+    /** @description Custom message trigger (CustomMessage), e.g. to customize verification and invitation messages */
+    custom_message?: string;
+    /** @description Post confirmation trigger (PostConfirmation) */
+    post_confirmation?: string;
+    /** @description Pre authentication trigger (PreAuthentication) */
+    pre_authentication?: string;
+    /** @description Post authentication trigger (PostAuthentication) */
+    post_authentication?: string;
+    /** @description Define auth challenge trigger (DefineAuthChallenge) */
+    define_auth_challenge?: string;
+    /** @description Create auth challenge trigger (CreateAuthChallenge) */
+    create_auth_challenge?: string;
+    /** @description Verify auth challenge response trigger (VerifyAuthChallengeResponse) */
+    verify_auth_challenge_response?: string;
+    /** @description Pre token generation trigger, V1_0 events (PreTokenGeneration); use pre_token_generation_config for V2_0/V3_0 */
+    pre_token_generation?: string;
+    /** @description Pre token generation trigger with an event version (PreTokenGenerationConfig) */
+    pre_token_generation_config?: UserPoolLambdaVersionedTrigger;
+    /** @description User migration trigger (UserMigration) */
+    user_migration?: string;
+    /** @description Custom SMS sender trigger (CustomSMSSender); requires kms_key_id */
+    custom_sms_sender?: UserPoolLambdaVersionedTrigger;
+    /** @description Custom email sender trigger (CustomEmailSender); requires kms_key_id */
+    custom_email_sender?: UserPoolLambdaVersionedTrigger;
+    /** @description ARN of the KMS key Cognito encrypts codes and passwords with for custom senders (KMSKeyID) */
+    kms_key_id?: string;
+}
+
+/**
+ * The Cognito LambdaConfig for a User Pool's lambda_config; empty when none.
+ */
+export function buildLambdaConfig(config: UserPoolLambdaConfig | undefined): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    if (!config) return out;
+    const simple: [keyof UserPoolLambdaConfig, string][] = [
+        ["pre_sign_up", "PreSignUp"],
+        ["custom_message", "CustomMessage"],
+        ["post_confirmation", "PostConfirmation"],
+        ["pre_authentication", "PreAuthentication"],
+        ["post_authentication", "PostAuthentication"],
+        ["define_auth_challenge", "DefineAuthChallenge"],
+        ["create_auth_challenge", "CreateAuthChallenge"],
+        ["verify_auth_challenge_response", "VerifyAuthChallengeResponse"],
+        ["pre_token_generation", "PreTokenGeneration"],
+        ["user_migration", "UserMigration"],
+        ["kms_key_id", "KMSKeyID"],
+    ];
+    for (const [key, name] of simple) {
+        const v = config[key];
+        if (typeof v === "string" && v) out[name] = v;
+    }
+    const versioned: [keyof UserPoolLambdaConfig, string][] = [
+        ["pre_token_generation_config", "PreTokenGenerationConfig"],
+        ["custom_sms_sender", "CustomSMSSender"],
+        ["custom_email_sender", "CustomEmailSender"],
+    ];
+    for (const [key, name] of versioned) {
+        const v = config[key] as UserPoolLambdaVersionedTrigger | undefined;
+        if (v && v.lambda_arn) out[name] = { LambdaArn: v.lambda_arn, LambdaVersion: v.lambda_version || "V1_0" };
+    }
+    if ((out.CustomSMSSender || out.CustomEmailSender) && !out.KMSKeyID) {
+        throw new Error("lambda_config.kms_key_id is required with custom_sms_sender or custom_email_sender");
+    }
+    return out;
+}
 
 /**
  * Definition interface for AWS Cognito User Pool entity.
@@ -52,13 +140,12 @@ export interface UserPoolDefinition extends AWSCognitoDefinition {
     };
 
     /**
-     * @description Admin create user configuration
+     * @description Admin create user configuration. UnusedAccountValidityDays applies only
+     * without password_policy (whose TemporaryPasswordValidityDays supersedes it).
      */
     admin_create_user_config?: {
         AllowAdminCreateUserOnly?: boolean;
         UnusedAccountValidityDays?: number;
-        InviteMessageAction?: "EMAIL" | "SMS" | "SUPPRESS";
-        TemporaryPasswordValidityDays?: number;
     };
 
     /**
@@ -151,6 +238,15 @@ export interface UserPoolDefinition extends AWSCognitoDefinition {
     };
 
     /**
+     * @description Lambda triggers invoked by the User Pool (Cognito LambdaConfig).
+     * Each value is the ARN of a Lambda function. Cognito must also be allowed to invoke
+     * each function: add a lambda:InvokeFunction permission for principal
+     * cognito-idp.amazonaws.com with source_arn set to this pool's user_pool_arn
+     * (see aws-lambda/permission). Removing a key removes the trigger.
+     */
+    lambda_config?: UserPoolLambdaConfig;
+
+    /**
      * @description Tags to apply to the User Pool
      * @example { "Environment": "production", "Team": "backend" }
      */
@@ -167,6 +263,10 @@ export interface UserPoolState extends AWSCognitoState {
     user_pool_id?: string;
     /** @description User Pool ARN */
     user_pool_arn?: string;
+    /** @description OIDC issuer URL of the User Pool, https://cognito-idp.<region>.amazonaws.com/<user_pool_id> */
+    issuer_url?: string;
+    /** @description JSON Web Key Set URL for verifying the pool's tokens */
+    jwks_uri?: string;
     /** @description User Pool name */
     user_pool_name?: string;
     /** @description Current status of the User Pool */
@@ -194,9 +294,20 @@ export interface UserPoolState extends AWSCognitoState {
  * - `state.user_pool_id` - User Pool ID for SDK operations and client configuration
  * - `state.user_pool_arn` - User Pool ARN for IAM policies
  * - `state.user_pool_name` - User Pool display name
- * 
+ * - `state.issuer_url` - OIDC issuer (https://cognito-idp.<region>.amazonaws.com/<pool id>) for JWT authorizers
+ * - `state.jwks_uri` - JWKS URL for verifying tokens
+ *
+ * ## Lambda triggers
+ * `lambda_config` sets the pool's triggers. Each function must also allow Cognito to invoke
+ * it (lambda:InvokeFunction for principal cognito-idp.amazonaws.com, source ARN the pool's
+ * `user_pool_arn`), e.g. with an `aws-lambda/permission` entity.
+ *
+ * A pool that already exists with the same name is adopted as is: it is neither changed
+ * nor deleted by this entity.
+ *
  * ## Composing with Other Entities
  * Works with:
+ * - `aws-cognito/resource-server` - OAuth resource servers and custom scopes
  * - `aws-cognito/user-pool-client` - Create app clients for web/mobile applications
  * - `aws-cognito/user-pool-domain` - Configure hosted UI domain
  * - `aws-cognito/identity-provider` - Add social or SAML identity providers
@@ -208,271 +319,191 @@ export class UserPool extends AWSCognitoEntity<UserPoolDefinition, UserPoolState
         return this.definition.pool_name;
     }
 
-    override create(): void {
-        console.log(`Creating User Pool: ${this.definition.pool_name}`);
-        
-        // Validate pool name
-        if (!this.definition.pool_name || this.definition.pool_name.length < 1 || this.definition.pool_name.length > 128) {
-            throw new Error("User Pool name must be between 1 and 128 characters");
-        }
+    /**
+     * The settings UpdateUserPool takes. UpdateUserPool resets every setting
+     * it is not sent to its default, so create and update both send all of
+     * them as the definition has them.
+     */
+    private buildMutableConfig(): Record<string, unknown> {
+        const d = this.definition;
+        const params: Record<string, unknown> = {};
 
-        // Check if User Pool already exists
-        const existingPool = this.checkUserPoolExists(this.definition.pool_name);
-        if (existingPool && existingPool.UserPool) {
-            console.log(`User Pool ${this.definition.pool_name} already exists, adopting it`);
-            const state = this.formatUserPoolState(existingPool.UserPool, true);
-            Object.assign(this.state, state);
-            return;
-        }
+        if (d.mfa_configuration) params.MfaConfiguration = d.mfa_configuration;
 
-        // Build User Pool configuration
-        const params: Record<string, unknown> = {
-            PoolName: this.definition.pool_name
-        };
-
-        // MFA Configuration
-        if (this.definition.mfa_configuration) {
-            params.MfaConfiguration = this.definition.mfa_configuration;
-        }
-
-        // Password Policy
-        if (this.definition.password_policy) {
+        if (d.password_policy) {
             params.Policies = {
                 PasswordPolicy: {
-                    MinimumLength: this.definition.password_policy.MinimumLength || 8,
-                    RequireUppercase: this.definition.password_policy.RequireUppercase !== false,
-                    RequireLowercase: this.definition.password_policy.RequireLowercase !== false,
-                    RequireNumbers: this.definition.password_policy.RequireNumbers !== false,
-                    RequireSymbols: this.definition.password_policy.RequireSymbols || false,
-                    TemporaryPasswordValidityDays: this.definition.password_policy.TemporaryPasswordValidityDays || 7
-                }
+                    MinimumLength: d.password_policy.MinimumLength || 8,
+                    RequireUppercase: d.password_policy.RequireUppercase !== false,
+                    RequireLowercase: d.password_policy.RequireLowercase !== false,
+                    RequireNumbers: d.password_policy.RequireNumbers !== false,
+                    RequireSymbols: d.password_policy.RequireSymbols || false,
+                    TemporaryPasswordValidityDays: d.password_policy.TemporaryPasswordValidityDays || 7,
+                },
             };
         }
 
-        // Admin Create User Config
-        if (this.definition.admin_create_user_config) {
+        if (d.admin_create_user_config) {
             const adminConfig: Record<string, unknown> = {
-                AllowAdminCreateUserOnly: this.definition.admin_create_user_config.AllowAdminCreateUserOnly || false,
-                InviteMessageAction: this.definition.admin_create_user_config.InviteMessageAction || "EMAIL"
+                AllowAdminCreateUserOnly: d.admin_create_user_config.AllowAdminCreateUserOnly || false,
             };
-            
-            // Only add TemporaryPasswordValidityDays if explicitly defined
-            if (this.definition.admin_create_user_config.TemporaryPasswordValidityDays !== undefined) {
-                adminConfig.TemporaryPasswordValidityDays = this.definition.admin_create_user_config.TemporaryPasswordValidityDays;
-            }
-            
+            // UnusedAccountValidityDays is superseded by the password policy's
+            // TemporaryPasswordValidityDays; AWS refuses both together.
+            const unused = d.admin_create_user_config.UnusedAccountValidityDays;
+            if (unused !== undefined && !d.password_policy) adminConfig.UnusedAccountValidityDays = unused;
             params.AdminCreateUserConfig = adminConfig;
         }
 
-        // Device Configuration
-        if (this.definition.device_configuration) {
+        if (d.device_configuration) {
             params.DeviceConfiguration = {
-                ChallengeRequiredOnNewDevice: this.definition.device_configuration.ChallengeRequiredOnNewDevice || false,
-                DeviceOnlyRememberedOnUserPrompt: this.definition.device_configuration.DeviceOnlyRememberedOnUserPrompt || false
+                ChallengeRequiredOnNewDevice: d.device_configuration.ChallengeRequiredOnNewDevice || false,
+                DeviceOnlyRememberedOnUserPrompt: d.device_configuration.DeviceOnlyRememberedOnUserPrompt || false,
             };
         }
 
-        // Email Configuration
-        if (this.definition.email_configuration) {
+        if (d.email_configuration) {
             const emailConfig: Record<string, unknown> = {
-                EmailSendingAccount: this.definition.email_configuration.EmailSendingAccount || "COGNITO_DEFAULT"
+                EmailSendingAccount: d.email_configuration.EmailSendingAccount || "COGNITO_DEFAULT",
             };
-            
-            if (this.definition.email_configuration.SourceArn) {
-                emailConfig.SourceArn = this.definition.email_configuration.SourceArn;
-            }
-            if (this.definition.email_configuration.ReplyToEmailAddress) {
-                emailConfig.ReplyToEmailAddress = this.definition.email_configuration.ReplyToEmailAddress;
-            }
-            if (this.definition.email_configuration.ConfigurationSet) {
-                emailConfig.ConfigurationSet = this.definition.email_configuration.ConfigurationSet;
-            }
-            if (this.definition.email_configuration.From) {
-                emailConfig.From = this.definition.email_configuration.From;
-            }
-            
+            if (d.email_configuration.SourceArn) emailConfig.SourceArn = d.email_configuration.SourceArn;
+            if (d.email_configuration.ReplyToEmailAddress) emailConfig.ReplyToEmailAddress = d.email_configuration.ReplyToEmailAddress;
+            if (d.email_configuration.ConfigurationSet) emailConfig.ConfigurationSet = d.email_configuration.ConfigurationSet;
+            if (d.email_configuration.From) emailConfig.From = d.email_configuration.From;
             params.EmailConfiguration = emailConfig;
         }
 
-        // SMS Configuration
-        if (this.definition.sms_configuration) {
-            const smsConfig: Record<string, unknown> = {
-                SnsCallerArn: this.definition.sms_configuration.SnsCallerArn
-            };
-            
-            if (this.definition.sms_configuration.ExternalId) {
-                smsConfig.ExternalId = this.definition.sms_configuration.ExternalId;
-            }
-            if (this.definition.sms_configuration.SnsRegion) {
-                smsConfig.SnsRegion = this.definition.sms_configuration.SnsRegion;
-            }
-            
+        if (d.sms_configuration) {
+            const smsConfig: Record<string, unknown> = { SnsCallerArn: d.sms_configuration.SnsCallerArn };
+            if (d.sms_configuration.ExternalId) smsConfig.ExternalId = d.sms_configuration.ExternalId;
+            if (d.sms_configuration.SnsRegion) smsConfig.SnsRegion = d.sms_configuration.SnsRegion;
             params.SmsConfiguration = smsConfig;
         }
 
-        // Auto-verified attributes
-        if (this.definition.auto_verified_attributes && this.definition.auto_verified_attributes.length > 0) {
-            params.AutoVerifiedAttributes = this.definition.auto_verified_attributes;
+        if (d.auto_verified_attributes && d.auto_verified_attributes.length > 0) {
+            params.AutoVerifiedAttributes = d.auto_verified_attributes;
         }
 
-        // Alias attributes
-        if (this.definition.alias_attributes && this.definition.alias_attributes.length > 0) {
-            params.AliasAttributes = this.definition.alias_attributes;
-        }
-
-        // Username attributes
-        if (this.definition.username_attributes && this.definition.username_attributes.length > 0) {
-            params.UsernameAttributes = this.definition.username_attributes;
-        }
-
-        // Verification message template
-        if (this.definition.verification_message_template) {
+        if (d.verification_message_template) {
+            const t = d.verification_message_template;
             const messageTemplate: Record<string, unknown> = {};
-            
-            if (this.definition.verification_message_template.SmsMessage) {
-                messageTemplate.SmsMessage = this.definition.verification_message_template.SmsMessage;
-            }
-            if (this.definition.verification_message_template.EmailMessage) {
-                messageTemplate.EmailMessage = this.definition.verification_message_template.EmailMessage;
-            }
-            if (this.definition.verification_message_template.EmailSubject) {
-                messageTemplate.EmailSubject = this.definition.verification_message_template.EmailSubject;
-            }
-            if (this.definition.verification_message_template.DefaultEmailOption) {
-                messageTemplate.DefaultEmailOption = this.definition.verification_message_template.DefaultEmailOption;
-            }
-            
+            if (t.SmsMessage) messageTemplate.SmsMessage = t.SmsMessage;
+            if (t.EmailMessage) messageTemplate.EmailMessage = t.EmailMessage;
+            if (t.EmailSubject) messageTemplate.EmailSubject = t.EmailSubject;
+            if (t.EmailMessageByLink) messageTemplate.EmailMessageByLink = t.EmailMessageByLink;
+            if (t.EmailSubjectByLink) messageTemplate.EmailSubjectByLink = t.EmailSubjectByLink;
+            if (t.DefaultEmailOption) messageTemplate.DefaultEmailOption = t.DefaultEmailOption;
             params.VerificationMessageTemplate = messageTemplate;
         }
 
-        // Account recovery settings
-        if (this.definition.account_recovery_setting) {
-            params.AccountRecoverySetting = this.definition.account_recovery_setting;
+        if (d.account_recovery_setting) params.AccountRecoverySetting = d.account_recovery_setting;
+
+        if (d.user_pool_add_ons) {
+            params.UserPoolAddOns = { AdvancedSecurityMode: d.user_pool_add_ons.AdvancedSecurityMode || "OFF" };
         }
 
-        // Username configuration
-        if (this.definition.username_configuration) {
-            params.UsernameConfiguration = {
-                CaseSensitive: this.definition.username_configuration.CaseSensitive !== undefined ? this.definition.username_configuration.CaseSensitive : false
-            };
-        }
+        if (d.user_attribute_update_settings) params.UserAttributeUpdateSettings = d.user_attribute_update_settings;
 
-        // User pool add-ons
-        if (this.definition.user_pool_add_ons) {
-            params.UserPoolAddOns = {
-                AdvancedSecurityMode: this.definition.user_pool_add_ons.AdvancedSecurityMode || "OFF"
-            };
-        }
+        // Always sent, so that removing a trigger from the definition removes it from the pool.
+        params.LambdaConfig = buildLambdaConfig(d.lambda_config);
 
-        // User attribute update settings
-        if (this.definition.user_attribute_update_settings) {
-            params.UserAttributeUpdateSettings = this.definition.user_attribute_update_settings;
-        }
+        if (d.tags) params.UserPoolTags = d.tags;
 
-        // Tags
-        if (this.definition.tags) {
-            params.UserPoolTags = this.definition.tags;
-        }
+        return params;
+    }
 
-        try {
-            const response = this.makeCognitoIdpRequest("CreateUserPool", params);
-            const userPool = (response as { UserPool?: Record<string, unknown> }).UserPool;
-            if (userPool) {
-                console.log(`User Pool created successfully: ${userPool.Id}`);
-                const state = this.formatUserPoolState(userPool, false);
-                Object.assign(this.state, state);
-            } else {
-                throw new Error("No UserPool data in response");
-            }
-        } catch (error) {
-            throw new Error(`Failed to create User Pool ${this.definition.pool_name}: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    /** The full CreateUserPool request: the mutable settings and those fixed at creation. */
+    private buildCreateParams(): Record<string, unknown> {
+        const d = this.definition;
+        const params: Record<string, unknown> = { PoolName: d.pool_name, ...this.buildMutableConfig() };
+        if (d.schema && d.schema.length > 0) params.Schema = d.schema;
+        if (d.alias_attributes && d.alias_attributes.length > 0) params.AliasAttributes = d.alias_attributes;
+        if (d.username_attributes && d.username_attributes.length > 0) params.UsernameAttributes = d.username_attributes;
+        if (d.username_configuration) {
+            params.UsernameConfiguration = { CaseSensitive: d.username_configuration.CaseSensitive === true };
+        }
+        return params;
+    }
+
+    override create(): void {
+        const name = this.definition.pool_name;
+        if (!name || name.length < 1 || name.length > 128) {
+            throw new Error("User Pool name must be between 1 and 128 characters");
+        }
+        const params = this.buildCreateParams();
+
+        const { resource, adopted } = ensureCreated<Record<string, unknown>>({
+            what: `User Pool ${name}`,
+            find: () => (this.checkUserPoolExists(name)?.UserPool as Record<string, unknown> | undefined) ?? null,
+            create: () => {
+                const response = this.makeCognitoIdpRequest("CreateUserPool", params);
+                const pool = response.UserPool as Record<string, unknown> | undefined;
+                if (!pool || !pool.Id) throw new Error(`CreateUserPool for ${name} answered without a UserPool`);
+                return pool;
+            },
+        });
+        Object.assign(this.state, this.formatUserPoolState(resource, adopted));
+        if (adopted) {
+            cli.output(`User Pool ${name} already exists (${resource.Id}); adopted as is: this entity neither changes nor deletes it`);
+        } else {
+            cli.output(`User Pool ${name} created: ${resource.Id}`);
         }
     }
 
     override update(): void {
         if (!this.state.user_pool_id) {
-            throw new Error("Cannot update User Pool: not found in state");
+            this.create();
+            return;
+        }
+        if (this.state.existing) {
+            cli.output(`User Pool ${this.state.user_pool_id} was adopted, not created by this entity; leaving its settings as they are`);
+            return;
         }
 
-        console.log(`Updating User Pool: ${this.state.user_pool_id}`);
-
-        const params: Record<string, unknown> = {
-            UserPoolId: this.state.user_pool_id
-        };
-
-        // Similar parameter building as in create()
-        if (this.definition.mfa_configuration) {
-            params.MfaConfiguration = this.definition.mfa_configuration;
-        }
-
-        if (this.definition.tags) {
-            params.UserPoolTags = this.definition.tags;
-        }
-
+        const params: Record<string, unknown> = { UserPoolId: this.state.user_pool_id, ...this.buildMutableConfig() };
         try {
-            const response = this.makeCognitoIdpRequest("UpdateUserPool", params);
-            console.log(`User Pool updated successfully: ${this.state.user_pool_id}`);
-            
-            // Update state if response contains updated pool data
-            const userPool = (response as { UserPool?: Record<string, unknown> }).UserPool;
-            if (userPool) {
-                const state = this.formatUserPoolState(userPool, this.state.existing || false);
-                Object.assign(this.state, state);
-            }
+            this.makeCognitoIdpRequest("UpdateUserPool", params);
         } catch (error) {
-            throw new Error(`Failed to update User Pool ${this.state.user_pool_id}: ${error instanceof Error ? error.message : 'Unknown error'}`);
+            if (isNotFound(error)) {
+                throw new Error(`User Pool ${this.state.user_pool_id} no longer exists`);
+            }
+            throw error;
         }
+        const current = this.checkUserPoolExistsById(this.state.user_pool_id);
+        if (current?.UserPool) {
+            Object.assign(this.state, this.formatUserPoolState(current.UserPool as Record<string, unknown>, false));
+        }
+        cli.output(`User Pool ${this.state.user_pool_id} updated`);
     }
 
     override delete(): void {
-        if (this.state.user_pool_id && !this.state.existing) {
-            console.log(`Deleting User Pool: ${this.state.user_pool_id}`);
-            this.deleteUserPool(this.state.user_pool_id);
-            
-            // Clear state
-            this.state.user_pool_id = undefined;
-            this.state.user_pool_arn = undefined;
-            this.state.user_pool_name = undefined;
-            this.state.user_pool_status = undefined;
-        } else if (this.state.existing) {
-            console.log(`User Pool ${this.state.user_pool_id} was pre-existing, not deleting`);
-            // Just clear our tracking
-            this.state.user_pool_id = undefined;
-            this.state.user_pool_arn = undefined;
-            this.state.user_pool_name = undefined;
-            this.state.user_pool_status = undefined;
+        if (!this.state.user_pool_id) {
+            return;
         }
+        if (this.state.existing) {
+            cli.output(`User Pool ${this.state.user_pool_id} was pre-existing, not deleting`);
+        } else {
+            this.deleteUserPool(this.state.user_pool_id);
+            cli.output(`User Pool ${this.state.user_pool_id} deleted`);
+        }
+        this.state.user_pool_id = undefined;
+        this.state.user_pool_arn = undefined;
+        this.state.user_pool_name = undefined;
+        this.state.user_pool_status = undefined;
+        this.state.issuer_url = undefined;
+        this.state.jwks_uri = undefined;
     }
 
     override checkReadiness(): boolean {
         if (!this.state.user_pool_id) {
             return false;
         }
-
-        // Early exit if already ready
-        if (this.state.user_pool_status === 'Ready') {
-            return true;
-        }
-
-        console.log(`Checking readiness for User Pool: ${this.state.user_pool_id}`);
-
-        try {
-            const response = this.checkUserPoolExistsById(this.state.user_pool_id);
-            if (!response || !response.UserPool) {
-                return false;
-            }
-
-            // Update state from current AWS information
-            const updatedState = this.formatUserPoolState(response.UserPool, this.state.existing || false);
-            Object.assign(this.state, updatedState);
-
-            // User Pool is ready when status is not in a transitional state
-            const status = response.UserPool.Status as string;
-            return status !== 'Creating' && status !== 'Deleting';
-        } catch (error) {
-            console.log(`Readiness check failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+        const response = this.checkUserPoolExistsById(this.state.user_pool_id);
+        if (!response || !response.UserPool) {
             return false;
         }
+        Object.assign(this.state, this.formatUserPoolState(response.UserPool as Record<string, unknown>, this.state.existing || false));
+        const status = response.UserPool.Status as string | undefined;
+        return status !== "Creating" && status !== "Deleting";
     }
 
     checkLiveness(): boolean { return this.checkReadiness(); }
@@ -499,7 +530,10 @@ export class UserPool extends AWSCognitoEntity<UserPoolDefinition, UserPoolState
             cli.output(`Pool ID: ${pool.Id || 'N/A'}`);
             cli.output(`Pool Name: ${pool.Name || 'N/A'}`);
             cli.output(`Pool ARN: ${pool.Arn || 'N/A'}`);
+            cli.output(`Issuer URL: https://cognito-idp.${this.region}.amazonaws.com/${pool.Id}`);
             cli.output(`Status: ${pool.Status || 'N/A'}`);
+            const triggers = Object.keys((pool.LambdaConfig as Record<string, unknown> | undefined) ?? {});
+            cli.output(`Lambda Triggers: ${triggers.length > 0 ? triggers.join(', ') : 'none'}`);
             cli.output(`Creation Date: ${pool.CreationDate ? new Date((pool.CreationDate as number) * 1000).toISOString() : 'N/A'}`);
             cli.output(`Last Modified: ${pool.LastModifiedDate ? new Date((pool.LastModifiedDate as number) * 1000).toISOString() : 'N/A'}`);
             cli.output(`MFA Configuration: ${pool.MfaConfiguration || 'N/A'}`);
@@ -627,6 +661,8 @@ export class UserPool extends AWSCognitoEntity<UserPoolDefinition, UserPoolState
             user_pool_id: userPool.Id,
             user_pool_arn: userPool.Arn,
             user_pool_name: userPool.Name,
+            issuer_url: userPool.Id ? `https://cognito-idp.${this.region}.amazonaws.com/${userPool.Id}` : undefined,
+            jwks_uri: userPool.Id ? `https://cognito-idp.${this.region}.amazonaws.com/${userPool.Id}/.well-known/jwks.json` : undefined,
             user_pool_status: userPool.Status,
             creation_date: userPool.CreationDate ? new Date((userPool.CreationDate as number) * 1000).toISOString() : undefined,
             last_modified_date: userPool.LastModifiedDate ? new Date((userPool.LastModifiedDate as number) * 1000).toISOString() : undefined,

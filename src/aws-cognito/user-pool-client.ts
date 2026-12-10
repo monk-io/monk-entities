@@ -1,32 +1,74 @@
-import { AWSCognitoEntity, type AWSCognitoDefinition, type AWSCognitoState } from "./cognito-base.ts";
+import { AWSCognitoEntity, isNotFound, type AWSCognitoDefinition, type AWSCognitoState } from "./cognito-base.ts";
 import { action } from "monkec/base";
+import { ensureCreated } from "monkec/resilience";
 import cli from "cli";
+import secret from "secret";
 
 /**
- * Interface for User Pool Client-specific definition properties
+ * Definition interface for AWS Cognito User Pool Client entity.
+ * @interface UserPoolClientDefinition
  */
 export interface UserPoolClientDefinition extends AWSCognitoDefinition {
+    /** @description ID of the User Pool the client belongs to */
     user_pool_id: string;
+    /** @description Name of the app client */
     client_name: string;
+    /**
+     * @description Whether Cognito generates a client secret (confidential client). Required for
+     * client_credentials. Cannot be changed after creation. The secret is stored in the Monk secret
+     * named by client_secret_ref, never in state.
+     */
     generate_secret?: boolean;
+    /**
+     * @description Name of the Monk secret the generated client secret is written to
+     * (default: <client_name>-client-secret)
+     * @example "m2m-client-secret"
+     */
+    client_secret_ref?: string;
+    /** @description Refresh token validity, in token_validity_units.RefreshToken (default days) */
     refresh_token_validity?: number;
+    /** @description Access token validity, in token_validity_units.AccessToken (default hours) */
     access_token_validity?: number;
+    /** @description ID token validity, in token_validity_units.IdToken (default hours) */
     id_token_validity?: number;
+    /** @description Units of the token validities */
     token_validity_units?: {
         AccessToken?: 'seconds' | 'minutes' | 'hours' | 'days';
         IdToken?: 'seconds' | 'minutes' | 'hours' | 'days';
         RefreshToken?: 'seconds' | 'minutes' | 'hours' | 'days';
     };
+    /**
+     * @description Authentication flows, e.g. ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH
+     */
     explicit_auth_flows?: string[];
+    /** @description User attributes the client can read */
     read_attributes?: string[];
+    /** @description User attributes the client can write */
     write_attributes?: string[];
+    /** @description Identity providers the client can use, e.g. COGNITO, Google */
     supported_identity_providers?: string[];
+    /** @description Allowed redirect URLs after sign-in */
     callback_urls?: string[];
+    /** @description Allowed redirect URLs after sign-out */
     logout_urls?: string[];
+    /** @description Default redirect URI; must be one of callback_urls */
     default_redirect_uri?: string;
+    /**
+     * @description OAuth flows: code, implicit, or client_credentials (machine-to-machine;
+     * cannot be combined with the others and needs generate_secret)
+     */
     allowed_oauth_flows?: string[];
+    /**
+     * @description OAuth scopes: openid, email, phone, profile, aws.cognito.signin.user.admin,
+     * or a resource server's custom scopes as <identifier>/<scope_name>, e.g. api/read
+     */
     allowed_oauth_scopes?: string[];
+    /**
+     * @description Whether the client may use the OAuth flows; defaults to true when
+     * allowed_oauth_flows is set
+     */
     allowed_oauth_flows_user_pool_client?: boolean;
+    /** @description Amazon Pinpoint analytics configuration */
     analytics_configuration?: {
         ApplicationId?: string;
         ApplicationArn?: string;
@@ -34,73 +76,72 @@ export interface UserPoolClientDefinition extends AWSCognitoDefinition {
         ExternalId?: string;
         UserDataShared?: boolean;
     };
+    /** @description Whether sign-in errors hide whether a user exists */
     prevent_user_existence_errors?: 'LEGACY' | 'ENABLED';
+    /** @description Whether refresh tokens can be revoked */
     enable_token_revocation?: boolean;
+    /** @description Whether additional user context data is propagated */
     enable_propagate_additional_user_context_data?: boolean;
+    /** @description Authentication session validity in minutes (3-15) */
     auth_session_validity?: number;
 }
 
 /**
- * Interface for User Pool Client-specific state properties
+ * State interface for AWS Cognito User Pool Client entity.
+ * @interface UserPoolClientState
  */
 export interface UserPoolClientState extends AWSCognitoState {
+    /** @description App client ID */
     client_id?: string;
-    client_secret?: string;
+    /** @description User Pool the client belongs to */
+    user_pool_id?: string;
+    /** @description Name of the Monk secret holding the client secret; unset for clients without a secret */
+    client_secret_ref?: string;
+    /** @description Creation timestamp */
     creation_date?: string;
+    /** @description Last modification timestamp */
     last_modified_date?: string;
 }
 
-/**
- * Formats User Pool Client API response data for state storage
- * @param clientData - User Pool Client data from AWS API
- * @param wasPreExisting - true if client existed before entity creation, false if we created it
- */
-export function formatUserPoolClientState(clientData: Record<string, unknown>, wasPreExisting: boolean = false): UserPoolClientState {
-    return {
-        existing: wasPreExisting,
-        client_id: clientData.ClientId as string,
-        client_secret: clientData.ClientSecret as string,
-        creation_date: clientData.CreationDate as string,
-        last_modified_date: clientData.LastModifiedDate as string,
-    };
+function isoDate(v: unknown): string | undefined {
+    if (typeof v === "number") return new Date(v * 1000).toISOString();
+    if (typeof v === "string") return v;
+    return undefined;
 }
 
 /**
  * @description AWS Cognito User Pool Client entity.
- * Creates and manages app clients for Cognito User Pools.
- * App clients enable web and mobile applications to authenticate users.
- * 
+ * Creates and manages app clients for Cognito User Pools: public web/mobile clients,
+ * and confidential machine-to-machine clients using client_credentials.
+ *
  * ## Secrets
  * - Reads: none (authenticated via AWS provider)
- * - Writes: none (client secret available in state if enabled)
- * 
+ * - Writes: the generated client secret (when `generate_secret` is true) to the Monk secret
+ *   named by `client_secret_ref` (default `<client_name>-client-secret`)
+ *
  * ## State Fields for Composition
  * - `state.client_id` - App client ID for SDK configuration
- * - `state.client_secret` - Client secret (if enabled)
- * 
+ * - `state.client_secret_ref` - Name of the Monk secret holding the client secret (if any)
+ *
+ * A client that already exists with the same name in the pool is adopted as is: it is
+ * neither changed nor deleted by this entity (its secret is still written to client_secret_ref).
+ *
  * ## Composing with Other Entities
  * Works with:
  * - `aws-cognito/user-pool` - The parent user pool
- * - `aws-cognito/user-pool-domain` - Hosted UI domain for OAuth flows
+ * - `aws-cognito/resource-server` - Custom scopes for allowed_oauth_scopes
+ * - `aws-cognito/user-pool-domain` - Hosted UI / token endpoint for OAuth flows
  */
 export class UserPoolClient extends AWSCognitoEntity<UserPoolClientDefinition, UserPoolClientState> {
-    /**
-     * Get the User Pool ID for this client
-     */
+    /** The User Pool the client is in: as created, else as defined. */
     private getUserPoolId(): string {
-        return this.definition.user_pool_id;
+        return this.state.user_pool_id || this.definition.user_pool_id;
     }
 
-    /**
-     * Get the client name
-     */
     private getClientName(): string {
         return this.definition.client_name;
     }
 
-    /**
-     * Get the client ID from state
-     */
     private getClientId(): string {
         if (!this.state.client_id) {
             throw new Error(`User Pool Client ID not found in state for client: ${this.getClientName()}`);
@@ -108,261 +149,208 @@ export class UserPoolClient extends AWSCognitoEntity<UserPoolClientDefinition, U
         return this.state.client_id;
     }
 
-    /**
-     * Check if a User Pool Client exists in AWS
-     */
-    private checkUserPoolClientExists(userPoolId: string, clientId: string): Record<string, unknown> | null {
-        try {
-            const response = this.makeCognitoIdpRequest('DescribeUserPoolClient', {
-                UserPoolId: userPoolId,
-                ClientId: clientId
-            });
+    /** The Monk secret the client secret goes to. */
+    private secretRef(): string {
+        return this.definition.client_secret_ref || `${this.getClientName().replace(/[^A-Za-z0-9_.-]+/g, "-")}-client-secret`;
+    }
 
-            if (response.UserPoolClient) {
-                return response;
-            }
-            return null;
+    /** Describes a client; null when it does not exist. */
+    private describeClient(userPoolId: string, clientId: string): Record<string, unknown> | null {
+        try {
+            const response = this.makeCognitoIdpRequest("DescribeUserPoolClient", { UserPoolId: userPoolId, ClientId: clientId });
+            return (response.UserPoolClient as Record<string, unknown> | undefined) ?? null;
         } catch (error) {
-            if (error instanceof Error && error.message.includes('ResourceNotFoundException')) {
-                return null;
-            }
+            if (isNotFound(error)) return null;
             throw error;
         }
     }
 
-    /**
-     * Check if a User Pool Client exists by name
-     */
-    private findUserPoolClientByName(userPoolId: string, clientName: string): Record<string, unknown> | null {
-        try {
-            const response = this.makeCognitoIdpRequest('ListUserPoolClients', {
-                UserPoolId: userPoolId,
-                MaxResults: 60
-            });
-
-            if (response.UserPoolClients && Array.isArray(response.UserPoolClients)) {
-                const client = response.UserPoolClients.find((c: Record<string, unknown>) => c.ClientName === clientName);
-                if (client) {
-                    // Get full client details
-                    return this.checkUserPoolClientExists(userPoolId, client.ClientId as string);
+    /** Finds a client by name in a pool, following pages; null when there is none. */
+    private findClientByName(userPoolId: string, clientName: string): Record<string, unknown> | null {
+        let nextToken: string | undefined = undefined;
+        do {
+            const body: Record<string, unknown> = { UserPoolId: userPoolId, MaxResults: 60 };
+            if (nextToken) body.NextToken = nextToken;
+            const response = this.makeCognitoIdpRequest("ListUserPoolClients", body) as { UserPoolClients?: { ClientName?: string; ClientId?: string }[]; NextToken?: string };
+            for (const c of response.UserPoolClients ?? []) {
+                if (c.ClientName === clientName && c.ClientId) {
+                    const found = this.describeClient(userPoolId, c.ClientId);
+                    if (found) return found;
                 }
             }
-            return null;
-        } catch (error) {
-            console.log(`Error searching for User Pool Client by name: ${error instanceof Error ? error.message : 'Unknown error'}`);
-            return null;
+            nextToken = response.NextToken;
+        } while (nextToken);
+        return null;
+    }
+
+    /** Checks the OAuth settings AWS would refuse, before anything is sent. */
+    private validate(): void {
+        const flows = this.definition.allowed_oauth_flows ?? [];
+        if (flows.indexOf("client_credentials") >= 0) {
+            if (flows.length > 1) throw new Error("allowed_oauth_flows: client_credentials cannot be combined with code or implicit");
+            if (this.definition.generate_secret !== true) throw new Error("allowed_oauth_flows: client_credentials needs generate_secret: true");
+            if ((this.definition.allowed_oauth_scopes ?? []).length === 0) throw new Error("allowed_oauth_flows: client_credentials needs allowed_oauth_scopes, e.g. a resource server's <identifier>/<scope>");
+        }
+        if (flows.length > 0 && this.definition.allowed_oauth_flows_user_pool_client === false) {
+            throw new Error("allowed_oauth_flows needs allowed_oauth_flows_user_pool_client: true");
         }
     }
 
-    /**
-     * Build parameters for CreateUserPoolClient API call
-     */
-    private buildCreateUserPoolClientParams(): Record<string, unknown> {
-        const params: Record<string, unknown> = {
-            UserPoolId: this.getUserPoolId(),
-            ClientName: this.getClientName()
-        };
+    /** The settings shared by CreateUserPoolClient and UpdateUserPoolClient. */
+    private buildClientParams(): Record<string, unknown> {
+        const d = this.definition;
+        const params: Record<string, unknown> = { ClientName: this.getClientName() };
 
-        // Optional boolean parameters
-        if (this.definition.generate_secret !== undefined) {
-            params.GenerateSecret = this.definition.generate_secret;
+        if (d.refresh_token_validity !== undefined) params.RefreshTokenValidity = d.refresh_token_validity;
+        if (d.access_token_validity !== undefined) params.AccessTokenValidity = d.access_token_validity;
+        if (d.id_token_validity !== undefined) params.IdTokenValidity = d.id_token_validity;
+        if (d.token_validity_units) params.TokenValidityUnits = d.token_validity_units;
+        if (d.explicit_auth_flows && d.explicit_auth_flows.length > 0) params.ExplicitAuthFlows = d.explicit_auth_flows;
+        if (d.read_attributes && d.read_attributes.length > 0) params.ReadAttributes = d.read_attributes;
+        if (d.write_attributes && d.write_attributes.length > 0) params.WriteAttributes = d.write_attributes;
+        if (d.supported_identity_providers && d.supported_identity_providers.length > 0) params.SupportedIdentityProviders = d.supported_identity_providers;
+        if (d.callback_urls && d.callback_urls.length > 0) params.CallbackURLs = d.callback_urls;
+        if (d.logout_urls && d.logout_urls.length > 0) params.LogoutURLs = d.logout_urls;
+        if (d.default_redirect_uri) params.DefaultRedirectURI = d.default_redirect_uri;
+        if (d.allowed_oauth_flows && d.allowed_oauth_flows.length > 0) {
+            params.AllowedOAuthFlows = d.allowed_oauth_flows;
+            params.AllowedOAuthFlowsUserPoolClient = d.allowed_oauth_flows_user_pool_client !== false;
+        } else if (d.allowed_oauth_flows_user_pool_client !== undefined) {
+            params.AllowedOAuthFlowsUserPoolClient = d.allowed_oauth_flows_user_pool_client;
         }
-
-        // Token validity parameters
-        if (this.definition.refresh_token_validity !== undefined) {
-            params.RefreshTokenValidity = this.definition.refresh_token_validity;
-        }
-        if (this.definition.access_token_validity !== undefined) {
-            params.AccessTokenValidity = this.definition.access_token_validity;
-        }
-        if (this.definition.id_token_validity !== undefined) {
-            params.IdTokenValidity = this.definition.id_token_validity;
-        }
-
-        // Token validity units
-        if (this.definition.token_validity_units) {
-            params.TokenValidityUnits = this.definition.token_validity_units;
-        }
-
-        // Authentication flows
-        if (this.definition.explicit_auth_flows && this.definition.explicit_auth_flows.length > 0) {
-            params.ExplicitAuthFlows = this.definition.explicit_auth_flows;
-        }
-
-        // Attribute permissions
-        if (this.definition.read_attributes && this.definition.read_attributes.length > 0) {
-            params.ReadAttributes = this.definition.read_attributes;
-        }
-        if (this.definition.write_attributes && this.definition.write_attributes.length > 0) {
-            params.WriteAttributes = this.definition.write_attributes;
-        }
-
-        // Identity providers
-        if (this.definition.supported_identity_providers && this.definition.supported_identity_providers.length > 0) {
-            params.SupportedIdentityProviders = this.definition.supported_identity_providers;
-        }
-
-        // OAuth configuration
-        if (this.definition.callback_urls && this.definition.callback_urls.length > 0) {
-            params.CallbackURLs = this.definition.callback_urls;
-        }
-        if (this.definition.logout_urls && this.definition.logout_urls.length > 0) {
-            params.LogoutURLs = this.definition.logout_urls;
-        }
-        if (this.definition.default_redirect_uri) {
-            params.DefaultRedirectURI = this.definition.default_redirect_uri;
-        }
-        if (this.definition.allowed_oauth_flows && this.definition.allowed_oauth_flows.length > 0) {
-            params.AllowedOAuthFlows = this.definition.allowed_oauth_flows;
-        }
-        if (this.definition.allowed_oauth_scopes && this.definition.allowed_oauth_scopes.length > 0) {
-            params.AllowedOAuthScopes = this.definition.allowed_oauth_scopes;
-        }
-        if (this.definition.allowed_oauth_flows_user_pool_client !== undefined) {
-            params.AllowedOAuthFlowsUserPoolClient = this.definition.allowed_oauth_flows_user_pool_client;
-        }
-
-        // Analytics configuration
-        if (this.definition.analytics_configuration) {
-            params.AnalyticsConfiguration = this.definition.analytics_configuration;
-        }
-
-        // Other configuration
-        if (this.definition.prevent_user_existence_errors) {
-            params.PreventUserExistenceErrors = this.definition.prevent_user_existence_errors;
-        }
-        if (this.definition.enable_token_revocation !== undefined) {
-            params.EnableTokenRevocation = this.definition.enable_token_revocation;
-        }
-        if (this.definition.enable_propagate_additional_user_context_data !== undefined) {
-            params.EnablePropagateAdditionalUserContextData = this.definition.enable_propagate_additional_user_context_data;
-        }
-        if (this.definition.auth_session_validity !== undefined) {
-            params.AuthSessionValidity = this.definition.auth_session_validity;
-        }
+        if (d.allowed_oauth_scopes && d.allowed_oauth_scopes.length > 0) params.AllowedOAuthScopes = d.allowed_oauth_scopes;
+        if (d.analytics_configuration) params.AnalyticsConfiguration = d.analytics_configuration;
+        if (d.prevent_user_existence_errors) params.PreventUserExistenceErrors = d.prevent_user_existence_errors;
+        if (d.enable_token_revocation !== undefined) params.EnableTokenRevocation = d.enable_token_revocation;
+        if (d.enable_propagate_additional_user_context_data !== undefined) params.EnablePropagateAdditionalUserContextData = d.enable_propagate_additional_user_context_data;
+        if (d.auth_session_validity !== undefined) params.AuthSessionValidity = d.auth_session_validity;
 
         return params;
     }
 
     /**
-     * Create the User Pool Client
+     * Records a client in state, and writes its secret, if it has one, to
+     * the Monk secret. The secret itself is never kept in state.
      */
+    private recordClient(client: Record<string, unknown>, existing: boolean): void {
+        this.state.existing = existing;
+        this.state.client_id = client.ClientId as string;
+        this.state.user_pool_id = (client.UserPoolId as string | undefined) || this.definition.user_pool_id;
+        this.state.creation_date = isoDate(client.CreationDate);
+        this.state.last_modified_date = isoDate(client.LastModifiedDate);
+        const clientSecret = client.ClientSecret;
+        if (typeof clientSecret === "string" && clientSecret) {
+            const ref = this.secretRef();
+            secret.set(ref, clientSecret);
+            this.state.client_secret_ref = ref;
+        } else {
+            this.state.client_secret_ref = undefined;
+        }
+    }
+
     override create(): void {
-        const userPoolId = this.getUserPoolId();
+        const userPoolId = this.definition.user_pool_id;
         const clientName = this.getClientName();
+        if (!userPoolId) throw new Error("user_pool_id is required");
+        if (!clientName) throw new Error("client_name is required");
+        this.validate();
 
-        try {
-            // Check if client already exists by name (pre-existing)
-            const existingClient = this.findUserPoolClientByName(userPoolId, clientName);
-            if (existingClient && existingClient.UserPoolClient) {
-                console.log(`Found existing User Pool Client: ${clientName}`);
-                const state = formatUserPoolClientState(existingClient.UserPoolClient as Record<string, unknown>, true);
-                Object.assign(this.state, state);
-                return;
-            }
+        const params: Record<string, unknown> = { UserPoolId: userPoolId, ...this.buildClientParams() };
+        if (this.definition.generate_secret !== undefined) params.GenerateSecret = this.definition.generate_secret;
 
-            // Create new client
-            console.log(`Creating User Pool Client: ${clientName} in User Pool: ${userPoolId}`);
-            const params = this.buildCreateUserPoolClientParams();
-            const response = this.makeCognitoIdpRequest('CreateUserPoolClient', params);
-
-            if (response.UserPoolClient) {
-                const state = formatUserPoolClientState(response.UserPoolClient as Record<string, unknown>, false);
-                Object.assign(this.state, state);
-                console.log(`Successfully created User Pool Client: ${clientName} with ID: ${this.state.client_id}`);
-            } else {
-                throw new Error('User Pool Client creation response missing UserPoolClient data');
-            }
-        } catch (error) {
-            throw new Error(`Failed to create User Pool Client ${clientName}: ${error instanceof Error ? error.message : 'Unknown error'}`);
-        }
+        const { resource, adopted } = ensureCreated<Record<string, unknown>>({
+            what: `User Pool Client ${clientName}`,
+            find: () => this.findClientByName(userPoolId, clientName),
+            create: () => {
+                const response = this.makeCognitoIdpRequest("CreateUserPoolClient", params);
+                const client = response.UserPoolClient as Record<string, unknown> | undefined;
+                if (!client || !client.ClientId) throw new Error(`CreateUserPoolClient for ${clientName} answered without a UserPoolClient`);
+                return client;
+            },
+        });
+        this.recordClient(resource, adopted);
+        cli.output(adopted
+            ? `User Pool Client ${clientName} already exists (${this.state.client_id}); adopted as is`
+            : `User Pool Client ${clientName} created: ${this.state.client_id}`);
+        if (this.state.client_secret_ref) cli.output(`Client secret stored in secret ${this.state.client_secret_ref}`);
     }
 
-    /**
-     * Update the User Pool Client
-     */
     override update(): void {
-        const clientId = this.getClientId();
-        const clientName = this.getClientName();
-
-        try {
-            console.log(`Updating User Pool Client: ${clientName} (${clientId})`);
-            
-            // Build update parameters (similar to create but with ClientId)
-            const params = this.buildCreateUserPoolClientParams();
-            params.ClientId = clientId;
-            delete params.UserPoolId; // UpdateUserPoolClient doesn't need UserPoolId
-            delete params.GenerateSecret; // Cannot update this after creation
-
-            const response = this.makeCognitoIdpRequest('UpdateUserPoolClient', params);
-
-            if (response.UserPoolClient) {
-                const state = formatUserPoolClientState(response.UserPoolClient as Record<string, unknown>, this.state.existing);
-                Object.assign(this.state, state);
-                console.log(`Successfully updated User Pool Client: ${clientName}`);
-            } else {
-                throw new Error('User Pool Client update response missing UserPoolClient data');
-            }
-        } catch (error) {
-            throw new Error(`Failed to update User Pool Client ${clientName}: ${error instanceof Error ? error.message : 'Unknown error'}`);
+        if (!this.state.client_id) {
+            this.create();
+            return;
         }
+        if (this.state.existing) {
+            cli.output(`User Pool Client ${this.getClientName()} was adopted, not created by this entity; leaving its settings as they are`);
+            return;
+        }
+        if (this.definition.user_pool_id && this.definition.user_pool_id !== this.state.user_pool_id) {
+            throw new Error(`A client cannot move to another user pool (it is in ${this.state.user_pool_id}); delete and recreate the entity instead`);
+        }
+        const hasSecret = !!this.state.client_secret_ref;
+        if ((this.definition.generate_secret === true) !== hasSecret) {
+            throw new Error(`generate_secret cannot be changed after the client is created (the client ${hasSecret ? "has" : "has no"} secret); delete and recreate the entity instead`);
+        }
+        this.validate();
+
+        const params: Record<string, unknown> = { UserPoolId: this.state.user_pool_id, ClientId: this.state.client_id, ...this.buildClientParams() };
+        try {
+            this.makeCognitoIdpRequest("UpdateUserPoolClient", params);
+        } catch (error) {
+            if (isNotFound(error)) throw new Error(`User Pool Client ${this.state.client_id} no longer exists`);
+            throw error;
+        }
+        const current = this.describeClient(this.state.user_pool_id!, this.state.client_id);
+        if (current) this.recordClient(current, false);
+        cli.output(`User Pool Client ${this.getClientName()} updated`);
     }
 
-    /**
-     * Delete the User Pool Client
-     */
     override delete(): void {
-        const userPoolId = this.getUserPoolId();
         const clientId = this.state.client_id;
+        if (!clientId) return;
         const clientName = this.getClientName();
 
-        if (clientId && !this.state.existing) {
+        if (this.state.existing) {
+            cli.output(`Skipping deletion of pre-existing User Pool Client: ${clientName}`);
+        } else {
             try {
-                console.log(`Deleting User Pool Client: ${clientName} (${clientId})`);
-                this.makeCognitoIdpRequest('DeleteUserPoolClient', {
-                    UserPoolId: userPoolId,
-                    ClientId: clientId
-                });
-                console.log(`Successfully deleted User Pool Client: ${clientName}`);
+                this.makeCognitoIdpRequest("DeleteUserPoolClient", { UserPoolId: this.getUserPoolId(), ClientId: clientId });
+                cli.output(`User Pool Client ${clientName} deleted`);
             } catch (error) {
-                console.log(`Error deleting User Pool Client ${clientName}: ${error instanceof Error ? error.message : 'Unknown error'}`);
+                if (!isNotFound(error)) throw error;
+                cli.output(`User Pool Client ${clientName} already gone`);
             }
-        } else if (this.state.existing) {
-            console.log(`Skipping deletion of pre-existing User Pool Client: ${clientName}`);
+            if (this.state.client_secret_ref) {
+                try {
+                    secret.remove(this.state.client_secret_ref);
+                } catch (_e) {
+                    // already removed
+                }
+            }
         }
 
-        // Reset state
         this.state.client_id = undefined;
-        this.state.client_secret = undefined;
+        this.state.client_secret_ref = undefined;
         this.state.creation_date = undefined;
         this.state.last_modified_date = undefined;
     }
 
-    /**
-     * Check if the User Pool Client is ready
-     */
     override checkReadiness(): boolean {
-        const userPoolId = this.getUserPoolId();
         const clientId = this.state.client_id;
-
-        if (!clientId) {
-            console.log(`User Pool Client not ready: missing client ID`);
-            return false;
-        }
-
-        try {
-            const response = this.checkUserPoolClientExists(userPoolId, clientId);
-            const isReady = response !== null;
-            
-            if (!isReady) {
-                console.log(`User Pool Client ${clientId} not found in AWS`);
+        if (!clientId) return false;
+        const client = this.describeClient(this.getUserPoolId(), clientId);
+        if (!client) return false;
+        // Writes the secret again if it was removed from Monk.
+        if (this.state.client_secret_ref && typeof client.ClientSecret === "string") {
+            let stored = "";
+            try {
+                stored = secret.get(this.state.client_secret_ref) || "";
+            } catch (_e) {
+                stored = "";
             }
-            
-            return isReady;
-        } catch (error) {
-            console.log(`Error checking User Pool Client readiness: ${error instanceof Error ? error.message : 'Unknown error'}`);
-            return false;
+            if (stored !== client.ClientSecret) secret.set(this.state.client_secret_ref, client.ClientSecret);
         }
+        return true;
     }
 
     checkLiveness(): boolean { return this.checkReadiness(); }

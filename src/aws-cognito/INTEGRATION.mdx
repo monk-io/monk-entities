@@ -12,16 +12,22 @@ hosting_models: [managed]
 Amazon Cognito simplifies adding authentication, authorization, and user management to applications.
 
 ## What Monk manages
-- User Pool, Identity Provider, Identity Pool, User Pool Client, User Pool Domain
+- User Pool (`aws-cognito/user-pool`), including Lambda triggers
+- User Pool Client (`aws-cognito/user-pool-client`)
+- Resource Server and custom OAuth scopes (`aws-cognito/resource-server`)
+- User Pool Domain (`aws-cognito/user-pool-domain`)
+- Identity Provider (`aws-cognito/identity-provider`)
+- Identity Pool (`aws-cognito/identity-pool`)
 
 ## What the Agent can do and how to use it
-- **User Pool Management**: Create and configure user pools for authentication
+- **User Pool Management**: Create and configure user pools: password policy, MFA, sign-in attributes, account recovery
+- **Lambda Triggers**: Attach CustomMessage, PreSignUp, PostConfirmation, PreTokenGeneration and the other Cognito triggers with `lambda_config`; grant Cognito invoke access with `aws-lambda/permission` (principal `cognito-idp.amazonaws.com`, source ARN the pool's `user_pool_arn`)
+- **User Pool Clients**: Public web/mobile clients and confidential machine-to-machine clients (`client_credentials`); a generated client secret is stored as a Monk secret (`client_secret_ref`), never in state
+- **Resource Servers**: Define APIs and custom scopes (e.g. `api/read`) for OAuth clients
 - **Identity Providers**: Set up social sign-in (Google, Facebook, etc.) and SAML/OIDC providers
 - **Identity Pools**: Configure federated identities for temporary AWS credentials
-- **User Pool Clients**: Create applications and configure OAuth flows
-- **User Management**: Enable self-service sign-up, password policies, and account recovery
-- **Custom Domains**: Set up custom authentication domains with SSL certificates
-- **User Groups**: Create and manage user groups with role-based permissions
+- **Custom Domains**: Hosted UI and OAuth endpoints on a Cognito prefix or custom domain
+- **Outputs**: `user_pool_id`, `user_pool_arn`, `issuer_url` (`https://cognito-idp.<region>.amazonaws.com/<pool id>`), `jwks_uri`, `client_id`, `client_secret_ref`
 
 Steps:
 1) Ensure AWS provider is added: monk cluster provider add -p aws

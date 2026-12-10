@@ -1,335 +1,250 @@
-# AWS Cognito Entities for Monk Orchestrator
+# AWS Cognito entities
 
-This directory contains **production-ready** AWS Cognito entity implementations for the Monk orchestrator platform. The entities provide complete lifecycle management for Cognito User Pools and Identity Pools, enabling secure user authentication and authorization in your applications.
+Monk entities for Amazon Cognito: user pools with Lambda triggers, app clients
+(public and machine-to-machine), OAuth resource servers, hosted UI domains,
+identity providers and identity pools.
 
-## 🎯 Status: Production Ready ✅
+| Entity | Manages |
+|---|---|
+| `aws-cognito/user-pool` | User pool, including Lambda triggers (`lambda_config`) |
+| `aws-cognito/user-pool-client` | App client; a generated client secret is written to a Monk secret |
+| `aws-cognito/resource-server` | OAuth resource server and its custom scopes |
+| `aws-cognito/user-pool-domain` | Hosted UI / OAuth domain (Cognito prefix or custom domain) |
+| `aws-cognito/identity-provider` | Social, SAML or OIDC identity provider of a user pool |
+| `aws-cognito/identity-pool` | Identity pool for temporary AWS credentials |
 
-- ✅ **Base Architecture**: Complete base classes and common utilities
-- ✅ **User Pool Entity**: Full lifecycle management with comprehensive configuration
-- ✅ **Security Compliant**: Follows all Monk entity security best practices
-- ✅ **AWS Compatible**: Successfully tested with AWS Cognito APIs
-- ✅ **Custom Actions**: Useful management actions for user operations
-- ✅ **Error Handling**: Robust AWS API error handling and reporting
+All entities authenticate with the cluster's AWS provider
+(`monk cluster provider add -p aws`) and take a `region`.
 
-## Architecture
+A resource that already exists with the same name (user pool name, client name in
+the pool, resource server identifier) is **adopted**: the entity reports it in its
+state with `existing: true`, and neither changes nor deletes it.
 
-The AWS Cognito entities follow the established Monk entity pattern with three main components:
+See `example.yaml` for a complete serverless setup.
 
-### Core Files
+## Outputs other entities use
 
-- **`base.ts`**: Contains the `AWSCognitoEntity` base class that provides common functionality for Cognito operations
-  - AWS API integration using the built-in `aws` module
-  - Core Cognito operations (User Pools and Identity Pools)
-  - Cognito state management
-  - Error handling and JSON response parsing
+| Entity | State field | Value |
+|---|---|---|
+| user-pool | `user_pool_id` | e.g. `us-east-1_AbCdEfGhI` |
+| user-pool | `user_pool_arn` | pool ARN, for IAM policies and Lambda permissions |
+| user-pool | `issuer_url` | `https://cognito-idp.<region>.amazonaws.com/<user_pool_id>` (JWT issuer) |
+| user-pool | `jwks_uri` | `<issuer_url>/.well-known/jwks.json` |
+| user-pool-client | `client_id` | app client ID |
+| user-pool-client | `client_secret_ref` | name of the Monk secret holding the client secret (unset for public clients) |
+| resource-server | `identifier`, `scope_identifiers` | e.g. `api`, `["api/read", "api/write"]` |
 
-- **`common.ts`**: Contains shared utilities and interfaces
-  - Validation functions for User Pool configurations
-  - Parameter building for AWS API calls
-  - Helper functions for state formatting
-  - Security-compliant secret management
-
-- **`user-pool.ts`**: Main User Pool entity implementation
-  - Extends `AWSCognitoEntity` base class
-  - Implements lifecycle methods: create, start, stop, update, delete, checkReadiness
-  - Provides custom actions for user and pool management
-  - Handles comprehensive User Pool configuration options
-
-## Entity Usage
-
-### Basic User Pool
+Wire them with `connection-target`:
 
 ```yaml
-my-user-pool:
+user_pool_id: <- connection-target("pool") entity-state get-member("user_pool_id")
+```
+
+## User pool
+
+```yaml
+user-pool:
   defines: aws-cognito/user-pool
   region: us-east-1
   pool_name: my-app-users
-  mfa_configuration: OPTIONAL
-  auto_verified_attributes:
-    - email
-  username_attributes:
-    - email
-  tags:
-    Environment: production
-    Application: my-app
-```
-
-### Advanced User Pool with Custom Attributes
-
-```yaml
-advanced-user-pool:
-  defines: aws-cognito/user-pool
-  region: us-east-1
-  pool_name: my-app-advanced-users
-  mfa_configuration: ON
-  
-  # Custom user attributes
-  schema:
-    - Name: department
-      AttributeDataType: String
-      Required: false
-      Mutable: true
-      StringAttributeConstraints:
-        MinLength: "1"
-        MaxLength: "50"
-    - Name: employee_id
-      AttributeDataType: Number
-      Required: true
-      Mutable: false
-      NumberAttributeConstraints:
-        MinValue: "1"
-        MaxValue: "999999"
-
-  # Strong password policy
+  username_attributes: [email]
+  auto_verified_attributes: [email]
   password_policy:
     MinimumLength: 12
-    RequireUppercase: true
-    RequireLowercase: true
-    RequireNumbers: true
-    RequireSymbols: true
-    TemporaryPasswordValidityDays: 3
-
-  # Admin-only user creation
-  admin_create_user_config:
-    AllowAdminCreateUserOnly: true
-    UnusedAccountValidityDays: 30
-    InviteMessageAction: EMAIL
-
-  # Email configuration using SES
-  email_configuration:
-    EmailSendingAccount: DEVELOPER
-    SourceArn: arn:aws:ses:us-east-1:123456789012:identity/noreply@myapp.com
-    ReplyToEmailAddress: support@myapp.com
-    From: MyApp <noreply@myapp.com>
-
-  # Advanced security features
-  user_pool_add_ons:
-    AdvancedSecurityMode: ENFORCED
-
-  tags:
-    Environment: production
-    SecurityLevel: high
+  lambda_config:
+    custom_message: arn:aws:lambda:us-east-1:123456789012:function:custom-message
+    pre_token_generation_config:
+      lambda_arn: arn:aws:lambda:us-east-1:123456789012:function:pre-token
+      lambda_version: V2_0
 ```
 
-## Configuration Options
+Settings: `pool_name`, `mfa_configuration`, `schema`, `password_policy`,
+`admin_create_user_config`, `device_configuration`, `email_configuration`,
+`sms_configuration`, `auto_verified_attributes`, `alias_attributes`,
+`username_attributes`, `verification_message_template`, `account_recovery_setting`,
+`username_configuration`, `user_pool_add_ons`, `user_attribute_update_settings`,
+`lambda_config`, `tags`. `schema`, `alias_attributes`, `username_attributes` and
+`username_configuration` are fixed when the pool is created.
 
-### User Pool Configuration
+On update the entity sends the whole configuration (Cognito's UpdateUserPool resets
+anything it is not sent), so the pool always matches the definition; removing a
+trigger from `lambda_config` removes it from the pool.
 
-| Property | Type | Description |
-|----------|------|-------------|
-| `pool_name` | string | Name of the User Pool |
-| `region` | string | AWS region for the User Pool |
-| `mfa_configuration` | string | MFA setting: "OFF", "ON", or "OPTIONAL" |
-| `schema` | array | Custom user attributes |
-| `password_policy` | object | Password complexity requirements |
-| `admin_create_user_config` | object | Admin user creation settings |
-| `device_configuration` | object | Device security settings |
-| `email_configuration` | object | Email provider settings (Cognito or SES) |
-| `sms_configuration` | object | SMS provider settings |
-| `auto_verified_attributes` | array | Auto-verified attributes (email, phone_number) |
-| `username_attributes` | array | Allowed username attributes |
-| `alias_attributes` | array | Alias attributes for sign-in |
-| `verification_message_template` | object | Custom verification message templates |
-| `account_recovery_setting` | object | Account recovery mechanisms |
-| `username_configuration` | object | Username case sensitivity |
-| `user_pool_add_ons` | object | Advanced security features |
-| `tags` | object | Resource tags |
+### Lambda triggers
 
-## Custom Actions
+`lambda_config` keys and the Cognito triggers they set:
 
-### get-pool-info
-Get comprehensive User Pool information including configuration and statistics.
+| Key | Trigger |
+|---|---|
+| `pre_sign_up` | PreSignUp |
+| `custom_message` | CustomMessage |
+| `post_confirmation` | PostConfirmation |
+| `pre_authentication` | PreAuthentication |
+| `post_authentication` | PostAuthentication |
+| `define_auth_challenge` | DefineAuthChallenge |
+| `create_auth_challenge` | CreateAuthChallenge |
+| `verify_auth_challenge_response` | VerifyAuthChallengeResponse |
+| `pre_token_generation` | PreTokenGeneration (V1_0 events) |
+| `pre_token_generation_config` | PreTokenGenerationConfig: `{ lambda_arn, lambda_version: V1_0 \| V2_0 \| V3_0 }` |
+| `user_migration` | UserMigration |
+| `custom_sms_sender` | CustomSMSSender: `{ lambda_arn, lambda_version: V1_0 }` (needs `kms_key_id`) |
+| `custom_email_sender` | CustomEmailSender: `{ lambda_arn, lambda_version: V1_0 }` (needs `kms_key_id`) |
+| `kms_key_id` | KMSKeyID |
 
-```bash
-monk do my-app/my-user-pool/get-pool-info
+**Cognito also needs permission to invoke each function.** Setting a trigger does
+not grant it; without it sign-ups and sign-ins that fire the trigger fail. Add a
+resource-based permission on the function for principal `cognito-idp.amazonaws.com`,
+scoped to the pool's ARN, e.g. with an `aws-lambda/permission` entity:
+
+```yaml
+custom-message-permission:
+  defines: aws-lambda/permission
+  region: us-east-1
+  function_name: my-app-custom-message
+  statement_id: cognito-custom-message
+  action: lambda:InvokeFunction
+  principal: cognito-idp.amazonaws.com
+  source_arn: <- connection-target("pool") entity-state get-member("user_pool_arn")
+  connections:
+    pool:
+      runnable: my-app/user-pool
+      service: default
 ```
 
-**Output:**
-- Pool ID, Name, ARN, and Status
-- Creation and modification dates
-- MFA configuration
-- Password policy details
-- Email/SMS configuration
-- User count estimates
+## Resource server
 
-### list-users
-List users in the User Pool with detailed information.
-
-```bash
-monk do my-app/my-user-pool/list-users --limit=20
+```yaml
+api-resource-server:
+  defines: aws-cognito/resource-server
+  region: us-east-1
+  user_pool_id: <- connection-target("pool") entity-state get-member("user_pool_id")
+  identifier: api
+  name: My App API
+  scopes:
+    - scope_name: read
+      scope_description: Read access to the API
 ```
 
-**Arguments:**
-- `limit` (optional): Maximum number of users to return (default: 10)
-- `pagination_token` (optional): Token for pagination
+Clients request the scopes as `<identifier>/<scope_name>` (here `api/read`).
+`identifier` cannot be changed after creation; `name` and `scopes` can.
 
-**Output:**
-- User details (username, status, creation date)
-- User attributes
-- Pagination information
+## User pool client
 
-### get-user-pool-clients
-List all app clients configured for the User Pool.
+Public web client (no secret):
 
-```bash
-monk do my-app/my-user-pool/get-user-pool-clients
+```yaml
+web-client:
+  defines: aws-cognito/user-pool-client
+  region: us-east-1
+  user_pool_id: <- connection-target("pool") entity-state get-member("user_pool_id")
+  client_name: my-app-web
+  generate_secret: false
+  explicit_auth_flows: [ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+  allowed_oauth_flows: [code]
+  allowed_oauth_scopes: [openid, email]
+  supported_identity_providers: [COGNITO]
+  callback_urls: [https://app.example.com/callback]
 ```
 
-**Output:**
-- Client IDs and names
-- Creation and modification dates
+Machine-to-machine client (client_credentials):
 
-### create-user
-Create a new user in the User Pool (admin operation).
-
-```bash
-monk do my-app/my-user-pool/create-user \
-  --username="user@example.com" \
-  --temporary_password="TempPass123!" \
-  --user_attributes='{"email": "user@example.com", "given_name": "John", "family_name": "Doe"}'
+```yaml
+m2m-client:
+  defines: aws-cognito/user-pool-client
+  region: us-east-1
+  user_pool_id: <- connection-target("pool") entity-state get-member("user_pool_id")
+  client_name: my-app-m2m
+  generate_secret: true
+  client_secret_ref: my-app-m2m-client-secret
+  allowed_oauth_flows: [client_credentials]
+  allowed_oauth_scopes: [api/read]
+  allowed_oauth_flows_user_pool_client: true
+  depends:
+    wait-for:
+      runnables: [my-app/api-resource-server]
 ```
 
-**Arguments:**
-- `username` (required): Username for the new user
-- `temporary_password` (optional): Temporary password
-- `user_attributes` (optional): JSON object with user attributes
-- `message_action` (optional): "EMAIL", "SMS", or "SUPPRESS"
-- `desired_delivery_mediums` (optional): Delivery methods for messages
+- With `generate_secret: true` the client secret is written to the Monk secret
+  named by `client_secret_ref` (default `<client_name>-client-secret`). State holds
+  only that name (`client_secret_ref`), never the secret. Readiness checks write it
+  again if it was removed. Deleting the client removes the secret.
+- Read it in another runnable with `permitted-secrets` and `<- secret("my-app-m2m-client-secret")`.
+- `client_credentials` cannot be combined with `code`/`implicit`, needs
+  `generate_secret: true` and at least one scope; the custom scopes must exist
+  (depend on the resource server). The token endpoint is on the pool's domain
+  (`aws-cognito/user-pool-domain`).
+- `allowed_oauth_flows_user_pool_client` defaults to true when `allowed_oauth_flows` is set.
+- `generate_secret` and `user_pool_id` cannot be changed after creation.
 
-## Security Features
+## Actions
 
-### Password Policies
-- Configurable minimum length (6-99 characters)
-- Requirements for uppercase, lowercase, numbers, symbols
-- Temporary password validity periods
+| Entity | Actions |
+|---|---|
+| user-pool | `get-pool-info`, `list-users` (`limit`, `pagination_token`), `create-user` (`username`, `message_action`, `temporary_password`, `user_attributes`) |
+| user-pool-client | `get-client-info`, `get-oauth-config`, `test-auth-config` |
+| resource-server | `get-resource-server` |
+| user-pool-domain | `get-domain-info`, `get-hosted-ui-url`, `debug-domain`, `test-domain-access` |
+| identity-provider | `get-provider-info`, `test-provider-config`, `list-providers` |
+| identity-pool | `get-pool-info`, `get-credentials-for-identity`, `get-identity-id` |
 
-### Multi-Factor Authentication
-- SMS-based MFA
-- TOTP (Time-based One-Time Password) support
-- Optional, required, or disabled modes
-
-### Account Recovery
-- Email-based recovery
-- SMS-based recovery
-- Admin-only recovery
-- Configurable priority ordering
-
-### Advanced Security
-- Risk-based authentication
-- Adaptive authentication
-- Compromised credentials detection
-- Audit mode or enforcement mode
-
-## AWS IAM Permissions Required
-
-Your AWS credentials need the following permissions:
+## IAM permissions
 
 ```json
 {
-    "Version": "2012-10-17",
-    "Statement": [
-        {
-            "Effect": "Allow",
-            "Action": [
-                "cognito-idp:CreateUserPool",
-                "cognito-idp:DescribeUserPool",
-                "cognito-idp:UpdateUserPool",
-                "cognito-idp:DeleteUserPool",
-                "cognito-idp:ListUserPools",
-                "cognito-idp:AdminCreateUser",
-                "cognito-idp:ListUsers",
-                "cognito-idp:ListUserPoolClients",
-                "cognito-idp:TagResource",
-                "cognito-idp:UntagResource",
-                "cognito-idp:ListTagsForResource"
-            ],
-            "Resource": "*"
-        }
-    ]
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "cognito-idp:CreateUserPool", "cognito-idp:DescribeUserPool", "cognito-idp:UpdateUserPool",
+        "cognito-idp:DeleteUserPool", "cognito-idp:ListUserPools",
+        "cognito-idp:CreateUserPoolClient", "cognito-idp:DescribeUserPoolClient",
+        "cognito-idp:UpdateUserPoolClient", "cognito-idp:DeleteUserPoolClient", "cognito-idp:ListUserPoolClients",
+        "cognito-idp:CreateResourceServer", "cognito-idp:DescribeResourceServer",
+        "cognito-idp:UpdateResourceServer", "cognito-idp:DeleteResourceServer",
+        "cognito-idp:CreateUserPoolDomain", "cognito-idp:DescribeUserPoolDomain",
+        "cognito-idp:UpdateUserPoolDomain", "cognito-idp:DeleteUserPoolDomain",
+        "cognito-idp:CreateIdentityProvider", "cognito-idp:DescribeIdentityProvider",
+        "cognito-idp:UpdateIdentityProvider", "cognito-idp:DeleteIdentityProvider", "cognito-idp:ListIdentityProviders",
+        "cognito-idp:AdminCreateUser", "cognito-idp:ListUsers",
+        "cognito-identity:*"
+      ],
+      "Resource": "*"
+    }
+  ]
 }
 ```
 
-## Error Handling
+Adding the trigger invoke permission (`aws-lambda/permission`) needs
+`lambda:AddPermission` and `lambda:RemovePermission` on the function.
 
-The entities provide comprehensive error handling with:
-- Detailed AWS API error messages
-- Specific troubleshooting guidance for common issues
-- HTTP status code analysis
-- Permission requirement documentation
-- Full request/response logging for debugging
+## Errors and retries
+
+Requests are retried when Cognito throttles (`TooManyRequestsException`, 429, 503)
+and, for reads, updates and deletes, on timeouts and 5xx. Creates are never sent
+twice: after a create whose outcome is unknown the entity looks the resource up by
+name (or identifier) before giving up. Deleting something already gone counts as
+done.
 
 ## Testing
 
-### Running Integration Tests
+Offline tests (fake Cognito API, no AWS account needed):
 
 ```bash
-# From monk-entities root directory
-sudo INPUT_DIR=./src/aws-cognito/ ./monkec.sh test
+monk entity check src/aws-cognito
+monk entity test src/aws-cognito
+monk entity test --explore src/aws-cognito   # with faults injected; outcomes in test/faults.snap
+```
 
-# Run specific test file
-sudo INPUT_DIR=./src/aws-cognito/ ./monkec.sh test --test-file stack-integration.test.yaml
+Integration tests against AWS (`test/stack-template.yaml`, `test/stack-integration.test.yaml`):
 
-# Verbose output for debugging
+```bash
+cp src/aws-cognito/test/env.example src/aws-cognito/test/.env   # AWS credentials
 sudo INPUT_DIR=./src/aws-cognito/ ./monkec.sh test --verbose
 ```
 
-### Test Environment Setup
+## Cost
 
-1. Copy `test/env.example` to `test/.env`
-2. Configure your AWS credentials and region
-3. Run the tests as shown above
-
-### Test Coverage
-
-The integration tests cover:
-- User Pool creation and lifecycle management
-- Configuration validation and updates
-- User management operations
-- Custom action execution
-- Error scenarios and edge cases
-- Resource cleanup and deletion protection
-
-## Cost Considerations
-
-- AWS Cognito User Pools have a free tier (50,000 MAU)
-- Additional users beyond the free tier incur charges
-- Advanced security features may have additional costs
-- SMS messages for MFA incur charges based on volume
-
-## Roadmap
-
-### Completed ✅
-- Base architecture and common utilities
-- User Pool entity with comprehensive configuration
-- Security-compliant implementation
-- Integration tests and documentation
-
-### In Development 🚧
-- Identity Pool entity for federated identities
-- User Pool Client entity for OAuth/OIDC
-- Identity Provider entity for social login
-- User Pool Domain entity for custom domains
-
-### Planned 📋
-- Lambda trigger configuration
-- Advanced security analytics
-- Multi-region deployment support
-- Backup and restore functionality
-
-## Contributing
-
-When contributing to these entities:
-
-1. Follow the established patterns in `base.ts` and `common.ts`
-2. Implement comprehensive error handling
-3. Add appropriate custom actions for management operations
-4. Include integration tests for all new functionality
-5. Update documentation and examples
-
-## Support
-
-For issues and questions:
-- Check the integration test logs for common problems
-- Review AWS IAM permissions for missing access
-- Verify region configuration and resource quotas
-- Consult AWS Cognito documentation for service limitations
+Cognito bills user pools by monthly active users (with a free tier, depending on the
+pool's feature plan) and bills SMS messages separately. Resource servers, clients
+and domains add no cost of their own. See https://aws.amazon.com/cognito/pricing/.
