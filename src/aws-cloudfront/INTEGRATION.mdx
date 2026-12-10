@@ -4,7 +4,7 @@ description: Global CDN and edge delivery for static and dynamic content.
 website_url: https://aws.amazon.com/cloudfront/
 docs_url: https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Introduction.html
 primary_category: cdn-dns
-tags: [aws, cdn, cloudfront, edge]
+tags: [aws, cdn, cloudfront, edge, oac, static-site, spa]
 hosting_models: [managed]
 ---
 
@@ -12,14 +12,17 @@ hosting_models: [managed]
 Amazon CloudFront is a content delivery network that accelerates delivery of your content through edge locations.
 
 ## What Monk manages
-- Distribution and related configuration
+- Distributions and related configuration (origins, cache behaviors, error pages, custom domains)
+- Origin access controls (OAC), so a distribution can serve a private S3 bucket
 
 ## What the Agent can do and how to use it
 - **Distribution Management**: Create, update, and delete CloudFront distributions
 - **Origin Configuration**: Configure S3 buckets, HTTP servers, or custom origins as content sources
 - **Cache Behaviors**: Set up caching rules, compression, and content optimization
+- **Private S3 origins**: Create an origin access control and point an S3 origin at it (`origin_access_control_id`); pair it with `aws-s3/bucket-policy` to let only this distribution read the bucket
+- **Custom domains**: Serve `aliases` with an ACM certificate from us-east-1 (`acm_certificate_arn`, SNI, TLS 1.2 by default)
 - **Security**: Configure SSL/TLS certificates, geographic restrictions, and access controls
-- **Invalidations**: Clear cached content and force fresh delivery
+- **Invalidations**: Clear cached content after a deploy (`invalidate` action, or automatically with `aws-s3/site-deployment`)
 - **Monitoring**: Enable CloudFront access logging and real-time metrics
 
 Steps:
@@ -66,3 +69,41 @@ monk update aws-cloudfront-examples/basic-s3-distribution
 monk describe aws-cloudfront-examples/basic-s3-distribution
 ```
 
+## Private S3 bucket and custom domain (SPA hosting)
+
+```yaml
+namespace: my-app
+
+site-oac:
+  defines: aws-cloudfront/origin-access-control
+  name: my-site-bucket
+
+site-cdn:
+  defines: aws-cloudfront/cloud-front-distribution
+  region: us-east-1
+  default_root_object: index.html
+  origins:
+    - id: site
+      domain_name: my-site-bucket.s3.us-east-1.amazonaws.com
+      origin_access_control_id: <- connection-target("oac") entity-state get-member("id")
+  default_cache_behavior:
+    target_origin_id: site
+    viewer_protocol_policy: redirect-to-https
+  custom_error_responses:
+    - { error_code: 403, response_page_path: /index.html, response_code: 200, error_caching_min_ttl: 0 }
+  aliases: [app.example.com]
+  acm_certificate_arn: arn:aws:acm:us-east-1:123456789012:certificate/12345678-1234-1234-1234-123456789012
+  connections:
+    oac: { runnable: my-app/site-oac, service: default }
+  depends:
+    wait-for: { runnables: [my-app/site-oac], timeout: 300 }
+```
+
+Add an `aws-s3/bucket-policy` with `cloudfront_distribution_arn` taken from the
+distribution's `distribution_arn`, and an `aws-s3/site-deployment` to upload the
+build and invalidate the cache. The `spa-stack` in this package's
+`example.yaml` has all of it.
+
+```bash
+monk do my-app/site-cdn/invalidate paths="/index.html"
+```

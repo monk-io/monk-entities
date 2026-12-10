@@ -187,3 +187,126 @@ spa-distribution:
     Environment: "staging"
     Project: "my-spa"
     Type: "spa"
+
+---
+
+# A single page app served from a private S3 bucket through CloudFront with
+# Origin Access Control, on a custom domain. Load both manifests first:
+#   monk load dist/aws-s3/MANIFEST
+#   monk load dist/aws-cloudfront/MANIFEST
+# Store the built app as a blob, then run the stack:
+#   monk blobs store ./dist --name my-spa-build
+#   monk run aws-cloudfront-examples/spa-stack
+# Ship a new build: store the blob again, then
+#   monk update aws-cloudfront-examples/spa-site
+
+# The bucket stays private: public access stays blocked.
+spa-bucket:
+  defines: aws-s3/s3-bucket
+  region: us-east-1
+  bucket_name: my-spa-site-bucket-123456
+
+# CloudFront signs its requests to the bucket with SigV4.
+spa-oac:
+  defines: aws-cloudfront/origin-access-control
+  name: my-spa-site-bucket-123456
+  comment: "CloudFront access to my-spa-site-bucket-123456"
+  # origin_type: s3            (default)
+  # signing_behavior: always   (default)
+
+spa-cdn:
+  defines: aws-cloudfront/cloud-front-distribution
+  region: us-east-1
+  comment: "My SPA"
+  default_root_object: index.html
+  origins:
+    - id: spa-bucket
+      domain_name: my-spa-site-bucket-123456.s3.us-east-1.amazonaws.com
+      origin_access_control_id: <- connection-target("oac") entity-state get-member("id")
+  default_cache_behavior:
+    target_origin_id: spa-bucket
+    viewer_protocol_policy: redirect-to-https
+    allowed_methods: ["GET", "HEAD"]
+    cached_methods: ["GET", "HEAD"]
+    compress: true
+    min_ttl: 0
+    default_ttl: 3600
+    max_ttl: 86400
+  # Client-side routes: S3 answers 403 for keys that don't exist
+  custom_error_responses:
+    - error_code: 403
+      response_page_path: /index.html
+      response_code: 200
+      error_caching_min_ttl: 0
+    - error_code: 404
+      response_page_path: /index.html
+      response_code: 200
+      error_caching_min_ttl: 0
+  # Custom domain: the certificate must be an ACM certificate in us-east-1
+  aliases:
+    - app.example.com
+  acm_certificate_arn: arn:aws:acm:us-east-1:123456789012:certificate/12345678-1234-1234-1234-123456789012
+  # ssl_support_method: sni-only            (default)
+  # minimum_protocol_version: TLSv1.2_2021  (default)
+  price_class: PriceClass_100
+  is_ipv6_enabled: true
+  http_version: http2
+  connections:
+    oac:
+      runnable: aws-cloudfront-examples/spa-oac
+      service: default
+  depends:
+    wait-for:
+      runnables:
+        - aws-cloudfront-examples/spa-oac
+        - aws-cloudfront-examples/spa-bucket
+      timeout: 300
+
+# Lets this distribution, and only it, read the bucket. A separate entity, as
+# it names the distribution, which itself depends on the bucket.
+spa-bucket-policy:
+  defines: aws-s3/bucket-policy
+  region: us-east-1
+  bucket_name: my-spa-site-bucket-123456
+  cloudfront_distribution_arn: <- connection-target("cdn") entity-state get-member("distribution_arn")
+  connections:
+    cdn:
+      runnable: aws-cloudfront-examples/spa-cdn
+      service: default
+  depends:
+    wait-for:
+      runnables:
+        - aws-cloudfront-examples/spa-cdn
+      timeout: 1800
+
+# Uploads the build and invalidates the distribution whenever the build changes.
+spa-site:
+  defines: aws-s3/site-deployment
+  region: us-east-1
+  bucket_name: my-spa-site-bucket-123456
+  blob_name: my-spa-build
+  html_cache_control: no-cache
+  cache_control: "public, max-age=31536000, immutable"
+  files:
+    - path: config.json
+      content: '{"apiUrl": "https://api.example.com"}'
+  cloudfront_distribution_id: <- connection-target("cdn") entity-state get-member("distribution_id")
+  connections:
+    cdn:
+      runnable: aws-cloudfront-examples/spa-cdn
+      service: default
+  depends:
+    wait-for:
+      runnables:
+        - aws-cloudfront-examples/spa-bucket
+        - aws-cloudfront-examples/spa-cdn
+      timeout: 1800
+
+spa-stack:
+  defines: group
+  members:
+    - aws-cloudfront-examples/spa-bucket
+    - aws-cloudfront-examples/spa-oac
+    - aws-cloudfront-examples/spa-cdn
+    - aws-cloudfront-examples/spa-bucket-policy
+    - aws-cloudfront-examples/spa-site

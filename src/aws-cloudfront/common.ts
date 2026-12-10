@@ -28,6 +28,13 @@ export function validateAlias(alias: string): boolean {
 }
 
 /**
+ * Validates an ACM certificate ARN for CloudFront, which must be in us-east-1
+ */
+export function validateAcmCertificateArn(arn: string): boolean {
+    return /^arn:aws[a-z-]*:acm:us-east-1:\d{12}:certificate\/[A-Za-z0-9-]+$/.test(arn || '');
+}
+
+/**
  * Validates origin domain name
  */
 export function validateOriginDomainName(domainName: string): boolean {
@@ -98,7 +105,7 @@ export function buildDistributionConfig(definition: any): any {
             
             // AWS required fields with defaults
             originConfig.OriginShield = { Enabled: false };
-            originConfig.OriginAccessControlId = "";
+            originConfig.OriginAccessControlId = origin.origin_access_control_id || "";
 
             // Custom origin config
             if (origin.custom_origin_config) {
@@ -116,8 +123,14 @@ export function buildDistributionConfig(definition: any): any {
                 };
             }
 
-            // S3 origin config
-            if (origin.s3_origin_config) {
+            // S3 origin config. With an origin access control, the legacy
+            // origin access identity must be empty, and an S3 origin needs an
+            // (empty) S3OriginConfig.
+            if (origin.origin_access_control_id) {
+                if (!origin.custom_origin_config) {
+                    originConfig.S3OriginConfig = { OriginAccessIdentity: '' };
+                }
+            } else if (origin.s3_origin_config) {
                 originConfig.S3OriginConfig = {
                     OriginAccessIdentity: origin.s3_origin_config.origin_access_identity || ''
                 };
@@ -269,32 +282,33 @@ export function buildDistributionConfig(definition: any): any {
         config.DefaultRootObject = definition.default_root_object;
     }
 
-    // Viewer certificate
-    if (definition.viewer_certificate) {
-        config.ViewerCertificate = {};
-        const cert = definition.viewer_certificate;
-        
-        if (cert.cloudfront_default_certificate) {
-            config.ViewerCertificate.CloudFrontDefaultCertificate = true;
+    // Viewer certificate: the top-level acm_certificate_arn (or the one in
+    // viewer_certificate) serves the aliases; without one, the CloudFront
+    // default certificate.
+    const cert = definition.viewer_certificate || {};
+    const acmArn = definition.acm_certificate_arn || (!cert.cloudfront_default_certificate ? cert.acm_certificate_arn : undefined);
+    const iamId = !acmArn && !cert.cloudfront_default_certificate ? cert.iam_certificate_id : undefined;
+    if (acmArn || iamId) {
+        config.ViewerCertificate = {
+            CloudFrontDefaultCertificate: false,
+            SSLSupportMethod: definition.ssl_support_method || cert.ssl_support_method || 'sni-only',
+            MinimumProtocolVersion: definition.minimum_protocol_version || cert.minimum_protocol_version || 'TLSv1.2_2021'
+        };
+        if (acmArn) {
+            config.ViewerCertificate.ACMCertificateArn = acmArn;
         } else {
-            config.ViewerCertificate.CloudFrontDefaultCertificate = false;
-            
-            if (cert.acm_certificate_arn) {
-                config.ViewerCertificate.ACMCertificateArn = cert.acm_certificate_arn;
-                config.ViewerCertificate.CertificateSource = 'acm';
-            } else if (cert.iam_certificate_id) {
-                config.ViewerCertificate.IAMCertificateId = cert.iam_certificate_id;
-                config.ViewerCertificate.CertificateSource = 'iam';
-            }
-            
-            if (cert.ssl_support_method) {
-                config.ViewerCertificate.SSLSupportMethod = cert.ssl_support_method;
-            }
-            
-            if (cert.minimum_protocol_version) {
-                config.ViewerCertificate.MinimumProtocolVersion = cert.minimum_protocol_version;
-            }
+            config.ViewerCertificate.IAMCertificateId = iamId;
         }
+    } else if (definition.viewer_certificate && !cert.cloudfront_default_certificate) {
+        config.ViewerCertificate = { CloudFrontDefaultCertificate: false };
+        if (cert.ssl_support_method) {
+            config.ViewerCertificate.SSLSupportMethod = cert.ssl_support_method;
+        }
+        if (cert.minimum_protocol_version) {
+            config.ViewerCertificate.MinimumProtocolVersion = cert.minimum_protocol_version;
+        }
+    } else if (definition.viewer_certificate) {
+        config.ViewerCertificate = { CloudFrontDefaultCertificate: true };
     } else {
         // Default viewer certificate with AWS defaults
         config.ViewerCertificate = {
@@ -480,6 +494,27 @@ export function validateDistributionConfig(definition: any): string[] {
                 errors.push(`Alias ${index + 1}: Invalid alias format`);
             }
         });
+    }
+
+    // Origin access control and the legacy origin access identity exclude each other
+    if (Array.isArray(definition.origins)) {
+        definition.origins.forEach((origin: any, index: number) => {
+            if (origin && origin.origin_access_control_id && origin.s3_origin_config && origin.s3_origin_config.origin_access_identity) {
+                errors.push(`Origin ${index + 1}: set either origin_access_control_id or s3_origin_config.origin_access_identity, not both`);
+            }
+        });
+    }
+
+    // Certificates for CloudFront come from ACM in us-east-1, and aliases need one
+    const acmArns: string[] = [definition.acm_certificate_arn, definition.viewer_certificate && definition.viewer_certificate.acm_certificate_arn].filter((a: any) => !!a);
+    acmArns.forEach((arn: string) => {
+        if (!validateAcmCertificateArn(arn)) {
+            errors.push(`ACM certificate ${arn} must be an ACM certificate ARN in us-east-1 (arn:aws:acm:us-east-1:<account>:certificate/<id>); CloudFront takes certificates from no other region`);
+        }
+    });
+    const hasCertificate = acmArns.length > 0 || !!(definition.viewer_certificate && definition.viewer_certificate.iam_certificate_id);
+    if (Array.isArray(definition.aliases) && definition.aliases.length > 0 && !hasCertificate) {
+        errors.push('aliases need a certificate that covers them: set acm_certificate_arn (an ACM certificate in us-east-1)');
     }
 
     // Validate caller reference if provided

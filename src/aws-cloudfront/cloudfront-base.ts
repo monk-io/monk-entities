@@ -1,5 +1,6 @@
 import { MonkEntity } from "monkec/base";
 import aws from "cloud/aws";
+import { headerValue } from "./cloudfront-api.ts";
 
 export interface AWSCloudFrontDefinition {
     /** @description AWS region for CloudFront operations (global service, but required for API calls) */
@@ -35,9 +36,13 @@ export interface AWSCloudFrontDefinition {
         };
         /** @description S3 origin configuration */
         s3_origin_config?: {
-            /** @description Origin access identity */
+            /** @description Legacy origin access identity (origin-access-identity/cloudfront/ID); leave empty when using origin_access_control_id */
             origin_access_identity?: string;
         };
+        /**
+         * @description Origin access control ID (e.g. from aws-cloudfront/origin-access-control state.id). For an S3 origin, an empty S3OriginConfig is sent with it
+         */
+        origin_access_control_id?: string;
         /** @description Origin path */
         origin_path?: string;
         /** @description Connection attempts */
@@ -114,9 +119,23 @@ export interface AWSCloudFrontDefinition {
     }>;
     /** @description Price class */
     price_class?: "PriceClass_All" | "PriceClass_100" | "PriceClass_200";
-    /** @description Aliases (CNAMEs) */
+    /** @description Aliases (CNAMEs), e.g. www.example.com; need a certificate that covers them (acm_certificate_arn) */
     aliases?: string[];
-    /** @description Viewer certificate configuration */
+    /**
+     * @description ACM certificate ARN for the aliases; CloudFront only accepts certificates from us-east-1. Takes precedence over viewer_certificate.acm_certificate_arn
+     */
+    acm_certificate_arn?: string;
+    /**
+     * @description How CloudFront serves HTTPS for the aliases when a certificate is set (vip costs extra)
+     * @default sni-only
+     */
+    ssl_support_method?: "sni-only" | "vip" | "static-ip";
+    /**
+     * @description Minimum TLS version for viewers when a certificate is set
+     * @default TLSv1.2_2021
+     */
+    minimum_protocol_version?: "SSLv3" | "TLSv1" | "TLSv1_2016" | "TLSv1.1_2016" | "TLSv1.2_2018" | "TLSv1.2_2019" | "TLSv1.2_2021" | "TLSv1.3_2025";
+    /** @description Viewer certificate configuration (the top-level acm_certificate_arn, ssl_support_method and minimum_protocol_version are simpler) */
     viewer_certificate?: {
         /** @description Use CloudFront default certificate */
         cloudfront_default_certificate?: boolean;
@@ -240,7 +259,7 @@ export abstract class AWSCloudFrontEntity<
                 region: 'us-east-1'
             });
         } else if (action === 'UpdateDistribution') {
-            requestUrl = `${url}/${params.Id}`;
+            requestUrl = `${url}/${params.Id}/config`;
             const body = this.buildDistributionConfigXml(params.DistributionConfig);
             
             response = aws.put(requestUrl, {
@@ -266,7 +285,7 @@ export abstract class AWSCloudFrontEntity<
             throw new Error(`Unknown CloudFront action: ${action}`);
         }
 
-        if (response.statusCode >= 400) {
+        if (!response || !response.statusCode || response.statusCode >= 400) {
             this.handleCloudFrontError(response, action);
         }
 
@@ -305,7 +324,7 @@ export abstract class AWSCloudFrontEntity<
             xmlParts.push('    <Items>');
             
             distributionConfig.Origins.forEach((origin: any) => {
-                xmlParts.push('      <member>');
+                xmlParts.push('      <Origin>');
                 xmlParts.push(`        <Id>${this.escapeXml(origin.Id)}</Id>`);
                 xmlParts.push(`        <DomainName>${this.escapeXml(origin.DomainName)}</DomainName>`);
                 
@@ -329,7 +348,7 @@ export abstract class AWSCloudFrontEntity<
                         xmlParts.push(`            <Quantity>${config.OriginSslProtocols.length}</Quantity>`);
                         xmlParts.push('            <Items>');
                         config.OriginSslProtocols.forEach((protocol: string) => {
-                            xmlParts.push(`              <member>${protocol}</member>`);
+                            xmlParts.push(`              <SslProtocol>${this.escapeXml(protocol)}</SslProtocol>`);
                         });
                         xmlParts.push('            </Items>');
                         xmlParts.push('          </OriginSslProtocols>');
@@ -372,9 +391,9 @@ export abstract class AWSCloudFrontEntity<
                 }
                 
                 // OriginAccessControlId is REQUIRED (even if empty)
-                xmlParts.push(`        <OriginAccessControlId>${origin.OriginAccessControlId || ''}</OriginAccessControlId>`);
+                xmlParts.push(`        <OriginAccessControlId>${this.escapeXml(origin.OriginAccessControlId || '')}</OriginAccessControlId>`);
                 
-                xmlParts.push('      </member>');
+                xmlParts.push('      </Origin>');
             });
             
             xmlParts.push('    </Items>');
@@ -384,120 +403,7 @@ export abstract class AWSCloudFrontEntity<
         // Default cache behavior
         if (distributionConfig.DefaultCacheBehavior) {
             xmlParts.push('  <DefaultCacheBehavior>');
-            const behavior = distributionConfig.DefaultCacheBehavior;
-            
-            xmlParts.push(`    <TargetOriginId>${this.escapeXml(behavior.TargetOriginId)}</TargetOriginId>`);
-            xmlParts.push(`    <ViewerProtocolPolicy>${behavior.ViewerProtocolPolicy}</ViewerProtocolPolicy>`);
-            
-            // Allowed methods
-            if (behavior.AllowedMethods) {
-                xmlParts.push('    <AllowedMethods>');
-                xmlParts.push(`      <Quantity>${behavior.AllowedMethods.length}</Quantity>`);
-                xmlParts.push('      <Items>');
-                behavior.AllowedMethods.forEach((method: string) => {
-                    xmlParts.push(`        <member>${method}</member>`);
-                });
-                xmlParts.push('      </Items>');
-                
-                if (behavior.CachedMethods) {
-                    xmlParts.push('      <CachedMethods>');
-                    xmlParts.push(`        <Quantity>${behavior.CachedMethods.length}</Quantity>`);
-                    xmlParts.push('        <Items>');
-                    behavior.CachedMethods.forEach((method: string) => {
-                        xmlParts.push(`          <member>${method}</member>`);
-                    });
-                    xmlParts.push('        </Items>');
-                    xmlParts.push('      </CachedMethods>');
-                }
-                
-                xmlParts.push('    </AllowedMethods>');
-            }
-            
-            // Forwarded values
-            xmlParts.push('    <ForwardedValues>');
-            xmlParts.push(`      <QueryString>${behavior.QueryString ? 'true' : 'false'}</QueryString>`);
-            
-            xmlParts.push('      <Cookies>');
-            xmlParts.push(`        <Forward>${behavior.CookiesForward || 'none'}</Forward>`);
-            if (behavior.CookiesWhitelistedNames && behavior.CookiesWhitelistedNames.length > 0) {
-                xmlParts.push('        <WhitelistedNames>');
-                xmlParts.push(`          <Quantity>${behavior.CookiesWhitelistedNames.length}</Quantity>`);
-                xmlParts.push('          <Items>');
-                behavior.CookiesWhitelistedNames.forEach((name: string) => {
-                    xmlParts.push(`            <member>${this.escapeXml(name)}</member>`);
-                });
-                xmlParts.push('          </Items>');
-                xmlParts.push('        </WhitelistedNames>');
-            }
-            xmlParts.push('      </Cookies>');
-            
-            if (behavior.Headers && behavior.Headers.length > 0) {
-                xmlParts.push('      <Headers>');
-                xmlParts.push(`        <Quantity>${behavior.Headers.length}</Quantity>`);
-                xmlParts.push('        <Items>');
-                behavior.Headers.forEach((header: string) => {
-                    xmlParts.push(`          <member>${this.escapeXml(header)}</member>`);
-                });
-                xmlParts.push('        </Items>');
-                xmlParts.push('      </Headers>');
-            }
-            
-            xmlParts.push('    </ForwardedValues>');
-            
-            // TTL values
-            if (behavior.MinTTL !== undefined) {
-                xmlParts.push(`    <MinTTL>${behavior.MinTTL}</MinTTL>`);
-            }
-            if (behavior.DefaultTTL !== undefined) {
-                xmlParts.push(`    <DefaultTTL>${behavior.DefaultTTL}</DefaultTTL>`);
-            }
-            if (behavior.MaxTTL !== undefined) {
-                xmlParts.push(`    <MaxTTL>${behavior.MaxTTL}</MaxTTL>`);
-            }
-            
-            if (behavior.Compress !== undefined) {
-                xmlParts.push(`    <Compress>${behavior.Compress ? 'true' : 'false'}</Compress>`);
-            }
-            
-            // SmoothStreaming is REQUIRED for UpdateDistribution
-            xmlParts.push(`    <SmoothStreaming>${behavior.SmoothStreaming ? 'true' : 'false'}</SmoothStreaming>`);
-            
-            // Lambda@Edge Function Associations (REQUIRED - even if empty)
-            xmlParts.push('    <LambdaFunctionAssociations>');
-            xmlParts.push('      <Quantity>0</Quantity>');
-            xmlParts.push('    </LambdaFunctionAssociations>');
-            
-            // Function Associations (REQUIRED - even if empty)  
-            xmlParts.push('    <FunctionAssociations>');
-            xmlParts.push('      <Quantity>0</Quantity>');
-            xmlParts.push('    </FunctionAssociations>');
-            
-            // FieldLevelEncryptionId is REQUIRED for UpdateDistribution
-            xmlParts.push(`    <FieldLevelEncryptionId>${behavior.FieldLevelEncryptionId || ''}</FieldLevelEncryptionId>`);
-            
-            // GrpcConfig is REQUIRED for UpdateDistribution  
-            if (behavior.GrpcConfig) {
-                xmlParts.push('    <GrpcConfig>');
-                xmlParts.push(`      <Enabled>${behavior.GrpcConfig.Enabled ? 'true' : 'false'}</Enabled>`);
-                xmlParts.push('    </GrpcConfig>');
-            } else {
-                xmlParts.push('    <GrpcConfig>');
-                xmlParts.push('      <Enabled>false</Enabled>');
-                xmlParts.push('    </GrpcConfig>');
-            }
-            
-            // Trusted Signers (REQUIRED - even if empty)
-            xmlParts.push('    <TrustedSigners>');
-            xmlParts.push('      <Enabled>false</Enabled>');
-            xmlParts.push('      <Quantity>0</Quantity>');
-            xmlParts.push('    </TrustedSigners>');
-            
-            // Trusted Key Groups (REQUIRED - even if empty)
-            xmlParts.push('    <TrustedKeyGroups>');
-            xmlParts.push('      <Enabled>false</Enabled>');
-            xmlParts.push('      <Quantity>0</Quantity>');
-            xmlParts.push('    </TrustedKeyGroups>');
-            
+            this.pushCacheBehaviorXml(xmlParts, distributionConfig.DefaultCacheBehavior);
             xmlParts.push('  </DefaultCacheBehavior>');
         }
 
@@ -512,7 +418,7 @@ export abstract class AWSCloudFrontEntity<
             xmlParts.push(`    <Quantity>${distributionConfig.Aliases.length}</Quantity>`);
             xmlParts.push('    <Items>');
             distributionConfig.Aliases.forEach((alias: string) => {
-                xmlParts.push(`      <member>${this.escapeXml(alias)}</member>`);
+                xmlParts.push(`      <CNAME>${this.escapeXml(alias)}</CNAME>`);
             });
             xmlParts.push('    </Items>');
         } else {
@@ -521,13 +427,43 @@ export abstract class AWSCloudFrontEntity<
         xmlParts.push('  </Aliases>');
 
         // CacheBehaviors (REQUIRED - even if empty)
+        const cacheBehaviors: any[] = distributionConfig.CacheBehaviors || [];
         xmlParts.push('  <CacheBehaviors>');
-        xmlParts.push('    <Quantity>0</Quantity>');
+        xmlParts.push(`    <Quantity>${cacheBehaviors.length}</Quantity>`);
+        if (cacheBehaviors.length > 0) {
+            xmlParts.push('    <Items>');
+            cacheBehaviors.forEach((behavior: any) => {
+                xmlParts.push('      <CacheBehavior>');
+                xmlParts.push(`    <PathPattern>${this.escapeXml(behavior.PathPattern)}</PathPattern>`);
+                this.pushCacheBehaviorXml(xmlParts, behavior);
+                xmlParts.push('      </CacheBehavior>');
+            });
+            xmlParts.push('    </Items>');
+        }
         xmlParts.push('  </CacheBehaviors>');
 
         // CustomErrorResponses (REQUIRED - even if empty)
+        const errorResponses: any[] = distributionConfig.CustomErrorResponses || [];
         xmlParts.push('  <CustomErrorResponses>');
-        xmlParts.push('    <Quantity>0</Quantity>');
+        xmlParts.push(`    <Quantity>${errorResponses.length}</Quantity>`);
+        if (errorResponses.length > 0) {
+            xmlParts.push('    <Items>');
+            errorResponses.forEach((er: any) => {
+                xmlParts.push('      <CustomErrorResponse>');
+                xmlParts.push(`        <ErrorCode>${er.ErrorCode}</ErrorCode>`);
+                if (er.ResponsePagePath) {
+                    xmlParts.push(`        <ResponsePagePath>${this.escapeXml(er.ResponsePagePath)}</ResponsePagePath>`);
+                }
+                if (er.ResponseCode !== undefined) {
+                    xmlParts.push(`        <ResponseCode>${er.ResponseCode}</ResponseCode>`);
+                }
+                if (er.ErrorCachingMinTTL !== undefined) {
+                    xmlParts.push(`        <ErrorCachingMinTTL>${er.ErrorCachingMinTTL}</ErrorCachingMinTTL>`);
+                }
+                xmlParts.push('      </CustomErrorResponse>');
+            });
+            xmlParts.push('    </Items>');
+        }
         xmlParts.push('  </CustomErrorResponses>');
 
         // Logging (REQUIRED - complete section)
@@ -547,9 +483,16 @@ export abstract class AWSCloudFrontEntity<
 
         // ViewerCertificate (REQUIRED for UpdateDistribution)
         if (distributionConfig.ViewerCertificate) {
+            const vc = distributionConfig.ViewerCertificate;
             xmlParts.push('  <ViewerCertificate>');
-            if (distributionConfig.ViewerCertificate.CloudFrontDefaultCertificate) {
-                xmlParts.push(`    <CloudFrontDefaultCertificate>${distributionConfig.ViewerCertificate.CloudFrontDefaultCertificate ? 'true' : 'false'}</CloudFrontDefaultCertificate>`);
+            if (vc.CloudFrontDefaultCertificate !== undefined) {
+                xmlParts.push(`    <CloudFrontDefaultCertificate>${vc.CloudFrontDefaultCertificate ? 'true' : 'false'}</CloudFrontDefaultCertificate>`);
+            }
+            if (vc.IAMCertificateId) {
+                xmlParts.push(`    <IAMCertificateId>${this.escapeXml(vc.IAMCertificateId)}</IAMCertificateId>`);
+            }
+            if (vc.ACMCertificateArn) {
+                xmlParts.push(`    <ACMCertificateArn>${this.escapeXml(vc.ACMCertificateArn)}</ACMCertificateArn>`);
             }
             if (distributionConfig.ViewerCertificate.SSLSupportMethod) {
                 xmlParts.push(`    <SSLSupportMethod>${distributionConfig.ViewerCertificate.SSLSupportMethod}</SSLSupportMethod>`);
@@ -606,14 +549,14 @@ export abstract class AWSCloudFrontEntity<
         const result: CloudFrontResponse = {};
         
         // Parse ETag from headers (case-insensitive check)
-        if (headers && (headers.etag || headers.Etag)) {
-            const etag = headers.etag || headers.Etag;
+        if (headerValue(headers, "ETag")) {
+            const etag = headerValue(headers, "ETag") as string;
             result.ETag = etag.replace(/"/g, ''); // Remove quotes from ETag
         }
         
         // Parse Location from headers (for creation responses)
-        if (headers && headers.location) {
-            result.Location = headers.location;
+        if (headerValue(headers, "Location")) {
+            result.Location = headerValue(headers, "Location");
         }
         
         // Parse distribution information from XML (handle namespace declarations)
@@ -680,7 +623,17 @@ export abstract class AWSCloudFrontEntity<
     }
 
 
-    protected handleCloudFrontError(response: any, _action: string): never {
+    protected handleCloudFrontError(response: any, action: string): never {
+        if (!response || !response.statusCode) {
+            const err: any = new Error(`AWS CloudFront API error: ${action} got no response${response?.error ? ` (${response.error})` : ''}`);
+            err.kind = 'transport';
+            err.status = 0;
+            err.method = '';
+            err.url = '';
+            err.body = '';
+            err.headers = {};
+            throw err;
+        }
         let errorMessage = `AWS CloudFront API error: ${response.statusCode} ${response.status}`;
         
         try {
@@ -697,7 +650,104 @@ export abstract class AWSCloudFrontEntity<
             errorMessage += ` - Raw: ${response.body}`;
         }
         
-        throw new Error(errorMessage);
+        const err: any = new Error(errorMessage);
+        err.kind = 'status';
+        err.status = response.statusCode;
+        err.method = '';
+        err.url = '';
+        err.body = response.body || '';
+        err.headers = response.headers || {};
+        const code = /<Code>(.*?)<\/Code>/.exec(response.body || '');
+        if (code) err.code = code[1];
+        throw err;
+    }
+
+    /** Appends the elements shared by DefaultCacheBehavior and CacheBehavior. */
+    protected pushCacheBehaviorXml(xmlParts: string[], behavior: any): void {
+        xmlParts.push(`    <TargetOriginId>${this.escapeXml(behavior.TargetOriginId)}</TargetOriginId>`);
+        xmlParts.push(`    <ViewerProtocolPolicy>${behavior.ViewerProtocolPolicy}</ViewerProtocolPolicy>`);
+
+        if (behavior.AllowedMethods) {
+            xmlParts.push('    <AllowedMethods>');
+            xmlParts.push(`      <Quantity>${behavior.AllowedMethods.length}</Quantity>`);
+            xmlParts.push('      <Items>');
+            behavior.AllowedMethods.forEach((method: string) => {
+                xmlParts.push(`        <Method>${method}</Method>`);
+            });
+            xmlParts.push('      </Items>');
+            if (behavior.CachedMethods) {
+                xmlParts.push('      <CachedMethods>');
+                xmlParts.push(`        <Quantity>${behavior.CachedMethods.length}</Quantity>`);
+                xmlParts.push('        <Items>');
+                behavior.CachedMethods.forEach((method: string) => {
+                    xmlParts.push(`          <Method>${method}</Method>`);
+                });
+                xmlParts.push('        </Items>');
+                xmlParts.push('      </CachedMethods>');
+            }
+            xmlParts.push('    </AllowedMethods>');
+        }
+
+        xmlParts.push('    <ForwardedValues>');
+        xmlParts.push(`      <QueryString>${behavior.QueryString ? 'true' : 'false'}</QueryString>`);
+        xmlParts.push('      <Cookies>');
+        xmlParts.push(`        <Forward>${behavior.CookiesForward || 'none'}</Forward>`);
+        if (behavior.CookiesWhitelistedNames && behavior.CookiesWhitelistedNames.length > 0) {
+            xmlParts.push('        <WhitelistedNames>');
+            xmlParts.push(`          <Quantity>${behavior.CookiesWhitelistedNames.length}</Quantity>`);
+            xmlParts.push('          <Items>');
+            behavior.CookiesWhitelistedNames.forEach((name: string) => {
+                xmlParts.push(`            <Name>${this.escapeXml(name)}</Name>`);
+            });
+            xmlParts.push('          </Items>');
+            xmlParts.push('        </WhitelistedNames>');
+        }
+        xmlParts.push('      </Cookies>');
+        if (behavior.Headers && behavior.Headers.length > 0) {
+            xmlParts.push('      <Headers>');
+            xmlParts.push(`        <Quantity>${behavior.Headers.length}</Quantity>`);
+            xmlParts.push('        <Items>');
+            behavior.Headers.forEach((header: string) => {
+                xmlParts.push(`          <Name>${this.escapeXml(header)}</Name>`);
+            });
+            xmlParts.push('        </Items>');
+            xmlParts.push('      </Headers>');
+        }
+        xmlParts.push('    </ForwardedValues>');
+
+        if (behavior.MinTTL !== undefined) {
+            xmlParts.push(`    <MinTTL>${behavior.MinTTL}</MinTTL>`);
+        }
+        if (behavior.DefaultTTL !== undefined) {
+            xmlParts.push(`    <DefaultTTL>${behavior.DefaultTTL}</DefaultTTL>`);
+        }
+        if (behavior.MaxTTL !== undefined) {
+            xmlParts.push(`    <MaxTTL>${behavior.MaxTTL}</MaxTTL>`);
+        }
+        if (behavior.Compress !== undefined) {
+            xmlParts.push(`    <Compress>${behavior.Compress ? 'true' : 'false'}</Compress>`);
+        }
+
+        // The elements below are required by UpdateDistribution, even when empty.
+        xmlParts.push(`    <SmoothStreaming>${behavior.SmoothStreaming ? 'true' : 'false'}</SmoothStreaming>`);
+        xmlParts.push('    <LambdaFunctionAssociations>');
+        xmlParts.push('      <Quantity>0</Quantity>');
+        xmlParts.push('    </LambdaFunctionAssociations>');
+        xmlParts.push('    <FunctionAssociations>');
+        xmlParts.push('      <Quantity>0</Quantity>');
+        xmlParts.push('    </FunctionAssociations>');
+        xmlParts.push(`    <FieldLevelEncryptionId>${behavior.FieldLevelEncryptionId || ''}</FieldLevelEncryptionId>`);
+        xmlParts.push('    <GrpcConfig>');
+        xmlParts.push(`      <Enabled>${behavior.GrpcConfig && behavior.GrpcConfig.Enabled ? 'true' : 'false'}</Enabled>`);
+        xmlParts.push('    </GrpcConfig>');
+        xmlParts.push('    <TrustedSigners>');
+        xmlParts.push('      <Enabled>false</Enabled>');
+        xmlParts.push('      <Quantity>0</Quantity>');
+        xmlParts.push('    </TrustedSigners>');
+        xmlParts.push('    <TrustedKeyGroups>');
+        xmlParts.push('      <Enabled>false</Enabled>');
+        xmlParts.push('      <Quantity>0</Quantity>');
+        xmlParts.push('    </TrustedKeyGroups>');
     }
 
     protected escapeXml(unsafe: string): string {
@@ -724,9 +774,8 @@ export abstract class AWSCloudFrontEntity<
             region: 'us-east-1'  // CloudFront is global but uses us-east-1
         });
         
-        if (response.statusCode !== 200) {
-            const error = this.parseCloudFrontResponse(response.body);
-            throw new Error(`Failed to get distribution config: ${error.Error?.Code} - ${error.Error?.Message}`);
+        if (!response || response.statusCode !== 200) {
+            this.handleCloudFrontError(response, 'GetDistributionConfig');
         }
         
         const result = this.parseDistributionConfigResponse(response.body, response.headers);
@@ -738,8 +787,8 @@ export abstract class AWSCloudFrontEntity<
         const result: any = {};
         
         // Parse ETag from headers (case-insensitive check)
-        if (headers && (headers.etag || headers.Etag)) {
-            const etag = headers.etag || headers.Etag;
+        if (headerValue(headers, "ETag")) {
+            const etag = headerValue(headers, "ETag") as string;
             result.ETag = etag.replace(/"/g, ''); // Remove quotes from ETag
         }
         
@@ -759,12 +808,13 @@ export abstract class AWSCloudFrontEntity<
                 result.DistributionConfig = {
                     Enabled: isEnabled
                 };
-                
-                // Extract CallerReference for verification
-                const callerRefMatch = /<CallerReference>(.*?)<\/CallerReference>/.exec(configXml);
-                if (callerRefMatch) {
-                    result.DistributionConfig.CallerReference = callerRefMatch[1];
-                }
+            }
+
+            // Extract CallerReference: updates must send it back unchanged
+            const callerRefMatch = /<CallerReference>(.*?)<\/CallerReference>/.exec(configXml);
+            if (callerRefMatch) {
+                result.DistributionConfig = result.DistributionConfig || {};
+                result.DistributionConfig.CallerReference = callerRefMatch[1];
             }
         }
         
