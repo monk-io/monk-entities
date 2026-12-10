@@ -1,18 +1,21 @@
-// A bucket, its policy and a site deployment against the real S3, replayed
-// from test/recordings/ on plain runs. Record it again with:
+// A bucket, its policy and site deployments (inline files, and a build in a
+// blob, also synced with sync-site) against the real S3, replayed from
+// test/recordings/ on plain runs. s3-bucket creates the bucket and the test
+// deletes it. Record it again with:
 //   set -a; . <file with AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY>; set +a
 //   monk entity test --record --run recorded src/aws-s3
-// then replace the account ID in test/recordings/ with 123456789012.
+// then, in test/recordings/, replace the account ID with 123456789012 and
+// the AIDA user ID with AIDAEXAMPLEUSERID.
 //
-// Make the bucket first (aws s3api create-bucket --bucket
-// monk-entities-test-s3-recorded-a9a1 --region us-east-1): the Monk runtime
-// sends every S3 request with x-amz-expected-bucket-owner, and S3 answers a
-// CreateBucket that carries it with NoSuchBucket, so s3-bucket adopts the
-// bucket here instead of creating it. The test deletes it.
+// test/faults.snap accepts one DIFFERS here: a lost STS answer fails the
+// first HEAD of the bucket, and the replay answers the retried HEAD with a
+// later recording (200) where S3 would say 404. The same fault converges
+// against the fake S3 in site.test.ts (sync-site creates its bucket).
 import { test, expect, Test } from "monk/test";
 import { S3Bucket } from "../bucket.ts";
 import { BucketPolicy } from "../bucket-policy.ts";
 import { SiteDeployment, SiteDeploymentDefinition } from "../site-deployment.ts";
+import { bytesToBase64, utf8Bytes } from "../site.ts";
 
 const BUCKET = "monk-entities-test-s3-recorded-a9a1";
 const S3 = `https://${BUCKET}.s3.us-east-1.amazonaws.com`;
@@ -38,12 +41,25 @@ function site(files: { path: string; content: string; content_type?: string }[])
     };
 }
 
+const BLOB = "monk-entities-test-site-build";
+/** A 1x1 PNG: binary, not valid UTF-8 (70 bytes, MD5 b357a19c87624c7c4d131aeeb4ae677f). */
+const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+
+/** Stores a build as the blob: text files, and binary files given as base64. */
+function build(t: Test, text: Record<string, string>, binary: Record<string, string> = {}) {
+    const files: Record<string, string> = {};
+    for (const [path, content] of Object.entries(text)) files[path] = bytesToBase64(utf8Bytes(content));
+    for (const [path, b64] of Object.entries(binary)) files[path] = b64;
+    t.blob(BLOB, files, { base64: true });
+}
+
 test("recorded: a bucket gets a CloudFront read policy and a site, and is deleted", (t) => {
     live(t);
     const b = t.entity(S3Bucket, { region: "us-east-1", bucket_name: BUCKET });
     b.create();
     b.waitReady();
     expect(b.state.bucket_name).toBe(BUCKET);
+    expect(b.state.existing).toBe(false);
 
     const p = t.entity(BucketPolicy, { region: "us-east-1", bucket_name: BUCKET, cloudfront_distribution_arn: DIST_ARN });
     p.create();
@@ -96,6 +112,46 @@ test("recorded: a bucket gets a CloudFront read policy and a site, and is delete
         expect(listing).not.toContain("favicon.png");
     }
 
+    // A build in a blob, under a prefix: text, and a binary file (a real PNG,
+    // not UTF-8) that is uploaded as binary and then typed by a copy onto itself.
+    build(t, { "index.html": "<!doctype html><p>blob v1</p>", "app.js": "console.log('blob v1');" }, { "logo.png": PNG });
+    const db = t.entity(SiteDeployment, { region: "us-east-1", bucket_name: BUCKET, blob_name: BLOB, prefix: "blob/" });
+    db.create();
+    expect(db.state.file_count).toBe(3);
+    b.do("get-object-info", { object_key: "blob/logo.png" });
+    expect(b.output.join("\n")).toContain("image/png");
+    // The ETag is the MD5 of what arrived: the PNG byte for byte.
+    expect(b.output.join("\n")).toContain("b357a19c87624c7c4d131aeeb4ae677f");
+    if (t.live) expect(b.output.join("\n")).toContain('"content_length": "70"');
+    b.do("get-object-info", { object_key: "blob/app.js" });
+    expect(b.output.join("\n")).toContain("text/javascript; charset=utf-8");
+
+    // A new build under the same blob name.
+    build(t, { "index.html": "<!doctype html><p>blob v2</p>", "app-2.js": "console.log('blob v2');" });
+    db.update();
+    expect(db.state.file_count).toBe(2);
+    if (!t.exploring) {
+        b.do("list-objects", { prefix: "blob/" });
+        listing = b.output.join("\n");
+        expect(listing).toContain("blob/app-2.js");
+        expect(listing).not.toContain("blob/app.js");
+        expect(listing).not.toContain("blob/logo.png");
+    }
+
+    // sync-site uploads the next build over it and removes what the build lacks.
+    build(t, { "index.html": "<!doctype html><p>blob v3</p>", "app-3.js": "console.log('blob v3');" });
+    b.do("sync-site", { blob: BLOB, prefix: "blob/", delete: "true" });
+    if (!t.exploring) {
+        const out = b.output.join("\n");
+        expect(out).toContain("Uploaded 2 files");
+        expect(out).toContain("Deleted 1 objects");
+    }
+    b.do("get-object-info", { object_key: "blob/app-3.js" });
+    expect(b.output.join("\n")).toContain("text/javascript; charset=utf-8");
+    // The deployment takes the same build, so it knows the files to delete.
+    db.update();
+
+    db.delete();
     d.delete();
     p.delete();
     b.delete();

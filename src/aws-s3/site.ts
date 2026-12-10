@@ -247,8 +247,15 @@ export function contentTypeFor(path: string): string {
 
 /** The files of a blob made by `monk blobs store <dir>`, and the blob's hash. */
 export function readBlobFiles(name: string): { hash: string; files: SiteFile[] } {
-    const meta = blobs.get(name);
-    if (!meta) throw new Error(`blob ${name} not found; store the built site with: monk blobs store <dir> --name ${name}`);
+    const hint = `store the built site with: monk blobs store <dir> --name ${name}`;
+    let meta: { hash: string } | null = null;
+    try {
+        meta = blobs.get(name);
+    } catch (err) {
+        // The runtime throws for a blob that doesn't exist.
+        throw new Error(`blob ${name} not found (${(err as Error)?.message ?? err}); ${hint}`);
+    }
+    if (!meta) throw new Error(`blob ${name} not found; ${hint}`);
     // blobs.tar is in the runtime (goja and Paserati), but missing from older monkec typings.
     const tar: string = (blobs as any).tar(name);
     if (!tar) throw new Error(`blob ${name} is empty`);

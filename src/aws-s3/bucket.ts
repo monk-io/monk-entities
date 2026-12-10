@@ -9,7 +9,8 @@ import {
     buildEncryptionConfigXml,
     parseS3Error
 } from "./common.ts";
-import { BucketClient } from "./s3-objects.ts";
+import { BucketClient, s3ErrorCode } from "./s3-objects.ts";
+import { ensureCreated, httpFailure, isRetryable, retry } from "monkec/resilience";
 import { deleteStale, invalidateDistribution, readBlobFiles, uploadFiles } from "./site.ts";
 
 /**
@@ -170,31 +171,38 @@ export class S3Bucket extends AWSS3Entity<S3BucketDefinition, S3BucketState> {
             throw new Error(`Invalid bucket name: ${this.getBucketName()}`);
         }
 
-        // Check if bucket already exists
-        if (this.bucketExists(this.getBucketName())) {
-            // Bucket already exists - store essential state
-            cli.output(`Bucket ${this.getBucketName()} already exists, adopting it and applying configuration`);
+        // Look first, then create; a create whose answer was lost is found
+        // by the second look and counted as this entity's own bucket.
+        const name = this.getBucketName();
+        if (this.state.bucket_name === name && this.state.existing === false) {
+            // Created by this entity in an earlier attempt that failed while
+            // configuring it: it stays this entity's own, to delete with it.
+            cli.output(`Configuring bucket ${name}, created earlier`);
+            this.configureBucket();
+            return;
+        }
+        const client = new BucketClient(this.region, name);
+        const { adopted } = ensureCreated({
+            find: () => this.findBucket(client),
+            create: () => this.createOwnBucket(client),
+            what: `bucket ${name}`,
+        });
+        if (adopted) {
+            cli.output(`Bucket ${name} already exists, adopting it and applying configuration`);
             this.state.existing = true;
-            this.state.bucket_name = this.getBucketName();
+            this.state.bucket_name = name;
             this.state.region = this.region;
-            
-            // Get bucket location
             try {
-                const location = this.getBucketLocation(this.getBucketName());
+                const location = this.getBucketLocation(name);
                 this.state.location = location.LocationConstraint || this.region;
             } catch (error) {
                 this.state.location = this.region;
             }
-            
-            // Configure existing bucket with current settings
             this.configureBucket();
             return;
         }
+        cli.output(`Created new bucket: ${name}`);
 
-        // Create the bucket
-        cli.output(`Creating new bucket: ${this.getBucketName()}`);
-        this.createBucket(this.getBucketName());
-        
         // Store essential state
         this.state.existing = false;
         this.state.bucket_name = this.getBucketName();
@@ -282,11 +290,8 @@ export class S3Bucket extends AWSS3Entity<S3BucketDefinition, S3BucketState> {
 
     /** The bucket's versioning status: Enabled, Suspended, or "" when it never had versioning. */
     private getBucketVersioningStatus(bucketName: string): string {
-        const response = aws.get(this.getBucketUrl(bucketName, '?versioning'), { service: 's3', region: this.region });
-        if (response.statusCode !== 200) {
-            throw new Error(`Failed to get bucket versioning: ${parseS3Error(response)}`);
-        }
-        const m = /<Status>([^<]*)<\/Status>/.exec(response.body || '');
+        const answer = new BucketClient(this.region, bucketName).send(`reading the versioning of bucket ${bucketName}`, 'GET', '?versioning');
+        const m = /<Status>([^<]*)<\/Status>/.exec(answer.body || '');
         return m ? m[1] : '';
     }
 
@@ -298,6 +303,34 @@ export class S3Bucket extends AWSS3Entity<S3BucketDefinition, S3BucketState> {
     override stop(): void {
         // For S3 buckets, there's no specific stop operation
         // The bucket remains available until deleted
+    }
+
+    /** true when the bucket exists (HEAD), null when S3 answers 404; other failures throw. */
+    private findBucket(client: BucketClient): true | null {
+        try {
+            client.send(`checking bucket ${client.bucket}`, "HEAD", "");
+            return true;
+        } catch (err) {
+            if (httpFailure(err)?.status === 404) return null;
+            throw err;
+        }
+    }
+
+    /** CreateBucket; outside us-east-1 S3 answers a repeat with BucketAlreadyOwnedByYou. */
+    private createOwnBucket(client: BucketClient): true {
+        const body = this.region === "us-east-1" ? "" :
+            `<CreateBucketConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><LocationConstraint>${this.region}</LocationConstraint></CreateBucketConfiguration>`;
+        try {
+            // Retried only when S3 refused it (429, 503): then nothing was created.
+            retry(() => client.request("PUT", "", { "Content-Type": "application/xml" }, body), {
+                when: (e) => isRetryable(e, "POST"),
+                what: `creating bucket ${client.bucket}`,
+                budgetMs: 30000,
+            });
+        } catch (err) {
+            if (s3ErrorCode(err) !== "BucketAlreadyOwnedByYou") throw err;
+        }
+        return true;
     }
 
     override update(): void {
@@ -874,21 +907,7 @@ export class S3Bucket extends AWSS3Entity<S3BucketDefinition, S3BucketState> {
         
         const lifecycleConfig = buildLifecycleConfigXml(rules);
         
-        const response = aws.put(url, {
-            service: 's3',
-            region: this.region,
-            headers: {
-                'Content-Type': 'application/xml'
-            },
-            body: lifecycleConfig
-        });
-
-        if (response.statusCode !== 200) {
-            const error = parseS3Error(response);
-            throw new Error(`Failed to set bucket lifecycle: ${error}`);
-        }
-        
-        return response;
+        return this.putBucketConfig(url, 'application/xml', lifecycleConfig, 'set bucket lifecycle');
     }
 
     private setBucketEncryption(bucketName: string, rules: any[]): any {
@@ -896,21 +915,7 @@ export class S3Bucket extends AWSS3Entity<S3BucketDefinition, S3BucketState> {
         
         const encryptionConfig = buildEncryptionConfigXml(rules);
         
-        const response = aws.put(url, {
-            service: 's3',
-            region: this.region,
-            headers: {
-                'Content-Type': 'application/xml'
-            },
-            body: encryptionConfig
-        });
-
-        if (response.statusCode !== 200) {
-            const error = parseS3Error(response);
-            throw new Error(`Failed to set bucket encryption: ${error}`);
-        }
-        
-        return response;
+        return this.putBucketConfig(url, 'application/xml', encryptionConfig, 'set bucket encryption');
     }
 
     private parseObjectKeysFromResponse(xmlResponse: string): string[] {
