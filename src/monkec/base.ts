@@ -163,7 +163,9 @@ export abstract class MonkEntity<D extends object, S extends object> {
         this.rawDefinitionForHash = definition;
         this.definition = unflattenIndexedArrays(definition) as DeepReadonly<D>;
         this.state = unflattenIndexedArrays(state);
-        this.path = ctx?.path || "";
+        // Goja passes the path as an object that only becomes the path
+        // string when converted; Paserati passes a string.
+        this.path = ctx?.path ? String(ctx.path) : "";
     }
 
     /**
