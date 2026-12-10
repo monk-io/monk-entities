@@ -116,6 +116,16 @@ function secretThere(name: string): string | undefined {
     }
 }
 
+/**
+ * The UUID of the API key an older version of the entity made (and kept in
+ * state as endpoint_api_key): the only one named default-key, its create's
+ * name. Nothing when there is none, or more than one to tell apart.
+ */
+export function olderVersionKey(keys: readonly any[]): string | undefined {
+    const named = keys.filter((k) => k && k.name === "default-key" && !k.deleted_at);
+    return named.length === 1 ? named[0].uuid : undefined;
+}
+
 /** Keys whose string values are secrets, wherever they are in a response. */
 const SECRET_KEYS = /(^|_)(secret|secret_key|api_key|key|token|password)$/i;
 
@@ -482,6 +492,9 @@ export class Agent extends MonkEntity<DOAgentDefinition, DOAgentState> {
             if (there !== undefined && there !== this.state.endpoint_api_key) this.refuseForeignSecret(this.secretName());
             secret.set(this.secretName(), this.state.endpoint_api_key);
             this.state.api_key_secret = this.secretName();
+            // The key is the entity's: without its UUID, ensureApiKey would
+            // make another and write it over the secret, leaving this one behind.
+            this.state.api_key_uuid = olderVersionKey(listAll(`${AGENTS}/${this.state.id}/api_keys`, "api_key_infos"));
             this.state.endpoint_api_key = undefined;
             cli.output(`Moved the endpoint API key from state to secret ${this.secretName()}`);
         }
