@@ -36,13 +36,25 @@ export const pricing = fakeApi(PRICING, () => {
     };
 });
 
+/** The form body of a Query API request. */
+function form(req: Request): Record<string, string> {
+    const out: Record<string, string> = {};
+    for (const pair of (req.body ?? "").split("&")) {
+        if (!pair) continue;
+        const at = pair.indexOf("=");
+        const k = decodeURIComponent((at < 0 ? pair : pair.slice(0, at)).replace(/\+/g, " "));
+        out[k] = at < 0 ? "" : decodeURIComponent(pair.slice(at + 1).replace(/\+/g, " "));
+    }
+    return out;
+}
+
 export const cloudwatch = fakeApi(CLOUDWATCH, () => {
     const state = { sums: {} as Record<string, number>, queues: [] as string[] };
     return {
         state,
         routes: {
-            "GET /": (req: Request) => {
-                const q = req.query ?? {};
+            "POST /": (req: Request) => {
+                const q = form(req);
                 if (q.Action !== "GetMetricStatistics" || q.Namespace !== "AWS/SQS") {
                     return text(400, "<ErrorResponse><Error><Code>InvalidAction</Code></Error></ErrorResponse>");
                 }
