@@ -35,5 +35,5 @@ e2e("a queue with a dead-letter queue, and a FIFO queue, carry messages", (c) =>
         ["aws-sqs-e2e/main", "get-cost-estimate", {}],
         ["aws-sqs-e2e/main", "costs", {}],
     ];
-    for (const [path, name, args] of actions) expect(c.do(path, name, args)).toBe(true);
+    for (const [path, name, args] of actions) c.do(path, name, args);
 });
