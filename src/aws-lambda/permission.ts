@@ -4,9 +4,9 @@
  */
 
 import { MonkEntity, action } from "monkec/base";
-import { ensureCreated, deleteIfExists } from "monkec/resilience";
+import { ensureCreated, deleteIfExists, httpFailure } from "monkec/resilience";
 import cli from "cli";
-import { findPolicyStatement, lambdaSend, lambdaErrorType, PolicyStatement } from "./lambda-api.ts";
+import { findPolicyStatement, lambdaSend, PolicyStatement } from "./lambda-api.ts";
 
 /**
  * Definition of a Lambda permission.
@@ -204,7 +204,7 @@ export class Permission extends MonkEntity<PermissionDefinition, PermissionState
         try {
             this.record(this.add(), false);
         } catch (err) {
-            if (lambdaErrorType(err) !== "ResourceConflictException") throw err;
+            if (httpFailure(err)?.status !== 409) throw err;
             const found = this.find();
             if (!found) throw err;
             this.record(found, false);

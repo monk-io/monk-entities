@@ -7,6 +7,10 @@ import { action, Args } from "monkec/base";
 import cli from "cli";
 import aws from "cloud/aws";
 import { invokeFunction } from "./lambda-api.ts";
+import { ensureCreated } from "monkec/resilience";
+
+/** The tag that says which Monk entity made a function. */
+const OWNER_TAG = "monk.io/owner";
 
 // AWS Lambda API interfaces (internal to this file)
 interface LambdaFunctionConfig {
@@ -325,10 +329,14 @@ export class LambdaFunction extends AWSLambdaEntity<LambdaFunctionDefinition, La
             };
         }
         
-        if (this.definition.tags) {
-            request.Tags = this.definition.tags;
+        const tags: Record<string, string> = { ...(this.definition.tags ?? {}) };
+        // Says which entity made the function, so a create whose response
+        // was lost knows it as its own on the next run.
+        if (this.path) tags[OWNER_TAG] = this.path;
+        if (Object.keys(tags).length > 0) {
+            request.Tags = tags;
         }
-        
+
         if (this.definition.layers) {
             request.Layers = [...this.definition.layers];
         }
@@ -514,26 +522,28 @@ export class LambdaFunction extends AWSLambdaEntity<LambdaFunctionDefinition, La
     }
 
     override create(): void {
-        // Check if function already exists
-        const existingFunction = this.checkFunctionExists(this.definition.function_name);
-        
-        if (existingFunction) {
-            cli.output(`Lambda function ${this.definition.function_name} already exists, marking as existing`);
-            this.updateStateFromResponse(existingFunction);
-            this.state.existing = true;
-            return;
-        }
-        
-        // Create new function
-        const createRequest = this.buildCreateFunctionRequest();
-        
+        const ours = (fn: any): boolean => !!this.path && (fn?.Tags ?? {})[OWNER_TAG] === this.path;
+        let result;
         try {
-            const response = this.makeAWSRequest("POST", "/2015-03-31/functions", createRequest);      
-            this.updateStateFromResponse(response);
-            this.state.existing = false;
+            // Looks first; a create that may have gone through is looked
+            // up again rather than sent twice.
+            result = ensureCreated<any>({
+                find: () => this.checkFunctionExists(this.definition.function_name),
+                create: () => this.makeAWSRequest("POST", "/2015-03-31/functions", this.buildCreateFunctionRequest()),
+                what: `Lambda function ${this.definition.function_name}`,
+            });
         } catch (error) {
-            throw new Error(`Failed to create Lambda function ${this.definition.function_name}: ${error instanceof Error ? error.message : 'Unknown error'}`);
+            const err = error instanceof Error ? error : new Error(String(error));
+            err.message = `Failed to create Lambda function ${this.definition.function_name}: ${err.message}`;
+            throw err;
         }
+        // A function this entity made earlier (its tag says so) is its own.
+        const existing = result.adopted && !ours(result.resource);
+        if (existing) {
+            cli.output(`Lambda function ${this.definition.function_name} already exists, marking as existing`);
+        }
+        this.updateStateFromResponse(result.resource);
+        this.state.existing = existing;
     }
 
     override update(): void {

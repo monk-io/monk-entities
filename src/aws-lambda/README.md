@@ -202,7 +202,7 @@ container-lambda:
 
 #### For ZIP Package Deployments (default)
 - `region`: AWS region for the Lambda function
-- `blob_name`: Name of the blob containing the Lambda code (ZIP archive)
+- `blob_name`: Name of the blob containing the Lambda code (ZIP archive), or `zip_file`: the ZIP archive itself, base64-encoded (for small functions)
 - `function_name`: Name of the Lambda function
 - `runtime`: Lambda runtime (see supported runtimes below)
 - `role`: IAM role ARN for Lambda execution
@@ -239,7 +239,8 @@ container-lambda:
 - `image_config`: Container image configuration (entry_point, command, working_directory)
 
 #### ZIP Package Specific
-- `blob_name`: Name of the blob containing the Lambda code (required for ZIP)
+- `blob_name`: Name of the blob containing the Lambda code (required for ZIP unless `zip_file` is set)
+- `zip_file`: Base64-encoded ZIP archive with the code, used instead of `blob_name` when set
 - `runtime`: Lambda runtime (required for ZIP)
 - `handler`: Function handler (required for ZIP)
 
@@ -455,6 +456,10 @@ api-lambda:
 monk entity test src/aws-lambda
 monk entity test --explore src/aws-lambda
 ```
+
+`test/recorded.test.ts` runs a function, a permission and invocations against the real Lambda API
+and replays the recording in `test/recordings/`; the comment at its top says how to record it again
+(it needs an execution role, passed as `LAMBDA_ROLE_ARN`).
 
 ## Integration testing
 
