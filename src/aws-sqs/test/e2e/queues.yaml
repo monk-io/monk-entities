@@ -1,0 +1,59 @@
+# A standard queue with a dead-letter queue wired by connection-target to the
+# DLQ's ARN, and a FIFO queue. Used by queues.e2e.ts; {{ id }} is filled in
+# when it is loaded (a deleted queue's name can't be reused for 60 seconds).
+namespace: aws-sqs-e2e
+
+dlq:
+  defines: aws-sqs/sqs-queue
+  region: us-east-1
+  queue_name: monk-entities-test-e2e-dlq-{{ id }}
+  message_retention_period: 1209600
+  tags:
+    purpose: monk-entities-test
+  permissions:
+    cloud: [aws]
+  services:
+    queue:
+      protocol: custom
+
+main:
+  defines: aws-sqs/sqs-queue
+  region: us-east-1
+  queue_name: monk-entities-test-e2e-main-{{ id }}
+  visibility_timeout: 30
+  receive_message_wait_time_seconds: 5
+  sqs_managed_sse_enabled: true
+  redrive_policy:
+    dead_letter_target_arn: <- connection-target("dlq") entity-state get-member("queue_arn")
+    max_receive_count: 3
+  tags:
+    purpose: monk-entities-test
+  permissions:
+    cloud: [aws]
+  connections:
+    dlq:
+      runnable: aws-sqs-e2e/dlq
+      service: queue
+  depends:
+    wait-for:
+      runnables:
+        - aws-sqs-e2e/dlq
+      timeout: 120
+
+fifo:
+  defines: aws-sqs/sqs-queue
+  region: us-east-1
+  queue_name: monk-entities-test-e2e-fifo-{{ id }}
+  fifo_queue: true
+  content_based_deduplication: true
+  tags:
+    purpose: monk-entities-test
+  permissions:
+    cloud: [aws]
+
+stack:
+  defines: group
+  members:
+    - aws-sqs-e2e/dlq
+    - aws-sqs-e2e/main
+    - aws-sqs-e2e/fifo

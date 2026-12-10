@@ -1,286 +1,152 @@
-# AWS SQS Entity for Monk Orchestrator
+# AWS SQS
 
-This directory contains a **production-ready** AWS SQS (Simple Queue Service) entity implementation for the Monk orchestrator platform. The entity provides complete lifecycle management for SQS queues including creation, updates, deletion, readiness checks, and comprehensive queue management operations.
+Monk entity for Amazon SQS queues: `aws-sqs/sqs-queue`, standard or FIFO.
+It creates the queue, keeps its attributes and tags in line with the
+definition, deletes it with the entity, and has actions to send, receive and
+purge messages and to estimate costs.
 
-## 🎯 Status: Production Ready ✅
+Requests go to the SQS JSON API (`X-Amz-Target: AmazonSQS.<Action>`), signed
+with the cluster's AWS credentials (`monk cluster provider add -p aws`).
 
-- ✅ **Fully Functional**: All lifecycle operations and custom actions working
-- ✅ **Comprehensive Testing**: Complete integration test suite with 100% pass rate  
-- ✅ **Both Queue Types**: Full support for standard and FIFO queues
-- ✅ **AWS Compatible**: Successfully tested with AWS SQS service
-- ✅ **Zero Issues**: All compilation and runtime issues resolved
+## Files
 
-## Architecture
+- `queue.ts` - the `sqs-queue` entity
+- `sqs-base.ts` - the SQS JSON API client: errors carry the AWS error type and
+  are retried with `monkec/resilience` where that is safe
+- `common.ts` - attribute conversion, name checks, price bands
 
-The AWS SQS entity follows the established Monk entity pattern with three main components:
-
-### Core Files
-
-- **`base.ts`**: Contains the `AWSSQSEntity` base class that provides common functionality for SQS operations
-  - AWS API integration using the built-in `aws` module
-  - Core SQS operations (create, delete, get attributes, etc.)
-  - Queue state management
-  - Error handling and logging
-
-- **`common.ts`**: Contains shared utilities and interfaces
-  - Queue attribute type definitions
-  - Validation functions for queue names and message sizes
-  - Helper functions for attribute format conversion
-  - Default configurations for standard and FIFO queues
-
-- **`queue.ts`**: Main SQS queue entity implementation
-  - Extends `AWSSQSEntity` base class
-  - Implements lifecycle methods: create, start, stop, update, delete, checkReadiness
-  - Provides custom actions for queue management
-  - Handles both standard and FIFO queue configurations
-
-## Entity Usage
-
-### Basic Standard Queue
+## Usage
 
 ```yaml
-my-queue:
+namespace: my-app
+
+dlq:
   defines: aws-sqs/sqs-queue
   region: us-east-1
-  queue_name: my-standard-queue
-  delay_seconds: 0
-  maximum_message_size: 262144
-  message_retention_period: 345600  # 4 days
-  receive_message_wait_time_seconds: 20  # Long polling
-  visibility_timeout: 30
-  fifo_queue: false
-  sqs_managed_sse_enabled: true
-  tags:
-    Environment: production
-    Owner: my-team
-```
+  queue_name: orders-dlq
+  message_retention_period: 1209600   # 14 days
+  permissions:
+    cloud: [aws]
+  services:
+    queue:
+      protocol: custom
 
-### FIFO Queue with Dead Letter Queue
-
-```yaml
-fifo-queue:
+orders:
   defines: aws-sqs/sqs-queue
   region: us-east-1
-  queue_name: my-fifo-queue.fifo
-  fifo_queue: true
-  content_based_deduplication: true
+  queue_name: orders
+  visibility_timeout: 60
+  receive_message_wait_time_seconds: 20
   redrive_policy:
-    dead_letter_target_arn: "arn:aws:sqs:us-east-1:123456789012:my-dlq"
+    dead_letter_target_arn: <- connection-target("dlq") entity-state get-member("queue_arn")
     max_receive_count: 3
   tags:
-    Environment: production
-    Type: fifo
+    team: shop
+  permissions:
+    cloud: [aws]
+  connections:
+    dlq:
+      runnable: my-app/dlq
+      service: queue
+  depends:
+    wait-for:
+      runnables: [my-app/dlq]
+
+jobs:
+  defines: aws-sqs/sqs-queue
+  region: us-east-1
+  queue_name: jobs.fifo
+  fifo_queue: true
+  content_based_deduplication: true
+  permissions:
+    cloud: [aws]
 ```
 
-## Configuration Options
+More in `example.yaml`.
 
-### Required Parameters
+## Definition
 
-- `region`: AWS region where the queue will be created
-- `queue_name`: Name of the SQS queue (must follow AWS naming rules)
+| Field | | |
+|---|---|---|
+| `region` | required | AWS region |
+| `queue_name` | required | 1-80 letters, digits, `-`, `_`; a FIFO queue's ends with `.fifo` (added when `fifo_queue` is set). Can't change once created. |
+| `fifo_queue` | false | FIFO queue; a `.fifo` name implies it. Can't change once created. |
+| `content_based_deduplication` | false | FIFO only |
+| `delay_seconds` | 0 | 0-900 |
+| `maximum_message_size` | 262144 | 1024-1048576 bytes |
+| `message_retention_period` | 345600 | 60-1209600 seconds |
+| `receive_message_wait_time_seconds` | 0 | long polling, 0-20 |
+| `visibility_timeout` | 30 | 0-43200 seconds |
+| `kms_master_key_id`, `kms_data_key_reuse_period_seconds` | | SSE with a KMS key |
+| `sqs_managed_sse_enabled` | (AWS default: on) | SSE with SQS-owned keys |
+| `redrive_policy` | | `dead_letter_target_arn`, `max_receive_count` |
+| `redrive_allow_policy` | | `redrive_permission` (`allowAll`, `denyAll`, `byQueue`), `source_queue_arns` |
+| `policy` | | queue policy JSON |
+| `tags` | | queue tags |
 
-### Optional Parameters
+The defaults are set on every queue. On update only the attributes that
+differ from the queue's are sent; an attribute removed from the definition
+keeps its last value (except the defaulted ones, which go back to the
+default). Tags follow the definition.
 
-- `delay_seconds`: Time in seconds to delay message delivery (0-900)
-- `maximum_message_size`: Maximum message size in bytes (1024-262144)
-- `message_retention_period`: Time to retain messages in seconds (60-1209600)
-- `receive_message_wait_time_seconds`: Long polling wait time (0-20)
-- `visibility_timeout`: Message visibility timeout in seconds (0-43200)
-- `fifo_queue`: Enable FIFO queue functionality (boolean)
-- `content_based_deduplication`: Enable content-based deduplication for FIFO queues
-- `kms_master_key_id`: KMS key for server-side encryption
-- `kms_data_key_reuse_period_seconds`: KMS data key reuse period (60-86400)
-- `redrive_policy`: Dead letter queue configuration
-- `redrive_allow_policy`: Dead letter queue redrive permissions
-- `sqs_managed_sse_enabled`: Enable SQS-managed server-side encryption
-- `policy`: Custom queue policy JSON
-- `tags`: Resource tags as key-value pairs
+## State
 
-## Entity State
+- `queue_url`, `queue_arn`, `queue_name`
+- `existing` - the queue was there before the entity and was adopted
 
-The entity maintains minimal state information for optimal performance:
+A queue the entity made carries a `monk.io/owner` tag. If a queue of that
+name exists without the entity's tag, it is adopted as it is: its attributes
+are not changed on create, and it is left in place when the entity is
+deleted.
 
-- `existing`: Whether the queue existed before creation
-- `queue_name`: The queue name
-- `queue_url`: The full queue URL
+## Actions
 
-**Note**: Other information such as queue ARN, timestamps, message counts, and attributes are fetched via API calls when needed, following the principle of storing only essential state data.
+| Action | Args | |
+|---|---|---|
+| `send-message` | `body` (or `message`); FIFO: `group_id` (default `default`), `deduplication_id`; standard: `delay_seconds` | sends a message |
+| `receive-messages` | `max_messages` (1-10), `wait_time_seconds` (0-20), `visibility_timeout`, `delete=true` | prints the messages as JSON; deletes them when asked |
+| `purge-messages` | | PurgeQueue (one per 60 seconds) |
+| `get-statistics` | | approximate message counts and timestamps |
+| `get-attributes` | | all queue attributes |
+| `get-cost-estimate` | | readable estimate |
+| `costs` | | `{"type":"aws-sqs-queue","costs":{"month":{"amount":"...","currency":"USD"}}}` |
 
-## Custom Actions
+```bash
+monk do my-app/orders/send-message body="hello"
+monk do my-app/orders/receive-messages max_messages=10 wait_time_seconds=5 delete=true
+monk do my-app/jobs/send-message body="job-1" group_id=g1
+```
 
-The entity provides several custom actions for queue management:
+A FIFO send carries a deduplication ID (generated if not given, unless the
+queue uses content-based deduplication), so it is safely retried; a standard
+send whose answer is lost is not retried, as SQS would deliver it twice.
 
-- `getQueueInfo()`: Retrieve current queue attributes
-- `sendTestMessage(messageBody?)`: Send a test message to the queue
-- `receiveMessages(maxMessages?, waitTimeSeconds?)`: Receive messages from the queue
-- `purgeQueue()`: Remove all messages from the queue
-- `getQueueStatistics()`: Get queue statistics and metrics
-- `listQueueTags()`: List queue tags
-- `setQueueTags(tags)`: Set queue tags
+## Costs
 
-## Implementation Status
-
-### ✅ Completed Features
-
-- **Full Entity Implementation**: Complete AWS SQS entity with all lifecycle operations
-- **Base Architecture**: Robust `AWSSQSEntity` base class with AWS integration using built-in `aws` module
-- **Common Utilities**: Comprehensive shared utilities and type definitions
-- **Queue Lifecycle Management**: Full support for create, start, stop, update, delete, and checkReadiness operations
-- **Standard and FIFO Queue Support**: Complete support for both queue types with proper attribute handling
-- **Configuration Validation**: Comprehensive validation for queue names, message sizes, and attributes
-- **Optimized State Management**: Minimal state storage with dynamic API-based data retrieval
-- **Custom Actions**: Seven fully functional custom actions for queue management
-- **XML Response Parsing**: Proper parsing of AWS SQS XML API responses
-- **Error Handling**: Comprehensive error handling with detailed logging
-- **Integration Tests**: Complete test suite with both standard and FIFO queue testing
-- **Example Configurations**: Multiple real-world configuration examples
-- **Documentation**: Comprehensive documentation and usage examples
-
-### ✅ Successfully Resolved Issues
-
-1. **✅ URLSearchParams Compatibility**: Implemented custom parameter encoding with manual string concatenation
-2. **✅ Action Decorator Issues**: Resolved `@action` decorator compatibility and runtime conflicts
-3. **✅ Type Compatibility**: Fixed all type mismatches between interfaces
-4. **✅ FIFO Queue Creation**: Proper handling of `FifoQueue` attribute (only sent for FIFO queues)
-5. **✅ XML Response Parsing**: Implemented robust XML parsing with multiple regex patterns
-6. **✅ Runtime Conflicts**: Resolved identifier conflicts in compiled JavaScript
-
-### 🎯 Current Status
-
-**The AWS SQS entity is fully functional and production-ready!**
-
-- ✅ All lifecycle operations working
-- ✅ All custom actions exposed and functional  
-- ✅ Both standard and FIFO queues supported
-- ✅ Comprehensive testing completed
-- ✅ No compilation errors
-- ✅ Successfully tested with AWS SQS service
+SQS bills per request. The request price for the queue's type (standard or
+FIFO) and region comes from the AWS Price List API (`AWSQueueService`,
+`group` `SQS-APIRequest-Tier1`), with built-in us-east-1 prices as the
+fallback ($0.40 / $0.50 per million requests, lower above 100 billion a
+month). Usage is the last 30 days from CloudWatch: messages sent, received,
+deleted and empty receives. It is an approximation: batched calls count once,
+each 64 KiB of payload counts as a request, and the free tier (1 million
+requests a month per account), KMS and data transfer are not counted.
 
 ## Testing
 
-### Automated Integration Tests
-
-Run the comprehensive integration test suite:
-
 ```bash
-# Run all integration tests automatically
-sudo INPUT_DIR=./src/aws-sqs/ ./monkec.sh test
+monk entity test src/aws-sqs                    # offline tests (fakes and recordings)
+monk entity test --explore src/aws-sqs          # with faults injected; outcomes in test/faults.snap
+
+# Record the live tests again (real queues, deleted at the end)
+set -a; . <file with AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY>; set +a
+SQS_TEST_SUFFIX=$(date +%s) monk entity test --record --run recorded src/aws-sqs
+
+# End-to-end on a Monk cluster with AWS credentials
+monk entity test --e2e src/aws-sqs
 ```
 
-### Manual Testing
-
-For manual testing and debugging:
-
-#### 1. Build the Entity
-
-```bash
-./build.sh aws-sqs
-```
-
-#### 2. Load the Entity and Test Templates
-
-```bash
-sudo /home/ivan/Work/monk/dist/monk load ./dist/aws-sqs/MANIFEST
-sudo /home/ivan/Work/monk/dist/monk load ./src/aws-sqs/test/stack-template.yaml
-```
-
-#### 3. Test Standard Queue
-
-```bash
-# Clear any existing instances
-sudo /home/ivan/Work/monk/dist/monk purge --force aws-sqs-test/test-queue
-
-# Run the test template
-sudo /home/ivan/Work/monk/dist/monk run aws-sqs-test/test-queue
-
-# Check status
-sudo /home/ivan/Work/monk/dist/monk ps aws-sqs-test/test-queue
-sudo /home/ivan/Work/monk/dist/monk describe aws-sqs-test/test-queue
-```
-
-#### 4. Test Custom Actions
-
-```bash
-# Test various custom actions
-sudo /home/ivan/Work/monk/dist/monk do aws-sqs-test/test-queue/get-queue-information-and-attributes
-sudo /home/ivan/Work/monk/dist/monk do aws-sqs-test/test-queue/send-a-test-message-to-the-queue
-sudo /home/ivan/Work/monk/dist/monk do aws-sqs-test/test-queue/get-queue-statistics-and-metrics
-sudo /home/ivan/Work/monk/dist/monk do aws-sqs-test/test-queue/receive-messages-from-the-queue
-sudo /home/ivan/Work/monk/dist/monk do aws-sqs-test/test-queue/list-queue-tags
-```
-
-#### 5. Test Update Operations
-
-```bash
-# Make changes to the template and test updates
-sudo /home/ivan/Work/monk/dist/monk load ./src/aws-sqs/test/stack-template.yaml
-sudo /home/ivan/Work/monk/dist/monk update aws-sqs-test/test-queue
-```
-
-### Test Coverage
-
-The integration tests cover:
-
-- ✅ Entity compilation and loading
-- ✅ Standard queue creation and lifecycle
-- ✅ FIFO queue creation and lifecycle  
-- ✅ Queue attribute configuration and updates
-- ✅ All seven custom actions
-- ✅ Error handling and edge cases
-- ✅ Proper cleanup and resource management
-
-## Security Considerations
-
-- AWS credentials are automatically injected by the Monk runtime
-- Queue policies should follow the principle of least privilege
-- Enable server-side encryption for sensitive data
-- Use VPC endpoints when operating in private networks
-- Monitor queue access with CloudTrail
-
-## Performance Considerations
-
-- Use long polling (`receive_message_wait_time_seconds > 0`) to reduce empty receives
-- Configure appropriate visibility timeouts for your processing time
-- Consider FIFO queues only when message ordering is critical (lower throughput)
-- Use message batching for high-throughput scenarios
-- Monitor queue depth and processing lag
-
-## Examples and Testing
-
-### Configuration Examples
-
-See `example.yaml` for comprehensive configuration examples including:
-- Standard queue with long polling
-- FIFO queue with content-based deduplication
-- Queue with dead letter queue configuration
-- High-throughput queue with custom encryption
-- Simple test queue for development
-
-### Test Directory
-
-The `test/` directory contains:
-
-- **`stack-integration.test.yaml`**: Comprehensive integration test covering all SQS operations
-- **`stack-template.yaml`**: Basic test template for standard queue testing
-- **`README.md`**: Detailed testing documentation and procedures
-- **`env.example`**: Environment configuration template for testing
-
-### Integration Test Features
-
-The automated integration tests provide:
-
-- **Full Lifecycle Testing**: Create, start, update, delete operations
-- **Custom Action Testing**: All seven custom actions verified
-- **Error Handling Testing**: Validation of error scenarios and edge cases
-- **Cleanup Testing**: Proper resource cleanup and state management
-- **Performance Testing**: Response time and reliability validation
-
-## Contributing
-
-When contributing to this entity:
-
-1. Follow the established TypeScript patterns
-2. Add appropriate debug logging
-3. Update documentation for new features
-4. Include tests for new functionality
-5. Ensure compatibility with both standard and FIFO queues 
+- `test/queue.test.ts`, `test/costs.test.ts` - against the fakes in `test/fake-sqs.ts` and `test/fake-aws-extras.ts`
+- `test/recorded.test.ts` - a queue with a DLQ and a FIFO queue against real SQS, replayed from `test/recordings/`
+- `test/queues.e2e.ts` - `test/e2e/queues.yaml` run on a cluster
+- `test/stack-template.yaml` - a stack to load by hand

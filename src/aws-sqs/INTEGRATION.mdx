@@ -12,24 +12,22 @@ hosting_models: [managed]
 Amazon SQS offers a reliable, scalable message queue for decoupling microservices.
 
 ## What Monk manages
-- Queue: create, update, delete
+- Queue (`aws-sqs/sqs-queue`): create, update attributes and tags, delete. Standard and FIFO queues.
 
 ## What the Agent can do and how to use it
-- **Queue Management**: Create, configure, and delete message queues
-- **Message Operations**: Send, receive, and delete messages with visibility timeouts
+- **Queue Management**: Create, configure and delete queues; a queue that already exists is adopted and left in place on delete
 - **Queue Types**: Standard queues (at-least-once delivery) and FIFO queues (exactly-once, ordered)
-- **Dead Letter Queues**: Configure DLQs for failed message handling
-- **Batching**: Send and receive messages in batches for efficiency
-- **Attributes**: Set message attributes, timers, and priority levels
-- **Polling**: Configure long/short polling for message retrieval
-- **Redrive Policies**: Set up automatic redrive from DLQ back to source queue
+- **Dead Letter Queues**: Point `redrive_policy` at another queue's `queue_arn` through a connection
+- **Messages**: Send (`send-message`), receive and optionally delete (`receive-messages`), purge (`purge-messages`)
+- **Inspection**: `get-statistics`, `get-attributes`
+- **Costs**: `get-cost-estimate` and `costs`, from AWS Price List API prices and the last 30 days of CloudWatch usage
 
 Steps:
 1) Ensure AWS provider is added: monk cluster provider add -p aws
 2) monk update \<namespace>/\<name>
 
 ## Auth
-- Uses AWS provider credentials configured via monk cluster provider add -p aws
+- Uses AWS provider credentials configured via monk cluster provider add -p aws; entities need `permissions: cloud: [aws]`
 
 ## Getting Started
 
@@ -46,11 +44,15 @@ standard-queue:
   defines: aws-sqs/sqs-queue
   region: us-east-1
   queue_name: standard-example-queue
+  permissions:
+    cloud: [aws]
 ```
 
 3) Create/update:
 ```bash
+monk load sqs.yaml
 monk update aws-sqs-examples/standard-queue
 monk describe aws-sqs-examples/standard-queue
+monk do aws-sqs-examples/standard-queue/send-message body="hello"
+monk do aws-sqs-examples/standard-queue/receive-messages max_messages=10 delete=true
 ```
-
