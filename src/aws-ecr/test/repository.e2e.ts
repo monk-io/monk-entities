@@ -39,13 +39,13 @@ e2e("a repository with lifecycle and Lambda pull policies serves an app, and cha
     // Immutable tags, no scanning, another lifecycle rule and tag: the same
     // repository, changed in place.
     c.load("e2e/repository.yaml", { vars: UPDATED });
-    c.update(REPO);
+    c.update("aws-ecr-e2e/stack");
     const after = c.entity(Repository, REPO);
     expect(after.state.repository_arn).toBe(r.state.repository_arn);
     expect(after.state.repository_uri).toBe(r.state.repository_uri);
     expect(after.state.existing ?? false).toBe(false);
 
     // Unchanged: another update changes nothing and keeps it.
-    c.update(REPO);
+    c.update("aws-ecr-e2e/stack");
     expect(c.entity(Repository, REPO).state.repository_arn).toBe(r.state.repository_arn);
 });

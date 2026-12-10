@@ -51,6 +51,11 @@ app:
     repository:
       runnable: aws-ecr-e2e/repository
       service: data
+  depends:
+    wait-for:
+      runnables:
+        - aws-ecr-e2e/repository
+      timeout: 300
   variables:
     repository-uri:
       env: REPOSITORY_URI
