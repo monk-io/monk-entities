@@ -91,7 +91,7 @@ function readOacConfig(body: string): Omit<Oac, "id" | "etag"> {
 
 /** The config as CloudFront renders it: PriceClass right before Enabled. */
 function distConfigXml(d: Distribution): string {
-    return `<DistributionConfig xmlns="${NS}"><CallerReference>${d.callerReference}</CallerReference><Comment></Comment><Logging><Enabled>false</Enabled></Logging><PriceClass>${d.priceClass}</PriceClass><Enabled>${d.enabled}</Enabled></DistributionConfig>`;
+    return `<DistributionConfig xmlns="${NS}"><CallerReference>${d.callerReference}</CallerReference><Comment></Comment><DefaultRootObject>${tag(d.xml, "DefaultRootObject") ?? ""}</DefaultRootObject><Logging><Enabled>false</Enabled></Logging><PriceClass>${d.priceClass}</PriceClass><Enabled>${d.enabled}</Enabled><HttpVersion>${tag(d.xml, "HttpVersion") ?? "http2"}</HttpVersion><IsIPV6Enabled>${tag(d.xml, "IsIPV6Enabled") ?? "true"}</IsIPV6Enabled></DistributionConfig>`;
 }
 
 function distXml(d: Distribution): string {
@@ -198,6 +198,15 @@ export const cloudfront = fakeApi(CF, () => {
                 if (ifMatch(req) !== d.etag) return error(412, "PreconditionFailed", "The If-Match version is missing or not valid.");
                 const ref = tag(req.body, "CallerReference");
                 if (ref !== d.callerReference) return error(400, "IllegalUpdate", "The CallerReference cannot be changed.");
+                // As CloudFront does: an update must carry DefaultRootObject, empty or not.
+                if (tag(req.body, "DefaultRootObject") === undefined) return error(400, "IllegalUpdate", "Default root object is missing for the resource");
+                if (tag(req.body, "HttpVersion") === undefined) return error(400, "IllegalUpdate", "HttpVersion is missing for the resource");
+                if (tag(req.body, "IsIPV6Enabled") === undefined) return error(400, "IllegalUpdate", "IsIPV6Enabled is missing for the resource");
+                for (const er of tags(req.body, "CustomErrorResponse")) {
+                    if (tag(er, "ResponsePagePath") === undefined || tag(er, "ResponseCode") === undefined) {
+                        return error(400, "IllegalUpdate", "The specified list of custom error responses does not exist or is not valid.");
+                    }
+                }
                 applyConfig(d, req.body);
                 d.status = "InProgress";
                 d.reads = 0;

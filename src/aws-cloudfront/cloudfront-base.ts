@@ -310,9 +310,9 @@ export abstract class AWSCloudFrontEntity<
         }
 
         // Default root object
-        if (distributionConfig.DefaultRootObject) {
-            xmlParts.push(`  <DefaultRootObject>${this.escapeXml(distributionConfig.DefaultRootObject)}</DefaultRootObject>`);
-        }
+        // Always sent: UpdateDistribution refuses a config without it
+        // (IllegalUpdate "Default root object is missing"); empty means none.
+        xmlParts.push(`  <DefaultRootObject>${this.escapeXml(distributionConfig.DefaultRootObject || '')}</DefaultRootObject>`);
 
         // Enabled
         xmlParts.push(`  <Enabled>${distributionConfig.Enabled ? 'true' : 'false'}</Enabled>`);
@@ -451,12 +451,11 @@ export abstract class AWSCloudFrontEntity<
             errorResponses.forEach((er: any) => {
                 xmlParts.push('      <CustomErrorResponse>');
                 xmlParts.push(`        <ErrorCode>${er.ErrorCode}</ErrorCode>`);
-                if (er.ResponsePagePath) {
-                    xmlParts.push(`        <ResponsePagePath>${this.escapeXml(er.ResponsePagePath)}</ResponsePagePath>`);
-                }
-                if (er.ResponseCode !== undefined) {
-                    xmlParts.push(`        <ResponseCode>${er.ResponseCode}</ResponseCode>`);
-                }
+                // Both always sent, empty when not set: UpdateDistribution
+                // refuses an error response without them (IllegalUpdate), as
+                // GetDistributionConfig returns them.
+                xmlParts.push(`        <ResponsePagePath>${this.escapeXml(er.ResponsePagePath || '')}</ResponsePagePath>`);
+                xmlParts.push(`        <ResponseCode>${er.ResponseCode !== undefined ? er.ResponseCode : ''}</ResponseCode>`);
                 if (er.ErrorCachingMinTTL !== undefined) {
                     xmlParts.push(`        <ErrorCachingMinTTL>${er.ErrorCachingMinTTL}</ErrorCachingMinTTL>`);
                 }
@@ -519,15 +518,11 @@ export abstract class AWSCloudFrontEntity<
         // WebACLId (REQUIRED - even if empty)
         xmlParts.push(`  <WebACLId>${distributionConfig.WebACLId || ''}</WebACLId>`);
 
-        // HttpVersion (REQUIRED for UpdateDistribution)
-        if (distributionConfig.HttpVersion) {
-            xmlParts.push(`  <HttpVersion>${distributionConfig.HttpVersion}</HttpVersion>`);
-        }
-
-        // IsIPV6Enabled (REQUIRED for UpdateDistribution)
-        if (distributionConfig.IsIPV6Enabled !== undefined) {
-            xmlParts.push(`  <IsIPV6Enabled>${distributionConfig.IsIPV6Enabled ? 'true' : 'false'}</IsIPV6Enabled>`);
-        }
+        // HttpVersion and IsIPV6Enabled: UpdateDistribution refuses a config
+        // without them, so when not set they are sent as the values CloudFront
+        // gives a distribution created without them (http2, IPv6 on).
+        xmlParts.push(`  <HttpVersion>${distributionConfig.HttpVersion || 'http2'}</HttpVersion>`);
+        xmlParts.push(`  <IsIPV6Enabled>${distributionConfig.IsIPV6Enabled === false ? 'false' : 'true'}</IsIPV6Enabled>`);
 
         // OriginGroups (REQUIRED - even if empty)
         xmlParts.push('  <OriginGroups>');
