@@ -1,0 +1,557 @@
+{
+  "interactions": [
+    {
+      "body": "Action=DescribeVpcs\u0026Version=2016-11-15\u0026Filter.1.Name=tag%3Amonk.io%2Fowner\u0026Filter.1.Value.1=templates%2Flocal%2Fenttest%2Fvpc-1",
+      "call": "Action=DescribeVpcs",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cDescribeVpcsResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003ec1c9e71e-6ddb-4901-b424-c7963a7cc0ad\u003c/requestId\u003e\n    \u003cvpcSet/\u003e\n\u003c/DescribeVpcsResponse\u003e",
+      "status": 200,
+      "step": "vpc-1 create",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=CreateVpc\u0026Version=2016-11-15\u0026CidrBlock=10.231.0.0%2F16\u0026TagSpecification.1.ResourceType=vpc\u0026TagSpecification.1.Tag.1.Key=Name\u0026TagSpecification.1.Tag.1.Value=monk-entities-test-ec2\u0026TagSpecification.1.Tag.2.Key=purpose\u0026TagSpecification.1.Tag.2.Value=monk-entities-test\u0026TagSpecification.1.Tag.3.Key=monk.io%2Fowner\u0026TagSpecification.1.Tag.3.Value=templates%2Flocal%2Fenttest%2Fvpc-1",
+      "call": "Action=CreateVpc",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cCreateVpcResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e7ef8d2e2-ac5c-4edf-9149-820e2af588a7\u003c/requestId\u003e\n    \u003cvpc\u003e\n        \u003cvpcId\u003evpc-0ea6248f99a241a6e\u003c/vpcId\u003e\n        \u003cownerId\u003e123456789012\u003c/ownerId\u003e\n        \u003cstate\u003epending\u003c/state\u003e\n        \u003ccidrBlock\u003e10.231.0.0/16\u003c/cidrBlock\u003e\n        \u003ccidrBlockAssociationSet\u003e\n            \u003citem\u003e\n                \u003ccidrBlock\u003e10.231.0.0/16\u003c/cidrBlock\u003e\n                \u003cassociationId\u003evpc-cidr-assoc-02f5dfbac134895f7\u003c/associationId\u003e\n                \u003ccidrBlockState\u003e\n                    \u003cstate\u003eassociated\u003c/state\u003e\n                \u003c/cidrBlockState\u003e\n            \u003c/item\u003e\n        \u003c/cidrBlockAssociationSet\u003e\n        \u003cipv6CidrBlockAssociationSet/\u003e\n        \u003cdhcpOptionsId\u003edopt-0217cb3dc136bb23a\u003c/dhcpOptionsId\u003e\n        \u003ctagSet\u003e\n            \u003citem\u003e\n                \u003ckey\u003epurpose\u003c/key\u003e\n                \u003cvalue\u003emonk-entities-test\u003c/value\u003e\n            \u003c/item\u003e\n            \u003citem\u003e\n                \u003ckey\u003emonk.io/owner\u003c/key\u003e\n                \u003cvalue\u003etemplates/local/enttest/vpc-1\u003c/value\u003e\n            \u003c/item\u003e\n            \u003citem\u003e\n                \u003ckey\u003eName\u003c/key\u003e\n                \u003cvalue\u003emonk-entities-test-ec2\u003c/value\u003e\n            \u003c/item\u003e\n        \u003c/tagSet\u003e\n        \u003cinstanceTenancy\u003edefault\u003c/instanceTenancy\u003e\n        \u003cisDefault\u003efalse\u003c/isDefault\u003e\n    \u003c/vpc\u003e\n\u003c/CreateVpcResponse\u003e\n",
+      "status": 200,
+      "step": "vpc-1 create",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=ModifyVpcAttribute\u0026Version=2016-11-15\u0026VpcId=vpc-0ea6248f99a241a6e\u0026EnableDnsSupport.Value=true",
+      "call": "Action=ModifyVpcAttribute",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cModifyVpcAttributeResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e5fe6c4ac-7a35-4661-9d7a-e880b77d47bb\u003c/requestId\u003e\n    \u003creturn\u003etrue\u003c/return\u003e\n\u003c/ModifyVpcAttributeResponse\u003e\n",
+      "status": 200,
+      "step": "vpc-1 create",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=ModifyVpcAttribute\u0026Version=2016-11-15\u0026VpcId=vpc-0ea6248f99a241a6e\u0026EnableDnsHostnames.Value=true",
+      "call": "Action=ModifyVpcAttribute",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cModifyVpcAttributeResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e0c5a0dd5-8e69-41cc-a6c7-18d1e270e917\u003c/requestId\u003e\n    \u003creturn\u003etrue\u003c/return\u003e\n\u003c/ModifyVpcAttributeResponse\u003e\n",
+      "status": 200,
+      "step": "vpc-1 create",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=DescribeVpcs\u0026Version=2016-11-15\u0026VpcId.1=vpc-0ea6248f99a241a6e",
+      "call": "Action=DescribeVpcs",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cDescribeVpcsResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e6e1e5004-5611-4a32-b803-3943907eb2f6\u003c/requestId\u003e\n    \u003cvpcSet\u003e\n        \u003citem\u003e\n            \u003cvpcId\u003evpc-0ea6248f99a241a6e\u003c/vpcId\u003e\n            \u003cownerId\u003e123456789012\u003c/ownerId\u003e\n            \u003cstate\u003eavailable\u003c/state\u003e\n            \u003ccidrBlock\u003e10.231.0.0/16\u003c/cidrBlock\u003e\n            \u003ccidrBlockAssociationSet\u003e\n                \u003citem\u003e\n                    \u003ccidrBlock\u003e10.231.0.0/16\u003c/cidrBlock\u003e\n                    \u003cassociationId\u003evpc-cidr-assoc-02f5dfbac134895f7\u003c/associationId\u003e\n                    \u003ccidrBlockState\u003e\n                        \u003cstate\u003eassociated\u003c/state\u003e\n                    \u003c/cidrBlockState\u003e\n                \u003c/item\u003e\n            \u003c/cidrBlockAssociationSet\u003e\n            \u003cdhcpOptionsId\u003edopt-0217cb3dc136bb23a\u003c/dhcpOptionsId\u003e\n            \u003cdhcpOptionsSource\u003evpc\u003c/dhcpOptionsSource\u003e\n            \u003ctagSet\u003e\n                \u003citem\u003e\n                    \u003ckey\u003epurpose\u003c/key\u003e\n                    \u003cvalue\u003emonk-entities-test\u003c/value\u003e\n                \u003c/item\u003e\n                \u003citem\u003e\n                    \u003ckey\u003emonk.io/owner\u003c/key\u003e\n                    \u003cvalue\u003etemplates/local/enttest/vpc-1\u003c/value\u003e\n                \u003c/item\u003e\n                \u003citem\u003e\n                    \u003ckey\u003eName\u003c/key\u003e\n                    \u003cvalue\u003emonk-entities-test-ec2\u003c/value\u003e\n                \u003c/item\u003e\n            \u003c/tagSet\u003e\n            \u003cinstanceTenancy\u003edefault\u003c/instanceTenancy\u003e\n            \u003cisDefault\u003efalse\u003c/isDefault\u003e\n            \u003cblockPublicAccessStates\u003e\n                \u003cinternetGatewayBlockMode\u003eoff\u003c/internetGatewayBlockMode\u003e\n            \u003c/blockPublicAccessStates\u003e\n        \u003c/item\u003e\n    \u003c/vpcSet\u003e\n\u003c/DescribeVpcsResponse\u003e",
+      "status": 200,
+      "step": "vpc-1 check-readiness",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=DescribeSubnets\u0026Version=2016-11-15\u0026Filter.1.Name=tag%3Amonk.io%2Fowner\u0026Filter.1.Value.1=templates%2Flocal%2Fenttest%2Fsubnet-2",
+      "call": "Action=DescribeSubnets",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cDescribeSubnetsResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e6a955ed3-e57e-414a-93d6-9b046a523600\u003c/requestId\u003e\n    \u003csubnetSet/\u003e\n\u003c/DescribeSubnetsResponse\u003e",
+      "status": 200,
+      "step": "subnet-2 create",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=CreateSubnet\u0026Version=2016-11-15\u0026VpcId=vpc-0ea6248f99a241a6e\u0026CidrBlock=10.231.1.0%2F24\u0026AvailabilityZone=us-east-1a\u0026TagSpecification.1.ResourceType=subnet\u0026TagSpecification.1.Tag.1.Key=Name\u0026TagSpecification.1.Tag.1.Value=monk-entities-test-ec2\u0026TagSpecification.1.Tag.2.Key=kubernetes.io%2Frole%2Felb\u0026TagSpecification.1.Tag.2.Value=1\u0026TagSpecification.1.Tag.3.Key=purpose\u0026TagSpecification.1.Tag.3.Value=monk-entities-test\u0026TagSpecification.1.Tag.4.Key=monk.io%2Fowner\u0026TagSpecification.1.Tag.4.Value=templates%2Flocal%2Fenttest%2Fsubnet-2",
+      "call": "Action=CreateSubnet",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cCreateSubnetResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003ea455faa7-48bc-4f6c-8364-675c313b14db\u003c/requestId\u003e\n    \u003csubnet\u003e\n        \u003csubnetId\u003esubnet-031c2cb6dba0b120e\u003c/subnetId\u003e\n        \u003csubnetArn\u003earn:aws:ec2:us-east-1:123456789012:subnet/subnet-031c2cb6dba0b120e\u003c/subnetArn\u003e\n        \u003cstate\u003eavailable\u003c/state\u003e\n        \u003cownerId\u003e123456789012\u003c/ownerId\u003e\n        \u003cvpcId\u003evpc-0ea6248f99a241a6e\u003c/vpcId\u003e\n        \u003ccidrBlock\u003e10.231.1.0/24\u003c/cidrBlock\u003e\n        \u003cipv6CidrBlockAssociationSet/\u003e\n        \u003cavailableIpAddressCount\u003e251\u003c/availableIpAddressCount\u003e\n        \u003cavailabilityZone\u003eus-east-1a\u003c/availabilityZone\u003e\n        \u003cavailabilityZoneId\u003euse1-az1\u003c/availabilityZoneId\u003e\n        \u003cdefaultForAz\u003efalse\u003c/defaultForAz\u003e\n        \u003cmapPublicIpOnLaunch\u003efalse\u003c/mapPublicIpOnLaunch\u003e\n        \u003ctagSet\u003e\n            \u003citem\u003e\n                \u003ckey\u003emonk.io/owner\u003c/key\u003e\n                \u003cvalue\u003etemplates/local/enttest/subnet-2\u003c/value\u003e\n            \u003c/item\u003e\n            \u003citem\u003e\n                \u003ckey\u003ekubernetes.io/role/elb\u003c/key\u003e\n                \u003cvalue\u003e1\u003c/value\u003e\n            \u003c/item\u003e\n            \u003citem\u003e\n                \u003ckey\u003epurpose\u003c/key\u003e\n                \u003cvalue\u003emonk-entities-test\u003c/value\u003e\n            \u003c/item\u003e\n            \u003citem\u003e\n                \u003ckey\u003eName\u003c/key\u003e\n                \u003cvalue\u003emonk-entities-test-ec2\u003c/value\u003e\n            \u003c/item\u003e\n        \u003c/tagSet\u003e\n        \u003cassignIpv6AddressOnCreation\u003efalse\u003c/assignIpv6AddressOnCreation\u003e\n        \u003cmapCustomerOwnedIpOnLaunch\u003efalse\u003c/mapCustomerOwnedIpOnLaunch\u003e\n        \u003cprivateDnsNameOptionsOnLaunch\u003e\n            \u003chostnameType\u003eip-name\u003c/hostnameType\u003e\n            \u003cenableResourceNameDnsARecord\u003efalse\u003c/enableResourceNameDnsARecord\u003e\n            \u003cenableResourceNameDnsAAAARecord\u003efalse\u003c/enableResourceNameDnsAAAARecord\u003e\n        \u003c/privateDnsNameOptionsOnLaunch\u003e\n        \u003cipv6Native\u003efalse\u003c/ipv6Native\u003e\n        \u003cenableDns64\u003efalse\u003c/enableDns64\u003e\n    \u003c/subnet\u003e\n\u003c/CreateSubnetResponse\u003e\n",
+      "status": 200,
+      "step": "subnet-2 create",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=DescribeSubnets\u0026Version=2016-11-15\u0026SubnetId.1=subnet-031c2cb6dba0b120e",
+      "call": "Action=DescribeSubnets",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cDescribeSubnetsResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003eb4bab179-dd10-4422-abbe-22657a2024c8\u003c/requestId\u003e\n    \u003csubnetSet\u003e\n        \u003citem\u003e\n            \u003csubnetId\u003esubnet-031c2cb6dba0b120e\u003c/subnetId\u003e\n            \u003csubnetArn\u003earn:aws:ec2:us-east-1:123456789012:subnet/subnet-031c2cb6dba0b120e\u003c/subnetArn\u003e\n            \u003cstate\u003eavailable\u003c/state\u003e\n            \u003cownerId\u003e123456789012\u003c/ownerId\u003e\n            \u003cvpcId\u003evpc-0ea6248f99a241a6e\u003c/vpcId\u003e\n            \u003ccidrBlock\u003e10.231.1.0/24\u003c/cidrBlock\u003e\n            \u003cipv6CidrBlockAssociationSet/\u003e\n            \u003cavailableIpAddressCount\u003e251\u003c/availableIpAddressCount\u003e\n            \u003cavailabilityZone\u003eus-east-1a\u003c/availabilityZone\u003e\n            \u003cavailabilityZoneId\u003euse1-az1\u003c/availabilityZoneId\u003e\n            \u003cdefaultForAz\u003efalse\u003c/defaultForAz\u003e\n            \u003cmapPublicIpOnLaunch\u003efalse\u003c/mapPublicIpOnLaunch\u003e\n            \u003ctagSet\u003e\n                \u003citem\u003e\n                    \u003ckey\u003emonk.io/owner\u003c/key\u003e\n                    \u003cvalue\u003etemplates/local/enttest/subnet-2\u003c/value\u003e\n                \u003c/item\u003e\n                \u003citem\u003e\n                    \u003ckey\u003epurpose\u003c/key\u003e\n                    \u003cvalue\u003emonk-entities-test\u003c/value\u003e\n                \u003c/item\u003e\n                \u003citem\u003e\n                    \u003ckey\u003eName\u003c/key\u003e\n                    \u003cvalue\u003emonk-entities-test-ec2\u003c/value\u003e\n                \u003c/item\u003e\n                \u003citem\u003e\n                    \u003ckey\u003ekubernetes.io/role/elb\u003c/key\u003e\n                    \u003cvalue\u003e1\u003c/value\u003e\n                \u003c/item\u003e\n            \u003c/tagSet\u003e\n            \u003cassignIpv6AddressOnCreation\u003efalse\u003c/assignIpv6AddressOnCreation\u003e\n            \u003cmapCustomerOwnedIpOnLaunch\u003efalse\u003c/mapCustomerOwnedIpOnLaunch\u003e\n            \u003cprivateDnsNameOptionsOnLaunch\u003e\n                \u003chostnameType\u003eip-name\u003c/hostnameType\u003e\n                \u003cenableResourceNameDnsARecord\u003efalse\u003c/enableResourceNameDnsARecord\u003e\n                \u003cenableResourceNameDnsAAAARecord\u003efalse\u003c/enableResourceNameDnsAAAARecord\u003e\n            \u003c/privateDnsNameOptionsOnLaunch\u003e\n            \u003cipv6Native\u003efalse\u003c/ipv6Native\u003e\n            \u003cenableDns64\u003efalse\u003c/enableDns64\u003e\n            \u003cblockPublicAccessStates\u003e\n                \u003cinternetGatewayBlockMode\u003eoff\u003c/internetGatewayBlockMode\u003e\n            \u003c/blockPublicAccessStates\u003e\n            \u003cdhcpOptionsId\u003edopt-0217cb3dc136bb23a\u003c/dhcpOptionsId\u003e\n            \u003cdhcpOptionsSource\u003evpc\u003c/dhcpOptionsSource\u003e\n        \u003c/item\u003e\n    \u003c/subnetSet\u003e\n\u003c/DescribeSubnetsResponse\u003e",
+      "status": 200,
+      "step": "subnet-2 check-readiness",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=ModifySubnetAttribute\u0026Version=2016-11-15\u0026SubnetId=subnet-031c2cb6dba0b120e\u0026MapPublicIpOnLaunch.Value=true",
+      "call": "Action=ModifySubnetAttribute",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cModifySubnetAttributeResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003ebaf29be4-8132-4504-bcf5-6ec6d347cd30\u003c/requestId\u003e\n    \u003creturn\u003etrue\u003c/return\u003e\n\u003c/ModifySubnetAttributeResponse\u003e\n",
+      "status": 200,
+      "step": "subnet-2 update",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=CreateTags\u0026Version=2016-11-15\u0026ResourceId.1=subnet-031c2cb6dba0b120e\u0026Tag.1.Key=Name\u0026Tag.1.Value=monk-entities-test-ec2\u0026Tag.2.Key=kubernetes.io%2Frole%2Felb\u0026Tag.2.Value=1\u0026Tag.3.Key=purpose\u0026Tag.3.Value=monk-entities-test",
+      "call": "Action=CreateTags",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cCreateTagsResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e95ff1047-82ad-4c31-9046-fc175ce8719c\u003c/requestId\u003e\n    \u003creturn\u003etrue\u003c/return\u003e\n\u003c/CreateTagsResponse\u003e\n",
+      "status": 200,
+      "step": "subnet-2 update",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=DescribeSecurityGroups\u0026Version=2016-11-15\u0026Filter.1.Name=tag%3Amonk.io%2Fowner\u0026Filter.1.Value.1=templates%2Flocal%2Fenttest%2Fsecurity-group-3",
+      "call": "Action=DescribeSecurityGroups",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cDescribeSecurityGroupsResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e526e07b1-0252-4e7c-b337-eaefc820edaa\u003c/requestId\u003e\n    \u003csecurityGroupInfo/\u003e\n\u003c/DescribeSecurityGroupsResponse\u003e",
+      "status": 200,
+      "step": "security-group-3 create",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=CreateSecurityGroup\u0026Version=2016-11-15\u0026GroupName=monk-entities-test-ec2-web\u0026GroupDescription=monk-entities%20recorded%20test\u0026VpcId=vpc-0ea6248f99a241a6e\u0026TagSpecification.1.ResourceType=security-group\u0026TagSpecification.1.Tag.1.Key=Name\u0026TagSpecification.1.Tag.1.Value=monk-entities-test-ec2\u0026TagSpecification.1.Tag.2.Key=purpose\u0026TagSpecification.1.Tag.2.Value=monk-entities-test\u0026TagSpecification.1.Tag.3.Key=monk.io%2Fowner\u0026TagSpecification.1.Tag.3.Value=templates%2Flocal%2Fenttest%2Fsecurity-group-3",
+      "call": "Action=CreateSecurityGroup",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cCreateSecurityGroupResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e758080da-b28b-4932-a1bc-a0711a8bc08e\u003c/requestId\u003e\n    \u003creturn\u003etrue\u003c/return\u003e\n    \u003cgroupId\u003esg-0b462b1c777e851ce\u003c/groupId\u003e\n    \u003csecurityGroupArn\u003earn:aws:ec2:us-east-1:123456789012:security-group/sg-0b462b1c777e851ce\u003c/securityGroupArn\u003e\n    \u003ctagSet\u003e\n        \u003citem\u003e\n            \u003ckey\u003epurpose\u003c/key\u003e\n            \u003cvalue\u003emonk-entities-test\u003c/value\u003e\n        \u003c/item\u003e\n        \u003citem\u003e\n            \u003ckey\u003emonk.io/owner\u003c/key\u003e\n            \u003cvalue\u003etemplates/local/enttest/security-group-3\u003c/value\u003e\n        \u003c/item\u003e\n        \u003citem\u003e\n            \u003ckey\u003eName\u003c/key\u003e\n            \u003cvalue\u003emonk-entities-test-ec2\u003c/value\u003e\n        \u003c/item\u003e\n    \u003c/tagSet\u003e\n\u003c/CreateSecurityGroupResponse\u003e\n",
+      "status": 200,
+      "step": "security-group-3 create",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=DescribeSecurityGroups\u0026Version=2016-11-15\u0026GroupId.1=sg-0b462b1c777e851ce",
+      "call": "Action=DescribeSecurityGroups",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cDescribeSecurityGroupsResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e7ebfdc31-af8d-4fe0-8dea-44ef58fc0721\u003c/requestId\u003e\n    \u003csecurityGroupInfo\u003e\n        \u003citem\u003e\n            \u003cownerId\u003e123456789012\u003c/ownerId\u003e\n            \u003cgroupId\u003esg-0b462b1c777e851ce\u003c/groupId\u003e\n            \u003cgroupName\u003emonk-entities-test-ec2-web\u003c/groupName\u003e\n            \u003cgroupDescription\u003emonk-entities recorded test\u003c/groupDescription\u003e\n            \u003cvpcId\u003evpc-0ea6248f99a241a6e\u003c/vpcId\u003e\n            \u003cipPermissions/\u003e\n            \u003cipPermissionsEgress\u003e\n                \u003citem\u003e\n                    \u003cipProtocol\u003e-1\u003c/ipProtocol\u003e\n                    \u003cgroups/\u003e\n                    \u003cipRanges\u003e\n                        \u003citem\u003e\n                            \u003ccidrIp\u003e0.0.0.0/0\u003c/cidrIp\u003e\n                        \u003c/item\u003e\n                    \u003c/ipRanges\u003e\n                    \u003cipv6Ranges/\u003e\n                    \u003cprefixListIds/\u003e\n                \u003c/item\u003e\n            \u003c/ipPermissionsEgress\u003e\n            \u003ctagSet\u003e\n                \u003citem\u003e\n                    \u003ckey\u003emonk.io/owner\u003c/key\u003e\n                    \u003cvalue\u003etemplates/local/enttest/security-group-3\u003c/value\u003e\n                \u003c/item\u003e\n                \u003citem\u003e\n                    \u003ckey\u003epurpose\u003c/key\u003e\n                    \u003cvalue\u003emonk-entities-test\u003c/value\u003e\n                \u003c/item\u003e\n                \u003citem\u003e\n                    \u003ckey\u003eName\u003c/key\u003e\n                    \u003cvalue\u003emonk-entities-test-ec2\u003c/value\u003e\n                \u003c/item\u003e\n            \u003c/tagSet\u003e\n            \u003csecurityGroupArn\u003earn:aws:ec2:us-east-1:123456789012:security-group/sg-0b462b1c777e851ce\u003c/securityGroupArn\u003e\n        \u003c/item\u003e\n    \u003c/securityGroupInfo\u003e\n\u003c/DescribeSecurityGroupsResponse\u003e",
+      "status": 200,
+      "step": "security-group-3 create",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=AuthorizeSecurityGroupIngress\u0026Version=2016-11-15\u0026GroupId=sg-0b462b1c777e851ce\u0026IpPermissions.1.IpProtocol=tcp\u0026IpPermissions.1.FromPort=80\u0026IpPermissions.1.ToPort=80\u0026IpPermissions.1.IpRanges.1.CidrIp=0.0.0.0%2F0",
+      "call": "Action=AuthorizeSecurityGroupIngress",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cAuthorizeSecurityGroupIngressResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003ece12f2b0-69b0-4c38-aaa9-d2940f576cef\u003c/requestId\u003e\n    \u003creturn\u003etrue\u003c/return\u003e\n    \u003csecurityGroupRuleSet\u003e\n        \u003citem\u003e\n            \u003cgroupOwnerId\u003e123456789012\u003c/groupOwnerId\u003e\n            \u003cgroupId\u003esg-0b462b1c777e851ce\u003c/groupId\u003e\n            \u003csecurityGroupRuleId\u003esgr-01d1b9fae3f5740bd\u003c/securityGroupRuleId\u003e\n            \u003cisEgress\u003efalse\u003c/isEgress\u003e\n            \u003cipProtocol\u003etcp\u003c/ipProtocol\u003e\n            \u003cfromPort\u003e80\u003c/fromPort\u003e\n            \u003ctoPort\u003e80\u003c/toPort\u003e\n            \u003ccidrIpv4\u003e0.0.0.0/0\u003c/cidrIpv4\u003e\n            \u003csecurityGroupRuleArn\u003earn:aws:ec2:us-east-1:123456789012:security-group-rule/sgr-01d1b9fae3f5740bd\u003c/securityGroupRuleArn\u003e\n        \u003c/item\u003e\n    \u003c/securityGroupRuleSet\u003e\n\u003c/AuthorizeSecurityGroupIngressResponse\u003e\n",
+      "status": 200,
+      "step": "security-group-3 create",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=DescribeSecurityGroups\u0026Version=2016-11-15\u0026GroupId.1=sg-0b462b1c777e851ce",
+      "call": "Action=DescribeSecurityGroups",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cDescribeSecurityGroupsResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003eba845f90-580b-42c8-8c2b-7d64ce67cf3a\u003c/requestId\u003e\n    \u003csecurityGroupInfo\u003e\n        \u003citem\u003e\n            \u003cownerId\u003e123456789012\u003c/ownerId\u003e\n            \u003cgroupId\u003esg-0b462b1c777e851ce\u003c/groupId\u003e\n            \u003cgroupName\u003emonk-entities-test-ec2-web\u003c/groupName\u003e\n            \u003cgroupDescription\u003emonk-entities recorded test\u003c/groupDescription\u003e\n            \u003cvpcId\u003evpc-0ea6248f99a241a6e\u003c/vpcId\u003e\n            \u003cipPermissions\u003e\n                \u003citem\u003e\n                    \u003cipProtocol\u003etcp\u003c/ipProtocol\u003e\n                    \u003cfromPort\u003e80\u003c/fromPort\u003e\n                    \u003ctoPort\u003e80\u003c/toPort\u003e\n                    \u003cgroups/\u003e\n                    \u003cipRanges\u003e\n                        \u003citem\u003e\n                            \u003ccidrIp\u003e0.0.0.0/0\u003c/cidrIp\u003e\n                        \u003c/item\u003e\n                    \u003c/ipRanges\u003e\n                    \u003cipv6Ranges/\u003e\n                    \u003cprefixListIds/\u003e\n                \u003c/item\u003e\n            \u003c/ipPermissions\u003e\n            \u003cipPermissionsEgress\u003e\n                \u003citem\u003e\n                    \u003cipProtocol\u003e-1\u003c/ipProtocol\u003e\n                    \u003cgroups/\u003e\n                    \u003cipRanges\u003e\n                        \u003citem\u003e\n                            \u003ccidrIp\u003e0.0.0.0/0\u003c/cidrIp\u003e\n                        \u003c/item\u003e\n                    \u003c/ipRanges\u003e\n                    \u003cipv6Ranges/\u003e\n                    \u003cprefixListIds/\u003e\n                \u003c/item\u003e\n            \u003c/ipPermissionsEgress\u003e\n            \u003ctagSet\u003e\n                \u003citem\u003e\n                    \u003ckey\u003emonk.io/owner\u003c/key\u003e\n                    \u003cvalue\u003etemplates/local/enttest/security-group-3\u003c/value\u003e\n                \u003c/item\u003e\n                \u003citem\u003e\n                    \u003ckey\u003epurpose\u003c/key\u003e\n                    \u003cvalue\u003emonk-entities-test\u003c/value\u003e\n                \u003c/item\u003e\n                \u003citem\u003e\n                    \u003ckey\u003eName\u003c/key\u003e\n                    \u003cvalue\u003emonk-entities-test-ec2\u003c/value\u003e\n                \u003c/item\u003e\n            \u003c/tagSet\u003e\n            \u003csecurityGroupArn\u003earn:aws:ec2:us-east-1:123456789012:security-group/sg-0b462b1c777e851ce\u003c/securityGroupArn\u003e\n        \u003c/item\u003e\n    \u003c/securityGroupInfo\u003e\n\u003c/DescribeSecurityGroupsResponse\u003e",
+      "status": 200,
+      "step": "security-group-3 check-readiness",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=DescribeSecurityGroups\u0026Version=2016-11-15\u0026GroupId.1=sg-0b462b1c777e851ce",
+      "call": "Action=DescribeSecurityGroups",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cDescribeSecurityGroupsResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e91079d21-ff53-4053-a5c3-ad28bf77e272\u003c/requestId\u003e\n    \u003csecurityGroupInfo\u003e\n        \u003citem\u003e\n            \u003cownerId\u003e123456789012\u003c/ownerId\u003e\n            \u003cgroupId\u003esg-0b462b1c777e851ce\u003c/groupId\u003e\n            \u003cgroupName\u003emonk-entities-test-ec2-web\u003c/groupName\u003e\n            \u003cgroupDescription\u003emonk-entities recorded test\u003c/groupDescription\u003e\n            \u003cvpcId\u003evpc-0ea6248f99a241a6e\u003c/vpcId\u003e\n            \u003cipPermissions\u003e\n                \u003citem\u003e\n                    \u003cipProtocol\u003etcp\u003c/ipProtocol\u003e\n                    \u003cfromPort\u003e80\u003c/fromPort\u003e\n                    \u003ctoPort\u003e80\u003c/toPort\u003e\n                    \u003cgroups/\u003e\n                    \u003cipRanges\u003e\n                        \u003citem\u003e\n                            \u003ccidrIp\u003e0.0.0.0/0\u003c/cidrIp\u003e\n                        \u003c/item\u003e\n                    \u003c/ipRanges\u003e\n                    \u003cipv6Ranges/\u003e\n                    \u003cprefixListIds/\u003e\n                \u003c/item\u003e\n            \u003c/ipPermissions\u003e\n            \u003cipPermissionsEgress\u003e\n                \u003citem\u003e\n                    \u003cipProtocol\u003e-1\u003c/ipProtocol\u003e\n                    \u003cgroups/\u003e\n                    \u003cipRanges\u003e\n                        \u003citem\u003e\n                            \u003ccidrIp\u003e0.0.0.0/0\u003c/cidrIp\u003e\n                        \u003c/item\u003e\n                    \u003c/ipRanges\u003e\n                    \u003cipv6Ranges/\u003e\n                    \u003cprefixListIds/\u003e\n                \u003c/item\u003e\n            \u003c/ipPermissionsEgress\u003e\n            \u003ctagSet\u003e\n                \u003citem\u003e\n                    \u003ckey\u003emonk.io/owner\u003c/key\u003e\n                    \u003cvalue\u003etemplates/local/enttest/security-group-3\u003c/value\u003e\n                \u003c/item\u003e\n                \u003citem\u003e\n                    \u003ckey\u003epurpose\u003c/key\u003e\n                    \u003cvalue\u003emonk-entities-test\u003c/value\u003e\n                \u003c/item\u003e\n                \u003citem\u003e\n                    \u003ckey\u003eName\u003c/key\u003e\n                    \u003cvalue\u003emonk-entities-test-ec2\u003c/value\u003e\n                \u003c/item\u003e\n            \u003c/tagSet\u003e\n            \u003csecurityGroupArn\u003earn:aws:ec2:us-east-1:123456789012:security-group/sg-0b462b1c777e851ce\u003c/securityGroupArn\u003e\n        \u003c/item\u003e\n    \u003c/securityGroupInfo\u003e\n\u003c/DescribeSecurityGroupsResponse\u003e",
+      "status": 200,
+      "step": "security-group-3 update",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=RevokeSecurityGroupIngress\u0026Version=2016-11-15\u0026GroupId=sg-0b462b1c777e851ce\u0026IpPermissions.1.IpProtocol=tcp\u0026IpPermissions.1.FromPort=80\u0026IpPermissions.1.ToPort=80\u0026IpPermissions.1.IpRanges.1.CidrIp=0.0.0.0%2F0",
+      "call": "Action=RevokeSecurityGroupIngress",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cRevokeSecurityGroupIngressResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e1551d56f-918f-484a-a893-18688e9a59e3\u003c/requestId\u003e\n    \u003creturn\u003etrue\u003c/return\u003e\n    \u003crevokedSecurityGroupRuleSet\u003e\n        \u003citem\u003e\n            \u003csecurityGroupRuleId\u003esgr-01d1b9fae3f5740bd\u003c/securityGroupRuleId\u003e\n            \u003cgroupId\u003esg-0b462b1c777e851ce\u003c/groupId\u003e\n            \u003cisEgress\u003efalse\u003c/isEgress\u003e\n            \u003cipProtocol\u003etcp\u003c/ipProtocol\u003e\n            \u003cfromPort\u003e80\u003c/fromPort\u003e\n            \u003ctoPort\u003e80\u003c/toPort\u003e\n            \u003ccidrIpv4\u003e0.0.0.0/0\u003c/cidrIpv4\u003e\n        \u003c/item\u003e\n    \u003c/revokedSecurityGroupRuleSet\u003e\n\u003c/RevokeSecurityGroupIngressResponse\u003e\n",
+      "status": 200,
+      "step": "security-group-3 update",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=AuthorizeSecurityGroupIngress\u0026Version=2016-11-15\u0026GroupId=sg-0b462b1c777e851ce\u0026IpPermissions.1.IpProtocol=tcp\u0026IpPermissions.1.FromPort=443\u0026IpPermissions.1.ToPort=443\u0026IpPermissions.1.IpRanges.1.CidrIp=0.0.0.0%2F0\u0026IpPermissions.2.IpProtocol=tcp\u0026IpPermissions.2.FromPort=443\u0026IpPermissions.2.ToPort=443\u0026IpPermissions.2.IpRanges.1.CidrIp=10.231.0.0%2F16\u0026IpPermissions.3.IpProtocol=tcp\u0026IpPermissions.3.FromPort=5432\u0026IpPermissions.3.ToPort=5432\u0026IpPermissions.3.Groups.1.GroupId=sg-0b462b1c777e851ce",
+      "call": "Action=AuthorizeSecurityGroupIngress",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cAuthorizeSecurityGroupIngressResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003ee3932788-28fb-48c9-a555-6aab503d29c1\u003c/requestId\u003e\n    \u003creturn\u003etrue\u003c/return\u003e\n    \u003csecurityGroupRuleSet\u003e\n        \u003citem\u003e\n            \u003cgroupOwnerId\u003e123456789012\u003c/groupOwnerId\u003e\n            \u003cgroupId\u003esg-0b462b1c777e851ce\u003c/groupId\u003e\n            \u003csecurityGroupRuleId\u003esgr-029e706e297f1ccd0\u003c/securityGroupRuleId\u003e\n            \u003cisEgress\u003efalse\u003c/isEgress\u003e\n            \u003cipProtocol\u003etcp\u003c/ipProtocol\u003e\n            \u003cfromPort\u003e443\u003c/fromPort\u003e\n            \u003ctoPort\u003e443\u003c/toPort\u003e\n            \u003ccidrIpv4\u003e0.0.0.0/0\u003c/cidrIpv4\u003e\n            \u003csecurityGroupRuleArn\u003earn:aws:ec2:us-east-1:123456789012:security-group-rule/sgr-029e706e297f1ccd0\u003c/securityGroupRuleArn\u003e\n        \u003c/item\u003e\n        \u003citem\u003e\n            \u003cgroupOwnerId\u003e123456789012\u003c/groupOwnerId\u003e\n            \u003cgroupId\u003esg-0b462b1c777e851ce\u003c/groupId\u003e\n            \u003csecurityGroupRuleId\u003esgr-0344202426b19bd33\u003c/securityGroupRuleId\u003e\n            \u003cisEgress\u003efalse\u003c/isEgress\u003e\n            \u003cipProtocol\u003etcp\u003c/ipProtocol\u003e\n            \u003cfromPort\u003e443\u003c/fromPort\u003e\n            \u003ctoPort\u003e443\u003c/toPort\u003e\n            \u003ccidrIpv4\u003e10.231.0.0/16\u003c/cidrIpv4\u003e\n            \u003csecurityGroupRuleArn\u003earn:aws:ec2:us-east-1:123456789012:security-group-rule/sgr-0344202426b19bd33\u003c/securityGroupRuleArn\u003e\n        \u003c/item\u003e\n        \u003citem\u003e\n            \u003cgroupOwnerId\u003e123456789012\u003c/groupOwnerId\u003e\n            \u003cgroupId\u003esg-0b462b1c777e851ce\u003c/groupId\u003e\n            \u003csecurityGroupRuleId\u003esgr-0d87600170d4a0159\u003c/securityGroupRuleId\u003e\n            \u003cisEgress\u003efalse\u003c/isEgress\u003e\n            \u003cipProtocol\u003etcp\u003c/ipProtocol\u003e\n            \u003cfromPort\u003e5432\u003c/fromPort\u003e\n            \u003ctoPort\u003e5432\u003c/toPort\u003e\n            \u003creferencedGroupInfo\u003e\n                \u003cuserId\u003e123456789012\u003c/userId\u003e\n                \u003cgroupId\u003esg-0b462b1c777e851ce\u003c/groupId\u003e\n            \u003c/referencedGroupInfo\u003e\n            \u003csecurityGroupRuleArn\u003earn:aws:ec2:us-east-1:123456789012:security-group-rule/sgr-0d87600170d4a0159\u003c/securityGroupRuleArn\u003e\n        \u003c/item\u003e\n    \u003c/securityGroupRuleSet\u003e\n\u003c/AuthorizeSecurityGroupIngressResponse\u003e\n",
+      "status": 200,
+      "step": "security-group-3 update",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=AuthorizeSecurityGroupEgress\u0026Version=2016-11-15\u0026GroupId=sg-0b462b1c777e851ce\u0026IpPermissions.1.IpProtocol=udp\u0026IpPermissions.1.FromPort=53\u0026IpPermissions.1.ToPort=53\u0026IpPermissions.1.IpRanges.1.CidrIp=10.231.0.2%2F32",
+      "call": "Action=AuthorizeSecurityGroupEgress",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cAuthorizeSecurityGroupEgressResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003ea7980aa8-b4ef-4805-a96d-72dd3615c915\u003c/requestId\u003e\n    \u003creturn\u003etrue\u003c/return\u003e\n    \u003csecurityGroupRuleSet\u003e\n        \u003citem\u003e\n            \u003cgroupOwnerId\u003e123456789012\u003c/groupOwnerId\u003e\n            \u003cgroupId\u003esg-0b462b1c777e851ce\u003c/groupId\u003e\n            \u003csecurityGroupRuleId\u003esgr-029e37c9b5238f458\u003c/securityGroupRuleId\u003e\n            \u003cisEgress\u003etrue\u003c/isEgress\u003e\n            \u003cipProtocol\u003eudp\u003c/ipProtocol\u003e\n            \u003cfromPort\u003e53\u003c/fromPort\u003e\n            \u003ctoPort\u003e53\u003c/toPort\u003e\n            \u003ccidrIpv4\u003e10.231.0.2/32\u003c/cidrIpv4\u003e\n            \u003csecurityGroupRuleArn\u003earn:aws:ec2:us-east-1:123456789012:security-group-rule/sgr-029e37c9b5238f458\u003c/securityGroupRuleArn\u003e\n        \u003c/item\u003e\n    \u003c/securityGroupRuleSet\u003e\n\u003c/AuthorizeSecurityGroupEgressResponse\u003e\n",
+      "status": 200,
+      "step": "security-group-3 update",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=CreateTags\u0026Version=2016-11-15\u0026ResourceId.1=sg-0b462b1c777e851ce\u0026Tag.1.Key=Name\u0026Tag.1.Value=monk-entities-test-ec2\u0026Tag.2.Key=purpose\u0026Tag.2.Value=monk-entities-test",
+      "call": "Action=CreateTags",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cCreateTagsResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e1271832c-a202-4a5e-b36e-e9741747ff7e\u003c/requestId\u003e\n    \u003creturn\u003etrue\u003c/return\u003e\n\u003c/CreateTagsResponse\u003e\n",
+      "status": 200,
+      "step": "security-group-3 update",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=DescribeInternetGateways\u0026Version=2016-11-15\u0026Filter.1.Name=tag%3Amonk.io%2Fowner\u0026Filter.1.Value.1=templates%2Flocal%2Fenttest%2Finternet-gateway-4",
+      "call": "Action=DescribeInternetGateways",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cDescribeInternetGatewaysResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e9b3c98e4-5e30-4bab-bf01-94118b7f4b2e\u003c/requestId\u003e\n    \u003cinternetGatewaySet/\u003e\n\u003c/DescribeInternetGatewaysResponse\u003e",
+      "status": 200,
+      "step": "internet-gateway-4 create",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=CreateInternetGateway\u0026Version=2016-11-15\u0026TagSpecification.1.ResourceType=internet-gateway\u0026TagSpecification.1.Tag.1.Key=Name\u0026TagSpecification.1.Tag.1.Value=monk-entities-test-ec2\u0026TagSpecification.1.Tag.2.Key=purpose\u0026TagSpecification.1.Tag.2.Value=monk-entities-test\u0026TagSpecification.1.Tag.3.Key=monk.io%2Fowner\u0026TagSpecification.1.Tag.3.Value=templates%2Flocal%2Fenttest%2Finternet-gateway-4",
+      "call": "Action=CreateInternetGateway",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cCreateInternetGatewayResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e374e6074-e841-41c0-86d0-c610ebdd1001\u003c/requestId\u003e\n    \u003cinternetGateway\u003e\n        \u003cinternetGatewayId\u003eigw-04c7ea552cd8c9de0\u003c/internetGatewayId\u003e\n        \u003cownerId\u003e123456789012\u003c/ownerId\u003e\n        \u003cattachmentSet/\u003e\n        \u003ctagSet\u003e\n            \u003citem\u003e\n                \u003ckey\u003epurpose\u003c/key\u003e\n                \u003cvalue\u003emonk-entities-test\u003c/value\u003e\n            \u003c/item\u003e\n            \u003citem\u003e\n                \u003ckey\u003emonk.io/owner\u003c/key\u003e\n                \u003cvalue\u003etemplates/local/enttest/internet-gateway-4\u003c/value\u003e\n            \u003c/item\u003e\n            \u003citem\u003e\n                \u003ckey\u003eName\u003c/key\u003e\n                \u003cvalue\u003emonk-entities-test-ec2\u003c/value\u003e\n            \u003c/item\u003e\n        \u003c/tagSet\u003e\n        \u003cassociation/\u003e\n    \u003c/internetGateway\u003e\n\u003c/CreateInternetGatewayResponse\u003e\n",
+      "status": 200,
+      "step": "internet-gateway-4 create",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=AttachInternetGateway\u0026Version=2016-11-15\u0026InternetGatewayId=igw-04c7ea552cd8c9de0\u0026VpcId=vpc-0ea6248f99a241a6e",
+      "call": "Action=AttachInternetGateway",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cAttachInternetGatewayResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e93417eb7-af2b-45d4-8263-00bcf81a8081\u003c/requestId\u003e\n    \u003creturn\u003etrue\u003c/return\u003e\n\u003c/AttachInternetGatewayResponse\u003e\n",
+      "status": 200,
+      "step": "internet-gateway-4 create",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=DescribeInternetGateways\u0026Version=2016-11-15\u0026InternetGatewayId.1=igw-04c7ea552cd8c9de0",
+      "call": "Action=DescribeInternetGateways",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cDescribeInternetGatewaysResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e53d5f5ce-e455-43b3-aa31-0dfc5cf0bafd\u003c/requestId\u003e\n    \u003cinternetGatewaySet\u003e\n        \u003citem\u003e\n            \u003cinternetGatewayId\u003eigw-04c7ea552cd8c9de0\u003c/internetGatewayId\u003e\n            \u003cownerId\u003e123456789012\u003c/ownerId\u003e\n            \u003cattachmentSet\u003e\n                \u003citem\u003e\n                    \u003cvpcId\u003evpc-0ea6248f99a241a6e\u003c/vpcId\u003e\n                    \u003cstate\u003eavailable\u003c/state\u003e\n                \u003c/item\u003e\n            \u003c/attachmentSet\u003e\n            \u003ctagSet\u003e\n                \u003citem\u003e\n                    \u003ckey\u003emonk.io/owner\u003c/key\u003e\n                    \u003cvalue\u003etemplates/local/enttest/internet-gateway-4\u003c/value\u003e\n                \u003c/item\u003e\n                \u003citem\u003e\n                    \u003ckey\u003epurpose\u003c/key\u003e\n                    \u003cvalue\u003emonk-entities-test\u003c/value\u003e\n                \u003c/item\u003e\n                \u003citem\u003e\n                    \u003ckey\u003eName\u003c/key\u003e\n                    \u003cvalue\u003emonk-entities-test-ec2\u003c/value\u003e\n                \u003c/item\u003e\n            \u003c/tagSet\u003e\n        \u003c/item\u003e\n    \u003c/internetGatewaySet\u003e\n\u003c/DescribeInternetGatewaysResponse\u003e",
+      "status": 200,
+      "step": "internet-gateway-4 check-readiness",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=DescribeRouteTables\u0026Version=2016-11-15\u0026Filter.1.Name=tag%3Amonk.io%2Fowner\u0026Filter.1.Value.1=templates%2Flocal%2Fenttest%2Froute-table-5",
+      "call": "Action=DescribeRouteTables",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cDescribeRouteTablesResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003ee8232303-c60b-4e65-a5fe-1f3942cea638\u003c/requestId\u003e\n    \u003crouteTableSet/\u003e\n\u003c/DescribeRouteTablesResponse\u003e",
+      "status": 200,
+      "step": "route-table-5 create",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=CreateRouteTable\u0026Version=2016-11-15\u0026VpcId=vpc-0ea6248f99a241a6e\u0026TagSpecification.1.ResourceType=route-table\u0026TagSpecification.1.Tag.1.Key=Name\u0026TagSpecification.1.Tag.1.Value=monk-entities-test-ec2\u0026TagSpecification.1.Tag.2.Key=purpose\u0026TagSpecification.1.Tag.2.Value=monk-entities-test\u0026TagSpecification.1.Tag.3.Key=monk.io%2Fowner\u0026TagSpecification.1.Tag.3.Value=templates%2Flocal%2Fenttest%2Froute-table-5",
+      "call": "Action=CreateRouteTable",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cCreateRouteTableResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e36112c7f-17da-4562-a2e8-630a1dde468e\u003c/requestId\u003e\n    \u003crouteTable\u003e\n        \u003crouteTableId\u003ertb-0739cf87d3a345b2f\u003c/routeTableId\u003e\n        \u003cvpcId\u003evpc-0ea6248f99a241a6e\u003c/vpcId\u003e\n        \u003cownerId\u003e123456789012\u003c/ownerId\u003e\n        \u003crouteSet\u003e\n            \u003citem\u003e\n                \u003cdestinationCidrBlock\u003e10.231.0.0/16\u003c/destinationCidrBlock\u003e\n                \u003cgatewayId\u003elocal\u003c/gatewayId\u003e\n                \u003cstate\u003eactive\u003c/state\u003e\n                \u003corigin\u003eCreateRouteTable\u003c/origin\u003e\n            \u003c/item\u003e\n        \u003c/routeSet\u003e\n        \u003cassociationSet/\u003e\n        \u003cpropagatingVgwSet/\u003e\n        \u003ctagSet\u003e\n            \u003citem\u003e\n                \u003ckey\u003epurpose\u003c/key\u003e\n                \u003cvalue\u003emonk-entities-test\u003c/value\u003e\n            \u003c/item\u003e\n            \u003citem\u003e\n                \u003ckey\u003emonk.io/owner\u003c/key\u003e\n                \u003cvalue\u003etemplates/local/enttest/route-table-5\u003c/value\u003e\n            \u003c/item\u003e\n            \u003citem\u003e\n                \u003ckey\u003eName\u003c/key\u003e\n                \u003cvalue\u003emonk-entities-test-ec2\u003c/value\u003e\n            \u003c/item\u003e\n        \u003c/tagSet\u003e\n    \u003c/routeTable\u003e\n\u003c/CreateRouteTableResponse\u003e\n",
+      "status": 200,
+      "step": "route-table-5 create",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=DescribeRouteTables\u0026Version=2016-11-15\u0026RouteTableId.1=rtb-0739cf87d3a345b2f",
+      "call": "Action=DescribeRouteTables",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cDescribeRouteTablesResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e603bdb7a-d6a5-4548-b16d-6d933662d88e\u003c/requestId\u003e\n    \u003crouteTableSet\u003e\n        \u003citem\u003e\n            \u003crouteTableId\u003ertb-0739cf87d3a345b2f\u003c/routeTableId\u003e\n            \u003cvpcId\u003evpc-0ea6248f99a241a6e\u003c/vpcId\u003e\n            \u003cownerId\u003e123456789012\u003c/ownerId\u003e\n            \u003crouteSet\u003e\n                \u003citem\u003e\n                    \u003cdestinationCidrBlock\u003e10.231.0.0/16\u003c/destinationCidrBlock\u003e\n                    \u003cgatewayId\u003elocal\u003c/gatewayId\u003e\n                    \u003cstate\u003eactive\u003c/state\u003e\n                    \u003corigin\u003eCreateRouteTable\u003c/origin\u003e\n                \u003c/item\u003e\n            \u003c/routeSet\u003e\n            \u003cassociationSet/\u003e\n            \u003cpropagatingVgwSet/\u003e\n            \u003ctagSet\u003e\n                \u003citem\u003e\n                    \u003ckey\u003epurpose\u003c/key\u003e\n                    \u003cvalue\u003emonk-entities-test\u003c/value\u003e\n                \u003c/item\u003e\n                \u003citem\u003e\n                    \u003ckey\u003emonk.io/owner\u003c/key\u003e\n                    \u003cvalue\u003etemplates/local/enttest/route-table-5\u003c/value\u003e\n                \u003c/item\u003e\n                \u003citem\u003e\n                    \u003ckey\u003eName\u003c/key\u003e\n                    \u003cvalue\u003emonk-entities-test-ec2\u003c/value\u003e\n                \u003c/item\u003e\n            \u003c/tagSet\u003e\n        \u003c/item\u003e\n    \u003c/routeTableSet\u003e\n\u003c/DescribeRouteTablesResponse\u003e",
+      "status": 200,
+      "step": "route-table-5 create",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=CreateRoute\u0026Version=2016-11-15\u0026RouteTableId=rtb-0739cf87d3a345b2f\u0026DestinationCidrBlock=0.0.0.0%2F0\u0026GatewayId=igw-04c7ea552cd8c9de0",
+      "call": "Action=CreateRoute",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cCreateRouteResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e587f893a-cea2-45bd-b213-5c394ce59e91\u003c/requestId\u003e\n    \u003creturn\u003etrue\u003c/return\u003e\n\u003c/CreateRouteResponse\u003e\n",
+      "status": 200,
+      "step": "route-table-5 create",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=CreateRoute\u0026Version=2016-11-15\u0026RouteTableId=rtb-0739cf87d3a345b2f\u0026DestinationCidrBlock=192.168.0.0%2F16\u0026GatewayId=igw-04c7ea552cd8c9de0",
+      "call": "Action=CreateRoute",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cCreateRouteResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e09e4a717-3432-4d55-ad7b-c1122e4d00b8\u003c/requestId\u003e\n    \u003creturn\u003etrue\u003c/return\u003e\n\u003c/CreateRouteResponse\u003e\n",
+      "status": 200,
+      "step": "route-table-5 create",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=AssociateRouteTable\u0026Version=2016-11-15\u0026RouteTableId=rtb-0739cf87d3a345b2f\u0026SubnetId=subnet-031c2cb6dba0b120e",
+      "call": "Action=AssociateRouteTable",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cAssociateRouteTableResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e6f22936a-dae2-41c0-ab05-2bd9a69c9bab\u003c/requestId\u003e\n    \u003cassociationId\u003ertbassoc-0e85f7ceec2d653fa\u003c/associationId\u003e\n    \u003cassociationState\u003e\n        \u003cstate\u003eassociated\u003c/state\u003e\n    \u003c/associationState\u003e\n\u003c/AssociateRouteTableResponse\u003e\n",
+      "status": 200,
+      "step": "route-table-5 create",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=DescribeRouteTables\u0026Version=2016-11-15\u0026RouteTableId.1=rtb-0739cf87d3a345b2f",
+      "call": "Action=DescribeRouteTables",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cDescribeRouteTablesResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003ee29752ec-8b2b-4c26-a54b-2f9c31b0ed96\u003c/requestId\u003e\n    \u003crouteTableSet\u003e\n        \u003citem\u003e\n            \u003crouteTableId\u003ertb-0739cf87d3a345b2f\u003c/routeTableId\u003e\n            \u003cvpcId\u003evpc-0ea6248f99a241a6e\u003c/vpcId\u003e\n            \u003cownerId\u003e123456789012\u003c/ownerId\u003e\n            \u003crouteSet\u003e\n                \u003citem\u003e\n                    \u003cdestinationCidrBlock\u003e192.168.0.0/16\u003c/destinationCidrBlock\u003e\n                    \u003cgatewayId\u003eigw-04c7ea552cd8c9de0\u003c/gatewayId\u003e\n                    \u003cstate\u003eactive\u003c/state\u003e\n                    \u003corigin\u003eCreateRoute\u003c/origin\u003e\n                \u003c/item\u003e\n                \u003citem\u003e\n                    \u003cdestinationCidrBlock\u003e10.231.0.0/16\u003c/destinationCidrBlock\u003e\n                    \u003cgatewayId\u003elocal\u003c/gatewayId\u003e\n                    \u003cstate\u003eactive\u003c/state\u003e\n                    \u003corigin\u003eCreateRouteTable\u003c/origin\u003e\n                \u003c/item\u003e\n                \u003citem\u003e\n                    \u003cdestinationCidrBlock\u003e0.0.0.0/0\u003c/destinationCidrBlock\u003e\n                    \u003cgatewayId\u003eigw-04c7ea552cd8c9de0\u003c/gatewayId\u003e\n                    \u003cstate\u003eactive\u003c/state\u003e\n                    \u003corigin\u003eCreateRoute\u003c/origin\u003e\n                \u003c/item\u003e\n            \u003c/routeSet\u003e\n            \u003cassociationSet\u003e\n                \u003citem\u003e\n                    \u003crouteTableAssociationId\u003ertbassoc-0e85f7ceec2d653fa\u003c/routeTableAssociationId\u003e\n                    \u003crouteTableId\u003ertb-0739cf87d3a345b2f\u003c/routeTableId\u003e\n                    \u003csubnetId\u003esubnet-031c2cb6dba0b120e\u003c/subnetId\u003e\n                    \u003cmain\u003efalse\u003c/main\u003e\n                    \u003cassociationState\u003e\n                        \u003cstate\u003eassociated\u003c/state\u003e\n                    \u003c/associationState\u003e\n                \u003c/item\u003e\n            \u003c/associationSet\u003e\n            \u003cpropagatingVgwSet/\u003e\n            \u003ctagSet\u003e\n                \u003citem\u003e\n                    \u003ckey\u003epurpose\u003c/key\u003e\n                    \u003cvalue\u003emonk-entities-test\u003c/value\u003e\n                \u003c/item\u003e\n                \u003citem\u003e\n                    \u003ckey\u003emonk.io/owner\u003c/key\u003e\n                    \u003cvalue\u003etemplates/local/enttest/route-table-5\u003c/value\u003e\n                \u003c/item\u003e\n                \u003citem\u003e\n                    \u003ckey\u003eName\u003c/key\u003e\n                    \u003cvalue\u003emonk-entities-test-ec2\u003c/value\u003e\n                \u003c/item\u003e\n            \u003c/tagSet\u003e\n        \u003c/item\u003e\n    \u003c/routeTableSet\u003e\n\u003c/DescribeRouteTablesResponse\u003e",
+      "status": 200,
+      "step": "route-table-5 check-readiness",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=DescribeRouteTables\u0026Version=2016-11-15\u0026RouteTableId.1=rtb-0739cf87d3a345b2f",
+      "call": "Action=DescribeRouteTables",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cDescribeRouteTablesResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003ec5d90222-dd3e-4c68-b625-568b4c9e30a0\u003c/requestId\u003e\n    \u003crouteTableSet\u003e\n        \u003citem\u003e\n            \u003crouteTableId\u003ertb-0739cf87d3a345b2f\u003c/routeTableId\u003e\n            \u003cvpcId\u003evpc-0ea6248f99a241a6e\u003c/vpcId\u003e\n            \u003cownerId\u003e123456789012\u003c/ownerId\u003e\n            \u003crouteSet\u003e\n                \u003citem\u003e\n                    \u003cdestinationCidrBlock\u003e192.168.0.0/16\u003c/destinationCidrBlock\u003e\n                    \u003cgatewayId\u003eigw-04c7ea552cd8c9de0\u003c/gatewayId\u003e\n                    \u003cstate\u003eactive\u003c/state\u003e\n                    \u003corigin\u003eCreateRoute\u003c/origin\u003e\n                \u003c/item\u003e\n                \u003citem\u003e\n                    \u003cdestinationCidrBlock\u003e10.231.0.0/16\u003c/destinationCidrBlock\u003e\n                    \u003cgatewayId\u003elocal\u003c/gatewayId\u003e\n                    \u003cstate\u003eactive\u003c/state\u003e\n                    \u003corigin\u003eCreateRouteTable\u003c/origin\u003e\n                \u003c/item\u003e\n                \u003citem\u003e\n                    \u003cdestinationCidrBlock\u003e0.0.0.0/0\u003c/destinationCidrBlock\u003e\n                    \u003cgatewayId\u003eigw-04c7ea552cd8c9de0\u003c/gatewayId\u003e\n                    \u003cstate\u003eactive\u003c/state\u003e\n                    \u003corigin\u003eCreateRoute\u003c/origin\u003e\n                \u003c/item\u003e\n            \u003c/routeSet\u003e\n            \u003cassociationSet\u003e\n                \u003citem\u003e\n                    \u003crouteTableAssociationId\u003ertbassoc-0e85f7ceec2d653fa\u003c/routeTableAssociationId\u003e\n                    \u003crouteTableId\u003ertb-0739cf87d3a345b2f\u003c/routeTableId\u003e\n                    \u003csubnetId\u003esubnet-031c2cb6dba0b120e\u003c/subnetId\u003e\n                    \u003cmain\u003efalse\u003c/main\u003e\n                    \u003cassociationState\u003e\n                        \u003cstate\u003eassociated\u003c/state\u003e\n                    \u003c/associationState\u003e\n                \u003c/item\u003e\n            \u003c/associationSet\u003e\n            \u003cpropagatingVgwSet/\u003e\n            \u003ctagSet\u003e\n                \u003citem\u003e\n                    \u003ckey\u003epurpose\u003c/key\u003e\n                    \u003cvalue\u003emonk-entities-test\u003c/value\u003e\n                \u003c/item\u003e\n                \u003citem\u003e\n                    \u003ckey\u003emonk.io/owner\u003c/key\u003e\n                    \u003cvalue\u003etemplates/local/enttest/route-table-5\u003c/value\u003e\n                \u003c/item\u003e\n                \u003citem\u003e\n                    \u003ckey\u003eName\u003c/key\u003e\n                    \u003cvalue\u003emonk-entities-test-ec2\u003c/value\u003e\n                \u003c/item\u003e\n            \u003c/tagSet\u003e\n        \u003c/item\u003e\n    \u003c/routeTableSet\u003e\n\u003c/DescribeRouteTablesResponse\u003e",
+      "status": 200,
+      "step": "route-table-5 update",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=DeleteRoute\u0026Version=2016-11-15\u0026RouteTableId=rtb-0739cf87d3a345b2f\u0026DestinationCidrBlock=192.168.0.0%2F16",
+      "call": "Action=DeleteRoute",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cDeleteRouteResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e94cc229d-fb83-4da8-a485-757cd90ffe8d\u003c/requestId\u003e\n    \u003creturn\u003etrue\u003c/return\u003e\n\u003c/DeleteRouteResponse\u003e\n",
+      "status": 200,
+      "step": "route-table-5 update",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=CreateTags\u0026Version=2016-11-15\u0026ResourceId.1=rtb-0739cf87d3a345b2f\u0026Tag.1.Key=Name\u0026Tag.1.Value=monk-entities-test-ec2\u0026Tag.2.Key=purpose\u0026Tag.2.Value=monk-entities-test",
+      "call": "Action=CreateTags",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cCreateTagsResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003eeeb2ab07-0f92-4cd9-9af0-1964bbdec221\u003c/requestId\u003e\n    \u003creturn\u003etrue\u003c/return\u003e\n\u003c/CreateTagsResponse\u003e\n",
+      "status": 200,
+      "step": "route-table-5 update",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=ModifyVpcAttribute\u0026Version=2016-11-15\u0026VpcId=vpc-0ea6248f99a241a6e\u0026EnableDnsSupport.Value=true",
+      "call": "Action=ModifyVpcAttribute",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cModifyVpcAttributeResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e489b7269-106b-4a33-a144-aff3b7e63510\u003c/requestId\u003e\n    \u003creturn\u003etrue\u003c/return\u003e\n\u003c/ModifyVpcAttributeResponse\u003e\n",
+      "status": 200,
+      "step": "vpc-1 update",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=ModifyVpcAttribute\u0026Version=2016-11-15\u0026VpcId=vpc-0ea6248f99a241a6e\u0026EnableDnsHostnames.Value=false",
+      "call": "Action=ModifyVpcAttribute",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cModifyVpcAttributeResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e0b415aca-2a55-4e93-bb08-2b270da55545\u003c/requestId\u003e\n    \u003creturn\u003etrue\u003c/return\u003e\n\u003c/ModifyVpcAttributeResponse\u003e\n",
+      "status": 200,
+      "step": "vpc-1 update",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=CreateTags\u0026Version=2016-11-15\u0026ResourceId.1=vpc-0ea6248f99a241a6e\u0026Tag.1.Key=Name\u0026Tag.1.Value=monk-entities-test-ec2\u0026Tag.2.Key=purpose\u0026Tag.2.Value=monk-entities-test\u0026Tag.3.Key=stage\u0026Tag.3.Value=updated",
+      "call": "Action=CreateTags",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cCreateTagsResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e731dc1a7-cf40-451f-ae33-4bc2ad81be67\u003c/requestId\u003e\n    \u003creturn\u003etrue\u003c/return\u003e\n\u003c/CreateTagsResponse\u003e\n",
+      "status": 200,
+      "step": "vpc-1 update",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=DescribeVpcs\u0026Version=2016-11-15\u0026VpcId.1=vpc-0ea6248f99a241a6e",
+      "call": "Action=DescribeVpcs",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cDescribeVpcsResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e171e5a97-4ff3-45ad-bd44-f3deffe93704\u003c/requestId\u003e\n    \u003cvpcSet\u003e\n        \u003citem\u003e\n            \u003cvpcId\u003evpc-0ea6248f99a241a6e\u003c/vpcId\u003e\n            \u003cownerId\u003e123456789012\u003c/ownerId\u003e\n            \u003cstate\u003eavailable\u003c/state\u003e\n            \u003ccidrBlock\u003e10.231.0.0/16\u003c/cidrBlock\u003e\n            \u003ccidrBlockAssociationSet\u003e\n                \u003citem\u003e\n                    \u003ccidrBlock\u003e10.231.0.0/16\u003c/cidrBlock\u003e\n                    \u003cassociationId\u003evpc-cidr-assoc-02f5dfbac134895f7\u003c/associationId\u003e\n                    \u003ccidrBlockState\u003e\n                        \u003cstate\u003eassociated\u003c/state\u003e\n                    \u003c/cidrBlockState\u003e\n                \u003c/item\u003e\n            \u003c/cidrBlockAssociationSet\u003e\n            \u003cdhcpOptionsId\u003edopt-0217cb3dc136bb23a\u003c/dhcpOptionsId\u003e\n            \u003cdhcpOptionsSource\u003evpc\u003c/dhcpOptionsSource\u003e\n            \u003ctagSet\u003e\n                \u003citem\u003e\n                    \u003ckey\u003epurpose\u003c/key\u003e\n                    \u003cvalue\u003emonk-entities-test\u003c/value\u003e\n                \u003c/item\u003e\n                \u003citem\u003e\n                    \u003ckey\u003emonk.io/owner\u003c/key\u003e\n                    \u003cvalue\u003etemplates/local/enttest/vpc-1\u003c/value\u003e\n                \u003c/item\u003e\n                \u003citem\u003e\n                    \u003ckey\u003eName\u003c/key\u003e\n                    \u003cvalue\u003emonk-entities-test-ec2\u003c/value\u003e\n                \u003c/item\u003e\n                \u003citem\u003e\n                    \u003ckey\u003estage\u003c/key\u003e\n                    \u003cvalue\u003eupdated\u003c/value\u003e\n                \u003c/item\u003e\n            \u003c/tagSet\u003e\n            \u003cinstanceTenancy\u003edefault\u003c/instanceTenancy\u003e\n            \u003cisDefault\u003efalse\u003c/isDefault\u003e\n            \u003cblockPublicAccessStates\u003e\n                \u003cinternetGatewayBlockMode\u003eoff\u003c/internetGatewayBlockMode\u003e\n            \u003c/blockPublicAccessStates\u003e\n        \u003c/item\u003e\n    \u003c/vpcSet\u003e\n\u003c/DescribeVpcsResponse\u003e",
+      "status": 200,
+      "step": "vpc-1 check-liveness",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=DescribeRouteTables\u0026Version=2016-11-15\u0026RouteTableId.1=rtb-0739cf87d3a345b2f",
+      "call": "Action=DescribeRouteTables",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cDescribeRouteTablesResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003eb1cc5a81-b6b8-41bc-84bf-d071f5c6f95c\u003c/requestId\u003e\n    \u003crouteTableSet\u003e\n        \u003citem\u003e\n            \u003crouteTableId\u003ertb-0739cf87d3a345b2f\u003c/routeTableId\u003e\n            \u003cvpcId\u003evpc-0ea6248f99a241a6e\u003c/vpcId\u003e\n            \u003cownerId\u003e123456789012\u003c/ownerId\u003e\n            \u003crouteSet\u003e\n                \u003citem\u003e\n                    \u003cdestinationCidrBlock\u003e10.231.0.0/16\u003c/destinationCidrBlock\u003e\n                    \u003cgatewayId\u003elocal\u003c/gatewayId\u003e\n                    \u003cstate\u003eactive\u003c/state\u003e\n                    \u003corigin\u003eCreateRouteTable\u003c/origin\u003e\n                \u003c/item\u003e\n                \u003citem\u003e\n                    \u003cdestinationCidrBlock\u003e0.0.0.0/0\u003c/destinationCidrBlock\u003e\n                    \u003cgatewayId\u003eigw-04c7ea552cd8c9de0\u003c/gatewayId\u003e\n                    \u003cstate\u003eactive\u003c/state\u003e\n                    \u003corigin\u003eCreateRoute\u003c/origin\u003e\n                \u003c/item\u003e\n            \u003c/routeSet\u003e\n            \u003cassociationSet\u003e\n                \u003citem\u003e\n                    \u003crouteTableAssociationId\u003ertbassoc-0e85f7ceec2d653fa\u003c/routeTableAssociationId\u003e\n                    \u003crouteTableId\u003ertb-0739cf87d3a345b2f\u003c/routeTableId\u003e\n                    \u003csubnetId\u003esubnet-031c2cb6dba0b120e\u003c/subnetId\u003e\n                    \u003cmain\u003efalse\u003c/main\u003e\n                    \u003cassociationState\u003e\n                        \u003cstate\u003eassociated\u003c/state\u003e\n                    \u003c/associationState\u003e\n                \u003c/item\u003e\n            \u003c/associationSet\u003e\n            \u003cpropagatingVgwSet/\u003e\n            \u003ctagSet\u003e\n                \u003citem\u003e\n                    \u003ckey\u003epurpose\u003c/key\u003e\n                    \u003cvalue\u003emonk-entities-test\u003c/value\u003e\n                \u003c/item\u003e\n                \u003citem\u003e\n                    \u003ckey\u003emonk.io/owner\u003c/key\u003e\n                    \u003cvalue\u003etemplates/local/enttest/route-table-5\u003c/value\u003e\n                \u003c/item\u003e\n                \u003citem\u003e\n                    \u003ckey\u003eName\u003c/key\u003e\n                    \u003cvalue\u003emonk-entities-test-ec2\u003c/value\u003e\n                \u003c/item\u003e\n            \u003c/tagSet\u003e\n        \u003c/item\u003e\n    \u003c/routeTableSet\u003e\n\u003c/DescribeRouteTablesResponse\u003e",
+      "status": 200,
+      "step": "route-table-5 purge",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=DisassociateRouteTable\u0026Version=2016-11-15\u0026AssociationId=rtbassoc-0e85f7ceec2d653fa",
+      "call": "Action=DisassociateRouteTable",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cDisassociateRouteTableResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003ea6a03dfb-4920-4bd5-906f-042e7eb0b4a2\u003c/requestId\u003e\n    \u003cassociationState\u003e\n        \u003cstate\u003edisassociating\u003c/state\u003e\n    \u003c/associationState\u003e\n    \u003creturn\u003etrue\u003c/return\u003e\n\u003c/DisassociateRouteTableResponse\u003e\n",
+      "status": 200,
+      "step": "route-table-5 purge",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=DeleteRouteTable\u0026Version=2016-11-15\u0026RouteTableId=rtb-0739cf87d3a345b2f",
+      "call": "Action=DeleteRouteTable",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cDeleteRouteTableResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e43d491a1-ead8-4425-9a61-f5507e0fbcd9\u003c/requestId\u003e\n    \u003creturn\u003etrue\u003c/return\u003e\n\u003c/DeleteRouteTableResponse\u003e\n",
+      "status": 200,
+      "step": "route-table-5 purge",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=DetachInternetGateway\u0026Version=2016-11-15\u0026InternetGatewayId=igw-04c7ea552cd8c9de0\u0026VpcId=vpc-0ea6248f99a241a6e",
+      "call": "Action=DetachInternetGateway",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cDetachInternetGatewayResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e1b894e06-e51a-48f2-91ab-12af3a0708c0\u003c/requestId\u003e\n    \u003creturn\u003etrue\u003c/return\u003e\n\u003c/DetachInternetGatewayResponse\u003e\n",
+      "status": 200,
+      "step": "internet-gateway-4 purge",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=DeleteInternetGateway\u0026Version=2016-11-15\u0026InternetGatewayId=igw-04c7ea552cd8c9de0",
+      "call": "Action=DeleteInternetGateway",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cDeleteInternetGatewayResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e3aef15f8-d8af-45ed-96a0-8300434e647a\u003c/requestId\u003e\n    \u003creturn\u003etrue\u003c/return\u003e\n\u003c/DeleteInternetGatewayResponse\u003e\n",
+      "status": 200,
+      "step": "internet-gateway-4 purge",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=DeleteSecurityGroup\u0026Version=2016-11-15\u0026GroupId=sg-0b462b1c777e851ce",
+      "call": "Action=DeleteSecurityGroup",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cDeleteSecurityGroupResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e0ec9f79f-81f1-4e27-8b64-f3f743225b54\u003c/requestId\u003e\n    \u003cgroupId\u003esg-0b462b1c777e851ce\u003c/groupId\u003e\n    \u003creturn\u003etrue\u003c/return\u003e\n\u003c/DeleteSecurityGroupResponse\u003e\n",
+      "status": 200,
+      "step": "security-group-3 purge",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=DeleteSubnet\u0026Version=2016-11-15\u0026SubnetId=subnet-031c2cb6dba0b120e",
+      "call": "Action=DeleteSubnet",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cDeleteSubnetResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e048f09ee-d2dc-488d-8145-8255be54ead4\u003c/requestId\u003e\n    \u003creturn\u003etrue\u003c/return\u003e\n\u003c/DeleteSubnetResponse\u003e\n",
+      "status": 200,
+      "step": "subnet-2 purge",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=DeleteVpc\u0026Version=2016-11-15\u0026VpcId=vpc-0ea6248f99a241a6e",
+      "call": "Action=DeleteVpc",
+      "headers": {
+        "Content-Type": "text/xml;charset=UTF-8"
+      },
+      "method": "POST",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cDeleteVpcResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"\u003e\n    \u003crequestId\u003e48413106-2e4e-407d-9ca4-0bb826b6976b\u003c/requestId\u003e\n    \u003creturn\u003etrue\u003c/return\u003e\n\u003c/DeleteVpcResponse\u003e\n",
+      "status": 200,
+      "step": "vpc-1 purge",
+      "url": "https://ec2.us-east-1.amazonaws.com/"
+    }
+  ],
+  "recorded": "2026-12-10T17:01:43Z"
+}

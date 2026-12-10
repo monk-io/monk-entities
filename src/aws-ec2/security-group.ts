@@ -71,9 +71,9 @@ function key(g: Grant): string {
 }
 
 /** The grants a definition's rules make. */
-function grants(rules: ReadonlyArray<SecurityGroupRule> | undefined): Grant[] {
+function grants(rules: ReadonlyArray<any> | undefined): Grant[] {
 	const out: Grant[] = [];
-	for (const r of rules || []) {
+	for (const r of (rules || []) as ReadonlyArray<SecurityGroupRule>) {
 		const base = {
 			proto: protocol(r.ip_protocol),
 			from: r.from_port === undefined || r.from_port === null ? undefined : Number(r.from_port),
@@ -227,7 +227,7 @@ export class SecurityGroup extends AWSEC2Entity<SecurityGroupDefinition, Securit
 				if (g.to !== undefined) params[`${p}.ToPort`] = String(g.to);
 			}
 			if (g.cidr) params[`${p}.IpRanges.1.CidrIp`] = g.cidr;
-			if (g.group) params[`${p}.UserIdGroupPairs.1.GroupId`] = g.group;
+			if (g.group) params[`${p}.Groups.1.GroupId`] = g.group;
 		});
 		this.makeEC2Request(action, params);
 	}
