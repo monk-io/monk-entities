@@ -1,4 +1,4 @@
-import { AWSCognitoEntity, isNotFound, type AWSCognitoDefinition, type AWSCognitoState } from "./cognito-base.ts";
+import { AWSCognitoEntity, isNotFound, tieredCost, type AWSCognitoDefinition, type AWSCognitoState } from "./cognito-base.ts";
 import { action } from "monkec/base";
 import { ensureCreated } from "monkec/resilience";
 import cli from "cli";
@@ -84,6 +84,11 @@ export interface UserPoolClientDefinition extends AWSCognitoDefinition {
     enable_propagate_additional_user_context_data?: boolean;
     /** @description Authentication session validity in minutes (3-15) */
     auth_session_validity?: number;
+    /**
+     * @description Expected successful client_credentials token requests a month, for the cost
+     * actions of machine-to-machine clients
+     */
+    estimated_monthly_token_requests?: number;
 }
 
 /**
@@ -356,6 +361,57 @@ export class UserPoolClient extends AWSCognitoEntity<UserPoolClientDefinition, U
     checkLiveness(): boolean { return this.checkReadiness(); }
 
     
+
+    /** Whether the client is a machine-to-machine (client_credentials) client, the only billed kind. */
+    private isMachineToMachine(): boolean {
+        return (this.definition.allowed_oauth_flows ?? []).indexOf("client_credentials") >= 0;
+    }
+
+    /** The monthly cost of the client's token requests, with the prices' source. */
+    private estimateMonthlyCost(): { requests: number; amount: number; source: string } {
+        const requests = this.definition.estimated_monthly_token_requests ?? 0;
+        const prices = this.priceTiers("CognitoUserPoolsM2MTokenOp", { duration: "Full" });
+        return { requests, amount: tieredCost(requests, prices.tiers), source: prices.source };
+    }
+
+    @action("get-cost-estimate")
+    getCostEstimate(): void {
+        cli.output(`Cost estimate for Cognito User Pool Client ${this.getClientName()}${this.state.client_id ? ` (${this.state.client_id})` : ""}`);
+        cli.output("=".repeat(60));
+        if (!this.isMachineToMachine()) {
+            cli.output("App clients cost nothing of their own; users who sign in through them are billed as MAUs on the user pool.");
+            cli.output("ESTIMATED MONTHLY COST: $0.00");
+            return;
+        }
+        const c = this.estimateMonthlyCost();
+        cli.output(`Region: ${this.region}`);
+        cli.output("Machine-to-machine client (client_credentials): no charge per client; each successful token request is billed.");
+        cli.output(`Token requests a month: ${c.requests.toLocaleString()} (from estimated_monthly_token_requests${this.definition.estimated_monthly_token_requests === undefined ? ", not set" : ""}; no usage metric is read)`);
+        cli.output(`Prices: ${c.source}`);
+        cli.output("=".repeat(60));
+        cli.output(`ESTIMATED MONTHLY COST: $${c.amount.toFixed(2)}`);
+        cli.output("=".repeat(60));
+        cli.output("Notes:");
+        cli.output("- Token requests have no free tier; volume discounts above 250,000 and 5,000,000 requests apply per account, not per client.");
+        cli.output("- Cache access tokens until they expire: each new token is a billed request.");
+    }
+
+    @action("costs")
+    costs(): void {
+        const result = (amount: string, error?: string) => cli.output(JSON.stringify({
+            type: "aws-cognito-user-pool-client",
+            costs: { month: error ? { amount, currency: "USD", error } : { amount, currency: "USD" } },
+        }));
+        if (!this.state.client_id || !this.isMachineToMachine()) {
+            result("0");
+            return;
+        }
+        try {
+            result(this.estimateMonthlyCost().amount.toFixed(2));
+        } catch (error) {
+            result("0", (error as Error).message);
+        }
+    }
 
     /**
      * Get comprehensive User Pool Client information

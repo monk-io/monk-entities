@@ -27,6 +27,7 @@ Amazon Cognito simplifies adding authentication, authorization, and user managem
 - **Identity Providers**: Set up social sign-in (Google, Facebook, etc.) and SAML/OIDC providers
 - **Identity Pools**: Configure federated identities for temporary AWS credentials
 - **Custom Domains**: Hosted UI and OAuth endpoints on a Cognito prefix or custom domain
+- **Cost estimates**: `get-cost-estimate` and `costs` on user pools (MAUs by feature plan, SAML/OIDC users, advanced security; free tier is per account) and on machine-to-machine clients (client_credentials token requests). Prices come from the AWS Price List API, with built-in us-east-1 prices as a fallback. Resource servers, domains, identity providers and identity pools are free.
 - **Outputs**: `user_pool_id`, `user_pool_arn`, `issuer_url` (`https://cognito-idp.<region>.amazonaws.com/<pool id>`), `jwks_uri`, `client_id`, `client_secret_ref`
 
 Steps:
