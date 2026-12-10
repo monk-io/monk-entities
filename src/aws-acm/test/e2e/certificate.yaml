@@ -1,0 +1,54 @@
+# A certificate request for a name in no zone the account holds (the
+# domain is unregistered; ACM refuses example.com), so it stays
+# PENDING_VALIDATION, and an app that gets the certificate's ARN and the
+# DNS record that would validate it from the certificate's state through a
+# connection, as a DNS or load balancer setup would.
+# The certificate is never ready, so the app can't wait for it: run the
+# certificate first, then the app once the certificate's state is set.
+# Used by certificate.e2e.ts; {{ id }} and {{ step }} are filled in when it
+# is loaded.
+namespace: aws-acm-e2e
+
+certificate:
+  defines: aws-acm/certificate
+  region: us-east-1
+  domain_name: e2e-{{ id }}.monk-entities-test-zone.com
+  subject_alternative_names:
+    - www.e2e-{{ id }}.monk-entities-test-zone.com
+  tags:
+    purpose: monk-entities-test
+    step: {{ step }}
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
+
+app:
+  defines: runnable
+  connections:
+    certificate:
+      runnable: aws-acm-e2e/certificate
+      service: data
+  variables:
+    certificate-arn:
+      env: CERTIFICATE_ARN
+      value: <- connection-target("certificate") entity-state get-member("certificate_arn")
+      type: string
+    record-name:
+      env: RECORD_NAME
+      value: <- connection-target("certificate") entity-state get-member("validation_record_name")
+      type: string
+    record-value:
+      env: RECORD_VALUE
+      value: <- connection-target("certificate") entity-state get-member("validation_record_value")
+      type: string
+  containers:
+    app:
+      image: busybox:1.36
+      restart: always
+      bash: |
+        while true; do
+          echo "certificate-arn=$CERTIFICATE_ARN record=$RECORD_NAME CNAME $RECORD_VALUE"
+          sleep 10
+        done
