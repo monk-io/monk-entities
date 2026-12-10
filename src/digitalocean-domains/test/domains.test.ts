@@ -316,3 +316,15 @@ test("a record whose create is still pending is looked for and deleted on delete
     r.waitDeleted();
     expect(own(api)).toEqual([]);
 }, { explore: false }); // injects its own faults
+
+test("a lost create of an AAAA record written in upper case makes it once", (t) => {
+    const api = fake(t);
+    addDomain(api.state, NAME);
+    api.fault("POST /domains/:domain/records", "lost", { times: 1 });
+    const r = record(t, { record_type: "AAAA", name: "v6", data: "2001:DB8::1" });
+    r.create();
+    r.waitReady();
+    expect(own(api).map((x) => `${x.type} ${x.name} ${x.data}`)).toEqual(["AAAA v6 2001:db8::1"]);
+    r.waitDeleted();
+    expect(own(api)).toEqual([]);
+}, { explore: false }); // injects its own fault

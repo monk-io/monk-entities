@@ -35,7 +35,8 @@ function makeRecord(s: DNSState, body: any): any {
         id: s.nextId++,
         type: body.type,
         name: body.name,
-        data: body.data,
+        // DigitalOcean answers an AAAA record's address in lower case.
+        data: body.type === "AAAA" && typeof body.data === "string" ? body.data.toLowerCase() : body.data,
         priority: body.priority ?? null,
         port: body.port ?? null,
         ttl: body.ttl ?? 1800,
@@ -126,7 +127,7 @@ export const dns = fakeApi<DNSState>(DO, () => {
             const b = req.json();
             if (b.type && b.type !== r.type) return invalid("Type can't be changed");
             for (const k of ["name", "data", "ttl", "priority", "port", "weight", "flags", "tag"]) {
-                if (b[k] !== undefined) r[k] = b[k];
+                if (b[k] !== undefined) r[k] = k === "data" && r.type === "AAAA" ? String(b[k]).toLowerCase() : b[k];
             }
             return json(200, { domain_record: r });
         },

@@ -46,6 +46,8 @@ function sameData(type: string, a: string, b: string): boolean {
         const norm = (s: string) => (s || "").toLowerCase().replace(/\.$/, "");
         return norm(a) === norm(b);
     }
+    // DigitalOcean answers an AAAA record's address in lower case.
+    if (type === "AAAA") return (a || "").toLowerCase() === (b || "").toLowerCase();
     return a === b;
 }
 
