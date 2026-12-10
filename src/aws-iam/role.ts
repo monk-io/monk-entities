@@ -1,34 +1,42 @@
 import cli from "cli";
-import { AWSIAMEntity, AWSIAMDefinition, AWSIAMState } from "./iam-base.ts";
-
-/** The tag that says which Monk entity made a role. */
-const OWNER_TAG = "monk.io/owner";
+import { action, Args } from "monkec/base";
+import { ensureCreated, deleteIfExists } from "monkec/resilience";
+import {
+    AWSIAMEntity, AWSIAMDefinition, AWSIAMState, OWNER_TAG,
+    xmlText, xmlTags, decodeDocument, flatStrings, policyJson, canonicalJson, tagParams, iamErrorCode, isNoSuchEntity,
+} from "./iam-base.ts";
 
 /**
- * Definition interface for AWS IAM Role entity.
- * Configures role properties including trust policy and attached managed policies.
+ * An IAM role: who may assume it, and the managed policies attached to it.
  * @interface IAMRoleDefinition
  */
 export interface IAMRoleDefinition extends AWSIAMDefinition {
-    /** @description IAM role name */
+    /**
+     * @description IAM role name
+     * @minLength 1
+     * @maxLength 64
+     */
     role_name: string;
-    /** @description Trust policy document allowing principals to assume this role */
-    assume_role_policy_document: any; // JSON object representing the trust policy
-    /** @description Optional path for the role (defaults to "/") */
+    /** @description Trust policy: who may assume the role, as YAML or a JSON string */
+    assume_role_policy_document: any;
+    /** @description Path for the role ("/" when left out); fixed once the role exists */
     path?: string;
-    /** @description Human-readable description for the role */
+    /** @description Description of the role */
     role_description?: string;
-    /** @description Session duration in seconds (3600-43200) */
-    max_session_duration?: number; // Session duration in seconds (3600-43200)
-    /** @description Resource tags for the role */
+    /**
+     * @description Longest session, in seconds (3600 when left out)
+     * @minimum 3600
+     * @maximum 43200
+     */
+    max_session_duration?: number;
+    /** @description Tags for the role */
     tags?: Record<string, string>;
-    /** @description List of managed policy ARNs to attach to the role */
-    attached_policies?: string[]; // Array of policy ARNs to attach to the role
+    /** @description ARNs of managed policies to attach to the role */
+    attached_policies?: string[];
 }
 
 /**
- * State interface for AWS IAM Role entity.
- * Contains runtime information about the created role.
+ * What a role is in IAM.
  * @interface IAMRoleState
  */
 export interface IAMRoleState extends AWSIAMState {
@@ -36,403 +44,216 @@ export interface IAMRoleState extends AWSIAMState {
     role_arn?: string;
     /** @description Role ID */
     role_id?: string;
-    /** @description Creation timestamp */
+    /** @description When the role was created */
     create_date?: string;
-    /** @description Whether role pre-existed before this entity managed it */
-    existing?: boolean;
 }
 
 /**
  * @description AWS IAM Role entity.
- * Creates and manages AWS IAM roles for granting permissions to AWS services and users.
- * Supports trust policies for cross-account access and service-linked roles.
- * 
+ * Creates an IAM role with a trust policy and attaches managed policies to
+ * it; keeps both, the description, session length and tags in line with the
+ * definition, and deletes the role (detaching its policies first) on delete.
+ * A role of that name that this entity did not make is used but left alone.
+ *
  * ## Secrets
  * - Reads: none (authenticated via AWS provider)
  * - Writes: none
- * 
+ *
  * ## State Fields for Composition
  * - `state.role_arn` - Role ARN for service configurations and cross-account access
  * - `state.role_id` - Unique role identifier
- * 
+ *
  * ## Composing with Other Entities
  * Works with:
- * - `aws-lambda/function` - Execution role for Lambda functions
- * - `aws-rds/instance` - Enhanced monitoring and S3 import roles
- * - `aws-iam/policy` - Attach custom policies for fine-grained permissions
+ * - `aws-lambda/lambda-function` - Execution role for Lambda functions
+ * - `aws-iam/iam-policy` - Attach custom policies through `attached_policies`
  */
 export class IAMRole extends AWSIAMEntity<IAMRoleDefinition, IAMRoleState> {
-    
-    // Customize readiness check parameters
-    static readonly readiness = { period: 5, initialDelay: 5, attempts: 10 };
+    static readonly readiness = { period: 5, initialDelay: 2, attempts: 24 };
 
     // A role in use (an EKS node group's instance profile) can be deleted once it is let go: up to 10 minutes
     static readonly deletion = { period: 15, attempts: 40 };
-    
-    override checkReadiness(): boolean {
-        try {
-            // Check if role exists and get its current state
-            const roleInfo = this.checkRoleExists(this.definition.role_name);
-            
-            if (!roleInfo?.Role) {
-                return false;
-            }
-            
-            // Verify role ARN is available in state
-            if (!this.state.role_arn) {
-                return false;
-            }
-            
-            // Check if all specified policies are properly attached
-            if (this.definition.attached_policies && this.definition.attached_policies.length > 0) {
-                const attachedPolicies = this.getAttachedPolicies();
-                
-                for (const expectedPolicy of this.definition.attached_policies) {
-                    if (!attachedPolicies.includes(expectedPolicy)) {
-                        return false;
-                    }
-                }
-            }
-            
-            return true;
-            
-        } catch (error) {
-            return false;
-        }
-    }
-    
-    checkLiveness(): boolean { return this.checkReadiness(); }
-    
-    
-    
-    protected getPolicyName(): string {
-        // This method is inherited from base class but not applicable for roles
-        // Return role name as a fallback
-        return this.definition.role_name;
-    }
-    
-    protected getRoleName(): string {
-        return this.definition.role_name;
-    }
 
-    /** The entity path in the role's owner tag, if it has one. */
-    private roleOwner(): string | undefined {
-        const res = this.makeAWSRequest("POST", "ListRoleTags", { RoleName: this.definition.role_name });
-        const body: string = res?.rawBody ?? "";
-        const tag = /<member>\s*<Key>([^<]*)<\/Key>\s*<Value>([^<]*)<\/Value>\s*<\/member>/g;
-        let m: RegExpExecArray | null;
-        while ((m = tag.exec(body)) !== null) {
-            if (m[1] === OWNER_TAG) return m[2];
-        }
-        return undefined;
-    }
-
-    private customJSONStringify(obj: any): string {
-        // Custom JSON stringifier to handle Goja runtime indexed arrays (! notation) and convert to proper JSON
-        if (obj === null) return "null";
-        if (typeof obj === "undefined") return "undefined";
-        if (typeof obj === "string") return '"' + obj.replace(/"/g, '\\"') + '"';
-        if (typeof obj === "number" || typeof obj === "boolean") return String(obj);
-        
-        if (Array.isArray(obj)) {
-            const items = obj.map(item => this.customJSONStringify(item));
-            return "[" + items.join(",") + "]";
-        }
-        
-        if (typeof obj === "object") {
-            // Convert indexed object notation back to proper arrays
-            const normalized = this.normalizeIndexedObject(obj);
-            const keys = Object.keys(normalized);
-            const items = keys.map(key => '"' + key + '":' + this.customJSONStringify(normalized[key]));
-            return "{" + items.join(",") + "}";
-        }
-        
-        return String(obj);
-    }
-
-    private normalizeIndexedObject(obj: any): any {
-        const result: any = {};
-        const arrayGroups: any = {};
-        
-        for (const [key, value] of Object.entries(obj)) {
-            // Check if this is an indexed array notation (e.g., "Statement!0", "Action!1")
-            const match = key.match(/^(.+)!(\d+)$/);
-            if (match) {
-                const baseKey = match[1];
-                const index = parseInt(match[2]);
-                
-                if (!arrayGroups[baseKey]) {
-                    arrayGroups[baseKey] = [];
-                }
-                arrayGroups[baseKey][index] = value;
-            } else {
-                result[key] = value;
-            }
-        }
-        
-        // Add converted arrays to result
-        for (const [baseKey, array] of Object.entries(arrayGroups)) {
-            result[baseKey] = (array as any[]).filter(item => item !== undefined);
-        }
-        
-        return result;
-    }
-
-    override create(): void {        
-        // Check if role already exists
-        const existing = this.checkRoleExists(this.definition.role_name);
-        
-        if (existing?.Role) {
-            // A role this entity made before, on an earlier run, is still its own.
-            this.state = {
-                role_arn: existing.Role.Arn,
-                role_id: existing.Role.RoleId,
-                create_date: existing.Role.CreateDate,
-                existing: this.roleOwner() !== this.path
-            };
-            
-            // Manage policy attachments for existing role
-            this.managePolicyAttachments();
+    override create(): void {
+        const d = this.definition;
+        const { resource: xml, adopted } = ensureCreated<string>({
+            find: () => this.getRole(),
+            create: () => this.iam("CreateRole", {
+                RoleName: d.role_name,
+                AssumeRolePolicyDocument: policyJson(d.assume_role_policy_document),
+                Path: d.path,
+                Description: d.role_description,
+                MaxSessionDuration: d.max_session_duration,
+                ...tagParams({ ...flatStrings(d.tags), [OWNER_TAG]: this.path }),
+            }, false),
+            what: `IAM role ${d.role_name}`,
+            verifyAttempts: 5,
+        });
+        // A role found first is this entity's only if it carries its owner tag:
+        // one made on an earlier run whose answer was lost.
+        const owned = !adopted || xmlTags(xml)[OWNER_TAG] === this.path;
+        this.record(xml);
+        this.state.existing = !owned;
+        if (!owned) {
+            cli.output(`IAM role ${d.role_name} existed before; using it as it is and leaving it in place`);
             return;
         }
-
-        // Create new role - use custom JSON serialization to avoid Goja runtime issues
-        const assumeRolePolicyDocument = typeof this.definition.assume_role_policy_document === 'string' 
-            ? this.definition.assume_role_policy_document 
-            : this.customJSONStringify(this.definition.assume_role_policy_document);
-
-        const params: any = {
-            RoleName: this.definition.role_name,
-            AssumeRolePolicyDocument: assumeRolePolicyDocument,
-        };
-
-        if (this.definition.path) {
-            params.Path = this.definition.path;
-        }
-
-        if (this.definition.role_description) {
-            params.Description = this.definition.role_description;
-        }
-
-        if (this.definition.max_session_duration) {
-            params.MaxSessionDuration = this.definition.max_session_duration;
-        }
-
-        // Tags, with the one that says this entity made the role.
-        let tagIndex = 1;
-        for (const [key, value] of Object.entries({ ...(this.definition.tags ?? {}), [OWNER_TAG]: this.path })) {
-            params[`Tags.member.${tagIndex}.Key`] = key;
-            params[`Tags.member.${tagIndex}.Value`] = value;
-            tagIndex++;
-        }
-
-        try {
-            const response = this.makeAWSRequest("POST", "CreateRole", params);
-            
-            if (response.Role) {
-                this.state = {
-                    role_arn: response.Role.Arn,
-                    role_id: response.Role.RoleId,
-                    create_date: response.Role.CreateDate
-                };
-                
-                // Attach policies to the newly created role
-                this.managePolicyAttachments();
-            } else {
-                throw new Error("No role information in CreateRole response");
-            }
-        } catch (error) {
-            throw new Error(`Failed to create IAM Role ${this.definition.role_name}: ${error instanceof Error ? error.message : 'Unknown error'}`);
-        }
+        // A role just made has no policies, and IAM may not list it yet.
+        this.attachPolicies(adopted ? this.attachedPolicies() : []);
+        cli.output(`${adopted ? "found" : "created"} IAM role ${d.role_name}`);
     }
 
     override update(): void {
-        if (!this.state.role_arn) {
-            throw new Error("Role ARN not available. Role may not exist.");
+        const d = this.definition;
+        if (this.state.existing) {
+            cli.output(`IAM role ${d.role_name} existed before; leaving it as it is`);
+            return;
+        }
+        const xml = this.state.role_arn ? this.getRole() : undefined;
+        if (!xml) {
+            this.create();
+            return;
+        }
+        this.record(xml);
+
+        const want = policyJson(d.assume_role_policy_document);
+        if (canonicalJson(want) !== canonicalJson(decodeDocument(xmlText(xml, "AssumeRolePolicyDocument")))) {
+            this.iam("UpdateAssumeRolePolicy", { RoleName: d.role_name, PolicyDocument: want }, true);
+            cli.output(`updated the trust policy of IAM role ${d.role_name}`);
         }
 
-        // Update assume role policy document if needed
-        const assumeRolePolicyDocument = typeof this.definition.assume_role_policy_document === 'string' 
-            ? this.definition.assume_role_policy_document 
-            : this.customJSONStringify(this.definition.assume_role_policy_document);
+        const maxSession = d.max_session_duration ?? 3600;
+        const descriptionChanged = d.role_description !== undefined && d.role_description !== (xmlText(xml, "Description") ?? "");
+        if (descriptionChanged || String(maxSession) !== (xmlText(xml, "MaxSessionDuration") ?? "3600")) {
+            this.iam("UpdateRole", { RoleName: d.role_name, Description: d.role_description, MaxSessionDuration: maxSession }, true);
+            cli.output(`updated the description and session length of IAM role ${d.role_name}`);
+        }
 
-        try {
-            // Update assume role policy
-            this.makeAWSRequest("POST", "UpdateAssumeRolePolicy", {
-                RoleName: this.definition.role_name,
-                PolicyDocument: assumeRolePolicyDocument
-            });
+        this.syncTags("Role", "RoleName", d.role_name, flatStrings(d.tags));
 
-            // Update role description if specified
-            if (this.definition.role_description !== undefined) {
-                this.makeAWSRequest("POST", "UpdateRole", {
-                    RoleName: this.definition.role_name,
-                    Description: this.definition.role_description,
-                    MaxSessionDuration: this.definition.max_session_duration || 3600
-                });
+        const wanted = d.attached_policies ?? [];
+        const have = this.attachedPolicies();
+        for (const arn of have.filter((a) => wanted.indexOf(a) < 0)) {
+            try {
+                this.iam("DetachRolePolicy", { RoleName: d.role_name, PolicyArn: arn }, true);
+                cli.output(`detached ${arn} from IAM role ${d.role_name}`);
+            } catch (e) {
+                if (!isNoSuchEntity(e)) throw e;
             }
-
-            // Update policy attachments
-            this.updatePolicyAttachments();
-        } catch (error) {
-            throw new Error(`Failed to update IAM Role ${this.definition.role_name}: ${error instanceof Error ? error.message : 'Unknown error'}`);
         }
+        this.attachPolicies(have);
     }
 
     override delete(): void {
+        const d = this.definition;
         if (!this.state.role_arn) {
+            cli.output(`IAM role ${d.role_name} was never created; nothing to delete`);
             return;
         }
-        // A role that existed before this entity is someone else's.
         if (this.state.existing) {
-            cli.output(`IAM Role ${this.definition.role_name} existed before; leaving it in place`);
+            cli.output(`IAM role ${d.role_name} existed before; leaving it in place`);
             return;
         }
-
         try {
-            // First, detach all managed policies
-            const attachedPolicies = this.getAttachedPolicies();
-            for (const policyArn of attachedPolicies) {
-                this.detachPolicyFromRoleStrict(policyArn);
+            for (const arn of this.attachedPolicies()) {
+                deleteIfExists(() => this.iam("DetachRolePolicy", { RoleName: d.role_name, PolicyArn: arn }, true));
             }
-            
-            // Then, delete all inline policies
-            const inlinePolicies = this.getInlinePolicies();
-            for (const policyName of inlinePolicies) {
-                this.deleteInlinePolicyStrict(policyName);
+            for (const name of this.iamList("ListRolePolicies", { RoleName: d.role_name }, "PolicyNames").map((m) => m.trim())) {
+                deleteIfExists(() => this.iam("DeleteRolePolicy", { RoleName: d.role_name, PolicyName: name }, true));
             }
-            
-            // Delete the role
-            this.makeAWSRequest("POST", "DeleteRole", {
-                RoleName: this.definition.role_name
-            });
-        } catch (error) {
-            const message = error instanceof Error ? error.message : 'Unknown error';
-            if (message.includes("NoSuchEntity")) {
-                cli.output(`IAM Role ${this.definition.role_name} was already deleted`);
+            if (deleteIfExists(() => this.iam("DeleteRole", { RoleName: d.role_name }, true))) {
+                cli.output(`deleted IAM role ${d.role_name}`);
+            } else {
+                cli.output(`IAM role ${d.role_name} was already deleted`);
+            }
+        } catch (e) {
+            if (isNoSuchEntity(e)) {
+                cli.output(`IAM role ${d.role_name} was already deleted`);
                 return;
             }
             // Deleting is retried until whatever holds the role lets go of it.
-            if (message.includes("DeleteConflict")) {
-                throw new Error(`IAM Role ${this.definition.role_name} is still in use, e.g. by an instance profile`);
+            if (iamErrorCode(e) === "DeleteConflict") {
+                throw new Error(`IAM role ${d.role_name} is still in use, e.g. by an instance profile: ${(e as Error).message}`);
             }
-            throw new Error(`Failed to delete IAM Role ${this.definition.role_name}: ${message}`);
+            throw e;
         }
     }
 
-    private checkRoleExists(roleName: string): any {
+    /**
+     * Ready once IAM shows the role with all its policies. Right after a
+     * create IAM may not show it yet: that is not ready, not an error.
+     */
+    override checkReadiness(): boolean {
+        if (!this.state.role_arn) return false;
+        if (!this.getRole()) return false;
+        if (this.state.existing) return true;
         try {
-            const result = this.makeAWSRequest("POST", "GetRole", {
-                RoleName: roleName
-            });
-            
-            return result;
-        } catch (error) {
-            return null;
+            const have = this.attachedPolicies();
+            return (this.definition.attached_policies ?? []).every((a) => have.indexOf(a) >= 0);
+        } catch (e) {
+            if (isNoSuchEntity(e)) return false;
+            throw e;
         }
     }
 
-    private attachPolicyToRole(policyArn: string): void {
-        try {
-            this.makeAWSRequest("POST", "AttachRolePolicy", {
-                RoleName: this.definition.role_name,
-                PolicyArn: policyArn
-            });
-        } catch (error) {
-            throw new Error(`Failed to attach policy ${policyArn} to role ${this.definition.role_name}: ${error instanceof Error ? error.message : 'Unknown error'}`);
-        }
-    }
+    checkLiveness(): boolean { return this.checkReadiness(); }
 
-    private detachPolicyFromRole(policyArn: string): void {
-        try {
-            this.makeAWSRequest("POST", "DetachRolePolicy", {
-                RoleName: this.definition.role_name,
-                PolicyArn: policyArn
-            });
-        } catch (error) {
-            // Log error but don't throw - policy might already be detached
-        }
-    }
-
-    private detachPolicyFromRoleStrict(policyArn: string): void {
-        try {
-            this.makeAWSRequest("POST", "DetachRolePolicy", {
-                RoleName: this.definition.role_name,
-                PolicyArn: policyArn
-            });
-        } catch (error) {
-            throw new Error(`Failed to detach policy ${policyArn} from role ${this.definition.role_name}: ${error instanceof Error ? error.message : 'Unknown error'}`);
-        }
-    }
-
-    private getAttachedPolicies(): string[] {
-        try {
-            const result = this.makeAWSRequest("POST", "ListAttachedRolePolicies", {
-                RoleName: this.definition.role_name
-            });
-            
-            if (result.AttachedPolicies) {
-                return result.AttachedPolicies.map((policy: any) => policy.PolicyArn);
-            }
-            return [];
-        } catch (error) {
-            return [];
-        }
-    }
-
-    private getInlinePolicies(): string[] {
-        try {
-            const result = this.makeAWSRequest("POST", "ListRolePolicies", {
-                RoleName: this.definition.role_name
-            });
-            
-            if (result.PolicyNames) {
-                return result.PolicyNames;
-            }
-            return [];
-        } catch (error) {
-            return [];
-        }
-    }
-
-    private deleteInlinePolicyStrict(policyName: string): void {
-        try {
-            this.makeAWSRequest("POST", "DeleteRolePolicy", {
-                RoleName: this.definition.role_name,
-                PolicyName: policyName
-            });
-        } catch (error) {
-            throw new Error(`Failed to delete inline policy ${policyName} from role ${this.definition.role_name}: ${error instanceof Error ? error.message : 'Unknown error'}`);
-        }
-    }
-
-    private managePolicyAttachments(): void {
-        if (!this.definition.attached_policies || this.definition.attached_policies.length === 0) {
+    @action("get-info")
+    getInfo(_args?: Args): void {
+        const xml = this.getRole();
+        if (!xml) {
+            cli.output(`IAM role ${this.definition.role_name} not found`);
             return;
         }
-        
-        // Attach each specified policy
-        for (const policyArn of this.definition.attached_policies) {
-            this.attachPolicyToRole(policyArn);
-        }
+        cli.output(JSON.stringify({
+            role_name: xmlText(xml, "RoleName"),
+            arn: xmlText(xml, "Arn"),
+            role_id: xmlText(xml, "RoleId"),
+            path: xmlText(xml, "Path"),
+            description: xmlText(xml, "Description"),
+            max_session_duration: xmlText(xml, "MaxSessionDuration"),
+            created: xmlText(xml, "CreateDate"),
+            last_used: xmlText(xml, "LastUsedDate"),
+            existing: this.state.existing ?? false,
+            trust_policy: safeParse(decodeDocument(xmlText(xml, "AssumeRolePolicyDocument"))),
+            attached_policies: this.attachedPolicies(),
+            tags: xmlTags(xml),
+        }, null, 2));
     }
 
-    private updatePolicyAttachments(): void {
-        const currentPolicies = this.getAttachedPolicies();
-        const desiredPolicies = this.definition.attached_policies || [];
+    /** The GetRole answer, or undefined if there is no such role (yet). */
+    private getRole(): string | undefined {
+        return this.iamGet("GetRole", { RoleName: this.definition.role_name });
+    }
 
-        // Detach policies that are no longer needed
-        for (const currentPolicy of currentPolicies) {
-            if (!desiredPolicies.includes(currentPolicy)) {
-                this.detachPolicyFromRole(currentPolicy);
-            }
-        }
+    private record(xml: string): void {
+        this.state.role_arn = xmlText(xml, "Arn");
+        this.state.role_id = xmlText(xml, "RoleId");
+        this.state.create_date = xmlText(xml, "CreateDate");
+    }
 
-        // Attach new policies
-        for (const desiredPolicy of desiredPolicies) {
-            if (!currentPolicies.includes(desiredPolicy)) {
-                this.attachPolicyToRole(desiredPolicy);
-            }
+    private attachedPolicies(): string[] {
+        return this.iamList("ListAttachedRolePolicies", { RoleName: this.definition.role_name }, "AttachedPolicies")
+            .map((m) => xmlText(m, "PolicyArn") ?? "")
+            .filter((a) => a);
+    }
+
+    /** Attaches the definition's policies that are not in have. */
+    private attachPolicies(have: string[]): void {
+        const d = this.definition;
+        for (const arn of d.attached_policies ?? []) {
+            if (have.indexOf(arn) >= 0) continue;
+            // A policy or role made moments ago may not be visible to IAM yet.
+            this.whenVisible(`attach ${arn}`, () => this.iam("AttachRolePolicy", { RoleName: d.role_name, PolicyArn: arn }, true));
+            cli.output(`attached ${arn} to IAM role ${d.role_name}`);
         }
     }
-} 
+}
+
+function safeParse(s: string): unknown {
+    try {
+        return JSON.parse(s);
+    } catch (_e) {
+        return s;
+    }
+}
