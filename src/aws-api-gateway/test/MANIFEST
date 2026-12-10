@@ -1,0 +1,3 @@
+REPO aws-api-gateway-test
+LOAD stack-template.yaml
+BLOBS api-gw-hello-code:hello-code/

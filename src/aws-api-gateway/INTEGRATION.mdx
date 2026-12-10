@@ -12,7 +12,10 @@ hosting_models: [managed]
 Amazon API Gateway lets you create, publish, maintain, monitor, and secure APIs at scale.
 
 ## What Monk manages
-- API Gateway resources as provided by the entity definitions
+- HTTP and WebSocket APIs (API Gateway v2) with Lambda proxy routes and an auto-deployed `$default` stage
+- JWT authorizers (e.g. a Cognito user pool issuer with several app client IDs as audiences), attached per route; routes without one stay public
+- CORS configuration (origins, methods, custom headers such as Idempotency-Key, exposed headers, max age, credentials)
+- The Lambda resource-policy permissions that let API Gateway invoke the routes' functions, removed when no longer needed
 
 ## What the Agent can do and how to use it
 - **API Creation**: Build REST APIs, HTTP APIs, and WebSocket APIs
@@ -61,12 +64,33 @@ minimal-api:
   region: us-east-1
   name: minimal-http-api
   protocol_type: HTTP
+  authorizers:
+    - name: cognito
+      issuer: https://cognito-idp.us-east-1.amazonaws.com/us-east-1_AbCdEf123
+      audience:
+        - my-app-client-id
+  cors:
+    allow_origins:
+      - https://app.example.com
+    allow_methods:
+      - GET
+      - POST
+    allow_headers:
+      - Authorization
+      - Content-Type
+      - Idempotency-Key
   routes:
     - path: /hello
       method: ANY
       integration:
         type: lambda
         function: \<- connection-target("lambda") entity-state get-member("function_arn")
+    - path: /me
+      method: GET
+      integration:
+        type: lambda
+        function: \<- connection-target("lambda") entity-state get-member("function_arn")
+      authorizer: cognito
   services:
     api:
       protocol: custom

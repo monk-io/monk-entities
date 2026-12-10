@@ -1,6 +1,7 @@
 AWS API Gateway (HTTP API v2)
 
-Provides an `api-gateway` entity to create HTTP APIs and route to Lambda via AWS Proxy integrations.
+Provides an `api-gateway` entity to create HTTP APIs and route to Lambda via AWS Proxy integrations,
+with optional JWT authorizers (e.g. Cognito) per route and CORS.
 
 Example entity:
 
@@ -30,9 +31,80 @@ api-gateway:
       timeout: 60
 ```
 
+## Configuration
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `region` | yes | AWS region |
+| `name` | yes | API name; an existing API with this name is used instead of creating one |
+| `protocol_type` | yes | `HTTP` or `WEBSOCKET` |
+| `routes` | no | List of routes (see below) |
+| `tags` | no | Tags for a new API |
+| `authorizers` | no | JWT authorizers (HTTP only, see below) |
+| `cors` | no | CORS configuration (HTTP only, see below) |
+| `manage_lambda_permissions` | no | Allow API Gateway to invoke the routes' functions (default `true`) |
+
+### Routes
+
+| Field | Description |
+|-------|-------------|
+| `path` | Route path, e.g. `/orders` or `/orders/{id}` |
+| `method` | HTTP method or `ANY` |
+| `integration.type` | `lambda` |
+| `integration.function` | Lambda function ARN (a function name is resolved to its ARN) |
+| `authorizer` | Name of an entry in `authorizers`; the route then needs a valid JWT |
+| `authorization_scopes` | Scopes the token must have one of (optional) |
+| `authorization_type` | `NONE` keeps the route public even with `authorizer` set; `JWT` requires `authorizer` |
+
+Routes without an authorizer are public. Changing a route's authorizer or scopes updates it in place.
+
+### JWT authorizers
+
+```yaml
+authorizers:
+  - name: cognito
+    issuer: https://cognito-idp.us-east-1.amazonaws.com/us-east-1_AbCdEf123
+    audience:            # e.g. Cognito app client IDs
+      - web-client-id
+      - mobile-client-id
+    identity_source: $request.header.Authorization   # default
+```
+
+For Cognito the issuer is `https://cognito-idp.<region>.amazonaws.com/<user pool id>`. Authorizers
+removed from the definition are deleted after the routes using them are updated.
+
+### CORS
+
+```yaml
+cors:
+  allow_origins: [https://app.example.com]
+  allow_methods: [GET, POST, OPTIONS]
+  allow_headers: [Authorization, Content-Type, Idempotency-Key]
+  expose_headers: [X-Request-Id]
+  max_age: 600
+  allow_credentials: true
+```
+
+API Gateway then answers preflight requests itself. Removing `cors` from the definition removes the
+API's CORS configuration (only if this entity set it).
+
+### Lambda invoke permissions
+
+For each function behind a route, the entity adds a statement to the function's resource policy
+(`lambda:AddPermission`, statement ID `monk-apigw-<api id>`, principal `apigateway.amazonaws.com`,
+source ARN `arn:aws:execute-api:<region>:<account>:<api id>/*/*`). A statement that is already there
+counts as added. Statements for functions no longer used, and all of them when the API is deleted,
+are removed. Set `manage_lambda_permissions: false` to manage them yourself (e.g. with
+`aws-lambda/permission`).
+
 State exports:
 - api_id
 - api_endpoint
+- authorizers (name and authorizer_id of each)
+- lambda_permissions
+
+Actions: `sync-routes`, `list-routes` (shows each route's authorizer), `get-endpoint`,
+`get-cost-estimate`, `costs`.
 
 Required permissions for AWS key:
 ```
@@ -43,6 +115,15 @@ Required permissions for AWS key:
             "Effect": "Allow",
             "Action": "apigateway:*",
             "Resource": "arn:aws:apigateway:*::/*"
+        },
+        {
+            "Effect": "Allow",
+            "Action": [
+                "lambda:AddPermission",
+                "lambda:RemovePermission",
+                "lambda:GetFunction"
+            ],
+            "Resource": "*"
         }
     ]
 }
@@ -51,4 +132,5 @@ Required permissions for AWS key:
 Notes:
 - Uses API Gateway v2 endpoints and Lambda proxy integrations (payload format v2.0).
 - Creates `$default` stage with auto-deploy.
-
+- New APIs are tagged `monk.io/owner` with the entity's path, so a retried create recognises its own API.
+- Offline tests: `monk entity test src/aws-api-gateway` (fakes in `test/fake-apigw.ts`).
