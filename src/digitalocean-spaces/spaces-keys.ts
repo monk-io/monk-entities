@@ -187,8 +187,8 @@ export class SpacesKeys extends MonkEntity<DOSpacesKeysDefinition, DOSpacesKeysS
     /**
      * Keys this instance's lost create made since sentAt, looked for 3
      * times 5s apart (listing may lag); undefined when none shows. Kept out
-     * of create's catch block: goja breaks a catch parameter when an arrow
-     * function in that block uses `this`.
+     * of create: goja misreads a catch parameter in a function where any
+     * arrow function uses `this`.
      */
     private lookForOwn(sentAt: number): any[] | undefined {
         return lookFor(() => {
