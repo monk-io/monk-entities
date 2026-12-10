@@ -47,6 +47,20 @@ export interface ProviderKeyState extends PendingCreate, Digesting {
 const PROVIDERS = ["openai", "anthropic"];
 
 /**
+ * The agents listed at path, none when it is not found. Out of the methods:
+ * goja reads a catch parameter wrong in a function where any arrow function
+ * uses `this`.
+ */
+function agentsAt(path: string): any[] {
+    try {
+        return listAll(path, "agents");
+    } catch (e) {
+        if (httpFailure(e)?.status === 404) return [];
+        throw e;
+    }
+}
+
+/**
  * An OpenAI or Anthropic API key on DigitalOcean's Agent Platform, for
  * agents that call the provider's models with the team's own key.
  * Optional: since 2026-02-19 DigitalOcean uses its own provider keys by
@@ -215,12 +229,7 @@ export class ProviderKey extends MonkEntity<ProviderKeyDefinition, ProviderKeySt
             const base = this.base(this.state.provider || this.provider());
             // Agents that use the key are someone's; they are not changed
             // here, and a key taken from under them would break them.
-            let users: any[] = [];
-            try {
-                users = listAll(`${base}/${this.state.id}/agents`, "agents");
-            } catch (e) {
-                if (httpFailure(e)?.status !== 404) throw e;
-            }
+            const users = agentsAt(`${base}/${this.state.id}/agents`);
             if (users.length > 0) {
                 throw new Error(`The ${this.state.provider} key ${this.state.name} is used by agents ` +
                     `(${users.map((a: any) => a.name || a.uuid).join(", ")}); move them to another key or model first`);

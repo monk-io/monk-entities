@@ -31,6 +31,20 @@ export interface WorkspaceState extends PendingCreate {
 const WORKSPACES = "/v2/gen-ai/workspaces";
 
 /**
+ * The agents listed at path, none when it is not found. Out of the methods:
+ * goja reads a catch parameter wrong in a function where any arrow function
+ * uses `this`.
+ */
+function agentsAt(path: string): any[] {
+    try {
+        return listAll(path, "agents");
+    } catch (e) {
+        if (httpFailure(e)?.status === 404) return [];
+        throw e;
+    }
+}
+
+/**
  * A workspace on DigitalOcean's Agent Platform: a group of agents. Agents
  * can also join one with their own workspace_uuid.
  *
@@ -174,12 +188,7 @@ export class Workspace extends MonkEntity<WorkspaceDefinition, WorkspaceState> {
         } else {
             // DigitalOcean won't delete a workspace with agents in it; the
             // agents are someone's, so they are not moved or deleted here.
-            let inside: any[] = [];
-            try {
-                inside = listAll(`${WORKSPACES}/${this.state.id}/agents`, "agents");
-            } catch (e) {
-                if (httpFailure(e)?.status !== 404) throw e;
-            }
+            const inside = agentsAt(`${WORKSPACES}/${this.state.id}/agents`);
             if (inside.length > 0) {
                 throw new Error(`workspace ${this.state.name} still has agents (${inside.map((a: any) => a.name || a.uuid).join(", ")}); ` +
                     `delete them or move them to another workspace first`);
