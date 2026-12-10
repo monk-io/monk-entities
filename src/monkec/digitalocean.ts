@@ -559,8 +559,12 @@ export function findPending<T>(state: PendingCreate, spec: FindCreated<T>, opts:
 
 // ------------------------------------------------------------------ secrets
 
-/** What a secret store's error says when the secret isn't there. */
-const MISSING = /not found|does not exist|no such secret/i;
+/**
+ * What a secret store's error says when the secret isn't there: monk's
+ * secret.get says "Secret \"x\" not found or invalid", its secret.remove
+ * "could not find secret 'x'".
+ */
+const MISSING = /not found|could not find secret|does not exist|no such secret/i;
 
 /**
  * The value of a secret the definition names; one that is missing, empty or
