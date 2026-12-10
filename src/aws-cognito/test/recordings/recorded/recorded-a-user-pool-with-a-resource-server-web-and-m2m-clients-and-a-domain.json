@@ -1,0 +1,2709 @@
+{
+  "interactions": [
+    {
+      "body": {
+        "MaxResults": 60
+      },
+      "call": "AWSCognitoIdentityProviderService.ListUserPools",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "UserPools": []
+      },
+      "status": 200,
+      "step": "user-pool-1 create",
+      "url": "https://cognito-idp.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "AutoVerifiedAttributes": [
+          "email"
+        ],
+        "LambdaConfig": {},
+        "MfaConfiguration": "OFF",
+        "Policies": {
+          "PasswordPolicy": {
+            "MinimumLength": 12,
+            "RequireLowercase": true,
+            "RequireNumbers": true,
+            "RequireSymbols": false,
+            "RequireUppercase": true,
+            "TemporaryPasswordValidityDays": 7
+          }
+        },
+        "PoolName": "monk-entities-test-pool",
+        "UserPoolTags": {
+          "purpose": "monk-entities-test"
+        },
+        "UsernameAttributes": [
+          "email"
+        ]
+      },
+      "call": "AWSCognitoIdentityProviderService.CreateUserPool",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "UserPool": {
+          "AccountRecoverySetting": {
+            "RecoveryMechanisms": [
+              {
+                "Name": "verified_email",
+                "Priority": 1
+              },
+              {
+                "Name": "verified_phone_number",
+                "Priority": 2
+              }
+            ]
+          },
+          "AcrConfiguration": {
+            "Level1": {
+              "AcrValue": "urn:cognito:loa:1"
+            },
+            "Level2": {
+              "AcrValue": "urn:cognito:loa:2"
+            },
+            "Level3": {
+              "AcrValue": "urn:cognito:loa:3"
+            },
+            "Level4": {
+              "AcrValue": "urn:cognito:loa:4"
+            }
+          },
+          "AdminCreateUserConfig": {
+            "AllowAdminCreateUserOnly": false,
+            "UnusedAccountValidityDays": 7
+          },
+          "Arn": "arn:aws:cognito-idp:us-east-1:123456789012:userpool/us-east-1_o7bNdvR5h",
+          "AutoVerifiedAttributes": [
+            "email"
+          ],
+          "CreationDate": 1796905718.762,
+          "DeletionProtection": "INACTIVE",
+          "EmailConfiguration": {
+            "EmailSendingAccount": "COGNITO_DEFAULT"
+          },
+          "EstimatedNumberOfUsers": 0,
+          "Id": "us-east-1_o7bNdvR5h",
+          "IssuerConfiguration": {
+            "Type": "ORIGINAL"
+          },
+          "KeyConfiguration": {
+            "KeyType": "AWS_OWNED_KEY"
+          },
+          "LambdaConfig": {},
+          "LastModifiedDate": 1796905718.762,
+          "MfaConfiguration": "OFF",
+          "Name": "monk-entities-test-pool",
+          "Policies": {
+            "PasswordPolicy": {
+              "MinimumLength": 12,
+              "RequireLowercase": true,
+              "RequireNumbers": true,
+              "RequireSymbols": false,
+              "RequireUppercase": true,
+              "TemporaryPasswordValidityDays": 7
+            },
+            "SignInPolicy": {
+              "AllowedFirstAuthFactors": [
+                "PASSWORD"
+              ]
+            }
+          },
+          "SchemaAttributes": [
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": false,
+              "Name": "sub",
+              "Required": true,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "1"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "name",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "given_name",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "family_name",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "middle_name",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "nickname",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "preferred_username",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "profile",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "picture",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "website",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "email",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "Boolean",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "email_verified",
+              "Required": false
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "gender",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "birthdate",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "10",
+                "MinLength": "10"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "zoneinfo",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "locale",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "phone_number",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "Boolean",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "phone_number_verified",
+              "Required": false
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "address",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "Number",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "updated_at",
+              "NumberAttributeConstraints": {
+                "MinValue": "0"
+              },
+              "Required": false
+            }
+          ],
+          "UserAttributeUpdateSettings": {
+            "AttributesRequireVerificationBeforeUpdate": []
+          },
+          "UserPoolTags": {
+            "purpose": "monk-entities-test"
+          },
+          "UserPoolTier": "ESSENTIALS",
+          "UsernameAttributes": [
+            "email"
+          ],
+          "VerificationMessageTemplate": {
+            "DefaultEmailOption": "CONFIRM_WITH_CODE"
+          }
+        }
+      },
+      "status": 200,
+      "step": "user-pool-1 create",
+      "url": "https://cognito-idp.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "UserPoolId": "us-east-1_o7bNdvR5h"
+      },
+      "call": "AWSCognitoIdentityProviderService.DescribeUserPool",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "UserPool": {
+          "AccountRecoverySetting": {
+            "RecoveryMechanisms": [
+              {
+                "Name": "verified_email",
+                "Priority": 1
+              },
+              {
+                "Name": "verified_phone_number",
+                "Priority": 2
+              }
+            ]
+          },
+          "AcrConfiguration": {
+            "Level1": {
+              "AcrValue": "urn:cognito:loa:1"
+            },
+            "Level2": {
+              "AcrValue": "urn:cognito:loa:2"
+            },
+            "Level3": {
+              "AcrValue": "urn:cognito:loa:3"
+            },
+            "Level4": {
+              "AcrValue": "urn:cognito:loa:4"
+            }
+          },
+          "AdminCreateUserConfig": {
+            "AllowAdminCreateUserOnly": false,
+            "UnusedAccountValidityDays": 7
+          },
+          "Arn": "arn:aws:cognito-idp:us-east-1:123456789012:userpool/us-east-1_o7bNdvR5h",
+          "AutoVerifiedAttributes": [
+            "email"
+          ],
+          "CreationDate": 1796905718.762,
+          "DeletionProtection": "INACTIVE",
+          "EmailConfiguration": {
+            "EmailSendingAccount": "COGNITO_DEFAULT"
+          },
+          "EstimatedNumberOfUsers": 0,
+          "Id": "us-east-1_o7bNdvR5h",
+          "IssuerConfiguration": {
+            "Type": "ORIGINAL"
+          },
+          "KeyConfiguration": {
+            "KeyType": "AWS_OWNED_KEY"
+          },
+          "LambdaConfig": {},
+          "LastModifiedDate": 1796905718.762,
+          "MfaConfiguration": "OFF",
+          "Name": "monk-entities-test-pool",
+          "Policies": {
+            "PasswordPolicy": {
+              "MinimumLength": 12,
+              "RequireLowercase": true,
+              "RequireNumbers": true,
+              "RequireSymbols": false,
+              "RequireUppercase": true,
+              "TemporaryPasswordValidityDays": 7
+            },
+            "SignInPolicy": {
+              "AllowedFirstAuthFactors": [
+                "PASSWORD"
+              ]
+            }
+          },
+          "SchemaAttributes": [
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "profile",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "address",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "birthdate",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "10",
+                "MinLength": "10"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "gender",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "preferred_username",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "Number",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "updated_at",
+              "NumberAttributeConstraints": {
+                "MinValue": "0"
+              },
+              "Required": false
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "website",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "picture",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "identities",
+              "Required": false,
+              "StringAttributeConstraints": {}
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": false,
+              "Name": "sub",
+              "Required": true,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "1"
+              }
+            },
+            {
+              "AttributeDataType": "Boolean",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "email_verified",
+              "Required": false
+            },
+            {
+              "AttributeDataType": "Boolean",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "phone_number_verified",
+              "Required": false
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "phone_number",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "zoneinfo",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "locale",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "email",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "given_name",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "family_name",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "middle_name",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "name",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "nickname",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            }
+          ],
+          "UserAttributeUpdateSettings": {
+            "AttributesRequireVerificationBeforeUpdate": []
+          },
+          "UserPoolTags": {
+            "purpose": "monk-entities-test"
+          },
+          "UserPoolTier": "ESSENTIALS",
+          "UsernameAttributes": [
+            "email"
+          ],
+          "VerificationMessageTemplate": {
+            "DefaultEmailOption": "CONFIRM_WITH_CODE"
+          }
+        }
+      },
+      "status": 200,
+      "step": "user-pool-1 check-readiness",
+      "url": "https://cognito-idp.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "AutoVerifiedAttributes": [
+          "email"
+        ],
+        "LambdaConfig": {},
+        "MfaConfiguration": "OPTIONAL",
+        "Policies": {
+          "PasswordPolicy": {
+            "MinimumLength": 10,
+            "RequireLowercase": true,
+            "RequireNumbers": true,
+            "RequireSymbols": false,
+            "RequireUppercase": true,
+            "TemporaryPasswordValidityDays": 7
+          }
+        },
+        "UserPoolId": "us-east-1_o7bNdvR5h",
+        "UserPoolTags": {
+          "purpose": "monk-entities-test"
+        }
+      },
+      "call": "AWSCognitoIdentityProviderService.UpdateUserPool",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {},
+      "status": 200,
+      "step": "user-pool-1 update",
+      "url": "https://cognito-idp.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "UserPoolId": "us-east-1_o7bNdvR5h"
+      },
+      "call": "AWSCognitoIdentityProviderService.DescribeUserPool",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "UserPool": {
+          "AccountRecoverySetting": {
+            "RecoveryMechanisms": [
+              {
+                "Name": "verified_email",
+                "Priority": 1
+              },
+              {
+                "Name": "verified_phone_number",
+                "Priority": 2
+              }
+            ]
+          },
+          "AcrConfiguration": {
+            "Level1": {
+              "AcrValue": "urn:cognito:loa:1"
+            },
+            "Level2": {
+              "AcrValue": "urn:cognito:loa:2"
+            },
+            "Level3": {
+              "AcrValue": "urn:cognito:loa:3"
+            },
+            "Level4": {
+              "AcrValue": "urn:cognito:loa:4"
+            }
+          },
+          "AdminCreateUserConfig": {
+            "AllowAdminCreateUserOnly": false,
+            "UnusedAccountValidityDays": 7
+          },
+          "Arn": "arn:aws:cognito-idp:us-east-1:123456789012:userpool/us-east-1_o7bNdvR5h",
+          "AutoVerifiedAttributes": [
+            "email"
+          ],
+          "CreationDate": 1796905718.762,
+          "DeletionProtection": "INACTIVE",
+          "EmailConfiguration": {
+            "EmailSendingAccount": "COGNITO_DEFAULT"
+          },
+          "EstimatedNumberOfUsers": 0,
+          "Id": "us-east-1_o7bNdvR5h",
+          "IssuerConfiguration": {
+            "Type": "ORIGINAL"
+          },
+          "KeyConfiguration": {
+            "KeyType": "AWS_OWNED_KEY"
+          },
+          "LambdaConfig": {},
+          "LastModifiedDate": 1796905720.131,
+          "MfaConfiguration": "OPTIONAL",
+          "Name": "monk-entities-test-pool",
+          "Policies": {
+            "PasswordPolicy": {
+              "MinimumLength": 10,
+              "RequireLowercase": true,
+              "RequireNumbers": true,
+              "RequireSymbols": false,
+              "RequireUppercase": true,
+              "TemporaryPasswordValidityDays": 7
+            },
+            "SignInPolicy": {
+              "AllowedFirstAuthFactors": [
+                "PASSWORD"
+              ]
+            }
+          },
+          "SchemaAttributes": [
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "profile",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "address",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "birthdate",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "10",
+                "MinLength": "10"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "gender",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "preferred_username",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "Number",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "updated_at",
+              "NumberAttributeConstraints": {
+                "MinValue": "0"
+              },
+              "Required": false
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "website",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "picture",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "identities",
+              "Required": false,
+              "StringAttributeConstraints": {}
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": false,
+              "Name": "sub",
+              "Required": true,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "1"
+              }
+            },
+            {
+              "AttributeDataType": "Boolean",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "email_verified",
+              "Required": false
+            },
+            {
+              "AttributeDataType": "Boolean",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "phone_number_verified",
+              "Required": false
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "phone_number",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "zoneinfo",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "locale",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "email",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "given_name",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "family_name",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "middle_name",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "name",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "nickname",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            }
+          ],
+          "UserAttributeUpdateSettings": {
+            "AttributesRequireVerificationBeforeUpdate": []
+          },
+          "UserPoolTags": {
+            "purpose": "monk-entities-test"
+          },
+          "UserPoolTier": "ESSENTIALS",
+          "UsernameAttributes": [
+            "email"
+          ],
+          "VerificationMessageTemplate": {
+            "DefaultEmailOption": "CONFIRM_WITH_CODE"
+          }
+        }
+      },
+      "status": 200,
+      "step": "user-pool-1 update",
+      "url": "https://cognito-idp.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "UserPoolId": "us-east-1_o7bNdvR5h"
+      },
+      "call": "AWSCognitoIdentityProviderService.DescribeUserPool",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "UserPool": {
+          "AccountRecoverySetting": {
+            "RecoveryMechanisms": [
+              {
+                "Name": "verified_email",
+                "Priority": 1
+              },
+              {
+                "Name": "verified_phone_number",
+                "Priority": 2
+              }
+            ]
+          },
+          "AcrConfiguration": {
+            "Level1": {
+              "AcrValue": "urn:cognito:loa:1"
+            },
+            "Level2": {
+              "AcrValue": "urn:cognito:loa:2"
+            },
+            "Level3": {
+              "AcrValue": "urn:cognito:loa:3"
+            },
+            "Level4": {
+              "AcrValue": "urn:cognito:loa:4"
+            }
+          },
+          "AdminCreateUserConfig": {
+            "AllowAdminCreateUserOnly": false,
+            "UnusedAccountValidityDays": 7
+          },
+          "Arn": "arn:aws:cognito-idp:us-east-1:123456789012:userpool/us-east-1_o7bNdvR5h",
+          "AutoVerifiedAttributes": [
+            "email"
+          ],
+          "CreationDate": 1796905718.762,
+          "DeletionProtection": "INACTIVE",
+          "EmailConfiguration": {
+            "EmailSendingAccount": "COGNITO_DEFAULT"
+          },
+          "EstimatedNumberOfUsers": 0,
+          "Id": "us-east-1_o7bNdvR5h",
+          "IssuerConfiguration": {
+            "Type": "ORIGINAL"
+          },
+          "KeyConfiguration": {
+            "KeyType": "AWS_OWNED_KEY"
+          },
+          "LambdaConfig": {},
+          "LastModifiedDate": 1796905720.131,
+          "MfaConfiguration": "OPTIONAL",
+          "Name": "monk-entities-test-pool",
+          "Policies": {
+            "PasswordPolicy": {
+              "MinimumLength": 10,
+              "RequireLowercase": true,
+              "RequireNumbers": true,
+              "RequireSymbols": false,
+              "RequireUppercase": true,
+              "TemporaryPasswordValidityDays": 7
+            },
+            "SignInPolicy": {
+              "AllowedFirstAuthFactors": [
+                "PASSWORD"
+              ]
+            }
+          },
+          "SchemaAttributes": [
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "profile",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "address",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "birthdate",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "10",
+                "MinLength": "10"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "gender",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "preferred_username",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "Number",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "updated_at",
+              "NumberAttributeConstraints": {
+                "MinValue": "0"
+              },
+              "Required": false
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "website",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "picture",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "identities",
+              "Required": false,
+              "StringAttributeConstraints": {}
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": false,
+              "Name": "sub",
+              "Required": true,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "1"
+              }
+            },
+            {
+              "AttributeDataType": "Boolean",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "email_verified",
+              "Required": false
+            },
+            {
+              "AttributeDataType": "Boolean",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "phone_number_verified",
+              "Required": false
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "phone_number",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "zoneinfo",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "locale",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "email",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "given_name",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "family_name",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "middle_name",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "name",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "nickname",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            }
+          ],
+          "UserAttributeUpdateSettings": {
+            "AttributesRequireVerificationBeforeUpdate": []
+          },
+          "UserPoolTags": {
+            "purpose": "monk-entities-test"
+          },
+          "UserPoolTier": "ESSENTIALS",
+          "UsernameAttributes": [
+            "email"
+          ],
+          "VerificationMessageTemplate": {
+            "DefaultEmailOption": "CONFIRM_WITH_CODE"
+          }
+        }
+      },
+      "status": 200,
+      "step": "user-pool-1 get-pool-info",
+      "url": "https://cognito-idp.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "Identifier": "monk-entities-test-api",
+        "UserPoolId": "us-east-1_o7bNdvR5h"
+      },
+      "call": "AWSCognitoIdentityProviderService.DescribeResourceServer",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "__type": "ResourceNotFoundException",
+        "message": "monk-entities-test-api does not exist in user pool us-east-1_o7bNdvR5h."
+      },
+      "status": 400,
+      "step": "resource-server-2 create",
+      "url": "https://cognito-idp.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "Identifier": "monk-entities-test-api",
+        "Name": "monk-entities-test API",
+        "Scopes": [
+          {
+            "ScopeDescription": "Read access",
+            "ScopeName": "read"
+          },
+          {
+            "ScopeDescription": "Write access",
+            "ScopeName": "write"
+          }
+        ],
+        "UserPoolId": "us-east-1_o7bNdvR5h"
+      },
+      "call": "AWSCognitoIdentityProviderService.CreateResourceServer",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "ResourceServer": {
+          "Identifier": "monk-entities-test-api",
+          "Name": "monk-entities-test API",
+          "Scopes": [
+            {
+              "ScopeDescription": "Read access",
+              "ScopeName": "read"
+            },
+            {
+              "ScopeDescription": "Write access",
+              "ScopeName": "write"
+            }
+          ],
+          "UserPoolId": "us-east-1_o7bNdvR5h"
+        }
+      },
+      "status": 200,
+      "step": "resource-server-2 create",
+      "url": "https://cognito-idp.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "Identifier": "monk-entities-test-api",
+        "UserPoolId": "us-east-1_o7bNdvR5h"
+      },
+      "call": "AWSCognitoIdentityProviderService.DescribeResourceServer",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "ResourceServer": {
+          "Identifier": "monk-entities-test-api",
+          "Name": "monk-entities-test API",
+          "Scopes": [
+            {
+              "ScopeDescription": "Read access",
+              "ScopeName": "read"
+            },
+            {
+              "ScopeDescription": "Write access",
+              "ScopeName": "write"
+            }
+          ],
+          "UserPoolId": "us-east-1_o7bNdvR5h"
+        }
+      },
+      "status": 200,
+      "step": "resource-server-2 check-readiness",
+      "url": "https://cognito-idp.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "MaxResults": 60,
+        "UserPoolId": "us-east-1_o7bNdvR5h"
+      },
+      "call": "AWSCognitoIdentityProviderService.ListUserPoolClients",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "UserPoolClients": []
+      },
+      "status": 200,
+      "step": "user-pool-client-3 create",
+      "url": "https://cognito-idp.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "AllowedOAuthFlows": [
+          "code"
+        ],
+        "AllowedOAuthFlowsUserPoolClient": true,
+        "AllowedOAuthScopes": [
+          "openid",
+          "email"
+        ],
+        "CallbackURLs": [
+          "https://example.com/callback"
+        ],
+        "ClientName": "monk-entities-test-web",
+        "ExplicitAuthFlows": [
+          "ALLOW_USER_SRP_AUTH",
+          "ALLOW_REFRESH_TOKEN_AUTH"
+        ],
+        "GenerateSecret": false,
+        "SupportedIdentityProviders": [
+          "COGNITO"
+        ],
+        "UserPoolId": "us-east-1_o7bNdvR5h"
+      },
+      "call": "AWSCognitoIdentityProviderService.CreateUserPoolClient",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "UserPoolClient": {
+          "AllowedOAuthFlows": [
+            "code"
+          ],
+          "AllowedOAuthFlowsUserPoolClient": true,
+          "AllowedOAuthScopes": [
+            "openid",
+            "email"
+          ],
+          "AuthSessionValidity": 3,
+          "CallbackURLs": [
+            "https://example.com/callback"
+          ],
+          "ClientId": "7gajqm506c9tvo3r210khuhfom",
+          "ClientName": "monk-entities-test-web",
+          "ClientType": "REGULAR",
+          "CreationDate": 1796905722.078,
+          "EnablePropagateAdditionalUserContextData": false,
+          "EnableTokenRevocation": true,
+          "ExplicitAuthFlows": [
+            "ALLOW_USER_SRP_AUTH",
+            "ALLOW_REFRESH_TOKEN_AUTH"
+          ],
+          "LastModifiedDate": 1796905722.078,
+          "RefreshTokenValidity": 30,
+          "SupportedIdentityProviders": [
+            "COGNITO"
+          ],
+          "TokenValidityUnits": {},
+          "UserPoolId": "us-east-1_o7bNdvR5h"
+        }
+      },
+      "status": 200,
+      "step": "user-pool-client-3 create",
+      "url": "https://cognito-idp.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "ClientId": "7gajqm506c9tvo3r210khuhfom",
+        "UserPoolId": "us-east-1_o7bNdvR5h"
+      },
+      "call": "AWSCognitoIdentityProviderService.DescribeUserPoolClient",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "UserPoolClient": {
+          "AllowedOAuthFlows": [
+            "code"
+          ],
+          "AllowedOAuthFlowsUserPoolClient": true,
+          "AllowedOAuthScopes": [
+            "email",
+            "openid"
+          ],
+          "AuthSessionValidity": 3,
+          "CallbackURLs": [
+            "https://example.com/callback"
+          ],
+          "ClientId": "7gajqm506c9tvo3r210khuhfom",
+          "ClientName": "monk-entities-test-web",
+          "ClientType": "REGULAR",
+          "CreationDate": 1796905722.078,
+          "EnablePropagateAdditionalUserContextData": false,
+          "EnableTokenRevocation": true,
+          "ExplicitAuthFlows": [
+            "ALLOW_REFRESH_TOKEN_AUTH",
+            "ALLOW_USER_SRP_AUTH"
+          ],
+          "LastModifiedDate": 1796905722.078,
+          "RefreshTokenValidity": 30,
+          "SupportedIdentityProviders": [
+            "COGNITO"
+          ],
+          "TokenValidityUnits": {},
+          "UserPoolId": "us-east-1_o7bNdvR5h"
+        }
+      },
+      "status": 200,
+      "step": "user-pool-client-3 check-readiness",
+      "url": "https://cognito-idp.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "MaxResults": 60,
+        "UserPoolId": "us-east-1_o7bNdvR5h"
+      },
+      "call": "AWSCognitoIdentityProviderService.ListUserPoolClients",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "UserPoolClients": [
+          {
+            "ClientId": "7gajqm506c9tvo3r210khuhfom",
+            "ClientName": "monk-entities-test-web",
+            "UserPoolId": "us-east-1_o7bNdvR5h"
+          }
+        ]
+      },
+      "status": 200,
+      "step": "user-pool-client-4 create",
+      "url": "https://cognito-idp.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "AllowedOAuthFlows": [
+          "client_credentials"
+        ],
+        "AllowedOAuthFlowsUserPoolClient": true,
+        "AllowedOAuthScopes": [
+          "monk-entities-test-api/read"
+        ],
+        "ClientName": "monk-entities-test-m2m",
+        "GenerateSecret": true,
+        "SupportedIdentityProviders": [
+          "COGNITO"
+        ],
+        "UserPoolId": "us-east-1_o7bNdvR5h"
+      },
+      "call": "AWSCognitoIdentityProviderService.CreateUserPoolClient",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "UserPoolClient": {
+          "AllowedOAuthFlows": [
+            "client_credentials"
+          ],
+          "AllowedOAuthFlowsUserPoolClient": true,
+          "AllowedOAuthScopes": [
+            "monk-entities-test-api/read"
+          ],
+          "AuthSessionValidity": 3,
+          "ClientId": "2vbbiid064uchg1ah4rip5bue7",
+          "ClientName": "monk-entities-test-m2m",
+          "ClientSecret": "redacted-1",
+          "ClientType": "REGULAR",
+          "CreationDate": 1796905722.752,
+          "EnablePropagateAdditionalUserContextData": false,
+          "EnableTokenRevocation": true,
+          "LastModifiedDate": 1796905722.752,
+          "RefreshTokenValidity": 30,
+          "SupportedIdentityProviders": [
+            "COGNITO"
+          ],
+          "TokenValidityUnits": {},
+          "UserPoolId": "us-east-1_o7bNdvR5h"
+        }
+      },
+      "status": 200,
+      "step": "user-pool-client-4 create",
+      "url": "https://cognito-idp.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "ClientId": "2vbbiid064uchg1ah4rip5bue7",
+        "UserPoolId": "us-east-1_o7bNdvR5h"
+      },
+      "call": "AWSCognitoIdentityProviderService.DescribeUserPoolClient",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "UserPoolClient": {
+          "AllowedOAuthFlows": [
+            "client_credentials"
+          ],
+          "AllowedOAuthFlowsUserPoolClient": true,
+          "AllowedOAuthScopes": [
+            "monk-entities-test-api/read"
+          ],
+          "AuthSessionValidity": 3,
+          "ClientId": "2vbbiid064uchg1ah4rip5bue7",
+          "ClientName": "monk-entities-test-m2m",
+          "ClientSecret": "redacted-1",
+          "ClientType": "REGULAR",
+          "CreationDate": 1796905722.752,
+          "EnablePropagateAdditionalUserContextData": false,
+          "EnableTokenRevocation": true,
+          "LastModifiedDate": 1796905722.752,
+          "RefreshTokenValidity": 30,
+          "SupportedIdentityProviders": [
+            "COGNITO"
+          ],
+          "TokenValidityUnits": {},
+          "UserPoolId": "us-east-1_o7bNdvR5h"
+        }
+      },
+      "status": 200,
+      "step": "user-pool-client-4 check-readiness",
+      "url": "https://cognito-idp.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "AllowedOAuthFlows": [
+          "client_credentials"
+        ],
+        "AllowedOAuthFlowsUserPoolClient": true,
+        "AllowedOAuthScopes": [
+          "monk-entities-test-api/read",
+          "monk-entities-test-api/write"
+        ],
+        "ClientId": "2vbbiid064uchg1ah4rip5bue7",
+        "ClientName": "monk-entities-test-m2m",
+        "SupportedIdentityProviders": [
+          "COGNITO"
+        ],
+        "UserPoolId": "us-east-1_o7bNdvR5h"
+      },
+      "call": "AWSCognitoIdentityProviderService.UpdateUserPoolClient",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "UserPoolClient": {
+          "AllowedOAuthFlows": [
+            "client_credentials"
+          ],
+          "AllowedOAuthFlowsUserPoolClient": true,
+          "AllowedOAuthScopes": [
+            "monk-entities-test-api/write",
+            "monk-entities-test-api/read"
+          ],
+          "AuthSessionValidity": 3,
+          "ClientId": "2vbbiid064uchg1ah4rip5bue7",
+          "ClientName": "monk-entities-test-m2m",
+          "ClientSecret": "redacted-1",
+          "ClientType": "REGULAR",
+          "CreationDate": 1796905722.752,
+          "EnablePropagateAdditionalUserContextData": false,
+          "EnableTokenRevocation": true,
+          "LastModifiedDate": 1796905723.275,
+          "RefreshTokenValidity": 30,
+          "SupportedIdentityProviders": [
+            "COGNITO"
+          ],
+          "TokenValidityUnits": {},
+          "UserPoolId": "us-east-1_o7bNdvR5h"
+        }
+      },
+      "status": 200,
+      "step": "user-pool-client-4 update",
+      "url": "https://cognito-idp.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "ClientId": "2vbbiid064uchg1ah4rip5bue7",
+        "UserPoolId": "us-east-1_o7bNdvR5h"
+      },
+      "call": "AWSCognitoIdentityProviderService.DescribeUserPoolClient",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "UserPoolClient": {
+          "AllowedOAuthFlows": [
+            "client_credentials"
+          ],
+          "AllowedOAuthFlowsUserPoolClient": true,
+          "AllowedOAuthScopes": [
+            "monk-entities-test-api/read",
+            "monk-entities-test-api/write"
+          ],
+          "AuthSessionValidity": 3,
+          "ClientId": "2vbbiid064uchg1ah4rip5bue7",
+          "ClientName": "monk-entities-test-m2m",
+          "ClientSecret": "redacted-1",
+          "ClientType": "REGULAR",
+          "CreationDate": 1796905722.752,
+          "EnablePropagateAdditionalUserContextData": false,
+          "EnableTokenRevocation": true,
+          "LastModifiedDate": 1796905723.275,
+          "RefreshTokenValidity": 30,
+          "SupportedIdentityProviders": [
+            "COGNITO"
+          ],
+          "TokenValidityUnits": {},
+          "UserPoolId": "us-east-1_o7bNdvR5h"
+        }
+      },
+      "status": 200,
+      "step": "user-pool-client-4 update",
+      "url": "https://cognito-idp.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "ClientId": "2vbbiid064uchg1ah4rip5bue7",
+        "UserPoolId": "us-east-1_o7bNdvR5h"
+      },
+      "call": "AWSCognitoIdentityProviderService.DescribeUserPoolClient",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "UserPoolClient": {
+          "AllowedOAuthFlows": [
+            "client_credentials"
+          ],
+          "AllowedOAuthFlowsUserPoolClient": true,
+          "AllowedOAuthScopes": [
+            "monk-entities-test-api/read",
+            "monk-entities-test-api/write"
+          ],
+          "AuthSessionValidity": 3,
+          "ClientId": "2vbbiid064uchg1ah4rip5bue7",
+          "ClientName": "monk-entities-test-m2m",
+          "ClientSecret": "redacted-1",
+          "ClientType": "REGULAR",
+          "CreationDate": 1796905722.752,
+          "EnablePropagateAdditionalUserContextData": false,
+          "EnableTokenRevocation": true,
+          "LastModifiedDate": 1796905723.275,
+          "RefreshTokenValidity": 30,
+          "SupportedIdentityProviders": [
+            "COGNITO"
+          ],
+          "TokenValidityUnits": {},
+          "UserPoolId": "us-east-1_o7bNdvR5h"
+        }
+      },
+      "status": 200,
+      "step": "user-pool-client-4 get-oauth-config",
+      "url": "https://cognito-idp.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "Domain": "monk-entities-test-auth"
+      },
+      "call": "AWSCognitoIdentityProviderService.DescribeUserPoolDomain",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "DomainDescription": {}
+      },
+      "status": 200,
+      "step": "user-pool-domain-5 create",
+      "url": "https://cognito-idp.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "Domain": "monk-entities-test-auth",
+        "UserPoolId": "us-east-1_o7bNdvR5h"
+      },
+      "call": "AWSCognitoIdentityProviderService.CreateUserPoolDomain",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "ManagedLoginVersion": 1
+      },
+      "status": 200,
+      "step": "user-pool-domain-5 create",
+      "url": "https://cognito-idp.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "Domain": "monk-entities-test-auth"
+      },
+      "call": "AWSCognitoIdentityProviderService.DescribeUserPoolDomain",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "DomainDescription": {
+          "AWSAccountId": "123456789012",
+          "CloudFrontDistribution": "d3oia8etllorh5.cloudfront.net",
+          "Domain": "monk-entities-test-auth",
+          "ManagedLoginVersion": 1,
+          "S3Bucket": "aws-cognito-prod-iad-assets",
+          "Status": "ACTIVE",
+          "UserPoolId": "us-east-1_o7bNdvR5h",
+          "Version": "20261210122844"
+        }
+      },
+      "status": 200,
+      "step": "user-pool-domain-5 create",
+      "url": "https://cognito-idp.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "Domain": "monk-entities-test-auth"
+      },
+      "call": "AWSCognitoIdentityProviderService.DescribeUserPoolDomain",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "DomainDescription": {
+          "AWSAccountId": "123456789012",
+          "CloudFrontDistribution": "d3oia8etllorh5.cloudfront.net",
+          "Domain": "monk-entities-test-auth",
+          "ManagedLoginVersion": 1,
+          "S3Bucket": "aws-cognito-prod-iad-assets",
+          "Status": "ACTIVE",
+          "UserPoolId": "us-east-1_o7bNdvR5h",
+          "Version": "20261210122844"
+        }
+      },
+      "status": 200,
+      "step": "user-pool-domain-5 check-readiness",
+      "url": "https://cognito-idp.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "UserPoolId": "us-east-1_o7bNdvR5h"
+      },
+      "call": "AWSCognitoIdentityProviderService.DescribeUserPool",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "UserPool": {
+          "AccountRecoverySetting": {
+            "RecoveryMechanisms": [
+              {
+                "Name": "verified_email",
+                "Priority": 1
+              },
+              {
+                "Name": "verified_phone_number",
+                "Priority": 2
+              }
+            ]
+          },
+          "AcrConfiguration": {
+            "Level1": {
+              "AcrValue": "urn:cognito:loa:1"
+            },
+            "Level2": {
+              "AcrValue": "urn:cognito:loa:2"
+            },
+            "Level3": {
+              "AcrValue": "urn:cognito:loa:3"
+            },
+            "Level4": {
+              "AcrValue": "urn:cognito:loa:4"
+            }
+          },
+          "AdminCreateUserConfig": {
+            "AllowAdminCreateUserOnly": false,
+            "UnusedAccountValidityDays": 7
+          },
+          "Arn": "arn:aws:cognito-idp:us-east-1:123456789012:userpool/us-east-1_o7bNdvR5h",
+          "AutoVerifiedAttributes": [
+            "email"
+          ],
+          "CreationDate": 1796905718.762,
+          "DeletionProtection": "INACTIVE",
+          "Domain": "monk-entities-test-auth",
+          "EmailConfiguration": {
+            "EmailSendingAccount": "COGNITO_DEFAULT"
+          },
+          "EstimatedNumberOfUsers": 0,
+          "Id": "us-east-1_o7bNdvR5h",
+          "IssuerConfiguration": {
+            "Type": "ORIGINAL"
+          },
+          "KeyConfiguration": {
+            "KeyType": "AWS_OWNED_KEY"
+          },
+          "LambdaConfig": {},
+          "LastModifiedDate": 1796905720.131,
+          "MfaConfiguration": "OPTIONAL",
+          "Name": "monk-entities-test-pool",
+          "Policies": {
+            "PasswordPolicy": {
+              "MinimumLength": 10,
+              "RequireLowercase": true,
+              "RequireNumbers": true,
+              "RequireSymbols": false,
+              "RequireUppercase": true,
+              "TemporaryPasswordValidityDays": 7
+            },
+            "SignInPolicy": {
+              "AllowedFirstAuthFactors": [
+                "PASSWORD"
+              ]
+            }
+          },
+          "SchemaAttributes": [
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "profile",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "address",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "birthdate",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "10",
+                "MinLength": "10"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "gender",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "preferred_username",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "Number",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "updated_at",
+              "NumberAttributeConstraints": {
+                "MinValue": "0"
+              },
+              "Required": false
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "website",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "picture",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "identities",
+              "Required": false,
+              "StringAttributeConstraints": {}
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": false,
+              "Name": "sub",
+              "Required": true,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "1"
+              }
+            },
+            {
+              "AttributeDataType": "Boolean",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "email_verified",
+              "Required": false
+            },
+            {
+              "AttributeDataType": "Boolean",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "phone_number_verified",
+              "Required": false
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "phone_number",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "zoneinfo",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "locale",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "email",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "given_name",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "family_name",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "middle_name",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "name",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "nickname",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            }
+          ],
+          "UserAttributeUpdateSettings": {
+            "AttributesRequireVerificationBeforeUpdate": []
+          },
+          "UserPoolTags": {
+            "purpose": "monk-entities-test"
+          },
+          "UserPoolTier": "ESSENTIALS",
+          "UsernameAttributes": [
+            "email"
+          ],
+          "VerificationMessageTemplate": {
+            "DefaultEmailOption": "CONFIRM_WITH_CODE"
+          }
+        }
+      },
+      "status": 200,
+      "step": "user-pool-1 costs",
+      "url": "https://cognito-idp.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "Filters": [
+          {
+            "Field": "serviceCode",
+            "Type": "TERM_MATCH",
+            "Value": "AmazonCognito"
+          },
+          {
+            "Field": "regionCode",
+            "Type": "TERM_MATCH",
+            "Value": "us-east-1"
+          },
+          {
+            "Field": "operation",
+            "Type": "TERM_MATCH",
+            "Value": "CognitoEssentialsOperation"
+          }
+        ],
+        "MaxResults": 10,
+        "ServiceCode": "AmazonCognito"
+      },
+      "call": "AWSPriceListService.GetProducts",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "FormatVersion": "aws_v1",
+        "PriceList": [
+          "{\"product\":{\"productFamily\":\"Amazon Cognito - Essentials\",\"attributes\":{\"regionCode\":\"us-east-1\",\"servicecode\":\"AmazonCognito\",\"usagetype\":\"USE1-CognitoEssentialsMAU\",\"locationType\":\"AWS Region\",\"location\":\"US East (N. Virginia)\",\"servicename\":\"Amazon Cognito\",\"operation\":\"CognitoEssentialsOperation\"},\"sku\":\"XVYWD6TWRYVQWN85\"},\"serviceCode\":\"AmazonCognito\",\"terms\":{\"OnDemand\":{\"XVYWD6TWRYVQWN85.JRTCKXETXF\":{\"priceDimensions\":{\"XVYWD6TWRYVQWN85.JRTCKXETXF.6YS6EN2CT7\":{\"unit\":\"CognitoUserPoolsMAU\",\"endRange\":\"Inf\",\"description\":\"Cognito Essentials us-east-1 tier 1 pricing\",\"appliesTo\":[],\"rateCode\":\"XVYWD6TWRYVQWN85.JRTCKXETXF.6YS6EN2CT7\",\"beginRange\":\"0\",\"pricePerUnit\":{\"USD\":\"0.0150000000\"}}},\"sku\":\"XVYWD6TWRYVQWN85\",\"effectiveDate\":\"2026-09-01T00:00:00Z\",\"offerTermCode\":\"JRTCKXETXF\",\"termAttributes\":{}}}},\"version\":\"20261119183922\",\"publicationDate\":\"2026-11-19T18:39:22Z\"}"
+        ]
+      },
+      "status": 200,
+      "step": "user-pool-1 costs",
+      "url": "https://api.pricing.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "UserPoolId": "us-east-1_o7bNdvR5h"
+      },
+      "call": "AWSCognitoIdentityProviderService.DescribeUserPool",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "UserPool": {
+          "AccountRecoverySetting": {
+            "RecoveryMechanisms": [
+              {
+                "Name": "verified_email",
+                "Priority": 1
+              },
+              {
+                "Name": "verified_phone_number",
+                "Priority": 2
+              }
+            ]
+          },
+          "AcrConfiguration": {
+            "Level1": {
+              "AcrValue": "urn:cognito:loa:1"
+            },
+            "Level2": {
+              "AcrValue": "urn:cognito:loa:2"
+            },
+            "Level3": {
+              "AcrValue": "urn:cognito:loa:3"
+            },
+            "Level4": {
+              "AcrValue": "urn:cognito:loa:4"
+            }
+          },
+          "AdminCreateUserConfig": {
+            "AllowAdminCreateUserOnly": false,
+            "UnusedAccountValidityDays": 7
+          },
+          "Arn": "arn:aws:cognito-idp:us-east-1:123456789012:userpool/us-east-1_o7bNdvR5h",
+          "AutoVerifiedAttributes": [
+            "email"
+          ],
+          "CreationDate": 1796905718.762,
+          "DeletionProtection": "INACTIVE",
+          "Domain": "monk-entities-test-auth",
+          "EmailConfiguration": {
+            "EmailSendingAccount": "COGNITO_DEFAULT"
+          },
+          "EstimatedNumberOfUsers": 0,
+          "Id": "us-east-1_o7bNdvR5h",
+          "IssuerConfiguration": {
+            "Type": "ORIGINAL"
+          },
+          "KeyConfiguration": {
+            "KeyType": "AWS_OWNED_KEY"
+          },
+          "LambdaConfig": {},
+          "LastModifiedDate": 1796905720.131,
+          "MfaConfiguration": "OPTIONAL",
+          "Name": "monk-entities-test-pool",
+          "Policies": {
+            "PasswordPolicy": {
+              "MinimumLength": 10,
+              "RequireLowercase": true,
+              "RequireNumbers": true,
+              "RequireSymbols": false,
+              "RequireUppercase": true,
+              "TemporaryPasswordValidityDays": 7
+            },
+            "SignInPolicy": {
+              "AllowedFirstAuthFactors": [
+                "PASSWORD"
+              ]
+            }
+          },
+          "SchemaAttributes": [
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "profile",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "address",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "birthdate",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "10",
+                "MinLength": "10"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "gender",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "preferred_username",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "Number",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "updated_at",
+              "NumberAttributeConstraints": {
+                "MinValue": "0"
+              },
+              "Required": false
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "website",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "picture",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "identities",
+              "Required": false,
+              "StringAttributeConstraints": {}
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": false,
+              "Name": "sub",
+              "Required": true,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "1"
+              }
+            },
+            {
+              "AttributeDataType": "Boolean",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "email_verified",
+              "Required": false
+            },
+            {
+              "AttributeDataType": "Boolean",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "phone_number_verified",
+              "Required": false
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "phone_number",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "zoneinfo",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "locale",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "email",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "given_name",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "family_name",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "middle_name",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "name",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            },
+            {
+              "AttributeDataType": "String",
+              "DeveloperOnlyAttribute": false,
+              "Mutable": true,
+              "Name": "nickname",
+              "Required": false,
+              "StringAttributeConstraints": {
+                "MaxLength": "2048",
+                "MinLength": "0"
+              }
+            }
+          ],
+          "UserAttributeUpdateSettings": {
+            "AttributesRequireVerificationBeforeUpdate": []
+          },
+          "UserPoolTags": {
+            "purpose": "monk-entities-test"
+          },
+          "UserPoolTier": "ESSENTIALS",
+          "UsernameAttributes": [
+            "email"
+          ],
+          "VerificationMessageTemplate": {
+            "DefaultEmailOption": "CONFIRM_WITH_CODE"
+          }
+        }
+      },
+      "status": 200,
+      "step": "user-pool-1 get-cost-estimate",
+      "url": "https://cognito-idp.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "Filters": [
+          {
+            "Field": "serviceCode",
+            "Type": "TERM_MATCH",
+            "Value": "AmazonCognito"
+          },
+          {
+            "Field": "regionCode",
+            "Type": "TERM_MATCH",
+            "Value": "us-east-1"
+          },
+          {
+            "Field": "operation",
+            "Type": "TERM_MATCH",
+            "Value": "CognitoEssentialsOperation"
+          }
+        ],
+        "MaxResults": 10,
+        "ServiceCode": "AmazonCognito"
+      },
+      "call": "AWSPriceListService.GetProducts",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "FormatVersion": "aws_v1",
+        "PriceList": [
+          "{\"product\":{\"productFamily\":\"Amazon Cognito - Essentials\",\"attributes\":{\"regionCode\":\"us-east-1\",\"servicecode\":\"AmazonCognito\",\"usagetype\":\"USE1-CognitoEssentialsMAU\",\"locationType\":\"AWS Region\",\"location\":\"US East (N. Virginia)\",\"servicename\":\"Amazon Cognito\",\"operation\":\"CognitoEssentialsOperation\"},\"sku\":\"XVYWD6TWRYVQWN85\"},\"serviceCode\":\"AmazonCognito\",\"terms\":{\"OnDemand\":{\"XVYWD6TWRYVQWN85.JRTCKXETXF\":{\"priceDimensions\":{\"XVYWD6TWRYVQWN85.JRTCKXETXF.6YS6EN2CT7\":{\"unit\":\"CognitoUserPoolsMAU\",\"endRange\":\"Inf\",\"description\":\"Cognito Essentials us-east-1 tier 1 pricing\",\"appliesTo\":[],\"rateCode\":\"XVYWD6TWRYVQWN85.JRTCKXETXF.6YS6EN2CT7\",\"beginRange\":\"0\",\"pricePerUnit\":{\"USD\":\"0.0150000000\"}}},\"sku\":\"XVYWD6TWRYVQWN85\",\"effectiveDate\":\"2026-09-01T00:00:00Z\",\"offerTermCode\":\"JRTCKXETXF\",\"termAttributes\":{}}}},\"version\":\"20261119183922\",\"publicationDate\":\"2026-11-19T18:39:22Z\"}"
+        ]
+      },
+      "status": 200,
+      "step": "user-pool-1 get-cost-estimate",
+      "url": "https://api.pricing.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "Filters": [
+          {
+            "Field": "serviceCode",
+            "Type": "TERM_MATCH",
+            "Value": "AmazonCognito"
+          },
+          {
+            "Field": "regionCode",
+            "Type": "TERM_MATCH",
+            "Value": "us-east-1"
+          },
+          {
+            "Field": "operation",
+            "Type": "TERM_MATCH",
+            "Value": "CognitoUserPoolsM2MTokenOp"
+          },
+          {
+            "Field": "duration",
+            "Type": "TERM_MATCH",
+            "Value": "Full"
+          }
+        ],
+        "MaxResults": 10,
+        "ServiceCode": "AmazonCognito"
+      },
+      "call": "AWSPriceListService.GetProducts",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "FormatVersion": "aws_v1",
+        "PriceList": [
+          "{\"product\":{\"productFamily\":\"User Pools M2M\",\"attributes\":{\"duration\":\"Full\",\"regionCode\":\"us-east-1\",\"servicecode\":\"AmazonCognito\",\"usagetype\":\"USE1-CUPM2MTokenRequestsFull\",\"locationType\":\"AWS Region\",\"location\":\"US East (N. Virginia)\",\"servicename\":\"Amazon Cognito\",\"operation\":\"CognitoUserPoolsM2MTokenOp\",\"m2mCategory\":\"Tokens\"},\"sku\":\"KWC776HSBJBTMNS9\"},\"serviceCode\":\"AmazonCognito\",\"terms\":{\"OnDemand\":{\"KWC776HSBJBTMNS9.JRTCKXETXF\":{\"priceDimensions\":{\"KWC776HSBJBTMNS9.JRTCKXETXF.QFSY5JDYF6\":{\"unit\":\"CognitoUserPools-M2MTokens\",\"endRange\":\"5000000\",\"description\":\"USD 0.0015 per client credential flow (M2M) token request in tier 2  in US East (N. Virginia)\",\"appliesTo\":[],\"rateCode\":\"KWC776HSBJBTMNS9.JRTCKXETXF.QFSY5JDYF6\",\"beginRange\":\"250000\",\"pricePerUnit\":{\"USD\":\"0.0015000000\"}},\"KWC776HSBJBTMNS9.JRTCKXETXF.XCXBHCFFQ2\":{\"unit\":\"CognitoUserPools-M2MTokens\",\"endRange\":\"Inf\",\"description\":\"USD 0.001125 per client credential flow (M2M) token request in tier 3  in US East (N. Virginia)\",\"appliesTo\":[],\"rateCode\":\"KWC776HSBJBTMNS9.JRTCKXETXF.XCXBHCFFQ2\",\"beginRange\":\"5000000\",\"pricePerUnit\":{\"USD\":\"0.0011250000\"}},\"KWC776HSBJBTMNS9.JRTCKXETXF.925HBHWMHV\":{\"unit\":\"CognitoUserPools-M2MTokens\",\"endRange\":\"250000\",\"description\":\"USD 0.00225 per client credential flow (M2M) token request in tier 1  in US East (N. Virginia)\",\"appliesTo\":[],\"rateCode\":\"KWC776HSBJBTMNS9.JRTCKXETXF.925HBHWMHV\",\"beginRange\":\"0\",\"pricePerUnit\":{\"USD\":\"0.0022500000\"}}},\"sku\":\"KWC776HSBJBTMNS9\",\"effectiveDate\":\"2026-09-01T00:00:00Z\",\"offerTermCode\":\"JRTCKXETXF\",\"termAttributes\":{}}}},\"version\":\"20261119183922\",\"publicationDate\":\"2026-11-19T18:39:22Z\"}"
+        ]
+      },
+      "status": 200,
+      "step": "user-pool-client-4 costs",
+      "url": "https://api.pricing.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "Domain": "monk-entities-test-auth",
+        "UserPoolId": "us-east-1_o7bNdvR5h"
+      },
+      "call": "AWSCognitoIdentityProviderService.DeleteUserPoolDomain",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {},
+      "status": 200,
+      "step": "user-pool-domain-5 purge",
+      "url": "https://cognito-idp.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "ClientId": "2vbbiid064uchg1ah4rip5bue7",
+        "UserPoolId": "us-east-1_o7bNdvR5h"
+      },
+      "call": "AWSCognitoIdentityProviderService.DeleteUserPoolClient",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "status": 200,
+      "step": "user-pool-client-4 purge",
+      "url": "https://cognito-idp.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "ClientId": "7gajqm506c9tvo3r210khuhfom",
+        "UserPoolId": "us-east-1_o7bNdvR5h"
+      },
+      "call": "AWSCognitoIdentityProviderService.DeleteUserPoolClient",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "status": 200,
+      "step": "user-pool-client-3 purge",
+      "url": "https://cognito-idp.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "Identifier": "monk-entities-test-api",
+        "UserPoolId": "us-east-1_o7bNdvR5h"
+      },
+      "call": "AWSCognitoIdentityProviderService.DeleteResourceServer",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "status": 200,
+      "step": "resource-server-2 purge",
+      "url": "https://cognito-idp.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "UserPoolId": "us-east-1_o7bNdvR5h"
+      },
+      "call": "AWSCognitoIdentityProviderService.DeleteUserPool",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "status": 200,
+      "step": "user-pool-1 purge",
+      "url": "https://cognito-idp.us-east-1.amazonaws.com/"
+    }
+  ],
+  "recorded": "2026-12-10T12:28:37Z"
+}
