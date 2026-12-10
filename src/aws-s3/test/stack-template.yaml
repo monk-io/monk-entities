@@ -3,8 +3,10 @@ namespace: aws-s3-test
 # Basic S3 bucket with minimal configuration
 test-basic-bucket:
   defines: aws-s3/s3-bucket
+  permissions:
+    cloud: [aws]
   region: us-east-1
-  bucket_name: test-s3-basic-bucket-monk-integration
+  bucket_name: monk-entities-test-s3-basic-example
   versioning: false
   public_read_access: false
   public_write_access: false
@@ -16,8 +18,10 @@ test-basic-bucket:
 # Versioned bucket with CORS configuration
 test-versioned-bucket:
   defines: aws-s3/s3-bucket
+  permissions:
+    cloud: [aws]
   region: us-east-1
-  bucket_name: test-s3-versioned-bucket-monk-integration
+  bucket_name: monk-entities-test-s3-versioned-example
   versioning: true
   public_read_access: false
   public_write_access: false
@@ -36,8 +40,10 @@ test-versioned-bucket:
 # Advanced bucket with lifecycle and encryption
 test-advanced-bucket:
   defines: aws-s3/s3-bucket
+  permissions:
+    cloud: [aws]
   region: us-east-1
-  bucket_name: test-s3-advanced-bucket-monk-integration
+  bucket_name: monk-entities-test-s3-advanced-example
   versioning: true
   public_read_access: false
   public_write_access: false
@@ -73,13 +79,17 @@ test-advanced-bucket:
 # site deployment from inline files
 test-site-bucket:
   defines: aws-s3/s3-bucket
+  permissions:
+    cloud: [aws]
   region: us-east-1
-  bucket_name: test-s3-site-bucket-monk-integration
+  bucket_name: monk-entities-test-s3-site-example
 
 test-site-policy:
   defines: aws-s3/bucket-policy
+  permissions:
+    cloud: [aws]
   region: us-east-1
-  bucket_name: test-s3-site-bucket-monk-integration
+  bucket_name: monk-entities-test-s3-site-example
   cloudfront_distribution_arn: arn:aws:cloudfront::123456789012:distribution/E2QWRUHEXAMPLE
   depends:
     wait-for:
@@ -89,8 +99,10 @@ test-site-policy:
 
 test-site:
   defines: aws-s3/site-deployment
+  permissions:
+    cloud: [aws]
   region: us-east-1
-  bucket_name: test-s3-site-bucket-monk-integration
+  bucket_name: monk-entities-test-s3-site-example
   files:
     - path: index.html
       content: "<!doctype html><title>monk</title><p>hello</p>"
