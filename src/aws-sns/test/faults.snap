@@ -1,0 +1,996 @@
+# Fault exploration outcomes, written by monk entity test --explore --update.
+# A change to any of them fails the exploration until accepted again.
+a FIFO topic gets .fifo appended and publishes with a message group | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 429 => recovered
+a FIFO topic gets .fifo appended and publishes with a message group | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 500 => converged
+a FIFO topic gets .fifo appended and publishes with a message group | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 503 => recovered
+a FIFO topic gets .fifo appended and publishes with a message group | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | lost => recovered
+a FIFO topic gets .fifo appended and publishes with a message group | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | malformed => recovered
+a FIFO topic gets .fifo appended and publishes with a message group | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | reset => converged
+a FIFO topic gets .fifo appended and publishes with a message group | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | timeout => converged
+a FIFO topic gets .fifo appended and publishes with a message group | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 429 => recovered
+a FIFO topic gets .fifo appended and publishes with a message group | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 500 => recovered
+a FIFO topic gets .fifo appended and publishes with a message group | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 503 => recovered
+a FIFO topic gets .fifo appended and publishes with a message group | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | lost => recovered
+a FIFO topic gets .fifo appended and publishes with a message group | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | malformed => recovered
+a FIFO topic gets .fifo appended and publishes with a message group | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | reset => recovered
+a FIFO topic gets .fifo appended and publishes with a message group | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | timeout => recovered
+a FIFO topic gets .fifo appended and publishes with a message group | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | 429 => recovered
+a FIFO topic gets .fifo appended and publishes with a message group | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | 500 => converged
+a FIFO topic gets .fifo appended and publishes with a message group | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | 503 => recovered
+a FIFO topic gets .fifo appended and publishes with a message group | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | lost => duplicate
+a FIFO topic gets .fifo appended and publishes with a message group | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | malformed => duplicate
+a FIFO topic gets .fifo appended and publishes with a message group | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | reset => converged
+a FIFO topic gets .fifo appended and publishes with a message group | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | timeout => converged
+a confirmed subscription that exists already is adopted and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 429 => recovered
+a confirmed subscription that exists already is adopted and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 500 => recovered
+a confirmed subscription that exists already is adopted and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 503 => recovered
+a confirmed subscription that exists already is adopted and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | lost => recovered
+a confirmed subscription that exists already is adopted and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | malformed => recovered
+a confirmed subscription that exists already is adopted and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | reset => recovered
+a confirmed subscription that exists already is adopted and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | timeout => recovered
+a confirmed subscription that exists already is adopted and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 429 => recovered
+a confirmed subscription that exists already is adopted and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 500 => recovered
+a confirmed subscription that exists already is adopted and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 503 => recovered
+a confirmed subscription that exists already is adopted and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | lost => recovered
+a confirmed subscription that exists already is adopted and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | malformed => recovered
+a confirmed subscription that exists already is adopted and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | reset => recovered
+a confirmed subscription that exists already is adopted and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | timeout => recovered
+a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 429 => recovered
+a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 500 => recovered
+a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 503 => recovered
+a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | lost => recovered
+a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | malformed => recovered
+a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | reset => recovered
+a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | timeout => recovered
+a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 429 => recovered
+a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 500 => recovered
+a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 503 => recovered
+a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | lost => recovered
+a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | malformed => recovered
+a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | reset => recovered
+a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | timeout => recovered
+a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 429 => recovered
+a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 500 => converged
+a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 503 => recovered
+a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | lost => duplicate
+a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | malformed => duplicate
+a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | reset => converged
+a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | timeout => converged
+a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | 429 => recovered
+a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | 500 => recovered
+a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | 503 => recovered
+a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | lost => recovered
+a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | malformed => converged
+a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | reset => recovered
+a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | timeout => recovered
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 429 => converged
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 500 => converged
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 503 => converged
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | lost => converged
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | malformed => converged
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | reset => converged
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | timeout => converged
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 429 => recovered
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 500 => recovered
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 503 => recovered
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | lost => recovered
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | malformed => recovered
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | reset => recovered
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | timeout => recovered
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 429 => recovered
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 500 => recovered
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 503 => recovered
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | lost => recovered
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | malformed => recovered
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | reset => recovered
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | timeout => recovered
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 429 => recovered
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 500 => converged
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 503 => recovered
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | lost => recovered
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | malformed => recovered
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | reset => converged
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | timeout => converged
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | 429 => recovered
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | 500 => recovered
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | 503 => recovered
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | lost => recovered
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | malformed => recovered
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | reset => recovered
+a subscription whose topic was deleted first counts as deleted | sns-subscription-1 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | timeout => recovered
+a topic deleted behind Monk's back is made again on update | sns-topic-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 429 => converged
+a topic deleted behind Monk's back is made again on update | sns-topic-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 500 => converged
+a topic deleted behind Monk's back is made again on update | sns-topic-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 503 => converged
+a topic deleted behind Monk's back is made again on update | sns-topic-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | lost => converged
+a topic deleted behind Monk's back is made again on update | sns-topic-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | malformed => converged
+a topic deleted behind Monk's back is made again on update | sns-topic-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | reset => converged
+a topic deleted behind Monk's back is made again on update | sns-topic-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | timeout => converged
+a topic deleted behind Monk's back is made again on update | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 429 => recovered
+a topic deleted behind Monk's back is made again on update | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 500 => converged
+a topic deleted behind Monk's back is made again on update | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 503 => recovered
+a topic deleted behind Monk's back is made again on update | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | lost => recovered
+a topic deleted behind Monk's back is made again on update | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | malformed => recovered
+a topic deleted behind Monk's back is made again on update | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | reset => converged
+a topic deleted behind Monk's back is made again on update | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | timeout => converged
+a topic deleted behind Monk's back is made again on update | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 429 => recovered
+a topic deleted behind Monk's back is made again on update | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 500 => recovered
+a topic deleted behind Monk's back is made again on update | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 503 => recovered
+a topic deleted behind Monk's back is made again on update | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | lost => recovered
+a topic deleted behind Monk's back is made again on update | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | malformed => recovered
+a topic deleted behind Monk's back is made again on update | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | reset => recovered
+a topic deleted behind Monk's back is made again on update | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | timeout => recovered
+a topic deleted behind Monk's back is made again on update | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 429 => recovered
+a topic deleted behind Monk's back is made again on update | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 500 => converged
+a topic deleted behind Monk's back is made again on update | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 503 => recovered
+a topic deleted behind Monk's back is made again on update | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | lost => recovered
+a topic deleted behind Monk's back is made again on update | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | malformed => recovered
+a topic deleted behind Monk's back is made again on update | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | reset => converged
+a topic deleted behind Monk's back is made again on update | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | timeout => converged
+a topic deleted behind Monk's back is made again on update | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 429 => recovered
+a topic deleted behind Monk's back is made again on update | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 500 => recovered
+a topic deleted behind Monk's back is made again on update | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 503 => recovered
+a topic deleted behind Monk's back is made again on update | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | lost => recovered
+a topic deleted behind Monk's back is made again on update | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | malformed => recovered
+a topic deleted behind Monk's back is made again on update | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | reset => recovered
+a topic deleted behind Monk's back is made again on update | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | timeout => recovered
+a topic deleted behind Monk's back is made again on update | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 429 => recovered
+a topic deleted behind Monk's back is made again on update | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 500 => recovered
+a topic deleted behind Monk's back is made again on update | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 503 => recovered
+a topic deleted behind Monk's back is made again on update | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | lost => recovered
+a topic deleted behind Monk's back is made again on update | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | malformed => recovered
+a topic deleted behind Monk's back is made again on update | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | reset => recovered
+a topic deleted behind Monk's back is made again on update | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | timeout => recovered
+a topic is created with its attributes and tags, and is ready | sns-topic-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 429 => recovered
+a topic is created with its attributes and tags, and is ready | sns-topic-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 500 => recovered
+a topic is created with its attributes and tags, and is ready | sns-topic-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 503 => recovered
+a topic is created with its attributes and tags, and is ready | sns-topic-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | lost => recovered
+a topic is created with its attributes and tags, and is ready | sns-topic-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | malformed => recovered
+a topic is created with its attributes and tags, and is ready | sns-topic-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | reset => recovered
+a topic is created with its attributes and tags, and is ready | sns-topic-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | timeout => recovered
+a topic is created with its attributes and tags, and is ready | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 429 => recovered
+a topic is created with its attributes and tags, and is ready | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 500 => converged
+a topic is created with its attributes and tags, and is ready | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 503 => recovered
+a topic is created with its attributes and tags, and is ready | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | lost => recovered
+a topic is created with its attributes and tags, and is ready | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | malformed => recovered
+a topic is created with its attributes and tags, and is ready | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | reset => converged
+a topic is created with its attributes and tags, and is ready | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | timeout => converged
+a topic is created with its attributes and tags, and is ready | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 429 => recovered
+a topic is created with its attributes and tags, and is ready | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 500 => recovered
+a topic is created with its attributes and tags, and is ready | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 503 => recovered
+a topic is created with its attributes and tags, and is ready | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | lost => recovered
+a topic is created with its attributes and tags, and is ready | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | malformed => recovered
+a topic is created with its attributes and tags, and is ready | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | reset => recovered
+a topic is created with its attributes and tags, and is ready | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | timeout => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | 429 => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | 500 => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | 503 => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | lost => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | malformed => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | reset => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | timeout => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 429 => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 500 => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 503 => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | lost => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | malformed => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | reset => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | timeout => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 429 => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 500 => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 503 => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | lost => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | malformed => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | reset => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | timeout => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | 429 => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | 500 => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | 503 => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | lost => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | malformed => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | reset => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | timeout => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetTopicAttributes | 429 => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetTopicAttributes | 500 => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetTopicAttributes | 503 => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetTopicAttributes | lost => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetTopicAttributes | malformed => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetTopicAttributes | reset => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetTopicAttributes | timeout => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=TagResource | 429 => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=TagResource | 500 => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=TagResource | 503 => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=TagResource | lost => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=TagResource | malformed => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=TagResource | reset => recovered
+a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=TagResource | timeout => recovered
+a topic this entity made earlier is its own, not adopted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 429 => recovered
+a topic this entity made earlier is its own, not adopted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 500 => converged
+a topic this entity made earlier is its own, not adopted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 503 => recovered
+a topic this entity made earlier is its own, not adopted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | lost => recovered
+a topic this entity made earlier is its own, not adopted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | malformed => recovered
+a topic this entity made earlier is its own, not adopted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | reset => converged
+a topic this entity made earlier is its own, not adopted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | timeout => converged
+a topic this entity made earlier is its own, not adopted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | 429 => recovered
+a topic this entity made earlier is its own, not adopted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | 500 => recovered
+a topic this entity made earlier is its own, not adopted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | 503 => recovered
+a topic this entity made earlier is its own, not adopted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | lost => recovered
+a topic this entity made earlier is its own, not adopted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | malformed => recovered
+a topic this entity made earlier is its own, not adopted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | reset => recovered
+a topic this entity made earlier is its own, not adopted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | timeout => recovered
+a topic this entity made earlier is its own, not adopted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 429 => recovered
+a topic this entity made earlier is its own, not adopted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 500 => recovered
+a topic this entity made earlier is its own, not adopted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 503 => recovered
+a topic this entity made earlier is its own, not adopted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | lost => recovered
+a topic this entity made earlier is its own, not adopted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | malformed => recovered
+a topic this entity made earlier is its own, not adopted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | reset => recovered
+a topic this entity made earlier is its own, not adopted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | timeout => recovered
+a topic this entity made earlier is its own, not adopted | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | 429 => recovered
+a topic this entity made earlier is its own, not adopted | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | 500 => recovered
+a topic this entity made earlier is its own, not adopted | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | 503 => recovered
+a topic this entity made earlier is its own, not adopted | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | lost => recovered
+a topic this entity made earlier is its own, not adopted | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | malformed => recovered
+a topic this entity made earlier is its own, not adopted | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | reset => recovered
+a topic this entity made earlier is its own, not adopted | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | timeout => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 add-permission | POST sns.us-east-1.amazonaws.com/ Action=AddPermission | 429 => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 add-permission | POST sns.us-east-1.amazonaws.com/ Action=AddPermission | 500 => converged
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 add-permission | POST sns.us-east-1.amazonaws.com/ Action=AddPermission | 503 => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 add-permission | POST sns.us-east-1.amazonaws.com/ Action=AddPermission | lost => duplicate
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 add-permission | POST sns.us-east-1.amazonaws.com/ Action=AddPermission | malformed => duplicate
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 add-permission | POST sns.us-east-1.amazonaws.com/ Action=AddPermission | reset => converged
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 add-permission | POST sns.us-east-1.amazonaws.com/ Action=AddPermission | timeout => converged
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 429 => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 500 => converged
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 503 => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | lost => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | malformed => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | reset => converged
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | timeout => converged
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 429 => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 500 => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 503 => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | lost => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | malformed => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | reset => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | timeout => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 429 => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 500 => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 503 => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | lost => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | malformed => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | reset => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | timeout => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 list-subscriptions | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 429 => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 list-subscriptions | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 500 => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 list-subscriptions | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 503 => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 list-subscriptions | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | lost => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 list-subscriptions | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | malformed => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 list-subscriptions | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | reset => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 list-subscriptions | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | timeout => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | 429 => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | 500 => converged
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | 503 => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | lost => duplicate
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | malformed => duplicate
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | reset => converged
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | timeout => converged
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 remove-permission | POST sns.us-east-1.amazonaws.com/ Action=RemovePermission | 429 => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 remove-permission | POST sns.us-east-1.amazonaws.com/ Action=RemovePermission | 500 => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 remove-permission | POST sns.us-east-1.amazonaws.com/ Action=RemovePermission | 503 => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 remove-permission | POST sns.us-east-1.amazonaws.com/ Action=RemovePermission | lost => duplicate
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 remove-permission | POST sns.us-east-1.amazonaws.com/ Action=RemovePermission | malformed => duplicate
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 remove-permission | POST sns.us-east-1.amazonaws.com/ Action=RemovePermission | reset => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 remove-permission | POST sns.us-east-1.amazonaws.com/ Action=RemovePermission | timeout => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 subscribe | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 429 => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 subscribe | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 500 => converged
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 subscribe | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 503 => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 subscribe | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | lost => duplicate
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 subscribe | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | malformed => duplicate
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 subscribe | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | reset => converged
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 subscribe | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | timeout => converged
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 unsubscribe | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | 429 => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 unsubscribe | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | 500 => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 unsubscribe | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | 503 => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 unsubscribe | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | lost => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 unsubscribe | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | malformed => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 unsubscribe | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | reset => recovered
+actions: attributes, subscriptions, publish and permissions | sns-topic-1 unsubscribe | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | timeout => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 429 => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 500 => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 503 => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | lost => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | malformed => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | reset => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | timeout => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 429 => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 500 => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 503 => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | lost => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | malformed => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | reset => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | timeout => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 429 => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 500 => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 503 => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | lost => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | malformed => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | reset => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | timeout => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 429 => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 500 => converged
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 503 => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | lost => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | malformed => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | reset => converged
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | timeout => converged
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 429 => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 500 => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 503 => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | lost => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | malformed => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | reset => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | timeout => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | 429 => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | 500 => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | 503 => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | lost => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | malformed => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | reset => recovered
+an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | timeout => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 429 => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 500 => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 503 => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | lost => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | malformed => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | reset => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | timeout => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 429 => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 500 => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 503 => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | lost => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | malformed => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | reset => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | timeout => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 429 => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 500 => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 503 => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | lost => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | malformed => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | reset => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | timeout => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 429 => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 500 => converged
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 503 => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | lost => duplicate
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | malformed => duplicate
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | reset => converged
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | timeout => converged
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | 429 => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | 500 => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | 503 => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | lost => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | malformed => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | reset => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | timeout => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 set-filter-policy | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 429 => converged
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 set-filter-policy | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 500 => converged
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 set-filter-policy | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 503 => converged
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 set-filter-policy | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | lost => converged
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 set-filter-policy | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | malformed => converged
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 set-filter-policy | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | reset => converged
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 set-filter-policy | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | timeout => converged
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 429 => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 500 => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 503 => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | lost => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | malformed => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | reset => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | timeout => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetSubscriptionAttributes | 429 => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetSubscriptionAttributes | 500 => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetSubscriptionAttributes | 503 => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetSubscriptionAttributes | lost => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetSubscriptionAttributes | malformed => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetSubscriptionAttributes | reset => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetSubscriptionAttributes | timeout => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 429 => converged
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 500 => converged
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 503 => converged
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | lost => converged
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | malformed => converged
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | reset => converged
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | timeout => converged
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 confirm-subscription | POST sns.us-east-1.amazonaws.com/ Action=ConfirmSubscription | 429 => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 confirm-subscription | POST sns.us-east-1.amazonaws.com/ Action=ConfirmSubscription | 500 => converged
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 confirm-subscription | POST sns.us-east-1.amazonaws.com/ Action=ConfirmSubscription | 503 => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 confirm-subscription | POST sns.us-east-1.amazonaws.com/ Action=ConfirmSubscription | lost => duplicate
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 confirm-subscription | POST sns.us-east-1.amazonaws.com/ Action=ConfirmSubscription | malformed => duplicate
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 confirm-subscription | POST sns.us-east-1.amazonaws.com/ Action=ConfirmSubscription | reset => converged
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 confirm-subscription | POST sns.us-east-1.amazonaws.com/ Action=ConfirmSubscription | timeout => converged
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 429 => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 500 => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 503 => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | lost => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | malformed => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | reset => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | timeout => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 429 => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 500 => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 503 => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | lost => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | malformed => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | reset => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | timeout => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 429 => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 500 => converged
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 503 => recovered
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | lost => duplicate
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | malformed => duplicate
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | reset => converged
+an email subscription has an ARN while pending, is ready unless asked to wait, and confirms | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | timeout => converged
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 429 => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 500 => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 503 => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | lost => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | malformed => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | reset => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | timeout => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 costs | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 429 => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 costs | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 500 => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 costs | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 503 => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 costs | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | lost => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 costs | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | malformed => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 costs | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | reset => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 costs | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | timeout => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 429 => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 500 => converged
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 503 => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | lost => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | malformed => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | reset => converged
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | timeout => converged
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 429 => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 500 => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 503 => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | lost => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | malformed => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | reset => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | timeout => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 429 => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 500 => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 503 => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | lost => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | malformed => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | reset => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | timeout => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 get-cost-estimate | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 429 => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 get-cost-estimate | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 500 => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 get-cost-estimate | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 503 => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 get-cost-estimate | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | lost => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 get-cost-estimate | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | malformed => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 get-cost-estimate | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | reset => recovered
+cost estimates fall back to list prices when the Price List API fails | sns-topic-1 get-cost-estimate | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | timeout => recovered
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 429 => recovered
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 500 => recovered
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 503 => recovered
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | lost => recovered
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | malformed => recovered
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | reset => recovered
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | timeout => recovered
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 costs | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 429 => recovered
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 costs | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 500 => recovered
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 costs | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 503 => recovered
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 costs | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | lost => recovered
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 costs | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | malformed => recovered
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 costs | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | reset => recovered
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 costs | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | timeout => recovered
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 429 => recovered
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 500 => converged
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 503 => recovered
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | lost => recovered
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | malformed => recovered
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | reset => converged
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | timeout => converged
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 429 => recovered
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 500 => recovered
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 503 => recovered
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | lost => recovered
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | malformed => recovered
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | reset => recovered
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | timeout => recovered
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 subscribe | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 429 => recovered
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 subscribe | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 500 => converged
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 subscribe | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 503 => recovered
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 subscribe | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | lost => duplicate
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 subscribe | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | malformed => duplicate
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 subscribe | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | reset => converged
+costs of HTTP and email deliveries, from an estimate of messages | sns-topic-1 subscribe | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | timeout => converged
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 429 => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 500 => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 503 => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | lost => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | malformed => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | reset => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | timeout => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 429 => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 500 => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 503 => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | lost => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | malformed => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | reset => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | timeout => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 costs | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 429 => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 costs | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 500 => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 costs | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 503 => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 costs | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | lost => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 costs | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | malformed => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 costs | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | reset => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 costs | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | timeout => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 429 => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 500 => converged
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 503 => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | lost => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | malformed => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | reset => converged
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | timeout => converged
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 429 => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 500 => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 503 => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | lost => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | malformed => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | reset => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | timeout => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 429 => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 500 => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 503 => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | lost => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | malformed => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | reset => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | timeout => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 429 => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 500 => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 503 => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | lost => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | malformed => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | reset => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | timeout => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 get-cost-estimate | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 429 => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 get-cost-estimate | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 500 => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 get-cost-estimate | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 503 => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 get-cost-estimate | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | lost => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 get-cost-estimate | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | malformed => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 get-cost-estimate | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | reset => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 get-cost-estimate | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | timeout => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 subscribe | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 429 => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 subscribe | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 500 => converged
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 subscribe | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 503 => recovered
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 subscribe | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | lost => duplicate
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 subscribe | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | malformed => duplicate
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 subscribe | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | reset => converged
+costs price publishes, and deliveries by the protocols of confirmed subscriptions | sns-topic-1 subscribe | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | timeout => converged
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 429 => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 500 => converged
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 503 => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | lost => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | malformed => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | reset => converged
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | timeout => converged
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 429 => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 500 => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 503 => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | lost => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | malformed => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | reset => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | timeout => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | 429 => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | 500 => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | 503 => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | lost => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | malformed => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | reset => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | timeout => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-2 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 429 => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-2 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 500 => converged
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-2 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 503 => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-2 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | lost => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-2 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | malformed => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-2 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | reset => converged
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-2 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | timeout => converged
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-2 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 429 => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-2 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 500 => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-2 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 503 => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-2 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | lost => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-2 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | malformed => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-2 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | reset => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-2 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | timeout => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-2 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | 429 => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-2 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | 500 => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-2 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | 503 => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-2 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | lost => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-2 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | malformed => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-2 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | reset => recovered
+delete removes the topic, and a topic gone already counts as deleted | sns-topic-2 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | timeout => recovered
+recorded: a FIFO topic publishes with a message group | sns-topic-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 429 => recovered
+recorded: a FIFO topic publishes with a message group | sns-topic-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 500 => recovered
+recorded: a FIFO topic publishes with a message group | sns-topic-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 503 => recovered
+recorded: a FIFO topic publishes with a message group | sns-topic-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | lost => recovered
+recorded: a FIFO topic publishes with a message group | sns-topic-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | malformed => recovered
+recorded: a FIFO topic publishes with a message group | sns-topic-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | reset => recovered
+recorded: a FIFO topic publishes with a message group | sns-topic-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | timeout => recovered
+recorded: a FIFO topic publishes with a message group | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 429 => recovered
+recorded: a FIFO topic publishes with a message group | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 500 => converged
+recorded: a FIFO topic publishes with a message group | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 503 => recovered
+recorded: a FIFO topic publishes with a message group | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | lost => recovered
+recorded: a FIFO topic publishes with a message group | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | malformed => recovered
+recorded: a FIFO topic publishes with a message group | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | reset => converged
+recorded: a FIFO topic publishes with a message group | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | timeout => converged
+recorded: a FIFO topic publishes with a message group | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 429 => recovered
+recorded: a FIFO topic publishes with a message group | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 500 => recovered
+recorded: a FIFO topic publishes with a message group | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 503 => recovered
+recorded: a FIFO topic publishes with a message group | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | lost => recovered
+recorded: a FIFO topic publishes with a message group | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | malformed => recovered
+recorded: a FIFO topic publishes with a message group | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | reset => recovered
+recorded: a FIFO topic publishes with a message group | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | timeout => recovered
+recorded: a FIFO topic publishes with a message group | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | 429 => recovered
+recorded: a FIFO topic publishes with a message group | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | 500 => converged
+recorded: a FIFO topic publishes with a message group | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | 503 => recovered
+recorded: a FIFO topic publishes with a message group | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | lost => duplicate
+recorded: a FIFO topic publishes with a message group | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | malformed => duplicate
+recorded: a FIFO topic publishes with a message group | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | reset => converged
+recorded: a FIFO topic publishes with a message group | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | timeout => converged
+recorded: a FIFO topic publishes with a message group | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | 429 => recovered
+recorded: a FIFO topic publishes with a message group | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | 500 => recovered
+recorded: a FIFO topic publishes with a message group | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | 503 => recovered
+recorded: a FIFO topic publishes with a message group | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | lost => duplicate
+recorded: a FIFO topic publishes with a message group | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | malformed => duplicate
+recorded: a FIFO topic publishes with a message group | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | reset => recovered
+recorded: a FIFO topic publishes with a message group | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | timeout => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 429 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 500 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 503 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | lost => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | malformed => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | reset => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | timeout => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 429 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 500 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 503 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | lost => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | malformed => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | reset => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | timeout => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 429 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 500 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 503 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | lost => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | malformed => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | reset => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | timeout => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 429 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 500 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 503 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | lost => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | malformed => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | reset => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | timeout => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 429 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 500 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 503 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | lost => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | malformed => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | reset => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | timeout => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | 429 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | 500 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | 503 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | lost => duplicate
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | malformed => duplicate
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | reset => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | timeout => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 update | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 429 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 update | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 500 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 update | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 503 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 update | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | lost => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 update | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | malformed => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 update | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | reset => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 update | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | timeout => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 update | POST sns.us-east-1.amazonaws.com/ Action=SetSubscriptionAttributes | 429 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 update | POST sns.us-east-1.amazonaws.com/ Action=SetSubscriptionAttributes | 500 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 update | POST sns.us-east-1.amazonaws.com/ Action=SetSubscriptionAttributes | 503 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 update | POST sns.us-east-1.amazonaws.com/ Action=SetSubscriptionAttributes | lost => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 update | POST sns.us-east-1.amazonaws.com/ Action=SetSubscriptionAttributes | malformed => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 update | POST sns.us-east-1.amazonaws.com/ Action=SetSubscriptionAttributes | reset => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 update | POST sns.us-east-1.amazonaws.com/ Action=SetSubscriptionAttributes | timeout => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 429 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 500 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 503 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | lost => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | malformed => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | reset => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | timeout => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 429 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 500 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 503 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | lost => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | malformed => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | reset => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | timeout => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 429 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 500 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 503 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | lost => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | malformed => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | reset => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | timeout => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 costs | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 429 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 costs | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 500 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 costs | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 503 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 costs | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | lost => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 costs | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | malformed => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 costs | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | reset => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 costs | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | timeout => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 429 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 500 => converged
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 503 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | lost => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | malformed => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | reset => converged
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | timeout => converged
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 429 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 500 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 503 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | lost => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | malformed => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | reset => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | timeout => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 429 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 500 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 503 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | lost => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | malformed => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | reset => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | timeout => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 429 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 500 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 503 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | lost => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | malformed => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | reset => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | timeout => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 429 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 500 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 503 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | lost => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | malformed => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | reset => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | timeout => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 get-cost-estimate | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 429 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 get-cost-estimate | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 500 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 get-cost-estimate | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 503 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 get-cost-estimate | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | lost => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 get-cost-estimate | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | malformed => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 get-cost-estimate | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | reset => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 get-cost-estimate | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | timeout => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 list-subscriptions | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 429 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 list-subscriptions | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 500 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 list-subscriptions | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 503 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 list-subscriptions | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | lost => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 list-subscriptions | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | malformed => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 list-subscriptions | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | reset => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 list-subscriptions | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | timeout => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | 429 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | 500 => converged
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | 503 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | lost => duplicate
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | malformed => duplicate
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | reset => converged
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | timeout => converged
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | 429 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | 500 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | 503 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | lost => duplicate
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | malformed => duplicate
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | reset => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | timeout => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 429 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 500 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 503 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | lost => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | malformed => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | reset => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | timeout => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | 429 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | 500 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | 503 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | lost => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | malformed => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | reset => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | timeout => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetTopicAttributes | 429 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetTopicAttributes | 500 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetTopicAttributes | 503 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetTopicAttributes | lost => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetTopicAttributes | malformed => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetTopicAttributes | reset => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetTopicAttributes | timeout => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=TagResource | 429 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=TagResource | 500 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=TagResource | 503 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=TagResource | lost => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=TagResource | malformed => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=TagResource | reset => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=TagResource | timeout => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 429 => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 500 => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 503 => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | lost => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | malformed => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | reset => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | timeout => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 429 => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 500 => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 503 => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | lost => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | malformed => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | reset => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | timeout => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 429 => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 500 => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 503 => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | lost => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | malformed => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | reset => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | timeout => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 429 => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 500 => converged
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 503 => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | lost => duplicate
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | malformed => duplicate
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | reset => converged
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | timeout => converged
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 429 => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 500 => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 503 => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | lost => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | malformed => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | reset => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | timeout => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | 429 => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | 500 => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | 503 => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | lost => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | malformed => converged
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | reset => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-subscription-2 purge | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | timeout => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 429 => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 500 => converged
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 503 => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | lost => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | malformed => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | reset => converged
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | timeout => converged
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 429 => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 500 => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 503 => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | lost => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | malformed => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | reset => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | timeout => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | 429 => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | 500 => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | 503 => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | lost => duplicate
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | malformed => duplicate
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | reset => recovered
+recorded: an HTTPS subscription stays pending, and SNS won't unsubscribe it | sns-topic-1 purge | POST sns.us-east-1.amazonaws.com/ Action=DeleteTopic | timeout => recovered
+subscribing to a topic that does not exist fails clearly | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 429 => converged
+subscribing to a topic that does not exist fails clearly | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 500 => converged
+subscribing to a topic that does not exist fails clearly | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 503 => converged
+subscribing to a topic that does not exist fails clearly | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | lost => converged
+subscribing to a topic that does not exist fails clearly | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | malformed => converged
+subscribing to a topic that does not exist fails clearly | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | reset => converged
+subscribing to a topic that does not exist fails clearly | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | timeout => converged
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 429 => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 500 => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 503 => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | lost => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | malformed => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | reset => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | timeout => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 429 => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 500 => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 503 => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | lost => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | malformed => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | reset => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | timeout => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 429 => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 500 => converged
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 503 => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | lost => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | malformed => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | reset => converged
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | timeout => converged
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 429 => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 500 => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 503 => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | lost => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | malformed => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | reset => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | timeout => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 429 => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 500 => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 503 => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | lost => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | malformed => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | reset => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | timeout => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetSubscriptionAttributes | 429 => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetSubscriptionAttributes | 500 => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetSubscriptionAttributes | 503 => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetSubscriptionAttributes | lost => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetSubscriptionAttributes | malformed => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetSubscriptionAttributes | reset => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetSubscriptionAttributes | timeout => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 429 => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 500 => converged
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 503 => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | lost => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | malformed => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | reset => converged
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | timeout => converged
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | 429 => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | 500 => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | 503 => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | lost => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | malformed => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | reset => recovered
+update sets changed attributes, and a new endpoint replaces the subscription | sns-subscription-1 update | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | timeout => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 429 => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 500 => converged
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 503 => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | lost => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | malformed => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | reset => converged
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | timeout => converged
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 429 => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 500 => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 503 => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | lost => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | malformed => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | reset => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | timeout => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 429 => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 500 => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 503 => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | lost => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | malformed => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | reset => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | timeout => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | 429 => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | 500 => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | 503 => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | lost => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | malformed => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | reset => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | timeout => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetTopicAttributes | 429 => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetTopicAttributes | 500 => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetTopicAttributes | 503 => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetTopicAttributes | lost => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetTopicAttributes | malformed => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetTopicAttributes | reset => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetTopicAttributes | timeout => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=TagResource | 429 => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=TagResource | 500 => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=TagResource | 503 => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=TagResource | lost => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=TagResource | malformed => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=TagResource | reset => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=TagResource | timeout => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=UntagResource | 429 => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=UntagResource | 500 => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=UntagResource | 503 => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=UntagResource | lost => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=UntagResource | malformed => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=UntagResource | reset => recovered
+update sets only attributes that differ, and brings tags to the definition | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=UntagResource | timeout => recovered

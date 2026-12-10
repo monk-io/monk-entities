@@ -1,0 +1,54 @@
+namespace: aws-sns-e2e
+
+# The topic messages are published to.
+topic:
+  defines: aws-sns/sns-topic
+  region: us-east-1
+  topic_name: monk-entities-test-sns-{{ id }}
+  display_name: monk-entities e2e
+  tags:
+    purpose: monk-entities-test
+  services:
+    topic:
+      protocol: custom
+  permissions:
+    cloud: [aws]
+
+# The queue the topic fans out to, from the aws-sqs package. Its policy lets
+# this run's topic (and only a topic of that name) send to it.
+queue:
+  defines: aws-sqs/sqs-queue
+  region: us-east-1
+  queue_name: monk-entities-test-sns-{{ id }}
+  policy: '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"sns.amazonaws.com"},"Action":"sqs:SendMessage","Resource":"*","Condition":{"ArnLike":{"aws:SourceArn":"arn:aws:sns:us-east-1:*:monk-entities-test-sns-{{ id }}"}}}]}'
+  tags:
+    purpose: monk-entities-test
+  services:
+    queue:
+      protocol: custom
+  permissions:
+    cloud: [aws]
+
+# The queue's subscription to the topic, wired to both by connections.
+subscription:
+  defines: aws-sns/sns-subscription
+  region: us-east-1
+  topic_arn: <- connection-target("topic") entity-state get-member("topic_arn")
+  protocol: sqs
+  endpoint: <- connection-target("queue") entity-state get-member("queue_arn")
+  raw_message_delivery: true
+  connections:
+    topic:
+      runnable: aws-sns-e2e/topic
+      service: topic
+    queue:
+      runnable: aws-sns-e2e/queue
+      service: queue
+  depends:
+    wait-for:
+      runnables:
+        - aws-sns-e2e/topic
+        - aws-sns-e2e/queue
+      timeout: 180
+  permissions:
+    cloud: [aws]

@@ -1,35 +1,70 @@
 namespace: aws-sns-test
 
-# Standard topic for testing
+# A standard topic.
 test-topic:
-  defines: aws-sns/topic
+  defines: aws-sns/sns-topic
   region: us-east-1
-  topic_name: monk-test-sns-topic
+  topic_name: monk-entities-test-sns-topic
   display_name: Monk Test Topic
   tags:
     Environment: test
     ManagedBy: monk
+  services:
+    topic:
+      protocol: custom
+  permissions:
+    cloud: [aws]
 
-# FIFO topic for testing
+# A FIFO topic (.fifo is appended to its name).
 test-fifo-topic:
-  defines: aws-sns/topic
+  defines: aws-sns/sns-topic
   region: us-east-1
-  topic_name: monk-test-sns-fifo
+  topic_name: monk-entities-test-sns-fifo
   fifo_topic: true
   content_based_deduplication: true
   tags:
     Environment: test
     ManagedBy: monk
+  permissions:
+    cloud: [aws]
 
-# Topic with encryption
+# A topic encrypted with the AWS managed SNS key.
 test-encrypted-topic:
-  defines: aws-sns/topic
+  defines: aws-sns/sns-topic
   region: us-east-1
-  topic_name: monk-test-sns-encrypted
+  topic_name: monk-entities-test-sns-encrypted
   display_name: Monk Test Encrypted Topic
   kms_master_key_id: alias/aws/sns
   tags:
     Environment: test
     ManagedBy: monk
-    Encryption: enabled
+  permissions:
+    cloud: [aws]
 
+# An HTTPS subscription of the standard topic; it stays pending until the
+# endpoint confirms it, and is ready meanwhile.
+test-https-subscription:
+  defines: aws-sns/sns-subscription
+  region: us-east-1
+  topic_arn: <- connection-target("topic") entity-state get-member("topic_arn")
+  protocol: https
+  endpoint: https://example.com/monk-entities-test-sns
+  connections:
+    topic:
+      runnable: aws-sns-test/test-topic
+      service: topic
+  depends:
+    wait-for:
+      runnables:
+        - aws-sns-test/test-topic
+      timeout: 120
+  permissions:
+    cloud: [aws]
+
+stack:
+  defines: group
+  members:
+    - aws-sns-test/test-topic
+    - aws-sns-test/test-fifo-topic
+    - aws-sns-test/test-encrypted-topic
+    - aws-sns-test/test-https-subscription
