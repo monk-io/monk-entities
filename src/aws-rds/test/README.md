@@ -1,109 +1,71 @@
-# AWS RDS Entity Tests
+# aws-rds tests
 
-This directory contains integration tests for the AWS RDS entity.
+## Offline
 
-## Prerequisites
-
-1. **AWS Credentials**: Configure AWS credentials using one of:
-   - AWS CLI: `aws configure`
-   - Environment variables: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`
-   - IAM instance profile (if running on EC2)
-
-2. **Required AWS Permissions**: The AWS credentials must have permissions for:
-   - `rds:CreateDBInstance`
-   - `rds:DescribeDBInstances`
-   - `rds:ModifyDBInstance`
-   - `rds:DeleteDBInstance`
-   - `rds:CreateDBSnapshot`
-   - `rds:DescribeDBSnapshots`
-
-3. **Environment Setup**: 
-   ```bash
-   cp env.example .env
-   # Edit .env file if needed
-   ```
-
-## Running Tests
-
-### Basic Test Run
 ```bash
-# From the project root
-sudo INPUT_DIR=./src/aws-rds/ ./monkec.sh test
+monk entity check src/aws-rds
+monk entity test src/aws-rds
+monk entity test --explore src/aws-rds              # faults injected, compared to faults.snap
+monk entity test --explore --update src/aws-rds     # accept new outcomes (review them first)
 ```
 
-### Verbose Output
+- `instance.test.ts` — `rds-instance` against `fake-rds.ts` (RDS and EC2;
+  instances take a few describes to come up, change and go, and a security
+  group stays in use for a while after its instance): create with its own
+  security group and a generated password, adoption (never modified,
+  password never reset, never deleted), lost creates recognized by the
+  `monk.io/owner` tag, updates that send only what differs, deletes and the
+  security group cleanup, rules, snapshots, restore, costs.
+- `subnet-group.test.ts` — `db-subnet-group` and `rds-access-list`.
+- `recorded.test.ts` — the same against real AWS, replayed from
+  `recordings/`.
+
+## Recording against real AWS
+
+`recorded.test.ts` creates a real db.t4g.micro PostgreSQL instance (20 GB
+gp3, single-AZ, no backups) and deletes it: about 15 minutes and a few cents.
+
 ```bash
-sudo INPUT_DIR=./src/aws-rds/ ./monkec.sh test --verbose
+set -a; . <file with AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY>; set +a
+RDS_TEST_SUBNETS=<three default-VPC subnet IDs in different AZs, comma-separated> \
+  monk entity test --record --run recorded src/aws-rds
 ```
 
-### Specific Test File
+Then, in `recordings/`: replace the account ID with `123456789012`, and the
+`MasterUserPassword` in the CreateDBInstance request body with `REDACTED`
+(the recorder keeps request bodies and does not scrub them). Check nothing
+is left:
+
 ```bash
-sudo INPUT_DIR=./src/aws-rds/ ./monkec.sh test --test-file stack-integration.test.yaml
+aws rds describe-db-instances --query 'DBInstances[?starts_with(DBInstanceIdentifier, `monk-entities-test-`)]'
+aws rds describe-db-subnet-groups --query 'DBSubnetGroups[?starts_with(DBSubnetGroupName, `monk-entities-test-`)]'
+aws ec2 describe-security-groups --filters Name=group-name,Values='monk-entities-test-*'
 ```
 
-## Test Structure
+## End to end on a Monk cluster
 
-### Test Files
-
-- `stack-template.yaml` - Defines test RDS instances (MySQL and PostgreSQL)
-- `stack-integration.test.yaml` - Main integration test with lifecycle and custom actions
-- `env.example` - Example environment configuration
-- `.env` - Your local environment configuration (not committed)
-
-### Test Scenarios
-
-1. **Instance Creation** - Creates MySQL and PostgreSQL RDS instances
-2. **Readiness Checks** - Waits for instances to become available
-3. **Custom Actions** - Tests all custom actions:
-   - `get-instance-info` - Display instance details
-   - `get-connection-info` - Show connection information
-   - `create-snapshot` - Create database snapshot
-4. **Lifecycle Operations** - Tests start, stop, update operations
-5. **Cleanup** - Deletes all test instances
-
-## Test Duration
-
-- **Expected Runtime**: 20-30 minutes
-- **Timeout**: 30 minutes total
-- **Instance Creation**: ~10-15 minutes per instance
-- **Instance Deletion**: ~5-10 minutes per instance
-
-## Cost Considerations
-
-⚠️ **Important**: Running these tests will create actual AWS RDS instances that incur costs.
-
-- **Instance Type**: db.t3.micro (Free Tier eligible)
-- **Storage**: 20GB (Free Tier eligible)
-- **Duration**: Tests run for ~30 minutes
-- **Estimated Cost**: $0-2 depending on Free Tier usage
-
-The tests use `skip_final_snapshot: true` and `deletion_protection: false` to minimize costs and ensure cleanup.
-
-## Troubleshooting
-
-### Common Issues
-
-1. **Permission Errors**: Ensure AWS credentials have RDS permissions
-2. **Timeout Issues**: RDS instance creation can take 10-15 minutes
-3. **Instance Name Conflicts**: Test uses unique identifiers to avoid conflicts
-4. **Network Issues**: Instances are created with `publicly_accessible: false`
-
-### Manual Cleanup
-
-If tests fail to clean up properly:
+`rds.e2e.ts` runs `e2e/rds.yaml`: a publicly accessible PostgreSQL instance,
+an `rds-access-list` opening its security group to the client's address, and
+a `postgres:16-alpine` container that connects with the endpoint from the
+instance's state and the password from the Monk secret and runs `select 1`.
+It takes about 20 minutes. `RDS_E2E_CLIENT_CIDR` is the address the cluster's
+containers reach the internet from:
 
 ```bash
-# List test instances
-aws rds describe-db-instances --query "DBInstances[?contains(DBInstanceIdentifier, 'monkec-test')]"
-
-# Delete manually if needed
-aws rds delete-db-instance --db-instance-identifier monkec-test-mysql-db --skip-final-snapshot
-aws rds delete-db-instance --db-instance-identifier monkec-test-postgres-db --skip-final-snapshot
+RDS_E2E_CLIENT_CIDR=$(curl -s https://checkip.amazonaws.com)/32 \
+  monk entity test --e2e -v src/aws-rds
+monk entity test --e2e --socket <socket> src/aws-rds   # another cluster
 ```
 
-### Test Logs
+## By hand
 
-Enable verbose output to see detailed operation logs:
+`stack-template.yaml` has a PostgreSQL and a MySQL instance and an access
+list:
+
 ```bash
-sudo INPUT_DIR=./src/aws-rds/ ./monkec.sh test --verbose
-``` 
+monk load dist/aws-rds/MANIFEST
+monk load src/aws-rds/test/stack-template.yaml
+monk run aws-rds-test/stack
+monk do aws-rds-test/test-postgres-instance/get-connection-info
+monk delete --force aws-rds-test/stack
+```

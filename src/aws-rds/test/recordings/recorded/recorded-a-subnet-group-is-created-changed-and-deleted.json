@@ -1,0 +1,105 @@
+{
+  "interactions": [
+    {
+      "body": "Action=DescribeDBSubnetGroups\u0026Version=2014-10-31\u0026DBSubnetGroupName=monk-entities-test-rds-subnets-920071",
+      "call": "Action=DescribeDBSubnetGroups",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cErrorResponse xmlns=\"http://rds.amazonaws.com/doc/2014-10-31/\"\u003e\n  \u003cError\u003e\n    \u003cType\u003eSender\u003c/Type\u003e\n    \u003cCode\u003eDBSubnetGroupNotFoundFault\u003c/Code\u003e\n    \u003cMessage\u003eDB Subnet group 'monk-entities-test-rds-subnets-920071' not found.\u003c/Message\u003e\n  \u003c/Error\u003e\n  \u003cRequestId\u003ef57a843f-7542-4e29-9515-b96ec84c2069\u003c/RequestId\u003e\n\u003c/ErrorResponse\u003e\n",
+      "status": 404,
+      "step": "db-subnet-group-1 create",
+      "url": "https://rds.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=CreateDBSubnetGroup\u0026Version=2014-10-31\u0026DBSubnetGroupName=monk-entities-test-rds-subnets-920071\u0026DBSubnetGroupDescription=monk-entities-test-rds-subnets-920071\u0026SubnetIds.member.1=subnet-03d0a09a3564044c6\u0026SubnetIds.member.2=subnet-080a213c3c2b3c379\u0026Tags.member.1.Key=purpose\u0026Tags.member.1.Value=monk-entities-test\u0026Tags.member.2.Key=monk.io%2Fowner\u0026Tags.member.2.Value=templates%2Flocal%2Fenttest%2Fdb-subnet-group-1",
+      "call": "Action=CreateDBSubnetGroup",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cCreateDBSubnetGroupResponse xmlns=\"http://rds.amazonaws.com/doc/2014-10-31/\"\u003e\n  \u003cCreateDBSubnetGroupResult\u003e\n    \u003cDBSubnetGroup\u003e\n      \u003cSupportedNetworkTypes\u003e\n        \u003cmember\u003eIPV4\u003c/member\u003e\n      \u003c/SupportedNetworkTypes\u003e\n      \u003cVpcId\u003evpc-0c557ce849fc03e32\u003c/VpcId\u003e\n      \u003cDBSubnetGroupArn\u003earn:aws:rds:us-east-1:123456789012:subgrp:monk-entities-test-rds-subnets-920071\u003c/DBSubnetGroupArn\u003e\n      \u003cSubnets\u003e\n        \u003cSubnet\u003e\n          \u003cSubnetIdentifier\u003esubnet-080a213c3c2b3c379\u003c/SubnetIdentifier\u003e\n          \u003cSubnetStatus\u003eActive\u003c/SubnetStatus\u003e\n          \u003cSubnetOutpost/\u003e\n          \u003cSubnetAvailabilityZone\u003e\n            \u003cName\u003eus-east-1f\u003c/Name\u003e\n          \u003c/SubnetAvailabilityZone\u003e\n        \u003c/Subnet\u003e\n        \u003cSubnet\u003e\n          \u003cSubnetIdentifier\u003esubnet-03d0a09a3564044c6\u003c/SubnetIdentifier\u003e\n          \u003cSubnetStatus\u003eActive\u003c/SubnetStatus\u003e\n          \u003cSubnetOutpost/\u003e\n          \u003cSubnetAvailabilityZone\u003e\n            \u003cName\u003eus-east-1d\u003c/Name\u003e\n          \u003c/SubnetAvailabilityZone\u003e\n        \u003c/Subnet\u003e\n      \u003c/Subnets\u003e\n      \u003cSubnetGroupStatus\u003eComplete\u003c/SubnetGroupStatus\u003e\n      \u003cDBSubnetGroupDescription\u003emonk-entities-test-rds-subnets-920071\u003c/DBSubnetGroupDescription\u003e\n      \u003cDBSubnetGroupName\u003emonk-entities-test-rds-subnets-920071\u003c/DBSubnetGroupName\u003e\n    \u003c/DBSubnetGroup\u003e\n  \u003c/CreateDBSubnetGroupResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e2a86b91e-dd90-420a-8e4e-ed47548aaffb\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/CreateDBSubnetGroupResponse\u003e\n",
+      "status": 200,
+      "step": "db-subnet-group-1 create",
+      "url": "https://rds.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=DescribeDBSubnetGroups\u0026Version=2014-10-31\u0026DBSubnetGroupName=monk-entities-test-rds-subnets-920071",
+      "call": "Action=DescribeDBSubnetGroups",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cDescribeDBSubnetGroupsResponse xmlns=\"http://rds.amazonaws.com/doc/2014-10-31/\"\u003e\n  \u003cDescribeDBSubnetGroupsResult\u003e\n    \u003cDBSubnetGroups\u003e\n      \u003cDBSubnetGroup\u003e\n        \u003cSupportedNetworkTypes\u003e\n          \u003cmember\u003eIPV4\u003c/member\u003e\n        \u003c/SupportedNetworkTypes\u003e\n        \u003cVpcId\u003evpc-0c557ce849fc03e32\u003c/VpcId\u003e\n        \u003cDBSubnetGroupArn\u003earn:aws:rds:us-east-1:123456789012:subgrp:monk-entities-test-rds-subnets-920071\u003c/DBSubnetGroupArn\u003e\n        \u003cSubnets\u003e\n          \u003cSubnet\u003e\n            \u003cSubnetIdentifier\u003esubnet-080a213c3c2b3c379\u003c/SubnetIdentifier\u003e\n            \u003cSubnetStatus\u003eActive\u003c/SubnetStatus\u003e\n            \u003cSubnetOutpost/\u003e\n            \u003cSubnetAvailabilityZone\u003e\n              \u003cName\u003eus-east-1f\u003c/Name\u003e\n            \u003c/SubnetAvailabilityZone\u003e\n          \u003c/Subnet\u003e\n          \u003cSubnet\u003e\n            \u003cSubnetIdentifier\u003esubnet-03d0a09a3564044c6\u003c/SubnetIdentifier\u003e\n            \u003cSubnetStatus\u003eActive\u003c/SubnetStatus\u003e\n            \u003cSubnetOutpost/\u003e\n            \u003cSubnetAvailabilityZone\u003e\n              \u003cName\u003eus-east-1d\u003c/Name\u003e\n            \u003c/SubnetAvailabilityZone\u003e\n          \u003c/Subnet\u003e\n        \u003c/Subnets\u003e\n        \u003cSubnetGroupStatus\u003eComplete\u003c/SubnetGroupStatus\u003e\n        \u003cDBSubnetGroupDescription\u003emonk-entities-test-rds-subnets-920071\u003c/DBSubnetGroupDescription\u003e\n        \u003cDBSubnetGroupName\u003emonk-entities-test-rds-subnets-920071\u003c/DBSubnetGroupName\u003e\n      \u003c/DBSubnetGroup\u003e\n    \u003c/DBSubnetGroups\u003e\n  \u003c/DescribeDBSubnetGroupsResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e106f9edf-4816-4533-a0fd-6225bd2a163f\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/DescribeDBSubnetGroupsResponse\u003e\n",
+      "status": 200,
+      "step": "db-subnet-group-1 check-readiness",
+      "url": "https://rds.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=DescribeDBSubnetGroups\u0026Version=2014-10-31\u0026DBSubnetGroupName=monk-entities-test-rds-subnets-920071",
+      "call": "Action=DescribeDBSubnetGroups",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cDescribeDBSubnetGroupsResponse xmlns=\"http://rds.amazonaws.com/doc/2014-10-31/\"\u003e\n  \u003cDescribeDBSubnetGroupsResult\u003e\n    \u003cDBSubnetGroups\u003e\n      \u003cDBSubnetGroup\u003e\n        \u003cSupportedNetworkTypes\u003e\n          \u003cmember\u003eIPV4\u003c/member\u003e\n        \u003c/SupportedNetworkTypes\u003e\n        \u003cVpcId\u003evpc-0c557ce849fc03e32\u003c/VpcId\u003e\n        \u003cDBSubnetGroupArn\u003earn:aws:rds:us-east-1:123456789012:subgrp:monk-entities-test-rds-subnets-920071\u003c/DBSubnetGroupArn\u003e\n        \u003cSubnets\u003e\n          \u003cSubnet\u003e\n            \u003cSubnetIdentifier\u003esubnet-080a213c3c2b3c379\u003c/SubnetIdentifier\u003e\n            \u003cSubnetStatus\u003eActive\u003c/SubnetStatus\u003e\n            \u003cSubnetOutpost/\u003e\n            \u003cSubnetAvailabilityZone\u003e\n              \u003cName\u003eus-east-1f\u003c/Name\u003e\n            \u003c/SubnetAvailabilityZone\u003e\n          \u003c/Subnet\u003e\n          \u003cSubnet\u003e\n            \u003cSubnetIdentifier\u003esubnet-03d0a09a3564044c6\u003c/SubnetIdentifier\u003e\n            \u003cSubnetStatus\u003eActive\u003c/SubnetStatus\u003e\n            \u003cSubnetOutpost/\u003e\n            \u003cSubnetAvailabilityZone\u003e\n              \u003cName\u003eus-east-1d\u003c/Name\u003e\n            \u003c/SubnetAvailabilityZone\u003e\n          \u003c/Subnet\u003e\n        \u003c/Subnets\u003e\n        \u003cSubnetGroupStatus\u003eComplete\u003c/SubnetGroupStatus\u003e\n        \u003cDBSubnetGroupDescription\u003emonk-entities-test-rds-subnets-920071\u003c/DBSubnetGroupDescription\u003e\n        \u003cDBSubnetGroupName\u003emonk-entities-test-rds-subnets-920071\u003c/DBSubnetGroupName\u003e\n      \u003c/DBSubnetGroup\u003e\n    \u003c/DBSubnetGroups\u003e\n  \u003c/DescribeDBSubnetGroupsResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003ed26237ff-e9d3-422d-b6ee-8ae75b543a2b\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/DescribeDBSubnetGroupsResponse\u003e\n",
+      "status": 200,
+      "step": "db-subnet-group-1 update",
+      "url": "https://rds.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=ModifyDBSubnetGroup\u0026Version=2014-10-31\u0026DBSubnetGroupName=monk-entities-test-rds-subnets-920071\u0026DBSubnetGroupDescription=monk-entities%20test\u0026SubnetIds.member.1=subnet-03d0a09a3564044c6\u0026SubnetIds.member.2=subnet-080a213c3c2b3c379\u0026SubnetIds.member.3=subnet-0a558613e42a0d384",
+      "call": "Action=ModifyDBSubnetGroup",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cModifyDBSubnetGroupResponse xmlns=\"http://rds.amazonaws.com/doc/2014-10-31/\"\u003e\n  \u003cModifyDBSubnetGroupResult\u003e\n    \u003cDBSubnetGroup\u003e\n      \u003cSupportedNetworkTypes\u003e\n        \u003cmember\u003eIPV4\u003c/member\u003e\n      \u003c/SupportedNetworkTypes\u003e\n      \u003cVpcId\u003evpc-0c557ce849fc03e32\u003c/VpcId\u003e\n      \u003cDBSubnetGroupArn\u003earn:aws:rds:us-east-1:123456789012:subgrp:monk-entities-test-rds-subnets-920071\u003c/DBSubnetGroupArn\u003e\n      \u003cSubnets\u003e\n        \u003cSubnet\u003e\n          \u003cSubnetIdentifier\u003esubnet-0a558613e42a0d384\u003c/SubnetIdentifier\u003e\n          \u003cSubnetStatus\u003eActive\u003c/SubnetStatus\u003e\n          \u003cSubnetOutpost/\u003e\n          \u003cSubnetAvailabilityZone\u003e\n            \u003cName\u003eus-east-1c\u003c/Name\u003e\n          \u003c/SubnetAvailabilityZone\u003e\n        \u003c/Subnet\u003e\n        \u003cSubnet\u003e\n          \u003cSubnetIdentifier\u003esubnet-080a213c3c2b3c379\u003c/SubnetIdentifier\u003e\n          \u003cSubnetStatus\u003eActive\u003c/SubnetStatus\u003e\n          \u003cSubnetOutpost/\u003e\n          \u003cSubnetAvailabilityZone\u003e\n            \u003cName\u003eus-east-1f\u003c/Name\u003e\n          \u003c/SubnetAvailabilityZone\u003e\n        \u003c/Subnet\u003e\n        \u003cSubnet\u003e\n          \u003cSubnetIdentifier\u003esubnet-03d0a09a3564044c6\u003c/SubnetIdentifier\u003e\n          \u003cSubnetStatus\u003eActive\u003c/SubnetStatus\u003e\n          \u003cSubnetOutpost/\u003e\n          \u003cSubnetAvailabilityZone\u003e\n            \u003cName\u003eus-east-1d\u003c/Name\u003e\n          \u003c/SubnetAvailabilityZone\u003e\n        \u003c/Subnet\u003e\n      \u003c/Subnets\u003e\n      \u003cSubnetGroupStatus\u003eComplete\u003c/SubnetGroupStatus\u003e\n      \u003cDBSubnetGroupDescription\u003emonk-entities test\u003c/DBSubnetGroupDescription\u003e\n      \u003cDBSubnetGroupName\u003emonk-entities-test-rds-subnets-920071\u003c/DBSubnetGroupName\u003e\n    \u003c/DBSubnetGroup\u003e\n  \u003c/ModifyDBSubnetGroupResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e6b786791-e8ee-4862-8d6d-7a2b99a9ee72\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/ModifyDBSubnetGroupResponse\u003e\n",
+      "status": 200,
+      "step": "db-subnet-group-1 update",
+      "url": "https://rds.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=ListTagsForResource\u0026Version=2014-10-31\u0026ResourceName=arn%3Aaws%3Ards%3Aus-east-1%3A123456789012%3Asubgrp%3Amonk-entities-test-rds-subnets-920071",
+      "call": "Action=ListTagsForResource",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cListTagsForResourceResponse xmlns=\"http://rds.amazonaws.com/doc/2014-10-31/\"\u003e\n  \u003cListTagsForResourceResult\u003e\n    \u003cTagList\u003e\n      \u003cTag\u003e\n        \u003cValue\u003emonk-entities-test\u003c/Value\u003e\n        \u003cKey\u003epurpose\u003c/Key\u003e\n      \u003c/Tag\u003e\n      \u003cTag\u003e\n        \u003cValue\u003etemplates/local/enttest/db-subnet-group-1\u003c/Value\u003e\n        \u003cKey\u003emonk.io/owner\u003c/Key\u003e\n      \u003c/Tag\u003e\n    \u003c/TagList\u003e\n  \u003c/ListTagsForResourceResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003ef7ffc8b6-214c-4d10-b4c0-71a6762b6b3d\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/ListTagsForResourceResponse\u003e\n",
+      "status": 200,
+      "step": "db-subnet-group-1 update",
+      "url": "https://rds.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=DescribeDBSubnetGroups\u0026Version=2014-10-31\u0026DBSubnetGroupName=monk-entities-test-rds-subnets-920071",
+      "call": "Action=DescribeDBSubnetGroups",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cDescribeDBSubnetGroupsResponse xmlns=\"http://rds.amazonaws.com/doc/2014-10-31/\"\u003e\n  \u003cDescribeDBSubnetGroupsResult\u003e\n    \u003cDBSubnetGroups\u003e\n      \u003cDBSubnetGroup\u003e\n        \u003cSupportedNetworkTypes\u003e\n          \u003cmember\u003eIPV4\u003c/member\u003e\n        \u003c/SupportedNetworkTypes\u003e\n        \u003cVpcId\u003evpc-0c557ce849fc03e32\u003c/VpcId\u003e\n        \u003cDBSubnetGroupArn\u003earn:aws:rds:us-east-1:123456789012:subgrp:monk-entities-test-rds-subnets-920071\u003c/DBSubnetGroupArn\u003e\n        \u003cSubnets\u003e\n          \u003cSubnet\u003e\n            \u003cSubnetIdentifier\u003esubnet-0a558613e42a0d384\u003c/SubnetIdentifier\u003e\n            \u003cSubnetStatus\u003eActive\u003c/SubnetStatus\u003e\n            \u003cSubnetOutpost/\u003e\n            \u003cSubnetAvailabilityZone\u003e\n              \u003cName\u003eus-east-1c\u003c/Name\u003e\n            \u003c/SubnetAvailabilityZone\u003e\n          \u003c/Subnet\u003e\n          \u003cSubnet\u003e\n            \u003cSubnetIdentifier\u003esubnet-080a213c3c2b3c379\u003c/SubnetIdentifier\u003e\n            \u003cSubnetStatus\u003eActive\u003c/SubnetStatus\u003e\n            \u003cSubnetOutpost/\u003e\n            \u003cSubnetAvailabilityZone\u003e\n              \u003cName\u003eus-east-1f\u003c/Name\u003e\n            \u003c/SubnetAvailabilityZone\u003e\n          \u003c/Subnet\u003e\n          \u003cSubnet\u003e\n            \u003cSubnetIdentifier\u003esubnet-03d0a09a3564044c6\u003c/SubnetIdentifier\u003e\n            \u003cSubnetStatus\u003eActive\u003c/SubnetStatus\u003e\n            \u003cSubnetOutpost/\u003e\n            \u003cSubnetAvailabilityZone\u003e\n              \u003cName\u003eus-east-1d\u003c/Name\u003e\n            \u003c/SubnetAvailabilityZone\u003e\n          \u003c/Subnet\u003e\n        \u003c/Subnets\u003e\n        \u003cSubnetGroupStatus\u003eComplete\u003c/SubnetGroupStatus\u003e\n        \u003cDBSubnetGroupDescription\u003emonk-entities test\u003c/DBSubnetGroupDescription\u003e\n        \u003cDBSubnetGroupName\u003emonk-entities-test-rds-subnets-920071\u003c/DBSubnetGroupName\u003e\n      \u003c/DBSubnetGroup\u003e\n    \u003c/DBSubnetGroups\u003e\n  \u003c/DescribeDBSubnetGroupsResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003ea77fb088-0db8-4c0c-b321-62357676ad3a\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/DescribeDBSubnetGroupsResponse\u003e\n",
+      "status": 200,
+      "step": "db-subnet-group-1 check-readiness",
+      "url": "https://rds.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=DeleteDBSubnetGroup\u0026Version=2014-10-31\u0026DBSubnetGroupName=monk-entities-test-rds-subnets-920071",
+      "call": "Action=DeleteDBSubnetGroup",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cDeleteDBSubnetGroupResponse xmlns=\"http://rds.amazonaws.com/doc/2014-10-31/\"\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e74971c88-32d6-4724-86ce-520f882527c8\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/DeleteDBSubnetGroupResponse\u003e\n",
+      "status": 200,
+      "step": "db-subnet-group-1 purge",
+      "url": "https://rds.us-east-1.amazonaws.com/"
+    }
+  ],
+  "recorded": "2026-12-10T16:27:52Z",
+  "vars": {
+    "RDS_TEST_SUBNETS": "subnet-03d0a09a3564044c6,subnet-080a213c3c2b3c379,subnet-0a558613e42a0d384",
+    "RDS_TEST_SUFFIX": "920071"
+  }
+}

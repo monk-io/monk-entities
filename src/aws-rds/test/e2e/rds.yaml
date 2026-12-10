@@ -1,0 +1,100 @@
+namespace: aws-rds-e2e
+
+# The smallest PostgreSQL instance RDS has, reachable from the internet
+# through its own security group, which the access list opens to the probe.
+db:
+  defines: aws-rds/rds-instance
+  region: us-east-1
+  db_instance_identifier: monk-entities-test-rds-{{ id }}
+  db_instance_class: db.t4g.micro
+  engine: postgres
+  engine_version: "16"
+  master_username: monk
+  password_secret_ref: monk-entities-test-rds-password-{{ id }}
+  allocated_storage: 20
+  storage_type: gp3
+  backup_retention_period: 0
+  multi_az: false
+  publicly_accessible: true
+  deletion_protection: false
+  skip_final_snapshot: true
+  tags:
+    purpose: monk-entities-test
+  services:
+    db:
+      protocol: custom
+  permissions:
+    cloud: [aws]
+    secrets: [monk-entities-test-rds-password-{{ id }}]
+
+# Opens the instance's port to the address the probe connects from.
+access:
+  defines: aws-rds/rds-access-list
+  region: us-east-1
+  security_group_id: <- connection-target("db") entity-state get-member("created_security_group_id")
+  port: <- connection-target("db") entity-state get-member("endpoint_port")
+  allowed_cidr_blocks:
+    - "{{ client_cidr }}"
+  connections:
+    db:
+      runnable: aws-rds-e2e/db
+      service: db
+  depends:
+    wait-for:
+      runnables: [aws-rds-e2e/db]
+      timeout: 1800
+  permissions:
+    cloud: [aws]
+
+# Connects with the endpoint from the instance's state and the password
+# from the Monk secret, as an app would, and runs select 1 until it works.
+probe:
+  defines: runnable
+  connections:
+    db:
+      runnable: aws-rds-e2e/db
+      service: db
+  depends:
+    wait-for:
+      runnables: [aws-rds-e2e/db, aws-rds-e2e/access]
+      timeout: 1800
+  permissions:
+    secrets: [monk-entities-test-rds-password-{{ id }}]
+  variables:
+    db-host:
+      env: PGHOST
+      value: <- connection-target("db") entity-state get-member("endpoint_address")
+      type: string
+    db-port:
+      env: PGPORT
+      value: <- connection-target("db") entity-state get-member("endpoint_port")
+      type: string
+    db-password:
+      env: PGPASSWORD
+      value: <- secret("monk-entities-test-rds-password-{{ id }}")
+      type: string
+  containers:
+    probe:
+      image: postgres:16-alpine
+      restart: always
+      entrypoint: /bin/sh /probe/probe.sh
+  files:
+    probe:
+      container: probe
+      path: /probe/probe.sh
+      mode: 0755
+      raw: true
+      contents: |
+        export PGUSER=monk PGDATABASE=postgres PGSSLMODE=require PGCONNECT_TIMEOUT=10
+        while true; do
+          out=$(psql -tAc "select 1" 2>&1)
+          if [ "$out" = "1" ]; then echo "db-ok $PGHOST"; else echo "db-failed $(echo "$out" | head -c 200)"; fi
+          sleep 10
+        done
+
+stack:
+  defines: group
+  members:
+    - aws-rds-e2e/db
+    - aws-rds-e2e/access
+    - aws-rds-e2e/probe
