@@ -1,28 +1,8 @@
 namespace: ses-example
 
-# Example 1: Email Identity
-email-identity:
-  defines: aws-ses/email-identity
-  region: us-east-1
-  email_address: noreply@example.com
-  dkim_signing_enabled: true
-
-# Example 2: Domain Identity with full configuration
-domain-identity:
-  defines: aws-ses/domain-identity
-  region: us-east-1
-  domain_name: example.com
-  dkim_signing_enabled: true
-  mail_from_domain: mail.example.com
-  mail_from_behavior_on_mx_failure: UseDefaultValue
-
-# Example 3: Configuration Set
+# A configuration set the identities send through.
 configuration-set:
-  defines: aws-ses/configuration-set
-  depends:
-    wait-for:
-      runnables:
-        - ses-example/domain-identity
+  defines: aws-ses/ses-configuration-set
   region: us-east-1
   configuration_set_name: production-emails
   reputation_metrics_enabled: true
@@ -31,4 +11,35 @@ configuration-set:
   suppression_list_reasons:
     - BOUNCE
     - COMPLAINT
+  services:
+    config-set:
+      protocol: custom
+  permissions:
+    cloud: [aws]
 
+# A domain; publish state.dkim_records in its DNS to verify it.
+domain-identity:
+  defines: aws-ses/ses-domain-identity
+  region: us-east-1
+  domain_name: example.com
+  mail_from_domain: mail.example.com
+  mail_from_behavior_on_mx_failure: USE_DEFAULT_VALUE
+  configuration_set_name: <- connection-target("config-set") entity-state get-member("configuration_set_name")
+  connections:
+    config-set:
+      runnable: ses-example/configuration-set
+      service: config-set
+  depends:
+    wait-for:
+      runnables: [ses-example/configuration-set]
+      timeout: 120
+  permissions:
+    cloud: [aws]
+
+# A single address; SES emails it a verification link.
+email-identity:
+  defines: aws-ses/ses-email-identity
+  region: us-east-1
+  email_address: noreply@example.com
+  permissions:
+    cloud: [aws]

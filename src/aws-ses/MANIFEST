@@ -1,3 +1,4 @@
 REPO aws-ses
-FILES base.yaml common.yaml email-identity.yaml domain-identity.yaml configuration-set.yaml
-
+DESCRIPTION Email sending with Amazon SES: email and domain identities, configuration sets.
+HOSTING managed
+TAGS aws,email,ses,smtp,dkim
