@@ -54,6 +54,10 @@ export interface AccessEntryState {
  * role with edit access to its namespace. The AWS identity Monk created the
  * cluster with is an admin already.
  *
+ * A principal that had an entry already gets the policy added to it: the
+ * policies and groups it had stay, and so does the entry when the entity
+ * is deleted.
+ *
  * ## Secrets
  * - Reads: none (authenticated via AWS provider)
  * - Writes: none
@@ -101,7 +105,7 @@ export class AccessEntry extends EKSEntity<AccessEntryDefinition, AccessEntrySta
         if (!entry) {
             entry = this.send(`adding access for ${d.principal_arn}`, "POST", `${this.clusterPath()}/access-entries`,
                 defined({ principalArn: d.principal_arn, kubernetesGroups: d.kubernetes_groups, clientRequestToken: requestToken() }), true).accessEntry;
-        } else if (!sameSet(entry.kubernetesGroups, d.kubernetes_groups ?? [])) {
+        } else if ((!this.state.adopted || d.kubernetes_groups !== undefined) && !sameSet(entry.kubernetesGroups, d.kubernetes_groups ?? [])) {
             entry = this.send(`updating access for ${d.principal_arn}`, "POST", this.entryPath(), { kubernetesGroups: d.kubernetes_groups ?? [], clientRequestToken: requestToken() }, true).accessEntry;
         }
         this.state.arn = entry?.accessEntryArn;
@@ -111,7 +115,9 @@ export class AccessEntry extends EKSEntity<AccessEntryDefinition, AccessEntrySta
         const scope = (d.namespaces ?? []).length > 0 ? { type: "namespace", namespaces: d.namespaces } : { type: "cluster" };
         // Associating again replaces the scope, so it is safe to repeat.
         this.send(`granting ${policyArn}`, "POST", `${this.entryPath()}/access-policies`, { policyArn, accessScope: scope }, true);
-        const policies = this.find("reading access policies", `${this.entryPath()}/access-policies`)?.associatedAccessPolicies ?? [];
+        // An entry that was there before keeps the policies it had: the
+        // cluster creator's admin access, say.
+        const policies = this.state.adopted ? [] : this.find("reading access policies", `${this.entryPath()}/access-policies`)?.associatedAccessPolicies ?? [];
         for (const p of policies) {
             if (p.policyArn === policyArn) continue;
             this.remove(`revoking ${p.policyArn}`, `${this.entryPath()}/access-policies/${encodeURIComponent(p.policyArn)}`);

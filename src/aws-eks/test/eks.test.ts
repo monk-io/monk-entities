@@ -1,7 +1,7 @@
 // Tests for the aws-eks entities, run by `monk entity test src/aws-eks`,
 // against the fake EKS API in fake-eks.ts.
 import { test, expect, Test } from "monk/test";
-import { Cluster } from "../cluster.ts";
+import { Cluster, kubeconfig } from "../cluster.ts";
 import { NodeGroup } from "../node-group.ts";
 import { Addon } from "../addon.ts";
 import { AccessEntry } from "../access-entry.ts";
@@ -74,6 +74,53 @@ test("a cluster that exists is refused unless adopted, and an adopted one stays"
     expect(adopter.state.adopted).toBe(true);
     adopter.waitDeleted(1);
     expect(api.state.clusters.has("shop")).toBe(true);
+}, { explore: false });
+
+test("an adopted cluster is left as it is, whatever its definition says", (t) => {
+    aws(t);
+    const api = t.use(eks);
+    activeCluster(t);
+    const before = JSON.stringify(api.state.clusters.get("shop"));
+    let changes = 0;
+    t.http.use(`POST ${EKS}/*`, (req, next) => {
+        changes++;
+        return next();
+    });
+    const changed = { ...CLUSTER, adopt: true, version: "1.33", endpoint_private_access: true, logging: ["api"], tags: { team: "shop" } };
+    const adopter = t.entity(Cluster, changed);
+    adopter.create();
+    adopter.waitReady();
+    adopter.update();
+    adopter.waitReady();
+    expect(changes).toBe(0);
+    expect(api.state.updates).toEqual([]);
+    expect(JSON.stringify(api.state.clusters.get("shop"))).toBe(before);
+    expect(adopter.state.version).toBe("1.32");
+    adopter.waitDeleted(1);
+    expect(api.state.clusters.get("shop").status).toBe("ACTIVE");
+});
+
+test("the cluster's kubeconfig goes to a Monk secret, not to state or output", (t) => {
+    aws(t);
+    t.use(eks);
+    const c = t.entity(Cluster, { ...CLUSTER, kubeconfig_secret: "shop-kubeconfig" });
+    c.create();
+    expect(c.state.kubeconfig_secret).toBeFalsy();
+    c.waitReady();
+    expect(c.state.kubeconfig_secret).toBe("shop-kubeconfig");
+    expect(JSON.stringify(c.state)).not.toContain("get-token");
+    expect(c.output.join("\n")).not.toContain("get-token");
+    c.waitDeleted();
+    expect(c.state.kubeconfig_secret).toBeFalsy();
+});
+
+test("a kubeconfig reaches the cluster through aws eks get-token, with no token in it", (_t) => {
+    const config = kubeconfig("arn:aws:eks:us-east-1:123456789012:cluster/shop", "shop", "us-east-1", "https://SHOP.gr7.us-east-1.eks.amazonaws.com", "LS0tLS1CRUdJTi0=");
+    expect(config).toContain('server: "https://SHOP.gr7.us-east-1.eks.amazonaws.com"');
+    expect(config).toContain('certificate-authority-data: "LS0tLS1CRUdJTi0="');
+    expect(config).toContain('current-context: "arn:aws:eks:us-east-1:123456789012:cluster/shop"');
+    expect(config).toContain('args: ["--region", "us-east-1", "eks", "get-token", "--cluster-name", "shop", "--output", "json"]');
+    expect(config).not.toContain("token:");
 }, { explore: false });
 
 test("a cluster whose create response was lost is not created twice", (t) => {
@@ -278,3 +325,24 @@ test("an access entry grants one policy, scoped to namespaces", (t) => {
     a.waitDeleted();
     expect(api.state.entries.size).toBe(0);
 });
+
+test("an access entry that was there keeps its policies and groups, and stays", (t) => {
+    aws(t);
+    const api = t.use(eks);
+    activeCluster(t);
+    const role = "arn:aws:iam::123456789012:role/admin";
+    const admin = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy";
+    api.state.entries.set(`shop ${role}`, { principalArn: role, accessEntryArn: "arn:aws:eks:us-east-1:123456789012:access-entry/shop/y", kubernetesGroups: ["ops"], username: role });
+    api.state.policies.set(`shop ${role}`, new Map([[admin, { policyArn: admin, accessScope: { type: "cluster" } }]]));
+
+    const a = t.entity(AccessEntry, { region: "us-east-1", cluster_name: "shop", principal_arn: role, policy: "AmazonEKSViewPolicy" });
+    a.create();
+    a.waitReady();
+    expect(a.state.adopted).toBe(true);
+    const granted = Array.from((api.state.policies.get(`shop ${role}`) as Map<string, any>).keys()).sort();
+    expect(granted).toEqual([admin, "arn:aws:eks::aws:cluster-access-policy/AmazonEKSViewPolicy"]);
+    expect(api.state.entries.get(`shop ${role}`).kubernetesGroups).toEqual(["ops"]);
+
+    a.waitDeleted(1);
+    expect(api.state.entries.has(`shop ${role}`)).toBe(true);
+}, { explore: false });

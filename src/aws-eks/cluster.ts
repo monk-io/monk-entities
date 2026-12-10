@@ -1,6 +1,13 @@
 import { action, Args } from "monkec/base";
 import cli from "cli";
-import { EKSEntity, EKSDefinition, requestToken, defined, sameSet, awsErrorType, flatStrings, OWNER_TAG } from "./eks-base.ts";
+import secret from "secret";
+import { EKSEntity, EKSDefinition, requestToken, defined, sameSet, awsErrorType, flatStrings, OWNER_TAG, priceOr, Rate, HOURS_PER_MONTH } from "./eks-base.ts";
+
+/** What AWS charges per cluster hour in every commercial region (2026-12-10). */
+const CONTROL_PLANE_HOURLY = 0.1;
+
+/** What a cluster on a version in extended support costs on top (2026-12-10). */
+const EXTENDED_SUPPORT_HOURLY = 0.5;
 
 /**
  * An EKS cluster.
@@ -63,9 +70,14 @@ export interface ClusterDefinition extends EKSDefinition {
     tags?: Record<string, string>;
 
     /**
-     * @description Take over a cluster of this name that already exists; it is left in place when the entity is deleted
+     * @description Take over a cluster of this name that already exists; it is left as it is, and in place when the entity is deleted
      */
     adopt?: boolean;
+
+    /**
+     * @description Name of a Monk secret to write a kubeconfig for the cluster to, for k8s entities' kubeconfig_secret. It holds no credentials: its user runs aws eks get-token, which Monk answers with its own AWS credentials. Removed when the entity is deleted.
+     */
+    kubeconfig_secret?: string;
 }
 
 /**
@@ -97,6 +109,8 @@ export interface ClusterState {
     vpc_id?: string;
     /** @description Whether the cluster existed before this entity managed it */
     adopted?: boolean;
+    /** @description The Monk secret the kubeconfig was written to */
+    kubeconfig_secret?: string;
 }
 
 /**
@@ -115,15 +129,21 @@ export interface ClusterState {
  * Deleting the entity deletes the cluster once its node groups are gone,
  * and waits the minutes AWS takes to finish, so the VPC can go after it.
  *
+ * A cluster that exists already is taken over only with adopt: true, and
+ * then left as it is: the entity reports it, and deleting the entity
+ * leaves it in place.
+ *
  * ## Secrets
  * - Reads: none (authenticated via AWS provider)
- * - Writes: none
+ * - Writes: `kubeconfig_secret`, when set: a kubeconfig whose user runs
+ *   aws eks get-token, so it holds no token
  *
  * ## State Fields for Composition
  * - `state.name`, `state.region` - for k8s/cluster's eks_cluster and eks_region
  * - `state.endpoint`, `state.ca` - the API server and its CA
  * - `state.oidc_issuer` - for IAM roles for service accounts
  * - `state.cluster_security_group_id`
+ * - `state.kubeconfig_secret` - for k8s entities' kubeconfig_secret
  *
  * ## Composing with Other Entities
  * Works with:
@@ -181,6 +201,11 @@ export class Cluster extends EKSEntity<ClusterDefinition, ClusterState> {
             return;
         }
         this.note(live);
+        if (this.state.adopted) {
+            cli.output(`EKS cluster ${d.name} was adopted; leaving its settings as they are`);
+            if (live.status === "ACTIVE") this.writeKubeconfig(live);
+            return;
+        }
         if (d.tags && live.arn) {
             this.send(`tagging cluster ${d.name}`, "POST", `/tags/${encodeURIComponent(live.arn)}`, { tags: flatStrings(d.tags) });
         }
@@ -190,9 +215,11 @@ export class Cluster extends EKSEntity<ClusterDefinition, ClusterState> {
         }
         const started = this.converge(live);
         if (started) cli.output(started);
+        else this.writeKubeconfig(live);
     }
 
     override delete(): void {
+        this.dropKubeconfig();
         if (this.state.adopted) {
             cli.output(`EKS cluster ${this.definition.name} was adopted; leaving it in place`);
             return;
@@ -232,12 +259,14 @@ export class Cluster extends EKSEntity<ClusterDefinition, ClusterState> {
             return false;
         }
         // EKS runs one update at a time, so changes it could not take with
-        // the last one are started here, one by one.
-        const started = this.converge(live);
+        // the last one are started here, one by one. An adopted cluster is
+        // left as it is.
+        const started = this.state.adopted ? undefined : this.converge(live);
         if (started) {
             cli.output(started);
             return false;
         }
+        this.writeKubeconfig(live);
         return true;
     }
 
@@ -258,12 +287,111 @@ export class Cluster extends EKSEntity<ClusterDefinition, ClusterState> {
         }
     }
 
+    /** Shows what the cluster costs a month: its control plane, without nodes. */
+    @action("get-cost-estimate")
+    getCostEstimate(_args?: Args): void {
+        const e = this.estimate();
+        cli.output(`Cost estimate for EKS cluster ${this.definition.name}`);
+        cli.output(`Region: ${this.definition.region}`);
+        cli.output(`Kubernetes version: ${e.version ?? "unknown"}${e.extended ? " (extended support)" : ""}`);
+        cli.output(`Prices: ${e.base.source}`);
+        cli.output(`  Control plane: $${e.base.usd.toFixed(2)} per hour`);
+        if (e.extended) cli.output(`  Extended support: $${e.extended.usd.toFixed(2)} per hour (${e.extended.source})`);
+        cli.output(`ESTIMATED MONTHLY COST: $${e.monthly.toFixed(2)}`);
+        cli.output(`Notes:`);
+        cli.output(`  - ${HOURS_PER_MONTH} hours a month`);
+        cli.output(`  - Nodes are not included: each aws-eks/node-group reports its own cost`);
+        cli.output(`  - Load balancers, EBS volumes, data transfer and CloudWatch logs the cluster's workloads use are not included`);
+        if (!e.extended) cli.output(`  - A version past standard support costs about $${EXTENDED_SUPPORT_HOURLY.toFixed(2)} an hour more, until the cluster is upgraded`);
+    }
+
+    /** The cluster's monthly cost, in the form Monk's billing reads. */
+    @action("costs")
+    costs(_args?: Args): void {
+        const type = "aws-eks-cluster";
+        if (!this.state.arn) {
+            cli.output(JSON.stringify({ type, costs: { month: { amount: "0", currency: "USD" } } }));
+            return;
+        }
+        try {
+            const e = this.estimate();
+            cli.output(JSON.stringify({ type, costs: { month: { amount: e.monthly.toFixed(2), currency: "USD" } } }));
+        } catch (err) {
+            cli.output(JSON.stringify({ type, costs: { month: { amount: "0", currency: "USD", error: (err as Error).message } } }));
+        }
+    }
+
+    /** The cluster's hourly prices and what a month of them comes to. */
+    private estimate(): { version?: string; base: Rate; extended?: Rate; monthly: number } {
+        const region = this.definition.region;
+        const version = this.describe()?.version ?? this.state.version ?? this.definition.version;
+        const where = { regionCode: region, locationType: "AWS Region" };
+        const base = priceOr("AmazonEKS", { ...where, operation: "CreateOperation" },
+            (p) => /AmazonEKS-Hours:perCluster$/.test(p.attributes.usagetype ?? ""), CONTROL_PLANE_HOURLY, `EKS cluster price in ${region}`);
+        let extended: Rate | undefined;
+        if (version && this.versionStatus(version) === "EXTENDED_SUPPORT") {
+            extended = priceOr("AmazonEKS", { ...where, operation: "ExtendedSupport" },
+                (p) => /AmazonEKS-Hours:extendedSupport$/.test(p.attributes.usagetype ?? ""), EXTENDED_SUPPORT_HOURLY, `EKS extended support price in ${region}`);
+        }
+        return { version, base, extended, monthly: (base.usd + (extended?.usd ?? 0)) * HOURS_PER_MONTH };
+    }
+
+    /** STANDARD_SUPPORT or EXTENDED_SUPPORT for a Kubernetes version; undefined if EKS does not say. */
+    private versionStatus(version: string): string | undefined {
+        try {
+            const res = this.send("reading Kubernetes versions", "GET", `/cluster-versions?clusterVersions=${encodeURIComponent(version)}`);
+            const found = (res.clusterVersions ?? []).find((v: any) => v.clusterVersion === version);
+            return found?.versionStatus;
+        } catch (_e) {
+            return undefined;
+        }
+    }
+
+    /**
+     * Writes a kubeconfig for the cluster to kubeconfig_secret, if set. Its
+     * user runs aws eks get-token, which Monk's k8s entities answer with
+     * Monk's AWS credentials, so it holds no token.
+     */
+    private writeKubeconfig(c: any): void {
+        const name = this.definition.kubeconfig_secret;
+        if (!name || !c?.endpoint || !c?.certificateAuthority?.data) return;
+        const config = kubeconfig(c.arn ?? c.name, c.name, this.definition.region, c.endpoint, c.certificateAuthority.data);
+        if (this.state.kubeconfig_secret === name && readSecret(name) === config) return;
+        if (this.state.kubeconfig_secret && this.state.kubeconfig_secret !== name) this.dropKubeconfig();
+        secret.set(name, config);
+        this.state.kubeconfig_secret = name;
+        cli.output(`wrote a kubeconfig for EKS cluster ${c.name} to secret ${name}`);
+    }
+
+    /** Removes the kubeconfig secret this entity wrote. */
+    private dropKubeconfig(): void {
+        const name = this.state.kubeconfig_secret;
+        if (!name) return;
+        try {
+            secret.remove(name);
+        } catch (_e) {
+            // gone already
+        }
+        this.state.kubeconfig_secret = undefined;
+    }
+
     /**
      * Starts the first update the cluster needs to match the definition:
      * the version, then endpoint access, then subnets and security groups,
      * then logging. Returns what it started, or nothing if none is needed.
      */
     private converge(live: any): string | undefined {
+        // A cluster stays ACTIVE through some updates (logging, for one),
+        // and EKS refuses the next one until it is done.
+        try {
+            return this.startNext(live);
+        } catch (err) {
+            if (awsErrorType(err) === "ResourceInUseException") return `EKS cluster ${this.definition.name} has an update in progress; the next change follows it`;
+            throw err;
+        }
+    }
+
+    private startNext(live: any): string | undefined {
         const d = this.definition;
         if (d.version && d.version !== live.version) {
             this.send(`upgrading cluster ${d.name} to ${d.version}`, "POST", `${this.base()}/updates`, { version: d.version, clientRequestToken: requestToken() }, true);
@@ -335,4 +463,46 @@ export class Cluster extends EKSEntity<ClusterDefinition, ClusterState> {
         this.state.cluster_security_group_id = c.resourcesVpcConfig?.clusterSecurityGroupId;
         this.state.vpc_id = c.resourcesVpcConfig?.vpcId;
     }
+}
+
+/** A secret's value; undefined when there is none. */
+function readSecret(name: string): string | undefined {
+    try {
+        return secret.get(name) ?? undefined;
+    } catch (_e) {
+        return undefined;
+    }
+}
+
+/**
+ * A kubeconfig for an EKS cluster whose user runs aws eks get-token, as
+ * aws eks update-kubeconfig writes it; values are quoted as JSON strings,
+ * which YAML reads as they are.
+ */
+export function kubeconfig(id: string, cluster: string, region: string, endpoint: string, ca: string): string {
+    const q = (v: string) => JSON.stringify(v);
+    const args = ["--region", region, "eks", "get-token", "--cluster-name", cluster, "--output", "json"];
+    return [
+        "apiVersion: v1",
+        "kind: Config",
+        "clusters:",
+        `- name: ${q(id)}`,
+        "  cluster:",
+        `    server: ${q(endpoint)}`,
+        `    certificate-authority-data: ${q(ca)}`,
+        "contexts:",
+        `- name: ${q(id)}`,
+        "  context:",
+        `    cluster: ${q(id)}`,
+        `    user: ${q(id)}`,
+        `current-context: ${q(id)}`,
+        "users:",
+        `- name: ${q(id)}`,
+        "  user:",
+        "    exec:",
+        "      apiVersion: client.authentication.k8s.io/v1beta1",
+        "      command: aws",
+        `      args: [${args.map(q).join(", ")}]`,
+        "",
+    ].join("\n");
 }
