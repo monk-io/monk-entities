@@ -1,36 +1,60 @@
-namespace: aws-iam-examples
+namespace: aws-iam-role-examples
 
-test-iam-role:
+# A policy for the role below.
+app-read-policy:
+  defines: aws-iam/iam-policy
+  policy_name: app-read
+  path: /app/
+  policy_description: Read the app bucket
+  policy_document:
+    Version: "2012-10-17"
+    Statement:
+      - Effect: Allow
+        Action: [s3:GetObject, s3:ListBucket]
+        Resource:
+          - arn:aws:s3:::my-app-bucket
+          - arn:aws:s3:::my-app-bucket/*
+  services:
+    policy:
+      protocol: custom
+  permissions:
+    cloud: [aws]
+
+# A role EC2 instances and Lambda functions can assume, with an AWS managed
+# policy and the policy above attached.
+app-role:
   defines: aws-iam/iam-role
-  
-  variables:
-    region: us-east-1
-    role_name: test-iam-role-entity
-    path: /test/
-    description: Test IAM role for aws/iam entity integration testing
-    max_session_duration: 3600  # 1 hour
-    
-    # Trust policy allowing EC2 and Lambda to assume this role
-    assume_role_policy_document:
-      Version: "2012-10-17"
-      Statement:
-        - Effect: Allow
-          Principal:
-            Service:
-              - ec2.amazonaws.com
-              - lambda.amazonaws.com
-          Action: sts:AssumeRole
-          Condition:
-            StringEquals:
-              "aws:RequestedRegion": "us-east-1"
+  role_name: app-role
+  path: /app/
+  role_description: Role for the app's instances and functions
+  max_session_duration: 3600
+  assume_role_policy_document:
+    Version: "2012-10-17"
+    Statement:
+      - Effect: Allow
+        Principal:
+          Service:
+            - ec2.amazonaws.com
+            - lambda.amazonaws.com
+        Action: sts:AssumeRole
+  attached_policies:
+    - arn:aws:iam::aws:policy/ReadOnlyAccess
+    - <- connection-target("policy") entity-state get-member("policy_arn")
+  tags:
+    Owner: platform
+  connections:
+    policy:
+      runnable: aws-iam-role-examples/app-read-policy
+      service: policy
+  depends:
+    wait-for:
+      runnables: [aws-iam-role-examples/app-read-policy]
+      timeout: 120
+  permissions:
+    cloud: [aws]
 
-    # List of policy ARNs to attach to this role
-    policies:
-      - "arn:aws:iam::aws:policy/ReadOnlyAccess"
-      - "arn:aws:iam::065217599764:policy/test/test-iam-policy-entity"  # Custom policy created by our policy entity
-
-    tags:
-      Owner: monk-framework
-      Purpose: integration-testing
-      Entity: aws-iam
-      Environment: test 
+stack:
+  defines: group
+  members:
+    - aws-iam-role-examples/app-read-policy
+    - aws-iam-role-examples/app-role
