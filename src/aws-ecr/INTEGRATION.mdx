@@ -1,0 +1,79 @@
+---
+title: Amazon ECR
+description: Private container image repositories in Amazon Elastic Container Registry.
+website_url: https://aws.amazon.com/ecr/
+docs_url: https://docs.aws.amazon.com/AmazonECR/latest/userguide/what-is-ecr.html
+primary_category: containers
+tags: [aws, ecr, containers, docker, registry, images]
+hosting_models: [managed]
+---
+
+## What is this integration?
+Amazon Elastic Container Registry stores container images privately in your
+AWS account, for Lambda functions, ECS, EKS and anything else that pulls
+images.
+
+## What Monk manages
+- Repository: create, tag mutability, scan on push, lifecycle policy, repository policy, tags, delete
+
+## What the Agent can do and how to use it
+- **Repositories**: Create private repositories, with KMS encryption if asked
+- **Lifecycle**: Expire untagged or old images with a lifecycle policy
+- **Access**: Let Lambda or other accounts pull with a repository policy
+- **Images and costs**: List images, and estimate the monthly storage cost
+- **Composition**: Hand the repository URI to a Lambda function or a build
+
+Steps:
+1) Ensure AWS provider is added: monk cluster provider add -p aws
+2) monk update \<namespace>/\<name>
+
+## Auth
+- Uses AWS provider credentials configured via monk cluster provider add -p aws
+
+## Getting Started
+
+1) Ensure AWS provider is added:
+```bash
+monk cluster provider add -p aws
+```
+
+2) Define a repository (save as ecr.yaml):
+```yaml
+namespace: aws-ecr-examples
+
+app-images:
+  defines: aws-ecr/repository
+  region: us-east-1
+  repository_name: my-app
+  scan_on_push: true
+  lifecycle_policy:
+    rules:
+      - rulePriority: 1
+        description: expire untagged images after a day
+        selection:
+          tagStatus: untagged
+          countType: sinceImagePushed
+          countUnit: days
+          countNumber: 1
+        action:
+          type: expire
+  repository_policy:
+    Version: "2012-10-17"
+    Statement:
+      - Sid: LambdaPull
+        Effect: Allow
+        Principal:
+          Service: lambda.amazonaws.com
+        Action:
+          - ecr:BatchGetImage
+          - ecr:GetDownloadUrlForLayer
+  permissions:
+    cloud: [aws]
+```
+
+3) Create it and see its URI:
+```bash
+monk load ecr.yaml
+monk update aws-ecr-examples/app-images
+monk describe aws-ecr-examples/app-images
+```

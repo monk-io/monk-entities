@@ -1,0 +1,58 @@
+namespace: aws-ecr-example
+
+# A repository for a container image Lambda function: a tag can't be pushed
+# twice, images are scanned on push, untagged images expire after a day and
+# only the 20 newest images are kept, and Lambda may pull from it.
+app-images:
+  defines: aws-ecr/repository
+  region: us-east-1
+  repository_name: example/app
+  image_tag_mutability: IMMUTABLE
+  scan_on_push: true
+  lifecycle_policy:
+    rules:
+      - rulePriority: 1
+        description: expire untagged images after a day
+        selection:
+          tagStatus: untagged
+          countType: sinceImagePushed
+          countUnit: days
+          countNumber: 1
+        action:
+          type: expire
+      - rulePriority: 2
+        description: keep the 20 newest images
+        selection:
+          tagStatus: any
+          countType: imageCountMoreThan
+          countNumber: 20
+        action:
+          type: expire
+  repository_policy:
+    Version: "2012-10-17"
+    Statement:
+      - Sid: LambdaPull
+        Effect: Allow
+        Principal:
+          Service: lambda.amazonaws.com
+        Action:
+          - ecr:BatchGetImage
+          - ecr:GetDownloadUrlForLayer
+  tags:
+    Environment: example
+    ManagedBy: monk
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
+
+# A repository encrypted with the aws/ecr KMS key, deleted with its images.
+scratch-images:
+  defines: aws-ecr/repository
+  region: us-east-1
+  repository_name: example/scratch
+  encryption_type: KMS
+  force_delete: true
+  permissions:
+    cloud: [aws]
