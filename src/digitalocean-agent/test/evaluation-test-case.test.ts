@@ -239,3 +239,20 @@ test("a lost dataset create for rows that changed since is deleted, not left beh
     c.delete();
     expect(datasets(api.state)).toHaveLength(0);
 }, { explore: false }); // the test makes its own faults
+
+test("a runs list DigitalOcean answers 404 for a while is asked again", (t) => {
+    const api = fake(t);
+    const c = testCase(t);
+    c.create();
+    c.waitReady();
+    c.do("run", { agent_uuids: "agent-0001" });
+    const run = /Started evaluation run (\S+)/.exec(c.output.join("\n"))![1];
+    // Seen live right after a run finished: the list answered 404 for a test case that exists.
+    api.fault("GET /gen-ai/evaluation_test_cases/:id/evaluation_runs", 404, {
+        times: 2,
+        body: { id: "not_found", message: "failed to find evaluation test case by uuid" },
+    });
+    c.do("runs");
+    expect(c.output.join("\n")).toContain(run);
+}, { explore: false }); // the lifecycle test explores runs
+

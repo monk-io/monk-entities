@@ -155,6 +155,21 @@ function metricLine(r: any): string {
 }
 
 /**
+ * The evaluation runs of test case id. Right after a run finished,
+ * DigitalOcean answered this list 404 "failed to find evaluation test case
+ * by uuid" for a test case that exists, and 200 again later (seen live), so
+ * a 404 is asked again for a while before it counts.
+ */
+function caseRuns(id: string): any[] {
+    return retry(() => listUnpaged(`${CASES}/${id}/evaluation_runs`, "evaluation_runs"), {
+        attempts: 5,
+        delayMs: 3000,
+        when: (e) => httpFailure(e)?.status === 404,
+        what: `listing the runs of evaluation test case ${id}`,
+    });
+}
+
+/**
  * An evaluation test case on DigitalOcean's Agent Platform: a dataset of
  * prompts (with the answers expected), the metrics to score an agent's
  * answers with, and a star metric with a threshold that decides whether a
@@ -654,7 +669,7 @@ export class EvaluationTestCase extends MonkEntity<EvaluationTestCaseDefinition,
             // its run name (unique to this request), so it isn't started twice.
             if (!isAmbiguous(e) && httpFailure(e)?.kind !== "malformed") throw e;
             const found = lookFor(() => {
-                const mine = listUnpaged(`${CASES}/${id}/evaluation_runs`, "evaluation_runs").filter((x: any) => x.run_name === body.run_name);
+                const mine = caseRuns(id).filter((x: any) => x.run_name === body.run_name);
                 return mine.length > 0 ? mine : undefined;
             }, 3, 5000);
             if (!found) throw e;
@@ -667,7 +682,7 @@ export class EvaluationTestCase extends MonkEntity<EvaluationTestCaseDefinition,
     /** Lists the test case's evaluation runs */
     @action()
     runs(_args?: Args): void {
-        const list = listUnpaged(`${CASES}/${this.requireId()}/evaluation_runs`, "evaluation_runs");
+        const list = caseRuns(this.requireId());
         if (list.length === 0) cli.output("No evaluation runs");
         for (const r of list) {
             const star = r.star_metric_result ? ` | ${metricLine(r.star_metric_result)}` : "";
@@ -682,7 +697,7 @@ export class EvaluationTestCase extends MonkEntity<EvaluationTestCaseDefinition,
         const id = this.requireId();
         let run = String(args?.run ?? args?._?.[0] ?? "");
         if (!run) {
-            const list = listUnpaged(`${CASES}/${id}/evaluation_runs`, "evaluation_runs");
+            const list = caseRuns(id);
             const latest = [...list].sort((a, b) => String(b.queued_at ?? "").localeCompare(String(a.queued_at ?? "")))[0];
             if (!latest) throw new Error("No evaluation runs; start one with run --agent_uuids=<uuid>");
             run = latest.evaluation_run_uuid;
