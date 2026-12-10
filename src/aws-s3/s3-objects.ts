@@ -1,4 +1,5 @@
 import aws from "cloud/aws";
+import crypto from "crypto";
 import { retry, isRetryable, httpFailure } from "monkec/resilience";
 
 /** An Error that monkec/resilience reads as a failed request. */
@@ -19,6 +20,17 @@ export function requestFailure(
     err.body = body;
     err.headers = headers;
     return err;
+}
+
+/**
+ * The x-amz-checksum-sha256 header of a text body: S3 refuses some requests
+ * without a checksum (lifecycle, CORS, tagging, DeleteObjects).
+ */
+export function checksumHeader(body: string): Record<string, string> {
+    const hex = crypto.sha256(body);
+    let bin = "";
+    for (let i = 0; i < hex.length; i += 2) bin += String.fromCharCode(parseInt(hex.slice(i, i + 2), 16));
+    return { "x-amz-checksum-sha256": btoa(bin) };
 }
 
 /** The S3 error code of a failed request, e.g. NoSuchBucketPolicy. */

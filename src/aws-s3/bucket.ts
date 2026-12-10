@@ -9,7 +9,7 @@ import {
     buildEncryptionConfigXml,
     parseS3Error
 } from "./common.ts";
-import { BucketClient, s3ErrorCode } from "./s3-objects.ts";
+import { BucketClient, checksumHeader, s3ErrorCode } from "./s3-objects.ts";
 import { ensureCreated, httpFailure, isRetryable, retry } from "monkec/resilience";
 import { deleteStale, invalidateDistribution, readBlobFiles, uploadFiles } from "./site.ts";
 
@@ -277,14 +277,8 @@ export class S3Bucket extends AWSS3Entity<S3BucketDefinition, S3BucketState> {
             cli.output(`Removed the bucket policy this entity had set`);
         }
 
-        // Set tags if specified (skip if fails due to checksum requirement)
         if (this.definition.tags) {
-            try {
-                this.setBucketTags(bucketName, this.definition.tags);
-            } catch (error) {
-                cli.output(`Warning: Failed to set bucket tags (AWS S3 tagging requires checksum headers): ${(error as Error).message}`);
-                cli.output(`Bucket created successfully, but tags were not applied. This is a known limitation.`);
-            }
+            this.setBucketTags(bucketName, this.definition.tags);
         }
     }
 
@@ -983,7 +977,8 @@ export class S3Bucket extends AWSS3Entity<S3BucketDefinition, S3BucketState> {
                 service: 's3',
                 region: this.region,
                 headers: {
-                    'Content-Type': 'application/xml'
+                    'Content-Type': 'application/xml',
+                    ...checksumHeader(deleteRequestXml)
                 },
                 body: deleteRequestXml
             });

@@ -1,7 +1,7 @@
 import { MonkEntity } from "monkec/base";
 import aws from "cloud/aws";
 import { isRetryable, retry } from "monkec/resilience";
-import { requestFailure } from "./s3-objects.ts";
+import { checksumHeader, requestFailure } from "./s3-objects.ts";
 
 import {
     parseS3Error
@@ -241,7 +241,7 @@ export abstract class AWSS3Entity<TDefinition extends AWSS3Definition, TState ex
      */
     protected putBucketConfig(url: string, contentType: string, body: string, what: string): any {
         return retry(() => {
-            const response = aws.put(url, { service: 's3', region: this.region, headers: { 'Content-Type': contentType }, body });
+            const response = aws.put(url, { service: 's3', region: this.region, headers: { 'Content-Type': contentType, ...checksumHeader(body) }, body });
             if (!response || !response.statusCode) {
                 throw requestFailure(`Failed to ${what}: ${response?.error ?? 'no response'}`, "transport", 0, "PUT", url, "", {});
             }
@@ -301,10 +301,11 @@ export abstract class AWSS3Entity<TDefinition extends AWSS3Definition, TState ex
     protected setBucketTags(bucketName: string, tags: Record<string, string>): any {
         const url = this.getBucketUrl(bucketName, "?tagging");
         
+        const esc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         const tagsXml = Object.entries(tags).map(([key, value]) => `
             <Tag>
-                <Key>${key}</Key>
-                <Value>${value}</Value>
+                <Key>${esc(key)}</Key>
+                <Value>${esc(value)}</Value>
             </Tag>
         `).join('');
         

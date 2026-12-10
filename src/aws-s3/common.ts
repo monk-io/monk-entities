@@ -194,8 +194,11 @@ export function buildLifecycleConfigXml(rules: any[]): string {
                 });
             }
             ruleXml += '</Filter>';
+        } else {
+            // S3 rejects a rule with neither Filter nor Prefix; an empty filter is the whole bucket.
+            ruleXml += '<Filter></Filter>';
         }
-        
+
         // Add expiration if present
         if (rule.expiration) {
             ruleXml += '<Expiration>';
