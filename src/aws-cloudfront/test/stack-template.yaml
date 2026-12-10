@@ -3,6 +3,8 @@ namespace: aws-cloudfront-test
 # Basic CloudFront distribution test with simple S3 origin
 test-basic-distribution:
   defines: aws-cloudfront/cloud-front-distribution
+  permissions:
+    cloud: [aws]
   region: us-east-1
   comment: "Test CloudFront distribution - basic S3 origin"
   enabled: true
@@ -40,6 +42,8 @@ test-basic-distribution:
 # More complex CloudFront distribution test with multiple cache behaviors
 test-custom-origin-distribution:
   defines: aws-cloudfront/cloud-front-distribution
+  permissions:
+    cloud: [aws]
   region: us-east-1
   comment: "Test CloudFront distribution - custom origin with cache behaviors"
   enabled: true
@@ -93,7 +97,6 @@ test-custom-origin-distribution:
 
   custom_error_responses:
     - error_code: 404
-      response_code: 404
       error_caching_min_ttl: 300
 
   price_class: "PriceClass_100"
@@ -108,6 +111,8 @@ test-custom-origin-distribution:
 # Origin access control for a private S3 origin
 test-oac:
   defines: aws-cloudfront/origin-access-control
+  permissions:
+    cloud: [aws]
   name: monk-cloudfront-integration-test-oac
   comment: "Monk aws-cloudfront integration test"
 
@@ -115,6 +120,8 @@ test-oac:
 # accepts the origin whether or not the bucket exists.
 test-oac-distribution:
   defines: aws-cloudfront/cloud-front-distribution
+  permissions:
+    cloud: [aws]
   region: us-east-1
   comment: "Test CloudFront distribution - S3 origin with OAC"
   enabled: true
