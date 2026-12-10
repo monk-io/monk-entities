@@ -13,15 +13,15 @@ user-pool:
   auto_verified_attributes:
     - email
   password_policy:
-    minimum_length: 8
-    require_uppercase: true
-    require_lowercase: true
-    require_numbers: true
-    require_symbols: false
+    MinimumLength: 8
+    RequireUppercase: true
+    RequireLowercase: true
+    RequireNumbers: true
+    RequireSymbols: false
   device_configuration:
-    challenge_required_on_new_device: false
-    device_only_remembered_on_user_prompt: false
-  user_pool_tags:
+    ChallengeRequiredOnNewDevice: false
+    DeviceOnlyRememberedOnUserPrompt: false
+  tags:
     Project: CognitoAuthExample
     Environment: Demo
 

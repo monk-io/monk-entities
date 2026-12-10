@@ -32,7 +32,6 @@ test-user-pool:
   admin_create_user_config:
     AllowAdminCreateUserOnly: false
     UnusedAccountValidityDays: 7
-    InviteMessageAction: EMAIL
 
   # Auto-verification
   auto_verified_attributes:
@@ -89,7 +88,6 @@ test-advanced-user-pool:
   admin_create_user_config:
     AllowAdminCreateUserOnly: true
     UnusedAccountValidityDays: 14
-    InviteMessageAction: EMAIL
 
   # Device security
   device_configuration:
@@ -303,3 +301,47 @@ test-user-pool-domain:
   region: us-east-1
   user_pool_id: <- connection-target("user-pool") entity-state get-member("user_pool_id")
   domain: monk-cognito-domain-test-2025
+
+# Resource server with a custom scope for machine-to-machine access
+test-resource-server:
+  defines: aws-cognito/resource-server
+  connections:
+    user-pool:
+      runnable: cognito-test/test-user-pool
+      service: default
+  depends:
+    wait-for:
+      runnables:
+        - cognito-test/test-user-pool
+      timeout: 600
+  region: us-east-1
+  user_pool_id: <- connection-target("user-pool") entity-state get-member("user_pool_id")
+  identifier: monk-test-api
+  name: Monk Test API
+  scopes:
+    - scope_name: read
+      scope_description: Read access
+
+# Machine-to-machine client (client_credentials); its secret goes to a Monk secret
+test-m2m-client:
+  defines: aws-cognito/user-pool-client
+  connections:
+    user-pool:
+      runnable: cognito-test/test-user-pool
+      service: default
+  depends:
+    wait-for:
+      runnables:
+        - cognito-test/test-user-pool
+        - cognito-test/test-resource-server
+      timeout: 600
+  region: us-east-1
+  user_pool_id: <- connection-target("user-pool") entity-state get-member("user_pool_id")
+  client_name: monk-test-m2m-client
+  generate_secret: true
+  client_secret_ref: monk-test-m2m-client-secret
+  allowed_oauth_flows:
+    - client_credentials
+  allowed_oauth_scopes:
+    - monk-test-api/read
+  allowed_oauth_flows_user_pool_client: true
