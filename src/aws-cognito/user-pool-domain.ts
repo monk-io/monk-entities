@@ -62,6 +62,12 @@ export interface UserPoolDomainState extends AWSCognitoState {
 
     /** @description User Pool the domain belongs to */
     user_pool_id?: string;
+
+    /** @description Base URL of the hosted UI and OAuth endpoints, e.g. https://myapp.auth.us-east-1.amazoncognito.com */
+    hosted_ui_base_url?: string;
+
+    /** @description OAuth 2.0 token endpoint (<hosted_ui_base_url>/oauth2/token), e.g. for client_credentials */
+    token_endpoint?: string;
 }
 
 /**
@@ -76,6 +82,7 @@ export interface UserPoolDomainState extends AWSCognitoState {
  * ## State Fields for Composition
  * - `state.domain` - Domain name (prefix or custom)
  * - `state.hosted_ui_base_url` - Base URL for hosted UI
+ * - `state.token_endpoint` - OAuth 2.0 token endpoint, e.g. for client_credentials
  * - `state.cloudfront_distribution` - CloudFront distribution (for custom domains)
  * 
  * ## Composing with Other Entities
@@ -164,6 +171,8 @@ export class UserPoolDomain extends AWSCognitoEntity<UserPoolDomainDefinition, U
         this.state.custom_domain_config = undefined;
         this.state.creation_date = undefined;
         this.state.is_custom_domain = undefined;
+        this.state.hosted_ui_base_url = undefined;
+        this.state.token_endpoint = undefined;
     }
 
     /** Ready once the domain is ACTIVE; a FAILED domain throws. */
@@ -474,6 +483,8 @@ export class UserPoolDomain extends AWSCognitoEntity<UserPoolDomainDefinition, U
      * Format domain state from AWS API response
      */
     private formatDomainState(domainDescription: Record<string, unknown>, wasPreExisting: boolean = false): UserPoolDomainState {
+        const name = domainDescription.Domain as string | undefined;
+        const base = name ? this.getFullDomainUrl(name) : undefined;
         return {
             existing: wasPreExisting,
             domain: domainDescription.Domain as string,
@@ -484,6 +495,8 @@ export class UserPoolDomain extends AWSCognitoEntity<UserPoolDomainDefinition, U
             creation_date: domainDescription.Version as string, // Version contains creation info
             is_custom_domain: this.isCustomDomain(domainDescription.Domain as string),
             user_pool_id: (domainDescription.UserPoolId as string | undefined) || this.definition.user_pool_id,
+            hosted_ui_base_url: base,
+            token_endpoint: base ? `${base}/oauth2/token` : undefined,
         };
     }
 }
