@@ -210,9 +210,14 @@ export class S3Bucket extends AWSS3Entity<S3BucketDefinition, S3BucketState> {
         const bucketName = this.getBucketName();
         
         // Configure versioning
+        // Suspending versioning on a bucket that never had it would turn every
+        // delete into a delete marker, leaving the bucket impossible to delete
+        // without removing versions: suspend only a bucket that has it on.
         const versioning = this.definition.versioning ?? DEFAULT_BUCKET_CONFIG.versioning;
-        if (versioning !== undefined) {
-            this.setBucketVersioning(bucketName, versioning);
+        if (versioning) {
+            this.setBucketVersioning(bucketName, true);
+        } else if (this.getBucketVersioningStatus(bucketName) === 'Enabled') {
+            this.setBucketVersioning(bucketName, false);
         }
 
         // Configure public access block
@@ -273,6 +278,16 @@ export class S3Bucket extends AWSS3Entity<S3BucketDefinition, S3BucketState> {
                 cli.output(`Bucket created successfully, but tags were not applied. This is a known limitation.`);
             }
         }
+    }
+
+    /** The bucket's versioning status: Enabled, Suspended, or "" when it never had versioning. */
+    private getBucketVersioningStatus(bucketName: string): string {
+        const response = aws.get(this.getBucketUrl(bucketName, '?versioning'), { service: 's3', region: this.region });
+        if (response.statusCode !== 200) {
+            throw new Error(`Failed to get bucket versioning: ${parseS3Error(response)}`);
+        }
+        const m = /<Status>([^<]*)<\/Status>/.exec(response.body || '');
+        return m ? m[1] : '';
     }
 
     override start(): void {
@@ -506,6 +521,31 @@ export class S3Bucket extends AWSS3Entity<S3BucketDefinition, S3BucketState> {
         } catch (error) {
             throw new Error(`Failed to get bucket statistics: ${(error as Error).message}`);
         }
+    }
+
+    /**
+     * Shows an object's metadata (HeadObject): Content-Type, Cache-Control, size, ETag.
+     * Args: object_key (required).
+     */
+    @action("get-object-info")
+    getObjectInfo(args?: Args): void {
+        const key = args?.object_key as string;
+        if (!key) {
+            throw new Error('object_key parameter is required');
+        }
+        const headers = new BucketClient(this.region, this.getBucketName()).headObject(key);
+        if (!headers) {
+            throw new Error(`object ${key} not found in bucket ${this.getBucketName()}`);
+        }
+        // Headers come canonicalized (Cache-Control); read each by name.
+        cli.output(JSON.stringify({
+            key,
+            content_type: headers['Content-Type'] ?? headers['content-type'],
+            cache_control: headers['Cache-Control'] ?? headers['cache-control'],
+            content_length: headers['Content-Length'] ?? headers['content-length'],
+            etag: headers['Etag'] ?? headers['ETag'] ?? headers['etag'],
+            last_modified: headers['Last-Modified'] ?? headers['last-modified'],
+        }, null, 2));
     }
 
     /**

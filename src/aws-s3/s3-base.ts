@@ -174,12 +174,10 @@ export abstract class AWSS3Entity<TDefinition extends AWSS3Definition, TState ex
     }
 
     protected bucketExists(bucketName: string): boolean {
-        try {
-            const response = this.headBucket(bucketName);
-            return response.statusCode === 200;
-        } catch (error) {
-            return false;
-        }
+        // Only a 404 says the bucket is missing; any other failure is thrown,
+        // so a failed check doesn't lead to creating a bucket that exists.
+        const response = this.headBucket(bucketName);
+        return response.statusCode === 200;
     }
 
     protected headBucket(bucketName: string): any {
