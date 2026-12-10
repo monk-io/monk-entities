@@ -5,7 +5,7 @@ This directory contains a **production-ready** AWS CloudFront CDN entity impleme
 ## 🎯 Status: Production Ready ✅
 
 - ✅ **Fully Functional**: All lifecycle operations and custom actions working
-- ✅ **Comprehensive Testing**: Complete integration test suite available  
+- ✅ **Tested**: offline tests, a recorded run against CloudFront, and an end-to-end SPA stack on a Monk cluster
 - ✅ **Multiple Configurations**: Support for simple to complex distribution setups
 - ✅ **AWS Compatible**: Successfully tested with AWS CloudFront API (IAM permissions required)
 - ✅ **Production Features**: Multiple origins, cache behaviors, custom error pages, SSL certificates
@@ -430,30 +430,25 @@ monk entity test src/aws-cloudfront
 monk entity test --explore src/aws-cloudfront   # with faults injected; see test/faults.snap
 ```
 
-### Running Tests
+### End-to-end test
+
+`test/spa.e2e.ts` runs `test/e2e/spa.yaml` on a Monk cluster: a single page
+app served by CloudFront from a private S3 bucket, in one stack with aws-s3
+entities (bucket, origin access control, distribution with SPA error pages,
+bucket policy for the distribution, site deployment from a blob). A probe
+fetches the site over https: `/` and a client route serve the build and the
+bucket itself refuses. Then a new build is deployed and served. The stack
+needs aws-s3, so run both packages, after storing the two builds as blobs:
 
 ```bash
-# Build the entity
-./build.sh aws-cloudfront
-
-# Load entity and test templates
-sudo /home/ivan/Work/monk/dist/monk load ./dist/aws-cloudfront/MANIFEST
-sudo /home/ivan/Work/monk/dist/monk load ./src/aws-cloudfront/test/stack-template.yaml
-
-# Run individual test
-sudo /home/ivan/Work/monk/dist/monk purge --no-confirm aws-cloudfront-test/test-basic-distribution
-sudo /home/ivan/Work/monk/dist/monk run aws-cloudfront-test/test-basic-distribution
-
-# Check status
-sudo /home/ivan/Work/monk/dist/monk ps -a
-sudo /home/ivan/Work/monk/dist/monk describe aws-cloudfront-test/test-basic-distribution
+monk blobs store --name monk-entities-test-spa-v1 src/aws-s3/test/e2e/spa-v1
+monk blobs store --name monk-entities-test-spa-v2 src/aws-s3/test/e2e/spa-v2
+monk entity test --e2e -v src/aws-s3 src/aws-cloudfront
 ```
 
-### Test Scenarios
-- Basic S3 origin distribution
-- Advanced multi-origin distribution with cache behaviors
-- Custom error pages and SSL certificates
-- Cache invalidation operations
+A run takes about half an hour: distributions deploy, then are disabled and
+deleted. `test/stack-template.yaml` is an example stack to run by hand; see
+`test/README.md`.
 
 ## Deployment Considerations
 

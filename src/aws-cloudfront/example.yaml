@@ -2,7 +2,9 @@ namespace: aws-cloudfront-examples
 
 # Basic CloudFront distribution with S3 origin
 basic-s3-distribution:
-  defines: aws-cloudfront/distribution
+  defines: aws-cloudfront/cloud-front-distribution
+  permissions:
+    cloud: [aws]
   region: us-east-1
   comment: "Basic CloudFront distribution for S3 website"
   enabled: true
@@ -38,7 +40,9 @@ basic-s3-distribution:
 
 # Advanced CloudFront distribution with custom origin and multiple cache behaviors
 advanced-custom-distribution:
-  defines: aws-cloudfront/distribution
+  defines: aws-cloudfront/cloud-front-distribution
+  permissions:
+    cloud: [aws]
   region: us-east-1
   comment: "Advanced CloudFront distribution with custom origin"
   enabled: true
@@ -143,7 +147,9 @@ advanced-custom-distribution:
 
 # Simple distribution for single page application
 spa-distribution:
-  defines: aws-cloudfront/distribution
+  defines: aws-cloudfront/cloud-front-distribution
+  permissions:
+    cloud: [aws]
   region: us-east-1
   comment: "CloudFront distribution for React SPA"
   enabled: true
@@ -198,17 +204,21 @@ spa-distribution:
 #   monk blobs store ./dist --name my-spa-build
 #   monk run aws-cloudfront-examples/spa-stack
 # Ship a new build: store the blob again, then
-#   monk update aws-cloudfront-examples/spa-site
+#   monk update aws-cloudfront-examples/spa-stack
 
 # The bucket stays private: public access stays blocked.
 spa-bucket:
   defines: aws-s3/s3-bucket
+  permissions:
+    cloud: [aws]
   region: us-east-1
   bucket_name: my-spa-site-bucket-123456
 
 # CloudFront signs its requests to the bucket with SigV4.
 spa-oac:
   defines: aws-cloudfront/origin-access-control
+  permissions:
+    cloud: [aws]
   name: my-spa-site-bucket-123456
   comment: "CloudFront access to my-spa-site-bucket-123456"
   # origin_type: s3            (default)
@@ -216,6 +226,8 @@ spa-oac:
 
 spa-cdn:
   defines: aws-cloudfront/cloud-front-distribution
+  permissions:
+    cloud: [aws]
   region: us-east-1
   comment: "My SPA"
   default_root_object: index.html
@@ -266,6 +278,8 @@ spa-cdn:
 # it names the distribution, which itself depends on the bucket.
 spa-bucket-policy:
   defines: aws-s3/bucket-policy
+  permissions:
+    cloud: [aws]
   region: us-east-1
   bucket_name: my-spa-site-bucket-123456
   cloudfront_distribution_arn: <- connection-target("cdn") entity-state get-member("distribution_arn")
@@ -282,6 +296,9 @@ spa-bucket-policy:
 # Uploads the build and invalidates the distribution whenever the build changes.
 spa-site:
   defines: aws-s3/site-deployment
+  permissions:
+    cloud: [aws]
+    blobs: [my-spa-build]
   region: us-east-1
   bucket_name: my-spa-site-bucket-123456
   blob_name: my-spa-build
