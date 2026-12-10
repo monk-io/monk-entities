@@ -52,10 +52,12 @@ var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "acce
 const base = require("monkec/base");
 const action = base.action;
 const cli = require("cli");
+const secret = require("secret");
 const resilience = require("monkec/resilience");
 const ensureCreated = resilience.ensureCreated;
 const cognitoBase = require("aws-cognito/cognito-base");
 const AWSCognitoEntity = cognitoBase.AWSCognitoEntity;
+const cognitoErrorType = cognitoBase.cognitoErrorType;
 const isNotFound = cognitoBase.isNotFound;
 const tieredCost = cognitoBase.tieredCost;
 var LEGACY_PRICING_BEFORE = 173232e4;
@@ -94,8 +96,8 @@ function buildLambdaConfig(config) {
   return out;
 }
 __name(buildLambdaConfig, "buildLambdaConfig");
-var _costs_dec, _getCostEstimate_dec, _createUser_dec, _listUsers_dec, _getPoolInfo_dec, _a, _init;
-var _UserPool = class _UserPool extends (_a = AWSCognitoEntity, _getPoolInfo_dec = [action("get-pool-info")], _listUsers_dec = [action("list-users")], _createUser_dec = [action("create-user")], _getCostEstimate_dec = [action("get-cost-estimate")], _costs_dec = [action("costs")], _a) {
+var _costs_dec, _getCostEstimate_dec, _setUserPassword_dec, _createUser_dec, _listUsers_dec, _getPoolInfo_dec, _a, _init;
+var _UserPool = class _UserPool extends (_a = AWSCognitoEntity, _getPoolInfo_dec = [action("get-pool-info")], _listUsers_dec = [action("list-users")], _createUser_dec = [action("create-user")], _setUserPassword_dec = [action("set-user-password")], _getCostEstimate_dec = [action("get-cost-estimate")], _costs_dec = [action("costs")], _a) {
   constructor() {
     super(...arguments);
     __runInitializers(_init, 5, this);
@@ -371,12 +373,28 @@ Pagination Token (for next page): ${paginationToken}`);
           throw new Error("Invalid user_attributes format");
         }
       }
-      const response = this.makeCognitoIdpRequest("AdminCreateUser", params);
+      const password = args.password_secret ? this.passwordFrom(String(args.password_secret)) : void 0;
+      let response;
+      try {
+        response = this.makeCognitoIdpRequest("AdminCreateUser", params);
+      } catch (error) {
+        if (cognitoErrorType(error) !== "UsernameExistsException") throw error;
+        const existing = this.makeCognitoIdpRequest("AdminGetUser", { UserPoolId: this.state.user_pool_id, Username: args.username });
+        const status = String(existing.UserStatus ?? "");
+        if (password !== void 0 && status === "FORCE_CHANGE_PASSWORD") {
+          this.setPassword(String(args.username), password);
+          cli.output(`User ${args.username} exists and had not signed in yet; its password was set from secret ${args.password_secret}`);
+        } else {
+          cli.output(`User ${args.username} exists already (${status || "status unknown"}); left as it is`);
+        }
+        return;
+      }
       const user = response.User;
+      if (password !== void 0) this.setPassword(String(args.username), password);
       if (user) {
         cli.output("=== User Created Successfully ===");
         cli.output(`Username: ${user.Username || "N/A"}`);
-        cli.output(`Status: ${user.UserStatus || "N/A"}`);
+        cli.output(`Status: ${password !== void 0 ? "CONFIRMED (password set from secret " + args.password_secret + ")" : user.UserStatus || "N/A"}`);
         cli.output(`Enabled: ${user.Enabled !== false}`);
         const createDate = user.UserCreateDate;
         cli.output(`Created: ${createDate ? new Date(createDate * 1e3).toISOString() : "N/A"}`);
@@ -386,6 +404,33 @@ Pagination Token (for next page): ${paginationToken}`);
       cli.output(errorMsg);
       throw new Error(errorMsg);
     }
+  }
+  /** The password held by the Monk secret name; the entity must be permitted to read it. */
+  passwordFrom(name) {
+    let value;
+    try {
+      value = secret.get(name);
+    } catch (e) {
+      throw new Error(`cannot read secret ${name} (list it under the entity's permitted-secrets): ${e instanceof Error ? e.message : String(e)}`);
+    }
+    if (!value) throw new Error(`secret ${name} is empty`);
+    return value;
+  }
+  /** Sets a user's permanent password, confirming the user. */
+  setPassword(username, password) {
+    this.makeCognitoIdpRequest("AdminSetUserPassword", {
+      UserPoolId: this.state.user_pool_id,
+      Username: username,
+      Password: password,
+      Permanent: true
+    });
+  }
+  setUserPassword(args) {
+    if (!this.state.user_pool_id) throw new Error("User Pool not created yet");
+    if (!args?.username) throw new Error("username is required");
+    if (!args?.password_secret) throw new Error("password_secret is required: the name of a Monk secret holding the password");
+    this.setPassword(String(args.username), this.passwordFrom(String(args.password_secret)));
+    cli.output(`Password of ${args.username} set from secret ${args.password_secret}; the user is confirmed`);
   }
   /** What the pool costs a month, by part, from its tier and the expected users. */
   estimateMonthlyCost() {
@@ -491,6 +536,7 @@ _init = __decoratorStart(_a);
 __decorateElement(_init, 1, "getPoolInfo", _getPoolInfo_dec, _UserPool);
 __decorateElement(_init, 1, "listUsers", _listUsers_dec, _UserPool);
 __decorateElement(_init, 1, "createUser", _createUser_dec, _UserPool);
+__decorateElement(_init, 1, "setUserPassword", _setUserPassword_dec, _UserPool);
 __decorateElement(_init, 1, "getCostEstimate", _getCostEstimate_dec, _UserPool);
 __decorateElement(_init, 1, "costs", _costs_dec, _UserPool);
 __decoratorMetadata(_init, _UserPool);

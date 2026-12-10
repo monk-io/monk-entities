@@ -204,6 +204,9 @@ gke-cluster:
       attempts: 90
     liveness:
       period: 300
+    deletion:
+      period: 15
+      attempts: 60
   requires:
     - monkec/base
     - monkec/resilience

@@ -78,6 +78,9 @@ registry:
       attempts: 12
     liveness:
       period: 300
+    deletion:
+      period: 10
+      attempts: 60
   requires:
     - aws-glue-schema-registry/glue-schema-registry-base
     - monkec/resilience

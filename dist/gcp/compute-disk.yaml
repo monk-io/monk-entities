@@ -152,6 +152,9 @@ compute-disk:
       attempts: 180
     liveness:
       period: 300
+    deletion:
+      period: 10
+      attempts: 60
   requires:
     - monkec/base
     - monkec/resilience

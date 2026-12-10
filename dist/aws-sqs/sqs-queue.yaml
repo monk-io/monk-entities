@@ -25,7 +25,7 @@ sqs-queue:
       - `aws-lambda/function` - Trigger Lambda functions from queue messages
       - `aws-sns/subscription` - Subscribe queue to SNS topic for fanout patterns
       - `aws-iam/iam-policy` - Grant queue access to other services
-    version-hash: 01b166491988
+    version-hash: e99e00b4352e
   schema:
     region:
       type: string

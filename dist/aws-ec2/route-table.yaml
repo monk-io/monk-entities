@@ -93,5 +93,8 @@ route-table:
       period: 5
       initialDelay: 2
       attempts: 10
+    deletion:
+      period: 15
+      attempts: 40
   requires:
     - aws-ec2/ec2-base

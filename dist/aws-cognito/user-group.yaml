@@ -1,0 +1,94 @@
+namespace: aws-cognito
+user-group:
+  defines: entity
+  metadata:
+    name: UserGroup
+    description: |-
+      AWS Cognito User Group entity.
+      A group of users in a User Pool. The groups a user is in are listed in
+      the cognito:groups claim of their ID and access tokens, so an API can let
+      members of a group (say, admin) do what others can't; a group can also
+      carry an IAM role for identity pools.
+
+      Users are put in a group with the add-user action, and taken out with
+      remove-user; deleting the group takes everyone out of it.
+
+      A group that already exists under the name is adopted as is: it is
+      neither changed nor deleted by this entity.
+
+      ## Secrets
+      - Reads: none (authenticated via AWS provider)
+      - Writes: none
+
+      ## State Fields for Composition
+      - `state.group_name` - The group's name, as it appears in the cognito:groups claim
+
+      ## Composing with Other Entities
+      Works with:
+      - `aws-cognito/user-pool` - The parent user pool; its create-user action makes the users
+      - `aws-api-gateway/api-gateway` - A JWT authorizer passes cognito:groups on to the function
+      - `aws-iam/iam-role` - A role for the group's members, through an identity pool
+    version-hash: 379af8b035c4
+  schema:
+    region:
+      type: string
+      description: AWS region where the Cognito resources will be managed
+    user_pool_id:
+      type: string
+      description: ID of the User Pool the group belongs to
+    group_name:
+      type: string
+      description: |-
+        Name of the group, unique in the pool. Its members' tokens list it in
+        the cognito:groups claim. Cannot be changed after creation.
+    group_description:
+      type: string
+      description: What the group is for (at most 2048 characters)
+    precedence:
+      type: number
+      description: |-
+        Order of the group among a user's groups: the lowest number wins when a
+        user's groups carry IAM roles for an identity pool (0 or more)
+    role_arn:
+      type: string
+      description: ARN of an IAM role the group's members get from an identity pool
+    required:
+      - region
+      - user_pool_id
+      - group_name
+  state-schema:
+    existing:
+      type: boolean
+      description: Indicates if the resource pre-existed before this entity managed it
+    user_pool_id:
+      type: string
+      description: ID of the User Pool the group belongs to
+    group_name:
+      type: string
+      description: 'Name of the group, as it appears in the cognito:groups claim'
+    precedence:
+      type: number
+      description: Precedence of the group
+    role_arn:
+      type: string
+      description: IAM role of the group
+    creation_date:
+      type: string
+      description: When the group was created (ISO 8601)
+  lifecycle:
+    sync: <<< user-group-sync.js
+    add-user: ''
+    remove-user: ''
+    list-users: ''
+  checks:
+    readiness:
+      period: 3
+      initialDelay: 1
+      attempts: 20
+    liveness:
+      period: 300
+  requires:
+    - monkec/base
+    - monkec/resilience
+    - cli
+    - aws-cognito/cognito-base

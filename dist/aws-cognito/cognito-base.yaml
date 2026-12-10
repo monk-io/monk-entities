@@ -3,5 +3,5 @@ namespace: aws-cognito
 cognito-base:
   defines: module
   metadata:
-    version-hash: 47138384559d
+    version-hash: 379af8b035c4
   source: <<< cognito-base.js

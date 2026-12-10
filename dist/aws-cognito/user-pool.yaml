@@ -34,7 +34,7 @@ user-pool:
       - `aws-cognito/user-pool-domain` - Configure hosted UI domain
       - `aws-cognito/identity-provider` - Add social or SAML identity providers
       - `aws-api-gateway/api-gateway` - Protect APIs with Cognito authorizers
-    version-hash: 47138384559d
+    version-hash: 379af8b035c4
   schema:
     region:
       type: string
@@ -405,6 +405,7 @@ user-pool:
     get-pool-info: ''
     list-users: ''
     create-user: ''
+    set-user-password: ''
     get-cost-estimate: ''
     costs: ''
   checks:
@@ -417,5 +418,6 @@ user-pool:
   requires:
     - monkec/base
     - cli
+    - secret
     - monkec/resilience
     - aws-cognito/cognito-base

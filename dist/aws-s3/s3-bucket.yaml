@@ -21,7 +21,7 @@ s3-bucket:
       - `aws-iam/role` - Create IAM roles with S3 access permissions
       - `aws-lambda/function` - Store Lambda deployment packages
       - `aws-cloudfront/distribution` - Serve static content via CDN
-    version-hash: 4fa22c3f92c2
+    version-hash: 5148fd9141de
   schema:
     region:
       type: string

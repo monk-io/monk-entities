@@ -3,5 +3,5 @@ namespace: aws-sqs
 common:
   defines: module
   metadata:
-    version-hash: 01b166491988
+    version-hash: e99e00b4352e
   source: <<< common.js

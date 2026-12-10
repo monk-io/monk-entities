@@ -168,6 +168,9 @@ instance:
       attempts: 60
     liveness:
       period: 300
+    deletion:
+      period: 30
+      attempts: 60
   requires:
     - aws-neptune/neptune-base
     - monkec/base

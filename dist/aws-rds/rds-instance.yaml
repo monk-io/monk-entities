@@ -202,6 +202,9 @@ rds-instance:
       attempts: 90
     liveness:
       period: 300
+    deletion:
+      period: 20
+      attempts: 90
   requires:
     - monkec/base
     - monkec/resilience

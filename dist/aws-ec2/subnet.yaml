@@ -64,5 +64,8 @@ subnet:
       attempts: 10
     liveness:
       period: 300
+    deletion:
+      period: 15
+      attempts: 40
   requires:
     - aws-ec2/ec2-base

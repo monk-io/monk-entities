@@ -208,6 +208,9 @@ cluster:
       attempts: 60
     liveness:
       period: 300
+    deletion:
+      period: 20
+      attempts: 90
   requires:
     - aws-neptune/neptune-base
     - monkec/base

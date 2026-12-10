@@ -81,6 +81,9 @@ iam-role:
       attempts: 24
     liveness:
       period: 300
+    deletion:
+      period: 15
+      attempts: 40
   requires:
     - cli
     - monkec/base

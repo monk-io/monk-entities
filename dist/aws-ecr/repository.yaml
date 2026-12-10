@@ -1,0 +1,111 @@
+namespace: aws-ecr
+repository:
+  defines: entity
+  metadata:
+    name: Repository
+    description: |-
+      Amazon ECR private repository.
+      Creates a repository for container images, keeps its tag mutability,
+      scan-on-push setting, lifecycle policy, repository policy and tags as
+      defined, and deletes it (refusing while it holds images, unless
+      force_delete is set). A repository of that name that exists already and
+      was not made by this entity is used as it is and left in place.
+
+      ## Secrets
+      - Reads: none (authenticated via AWS provider)
+      - Writes: none
+
+      ## State Fields for Composition
+      - `state.repository_uri` - where to push and pull images, e.g. for a Lambda image_uri
+      - `state.repository_arn` - for IAM policies
+      - `state.registry_id` - the account ID of the registry
+
+      ## Composing with Other Entities
+      Works with:
+      - `aws-lambda/lambda-function` - container image functions pull from `state.repository_uri` (let lambda.amazonaws.com pull in repository_policy)
+      - `aws-iam/iam-policy` - grant push or pull on `state.repository_arn`
+    version-hash: 142ebace2e9e
+  schema:
+    region:
+      type: string
+      description: 'AWS region, e.g. us-east-1'
+    repository_name:
+      type: string
+      minLength: 2
+      maxLength: 256
+      description: 'Repository name, e.g. my-app or team/my-app (lowercase; fixed once created)'
+    image_tag_mutability:
+      type: string
+      enum:
+        - MUTABLE
+        - IMMUTABLE
+      description: MUTABLE (the default) lets a tag be pushed again; IMMUTABLE refuses to overwrite one
+    scan_on_push:
+      type: boolean
+      description: Scan images for vulnerabilities when pushed (basic scanning)
+    encryption_type:
+      type: string
+      enum:
+        - AES256
+        - KMS
+      description: 'AES256 (the default, S3-managed keys) or KMS; fixed once created'
+    kms_key:
+      type: string
+      description: 'KMS key ARN or ID, with encryption_type KMS (the aws/ecr key when left out); fixed once created'
+    lifecycle_policy:
+      description: 'Lifecycle policy, as YAML or a JSON string ({"rules": [...]}); removed from the repository when left out'
+    repository_policy:
+      description: 'Repository policy, as YAML or a JSON string, e.g. to let lambda.amazonaws.com pull; removed when left out'
+    tags:
+      type: object
+      additionalProperties:
+        type: string
+        description: Tags for the repository
+      description: Tags for the repository
+    force_delete:
+      type: boolean
+      description: 'Delete the repository''s images with it; without this, deleting a repository that holds images fails'
+    required:
+      - region
+      - repository_name
+  state-schema:
+    repository_name:
+      type: string
+      description: Repository name
+    repository_uri:
+      type: string
+      description: 'URI to push and pull, e.g. 123456789012.dkr.ecr.us-east-1.amazonaws.com/my-app'
+    repository_arn:
+      type: string
+      description: 'Repository ARN, for IAM policies'
+    registry_id:
+      type: string
+      description: AWS account ID of the registry
+    existing:
+      type: boolean
+      description: The repository existed and was not made by this entity; it is neither changed nor deleted
+    encryption_type:
+      type: string
+      description: Encryption the repository was created with
+    kms_key:
+      type: string
+      description: 'KMS key asked for at create, if any'
+    image_count:
+      type: number
+      description: 'Number of images, as last counted by list-images or the cost actions'
+  lifecycle:
+    sync: <<< repository-sync.js
+    list-images: ''
+    get-cost-estimate: ''
+    costs: ''
+  checks:
+    readiness:
+      period: 5
+      initialDelay: 1
+      attempts: 12
+  requires:
+    - monkec/base
+    - monkec/resilience
+    - cli
+    - aws-ecr/ecr-base
+    - aws-ecr/ecr-pricing

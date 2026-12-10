@@ -52,10 +52,20 @@ function requestFailure(message, kind, status, method, url, body, headers) {
   return err;
 }
 function checksumHeader(body) {
-  const hex = import_crypto.default.sha256(body);
-  let bin = "";
-  for (let i = 0; i < hex.length; i += 2) bin += String.fromCharCode(parseInt(hex.slice(i, i + 2), 16));
-  return { "x-amz-checksum-sha256": btoa(bin) };
+  return { "x-amz-checksum-sha256": hexToBase64(import_crypto.default.sha256(body)) };
+}
+var BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+function hexToBase64(hex) {
+  const bytes = [];
+  for (let i = 0; i + 1 < hex.length; i += 2) bytes.push(parseInt(hex.slice(i, i + 2), 16));
+  let out = "";
+  for (let i = 0; i < bytes.length; i += 3) {
+    const n = bytes[i] << 16 | (bytes[i + 1] ?? 0) << 8 | (bytes[i + 2] ?? 0);
+    out += BASE64[n >> 18 & 63] + BASE64[n >> 12 & 63];
+    out += i + 1 < bytes.length ? BASE64[n >> 6 & 63] : "=";
+    out += i + 2 < bytes.length ? BASE64[n & 63] : "=";
+  }
+  return out;
 }
 
 // input/aws-s3/common.ts

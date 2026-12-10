@@ -124,6 +124,9 @@ compute-snapshot:
       period: 10
       initialDelay: 5
       attempts: 180
+    deletion:
+      period: 10
+      attempts: 60
   requires:
     - monkec/base
     - monkec/resilience

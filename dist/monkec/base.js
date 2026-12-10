@@ -111,7 +111,7 @@ var MonkEntity = class _MonkEntity {
     this.rawDefinitionForHash = definition;
     this.definition = unflattenIndexedArrays(definition);
     this.state = unflattenIndexedArrays(state);
-    this.path = ctx?.path || "";
+    this.path = ctx?.path ? String(ctx.path) : "";
   }
   /**
    * Main entry point called by the Monk runtime

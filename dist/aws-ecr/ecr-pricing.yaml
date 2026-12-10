@@ -1,0 +1,7 @@
+namespace: aws-ecr
+
+ecr-pricing:
+  defines: module
+  metadata:
+    version-hash: 142ebace2e9e
+  source: <<< ecr-pricing.js

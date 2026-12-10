@@ -1,0 +1,7 @@
+REPO aws-ecr
+VERSION_HASH 142ebace2e9e
+DESCRIPTION Private container image repositories in Amazon Elastic Container Registry.
+HOSTING managed
+TAGS aws,ecr,containers,docker,registry,images
+LOAD ecr-pricing.yaml repository.yaml ecr-base.yaml
+RESOURCES repository-sync.js ecr-pricing.js ecr-base.js

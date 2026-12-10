@@ -358,9 +358,15 @@ var _SQSQueue = class _SQSQueue extends (_a = AWSSQSEntity, _sendMessageAction_d
         "Dimensions.member.1.Name=QueueName",
         `Dimensions.member.1.Value=${encodeURIComponent(name)}`
       ];
-      const url = `https://monitoring.${region}.amazonaws.com/?${query.join("&")}`;
+      const url = `https://monitoring.${region}.amazonaws.com/`;
+      const form = query.join("&");
       const body = retry(() => {
-        const resp = aws.get(url, { service: "monitoring", region });
+        const resp = aws.post(url, {
+          service: "monitoring",
+          region,
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: form
+        });
         if (!resp || !resp.statusCode) throw cwFailure(`CloudWatch ${metricName}: ${resp?.error ?? "no response"}`, "transport", 0, url);
         if (resp.statusCode !== 200) throw cwFailure(`CloudWatch ${metricName}: ${resp.statusCode}`, "status", resp.statusCode, url);
         if ((resp.body ?? "").indexOf("GetMetricStatisticsResponse") < 0) throw cwFailure(`CloudWatch ${metricName}: unexpected answer`, "malformed", 200, url);
