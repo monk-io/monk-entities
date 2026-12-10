@@ -103,3 +103,18 @@ test("the table is deleted", (t) => {
     tbl.waitDeleted();
     expect(api.state.tables.get("orders")?.status).toBe("DELETING");
 });
+
+test("point-in-time recovery asked for is turned on once the table is active", (t) => {
+    aws(t);
+    const api = t.use(dynamodb);
+    const tbl = t.entity(DynamoDBTable, { ...TABLE, point_in_time_recovery_enabled: true });
+    tbl.create();
+    expect(api.state.tables.get("orders")?.pitr).toBe("DISABLED");
+    tbl.waitReady();
+    expect(api.state.tables.get("orders")?.pitr).toBe("ENABLED");
+    expect(tbl.state.point_in_time_recovery_status).toBe("ENABLED");
+
+    tbl.redefine({ ...TABLE, point_in_time_recovery_enabled: false });
+    tbl.update();
+    expect(api.state.tables.get("orders")?.pitr).toBe("DISABLED");
+});
