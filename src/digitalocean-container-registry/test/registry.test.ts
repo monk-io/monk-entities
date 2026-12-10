@@ -232,3 +232,16 @@ test("a registry in an account without a subscription needs subscription_tier", 
     expect(api.state.registries.size).toBe(0);
     expect(r.output.join("\n")).not.toContain("undefined");
 }, { explore: false }); // fails before any write
+
+test("the costs are the account's tier, not the definition's", (t) => {
+    const api = fake(t);
+    api.state.tier = "starter";
+    addRegistry(api.state, "shop-images");
+    const r = registry(t, { subscription_tier: "basic" });
+    r.create();
+    expect(r.state.subscription_tier).toBe("starter");
+    r.do("costs");
+    expect(JSON.parse(r.output[r.output.length - 1]).costs.month.account_base_monthly).toBe("0.00");
+    r.do("get-cost-estimate");
+    expect(r.output.join("\n")).toContain("tier starter, $0.00/month");
+}, { explore: false }); // reads only; the reads' faults are covered by the lifecycle test
