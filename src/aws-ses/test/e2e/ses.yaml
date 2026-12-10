@@ -1,0 +1,106 @@
+# A configuration set, an email address identity and a domain identity that
+# send through it, and an app that is given the domain's DKIM records to
+# publish. Used by ses.e2e.ts; {{ id }} is filled in when it is loaded.
+#
+# The test account is in the SES sandbox with no verified domain, so both
+# identities stay pending verification, which they are ready with. The email
+# identity is an address of the SES mailbox simulator, which gets the
+# verification email and never clicks its link; the domain isn't registered.
+namespace: aws-ses-e2e
+
+config-set:
+  defines: aws-ses/ses-configuration-set
+  region: us-east-1
+  configuration_set_name: monk-entities-test-ses-{{ id }}
+  reputation_metrics_enabled: true
+  sending_enabled: true
+  tls_policy: REQUIRE
+  suppression_list_reasons: [BOUNCE, COMPLAINT]
+  estimated_monthly_messages: 10000
+  services:
+    config-set:
+      protocol: custom
+  permissions:
+    cloud: [aws]
+
+email:
+  defines: aws-ses/ses-email-identity
+  region: us-east-1
+  email_address: success+monk-entities-test-ses-{{ id }}@simulator.amazonses.com
+  configuration_set_name: <- connection-target("config-set") entity-state get-member("configuration_set_name")
+  connections:
+    config-set:
+      runnable: aws-ses-e2e/config-set
+      service: config-set
+  depends:
+    wait-for:
+      runnables: [aws-ses-e2e/config-set]
+      timeout: 300
+  permissions:
+    cloud: [aws]
+
+domain:
+  defines: aws-ses/ses-domain-identity
+  region: us-east-1
+  domain_name: monk-entities-test-ses-{{ id }}.example
+  mail_from_domain: mail.monk-entities-test-ses-{{ id }}.example
+  configuration_set_name: <- connection-target("config-set") entity-state get-member("configuration_set_name")
+  services:
+    domain:
+      protocol: custom
+  connections:
+    config-set:
+      runnable: aws-ses-e2e/config-set
+      service: config-set
+  depends:
+    wait-for:
+      runnables: [aws-ses-e2e/config-set]
+      timeout: 300
+  permissions:
+    cloud: [aws]
+
+# An app that is given the domain's DKIM CNAME records, as one that
+# publishes them in DNS would be, and prints them.
+dns-app:
+  defines: runnable
+  connections:
+    domain:
+      runnable: aws-ses-e2e/domain
+      service: domain
+  depends:
+    wait-for:
+      runnables: [aws-ses-e2e/domain]
+      timeout: 300
+  variables:
+    domain:
+      env: SES_DOMAIN
+      value: <- connection-target("domain") entity-state get-member("domain_name")
+      type: string
+    dkim-records:
+      env: DKIM_RECORDS
+      value: <- connection-target("domain") entity-state get-member("dkim_zone_records")
+      type: string
+  containers:
+    app:
+      image: busybox:1.36
+      restart: always
+      entrypoint: /bin/sh /app/app.sh
+  files:
+    app:
+      container: app
+      path: /app/app.sh
+      mode: 0755
+      raw: true
+      contents: |
+        n=$(printf '%s\n' "$DKIM_RECORDS" | grep -c '_domainkey')
+        printf '%s\n' "$DKIM_RECORDS" | while read -r line; do echo "dkim-record $line"; done
+        echo "dkim-ok $SES_DOMAIN $n"
+        while true; do sleep 3600; done
+
+stack:
+  defines: group
+  members:
+    - aws-ses-e2e/config-set
+    - aws-ses-e2e/email
+    - aws-ses-e2e/domain
+    - aws-ses-e2e/dns-app

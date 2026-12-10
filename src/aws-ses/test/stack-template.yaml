@@ -1,28 +1,52 @@
 namespace: aws-ses-test
 
-# Email identity for testing
-test-email:
-  defines: aws-ses/email-identity
-  region: us-east-1
-  email_address: <- $TEST_EMAIL_ADDRESS default("test@example.com")
-  dkim_signing_enabled: false
-
-# Domain identity for testing
-test-domain:
-  defines: aws-ses/domain-identity
-  region: us-east-1
-  domain_name: monk-test-ses.example.com
-  dkim_signing_enabled: true
-
-# Configuration set for testing
+# A configuration set.
 test-config-set:
-  defines: aws-ses/configuration-set
+  defines: aws-ses/ses-configuration-set
   region: us-east-1
-  configuration_set_name: monk-test-config
+  configuration_set_name: monk-entities-test-ses-config
   reputation_metrics_enabled: true
   sending_enabled: true
   tls_policy: OPTIONAL
   suppression_list_reasons:
     - BOUNCE
     - COMPLAINT
+  services:
+    config-set:
+      protocol: custom
+  permissions:
+    cloud: [aws]
 
+# An email identity of the SES mailbox simulator, sending through the set.
+# It stays pending verification (nobody clicks the link), which it is ready with.
+test-email:
+  defines: aws-ses/ses-email-identity
+  region: us-east-1
+  email_address: success+monk-entities-test-ses@simulator.amazonses.com
+  configuration_set_name: <- connection-target("config-set") entity-state get-member("configuration_set_name")
+  connections:
+    config-set:
+      runnable: aws-ses-test/test-config-set
+      service: config-set
+  depends:
+    wait-for:
+      runnables: [aws-ses-test/test-config-set]
+      timeout: 120
+  permissions:
+    cloud: [aws]
+
+# A domain identity; its DKIM records are in state.dkim_records.
+test-domain:
+  defines: aws-ses/ses-domain-identity
+  region: us-east-1
+  domain_name: monk-entities-test-ses.example
+  mail_from_domain: mail.monk-entities-test-ses.example
+  permissions:
+    cloud: [aws]
+
+stack:
+  defines: group
+  members:
+    - aws-ses-test/test-config-set
+    - aws-ses-test/test-email
+    - aws-ses-test/test-domain
