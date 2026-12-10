@@ -1,42 +1,15 @@
-# Redis Cloud Entity Testing
+# aws-lambda tests
 
-This directory contains tests for the Redis Cloud TypeScript entities, including both entity-based testing and runnable-based testing for deployment scenarios covering Essentials (free tier) and Pro (paid tier) subscriptions.
-
-## Prerequisites
-
-1. **Redis Cloud Account**: You need a Redis Cloud account with API access
-2. **API Key Pair**: Create user key and account key in Redis Cloud console
-3. **Test Environment**: Ensure you have a test environment to avoid affecting production
-
-## Setup
-
-### Environment Variables
-
-Copy the example environment file and fill in your values:
+- `lambda.test.ts`, `blob.test.ts`: offline tests against the fake Lambda API in
+  `fake-lambda.ts`.
+- `recorded.test.ts`: a run against the real Lambda API, replayed from `recordings/`.
+- `function.e2e.ts`: an end-to-end run of `e2e/function.yaml` on a Monk cluster (see the
+  package README for the blobs and the aws-iam package it needs there).
+- `stack-template.yaml` (loaded by `MANIFEST`, which also stores `lambda-test-code/` as a blob):
+  an example stack to run by hand.
 
 ```bash
-cp env.example .env
-```
-
-Edit `.env` with your actual values:
-
-```bash
-# Optional: Test configuration
-MONKEC_VERBOSE=true
-TEST_TIMEOUT=540000
-```
-
-## Running Tests
-
-### Basic Testing
-
-```bash
-# Test with automatic environment loading
-sudo INPUT_DIR=./src/aws-lambda/ ./monkec.sh test
-
-# Test with verbose output
-sudo INPUT_DIR=./src/raws-lambda/ ./monkec.sh test --verbose
-
-# Test specific test file
-sudo INPUT_DIR=./src/aws-lambda/ ./monkec.sh test --test-file stack-integration.test.yaml
+monk entity test src/aws-lambda
+monk entity test --explore src/aws-lambda
+monk entity test --e2e src/aws-lambda
 ```
