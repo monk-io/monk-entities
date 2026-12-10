@@ -1,0 +1,56 @@
+---
+title: AWS Certificate Manager
+description: Public TLS certificates from AWS, validated by DNS.
+website_url: https://aws.amazon.com/certificate-manager/
+docs_url: https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html
+primary_category: security
+tags: [aws, acm, certificates, tls, ssl, dns]
+hosting_models: [managed]
+---
+
+## What is this integration?
+AWS Certificate Manager issues and renews public TLS certificates for use
+with CloudFront, load balancers and API Gateway, at no charge.
+
+## What Monk manages
+- Certificate: request, DNS validation (optionally in a Route 53 zone), tags, delete
+
+## What the Agent can do and how to use it
+- **Certificates**: Request certificates for a domain, its subdomains and wildcards
+- **DNS validation**: Put the validation records in a Route 53 hosted zone, or show them for DNS elsewhere
+- **Readiness**: Wait until ACM has issued the certificate
+- **Composition**: Hand the certificate ARN to CloudFront and other AWS entities
+
+Steps:
+1) Ensure AWS provider is added: monk cluster provider add -p aws
+2) monk update \<namespace>/\<name>
+
+## Auth
+- Uses AWS provider credentials configured via monk cluster provider add -p aws
+
+## Getting Started
+
+1) Ensure AWS provider is added:
+```bash
+monk cluster provider add -p aws
+```
+
+2) Define a certificate (save as cert.yaml), using a Route 53 zone you own:
+```yaml
+namespace: aws-acm-examples
+
+site-cert:
+  defines: aws-acm/certificate
+  region: us-east-1
+  domain_name: example.com
+  subject_alternative_names:
+    - "*.example.com"
+  hosted_zone_id: Z0123456789EXAMPLE
+```
+
+3) Create and wait for it to be issued:
+```bash
+monk load cert.yaml
+monk update aws-acm-examples/site-cert
+monk describe aws-acm-examples/site-cert
+```

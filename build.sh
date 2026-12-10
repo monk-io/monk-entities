@@ -13,7 +13,7 @@ set -e
 #
 # monkec_modules compile with monkec (./monkec.sh compile): templates with
 # the compiled JavaScript, which Monk 3 needs.
-monkec_modules=(monkec monk-bridge monk-endpoints mongodb-atlas neon netlify vercel aws-dynamo-db aws-s3 aws-sqs aws-iam aws-lambda aws-rds digitalocean-spaces digitalocean-database digitalocean-domains digitalocean-agent digitalocean-container-registry cloudflare aws-api-gateway aws-ec2 aws-cloudfront aws-ses aws-sns aws-neptune aws-glue-schema-registry aws-route53 aws-cognito digitalocean-monitoring stripe azure-cosmosdb azure-storage-account azure-eventhubs azure-servicebus azure-postgresql supabase gcp clerk workos resend hetzner-storage-box runpod auth0 redis-cloud aws-secrets-manager)
+monkec_modules=(monkec monk-bridge monk-endpoints mongodb-atlas neon netlify vercel aws-dynamo-db aws-s3 aws-sqs aws-iam aws-lambda aws-rds digitalocean-spaces digitalocean-database digitalocean-domains digitalocean-agent digitalocean-container-registry cloudflare aws-api-gateway aws-ec2 aws-cloudfront aws-ses aws-sns aws-neptune aws-glue-schema-registry aws-route53 aws-cognito digitalocean-monitoring stripe azure-cosmosdb azure-storage-account azure-eventhubs azure-servicebus azure-postgresql supabase gcp clerk workos resend hetzner-storage-box runpod auth0 redis-cloud aws-secrets-manager aws-acm)
 # monk4_modules use what only Monk 4 has, so monkec can't compile them; they
 # build with `monk entity build`: templates with the TypeScript sources, which
 # Monk 4 compiles itself.

@@ -1,0 +1,4 @@
+REPO aws-acm
+DESCRIPTION Public TLS certificates from AWS Certificate Manager, validated by DNS.
+HOSTING managed
+TAGS aws,acm,certificates,tls,ssl,dns

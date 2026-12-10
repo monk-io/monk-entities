@@ -1,0 +1,60 @@
+namespace: aws-acm-example
+
+# Option 1 (recommended): DNS in a Route 53 zone managed by Monk.
+# The certificate puts its validation records in the zone itself and
+# removes them when it is deleted.
+zone:
+  defines: aws-route53/hosted-zone
+  region: us-east-1
+  zone_name: example.com
+  services:
+    data:
+      protocol: custom
+
+site-cert:
+  defines: aws-acm/certificate
+  region: us-east-1  # CloudFront only takes certificates from us-east-1
+  domain_name: example.com
+  subject_alternative_names:
+    - "*.example.com"
+  hosted_zone_id: <- connection-target("zone") entity-state get-member("zone_id")
+  tags:
+    Environment: example
+  connections:
+    zone:
+      runnable: aws-acm-example/zone
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - aws-acm-example/zone
+      timeout: 120
+  services:
+    data:
+      protocol: custom
+
+# Option 2: DNS elsewhere (or a zone you manage by hand). The certificate
+# exposes the validation record in its state; create it in your DNS, e.g.
+# with an aws-route53/record entity. Do NOT make the record wait-for the
+# certificate: the certificate becomes ready only after the record exists.
+api-cert:
+  defines: aws-acm/certificate
+  region: us-east-1
+  domain_name: api.example.com
+  services:
+    data:
+      protocol: custom
+
+api-cert-validation:
+  defines: aws-route53/record
+  region: us-east-1
+  zone_id: Z0123456789EXAMPLE
+  record_name: <- connection-target("cert") entity-state get-member("validation_record_name")
+  record_type: CNAME
+  ttl: 300
+  record_values:
+    - <- connection-target("cert") entity-state get-member("validation_record_value")
+  connections:
+    cert:
+      runnable: aws-acm-example/api-cert
+      service: data
