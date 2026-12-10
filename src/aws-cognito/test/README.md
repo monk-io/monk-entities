@@ -1,115 +1,52 @@
-# AWS Cognito Entity Testing
+# AWS Cognito tests
 
-This directory contains integration tests for the AWS Cognito entities.
+## Offline
 
-## Prerequisites
+Fake Cognito and Price List APIs, plus a recorded run against real Cognito
+(`recordings/`); no AWS account needed:
 
-1. **AWS Credentials**: Ensure you have valid AWS credentials configured
-2. **AWS Permissions**: The following IAM permissions are required:
-   - `cognito-idp:CreateUserPool`
-   - `cognito-idp:DescribeUserPool`
-   - `cognito-idp:UpdateUserPool`
-   - `cognito-idp:DeleteUserPool`
-   - `cognito-idp:ListUserPools`
-   - `cognito-idp:AdminCreateUser`
-   - `cognito-idp:ListUsers`
-   - `cognito-idp:ListUserPoolClients`
-
-3. **Environment Setup**: Copy `env.example` to `.env` and configure as needed
-
-## Running Tests
-
-### Basic Test Run
 ```bash
-# From the monk-entities root directory
-sudo INPUT_DIR=./src/aws-cognito/ ./monkec.sh test
+monk entity check src/aws-cognito
+monk entity test src/aws-cognito
+monk entity test --explore src/aws-cognito   # with faults injected; outcomes in faults.snap
 ```
 
-### Specific Test File
+## End to end, on a Monk cluster
+
+`*.e2e.ts` run the monk YAML in `e2e/` on a Monk cluster with the AWS
+provider, as users run it:
+
+- `stack.e2e.ts` (`e2e/stack.yaml`): a user pool, a resource server with
+  scopes, a public web client, a client_credentials client whose secret goes
+  to a Monk secret, a user pool domain, and a container that gets an access
+  token from the domain's token endpoint with that client's id and secret.
+  Then the pools', clients' and others' actions, cost actions included.
+- `trigger.e2e.ts` (`e2e/trigger.yaml`): a user pool with a PreSignUp Lambda
+  trigger, with the function's IAM role (aws-iam), the function and the
+  permission that lets Cognito invoke it (aws-lambda). Creating users shows
+  Cognito calls the function.
+
+The harness loads only the packages aws-cognito's code imports, so load
+aws-iam and aws-lambda on the cluster first:
+
 ```bash
-sudo INPUT_DIR=./src/aws-cognito/ ./monkec.sh test --test-file stack-integration.test.yaml
+monk load dist/aws-iam/MANIFEST dist/aws-lambda/MANIFEST
+monk entity test --e2e src/aws-cognito
+monk entity test --e2e --keep src/aws-cognito   # leave a failed run in place
 ```
 
-### Verbose Output
+AWS names start with `monk-entities-test-` and carry the run's id; everything
+a test runs is deleted when it ends. If a run is interrupted, look for
+leftovers:
+
 ```bash
-sudo INPUT_DIR=./src/aws-cognito/ ./monkec.sh test --verbose
+aws cognito-idp list-user-pools --max-results 60 \
+  --query 'UserPools[?starts_with(Name, `monk-entities-test`)]'
+aws cognito-idp delete-user-pool-domain --domain <domain> --user-pool-id <pool id>  # a domain first
+aws cognito-idp delete-user-pool --user-pool-id <pool id>
 ```
 
-## Test Coverage
+## By hand
 
-The integration tests cover:
-
-### Basic User Pool Tests
-- Creation and lifecycle management
-- Basic configuration (MFA, password policy, etc.)
-- User management (create, list)
-- Client listing
-- Pool information retrieval
-
-### Advanced User Pool Tests
-- Complex configuration with custom attributes
-- Strong password policies
-- Admin-only user creation
-- Device security settings
-- Advanced security features
-
-### Update and Cleanup Tests
-- Configuration updates
-- Proper resource cleanup
-- Pre-existing resource protection
-
-## Test Structure
-
-- **`stack-template.yaml`**: Defines test User Pool instances
-- **`stack-integration.test.yaml`**: Main integration test suite
-- **`env.example`**: Environment variable template
-- **`.env`**: Your actual environment configuration (not committed)
-
-## Expected Results
-
-All tests should pass with:
-- ✅ User Pool creation and management
-- ✅ User creation and listing
-- ✅ Configuration updates
-- ✅ Custom actions execution
-- ✅ Proper cleanup
-
-## Troubleshooting
-
-### Common Issues
-
-1. **Permission Errors**: Ensure your AWS credentials have the required Cognito permissions
-2. **Region Issues**: Verify the AWS region is correct in your configuration
-3. **Resource Limits**: AWS has limits on User Pool creation (check your quotas)
-4. **Cleanup Failures**: Resources are protected from deletion if they were pre-existing
-
-### Debug Mode
-
-Run tests with verbose output to see detailed step execution:
-```bash
-sudo INPUT_DIR=./src/aws-cognito/ ./monkec.sh test --verbose
-```
-
-### Manual Cleanup
-
-If tests fail and leave resources behind:
-```bash
-# List User Pools
-aws cognito-idp list-user-pools --max-items 60
-
-# Delete specific pool (if created by tests)
-aws cognito-idp delete-user-pool --user-pool-id us-east-1_XXXXXXXXX
-```
-
-## Security Notes
-
-- Test User Pools are created with secure defaults
-- Temporary passwords are auto-generated and stored in Monk's secret vault
-- No plaintext passwords are used in configurations
-- All test resources are tagged for identification
-
-## Cost Considerations
-
-- AWS Cognito User Pools have a free tier (50,000 MAU)
-- Test User Pools created during testing are deleted automatically
-- Ensure cleanup completes to avoid unnecessary charges
+`stack-template.yaml` has every entity of the package; the commands to run
+it are at its top.
