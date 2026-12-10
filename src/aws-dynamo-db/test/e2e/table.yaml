@@ -1,0 +1,77 @@
+# An on-demand DynamoDB table with a global secondary index and Time to
+# Live, and an app that gets the table's name and ARN from the table's state
+# through a connection, as a service using the table would.
+# Used by table.e2e.ts; {{ id }}, {{ step }} and {{ ttl_attribute }} are
+# filled in when it is loaded.
+namespace: aws-dynamo-db-e2e
+
+table:
+  defines: aws-dynamo-db/dynamo-db-table
+  region: us-east-1
+  table_name: monk-entities-test-{{ id }}
+  billing_mode: PAY_PER_REQUEST
+  attribute_definitions:
+    - AttributeName: pk
+      AttributeType: S
+    - AttributeName: sk
+      AttributeType: S
+    - AttributeName: owner
+      AttributeType: S
+  key_schema:
+    - AttributeName: pk
+      KeyType: HASH
+    - AttributeName: sk
+      KeyType: RANGE
+  global_secondary_indexes:
+    - IndexName: by-owner
+      KeySchema:
+        - AttributeName: owner
+          KeyType: HASH
+      Projection:
+        ProjectionType: KEYS_ONLY
+  time_to_live:
+    attribute_name: {{ ttl_attribute }}
+  tags:
+    purpose: monk-entities-test
+    step: {{ step }}
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
+
+app:
+  defines: runnable
+  connections:
+    table:
+      runnable: aws-dynamo-db-e2e/table
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - aws-dynamo-db-e2e/table
+      timeout: 300
+  variables:
+    table-name:
+      env: TABLE_NAME
+      value: <- connection-target("table") entity-state get-member("table_name")
+      type: string
+    table-arn:
+      env: TABLE_ARN
+      value: <- connection-target("table") entity-state get-member("table_arn")
+      type: string
+  containers:
+    app:
+      image: busybox:1.36
+      restart: always
+      bash: |
+        while true; do
+          echo "table-name=$TABLE_NAME table-arn=$TABLE_ARN"
+          sleep 10
+        done
+
+stack:
+  defines: group
+  members:
+    - aws-dynamo-db-e2e/table
+    - aws-dynamo-db-e2e/app

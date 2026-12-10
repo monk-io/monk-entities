@@ -447,29 +447,20 @@ orders-table:
 
 ## Testing
 
-The entity includes comprehensive integration tests:
-
 ```bash
-# Run basic integration tests
-sudo INPUT_DIR=./src/aws-dynamo-db/ ./monkec.sh test --test-file stack-integration.test.yaml
-
-# Run advanced tests (GSI, provisioned billing, encryption)
-sudo INPUT_DIR=./src/aws-dynamo-db/ ./monkec.sh test --test-file stack-advanced.test.yaml
-
-# Run all tests
-sudo INPUT_DIR=./src/aws-dynamo-db/ ./monkec.sh test
+monk entity test src/aws-dynamo-db            # offline tests
+monk entity test --explore src/aws-dynamo-db  # with faults injected
+monk entity test --e2e --socket <monkd socket> src/aws-dynamo-db  # on a Monk cluster
 ```
 
-### Test Coverage
+The end-to-end tests (`test/*.e2e.ts`, with the monk YAML they run in
+`test/e2e/`) create an on-demand table with an index and Time to Live,
+update it, run its actions, check what an app wired to it gets, on a Monk cluster with an AWS provider, and delete it
+when they end. `test/stack-template.yaml` is an example stack to load and
+run by hand.
 
-- Table creation and lifecycle management
-- Basic and advanced table configurations
-- All custom actions (CRUD operations)
-- Global and Local Secondary Indexes
-- Provisioned and on-demand billing modes
-- Encryption and streaming
-- Tag management
-- Error handling and edge cases
+The other `test/*template.yaml` stacks (provisioned billing, streams,
+point-in-time recovery for the backup actions) are examples to run by hand.
 
 ## AWS Permissions
 
