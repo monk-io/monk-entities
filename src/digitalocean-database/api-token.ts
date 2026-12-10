@@ -130,6 +130,10 @@ export class ApiToken extends MonkEntity<DOApiTokenDefinition, DOApiTokenState> 
     }
 
     override checkReadiness(): boolean {
+        // Older versions kept the token itself here; it is only in the
+        // secret now. Without this it stays until delete: there is no update.
+        this.state.token = undefined;
+        this.state.existing = undefined;
         return !!this.state.id && storedSecret(TOKEN_SECRET) !== undefined;
     }
 }
