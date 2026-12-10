@@ -51,39 +51,59 @@ export abstract class AWSDynamoDBEntity<
             timeout: 30
         };
 
+        const fail = (message: string, kind: string, status: number, respBody: string, headers: Record<string, string>, code?: string): Error => {
+            // Shaped as monkec/resilience's HttpFailure, so callers can tell how it failed.
+            const err: any = new Error(`DynamoDB API request failed: ${message}`);
+            err.kind = kind;
+            err.status = status;
+            err.method = "POST";
+            err.url = url;
+            err.body = respBody;
+            err.headers = headers;
+            if (code) err.code = code;
+            return err;
+        };
+
+        let response;
         try {
-            const response = aws.post(url, options);
-
-            if (response.statusCode >= 400) {
-                let errorMessage = `DynamoDB API error: ${response.statusCode} ${response.status}`;
-                
-                try {
-                    const errorBody: DynamoDBErrorResponse = JSON.parse(response.body);
-                    if (errorBody.message) {
-                        errorMessage += ` - ${errorBody.message}`;
-                    }
-                    if (errorBody.__type) {
-                        errorMessage += ` - Type: ${errorBody.__type}`;
-                    }
-                } catch (parseError) {
-                    errorMessage += ` - Raw: ${response.body}`;
-                }
-                throw new Error(errorMessage);
-            }
-
-            // Parse response body if present
-            if (response.body) {
-                try {
-                    return JSON.parse(response.body);
-                } catch (error) {
-                    throw new Error(`Failed to parse DynamoDB API response: ${error instanceof Error ? error.message : 'Unknown error'}`);
-                }
-            }
-
-            return response;
+            response = aws.post(url, options);
         } catch (error) {
-            throw new Error(`DynamoDB API request failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+            throw fail(error instanceof Error ? error.message : 'Unknown error', "transport", 0, "", {});
         }
+
+        // No status: the request got no answer (timeout, reset), which is not a success.
+        if (!response || !response.statusCode) {
+            throw fail(`no response to ${action}${response?.error ? `: ${response.error}` : ""}`, "transport", 0, "", {});
+        }
+
+        if (response.statusCode >= 400) {
+            let errorMessage = `DynamoDB API error: ${response.statusCode} ${response.status}`;
+            let code: string | undefined;
+            try {
+                const errorBody: DynamoDBErrorResponse = JSON.parse(response.body);
+                if (errorBody.message) {
+                    errorMessage += ` - ${errorBody.message}`;
+                }
+                if (errorBody.__type) {
+                    errorMessage += ` - Type: ${errorBody.__type}`;
+                    code = errorBody.__type.split("#").pop();
+                }
+            } catch (parseError) {
+                errorMessage += ` - Raw: ${response.body}`;
+            }
+            throw fail(errorMessage, "status", response.statusCode, response.body ?? "", response.headers ?? {}, code);
+        }
+
+        // Parse response body if present
+        if (response.body) {
+            try {
+                return JSON.parse(response.body);
+            } catch (error) {
+                throw fail(`Failed to parse DynamoDB API response: ${error instanceof Error ? error.message : 'Unknown error'}`, "malformed", response.statusCode, response.body, response.headers ?? {});
+            }
+        }
+
+        return response;
     }
 
     protected waitForTableStatus(tableName: string, targetStatus: string, maxAttempts: number = 30, delaySeconds: number = 5): void {
