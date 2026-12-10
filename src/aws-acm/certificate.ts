@@ -137,7 +137,7 @@ export class Certificate extends ACMEntity<CertificateDefinition, CertificateSta
             const cert = this.describe();
             if (!cert) break;
             this.note(cert);
-            if (this.records().length > 0 || (d.validation_method ?? "DNS") !== "DNS") break;
+            if (this.records().length > 0 || (d.validation_method ?? "DNS") !== "DNS" || FAILED.indexOf(cert.Status) >= 0) break;
             sleep(2000);
         }
         this.putRecords();
