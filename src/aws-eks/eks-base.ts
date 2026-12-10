@@ -1,5 +1,5 @@
 import { MonkEntity } from "monkec/base";
-import { retry, isRetryable, httpFailure } from "monkec/resilience";
+import { retry, isRetryable, httpFailure } from "./resilience.ts";
 import aws from "cloud/aws";
 import cli from "cli";
 
