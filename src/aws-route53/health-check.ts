@@ -1,11 +1,18 @@
 import { action, Args } from "monkec/base";
-import { AWSRoute53Entity, AWSRoute53Definition, AWSRoute53State } from "./route53-base.ts";
+import { deleteIfExists, httpFailure } from "monkec/resilience";
 import cli from "cli";
 import {
-    extractXMLValue,
-    extractXMLBlocks,
-    escapeXml,
-} from "./common.ts";
+    AWSRoute53Entity,
+    AWSRoute53Definition,
+    AWSRoute53State,
+    malformed,
+    paidPrice,
+    priceTiers,
+    route53ErrorCode,
+    route53Send,
+    syncTags,
+} from "./route53-base.ts";
+import { ROUTE53_XMLNS, escapeXml, flatTags, shortHash, xmlBlock, xmlBlocks, xmlText } from "./common.ts";
 
 export interface HealthCheckDefinition extends AWSRoute53Definition {
     /** @description Health check protocol type (HTTP, HTTPS, TCP, HTTP_STR_MATCH, HTTPS_STR_MATCH) */
@@ -26,7 +33,7 @@ export interface HealthCheckDefinition extends AWSRoute53Definition {
     /** @description Search string for STR_MATCH check types */
     search_string?: string;
 
-    /** @description Request interval in seconds (10 or 30, default: 30) */
+    /** @description Request interval in seconds (10 or 30, default: 30); can't be changed after creation */
     request_interval?: number;
 
     /** @description Failure threshold (1-10, default: 3) */
@@ -35,11 +42,14 @@ export interface HealthCheckDefinition extends AWSRoute53Definition {
     /** @description Whether to enable SNI for HTTPS (default: true) */
     enable_sni?: boolean;
 
-    /** @description Whether to measure latency */
+    /** @description Whether to measure latency; can't be changed after creation */
     measure_latency?: boolean;
 
-    /** @description Regions to check from */
+    /** @description Regions to check from (at least 3) */
     check_regions?: string[];
+
+    /** @description Whether the checked endpoint runs in AWS, which makes the health check cheaper. Defaults to true for *.amazonaws.com and *.cloudfront.net names, false otherwise */
+    endpoint_in_aws?: boolean;
 
     /** @description Resource tags */
     tags?: Record<string, string>;
@@ -59,20 +69,31 @@ export interface HealthCheckState extends AWSRoute53State {
     health_status?: string;
 }
 
+/** A health check as Route 53 lists it. */
+interface CheckInfo {
+    id: string;
+    callerReference: string;
+    config: string;
+}
+
 /**
  * @description AWS Route 53 Health Check entity.
  * Creates and manages endpoint health checks for DNS failover routing.
  * Supports HTTP, HTTPS, TCP, and string-match check types with configurable
- * intervals, failure thresholds, and regional check locations.
+ * intervals, failure thresholds, and regional check locations. Creates use a
+ * caller reference derived from the entity's path, so a create whose answer was
+ * lost is found again rather than made twice.
  *
  * ## Required Permissions
  * - `route53:CreateHealthCheck` — create health checks
+ * - `route53:ListHealthChecks` — find a health check an interrupted create made
  * - `route53:GetHealthCheck` — read health check configuration
  * - `route53:UpdateHealthCheck` — update check parameters
  * - `route53:DeleteHealthCheck` — delete health checks
  * - `route53:GetHealthCheckStatus` — get current health status from all regions
  * - `route53:GetHealthCheckLastFailureReason` — get last failure details
- * - `route53:ChangeTagsForResource` — manage health check tags
+ * - `route53:ChangeTagsForResource`, `route53:ListTagsForResource` — manage health check tags
+ * - `pricing:GetProducts` — cost actions
  *
  * ## Secrets
  * - Reads: none (authenticated via AWS provider)
@@ -89,39 +110,35 @@ export interface HealthCheckState extends AWSRoute53State {
  */
 export class HealthCheck extends AWSRoute53Entity<HealthCheckDefinition, HealthCheckState> {
 
-    static readonly readiness = { period: 15, initialDelay: 5, attempts: 20 };
+    static readonly readiness = { period: 10, initialDelay: 2, attempts: 12 };
 
     override create(): void {
         const checkType = this.definition.check_type;
         if (!checkType) throw new Error("check_type is required");
-
         if (!this.definition.ip_address && !this.definition.fqdn) {
             throw new Error("Either ip_address or fqdn is required");
         }
+        const target = this.definition.fqdn || this.definition.ip_address;
 
-        cli.output(`Creating health check: ${checkType} for ${this.definition.fqdn || this.definition.ip_address}`);
-
-        const callerRef = `monk-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
-        const xml = this.buildCreateHealthCheckXml(callerRef);
-
-        const response = this.route53Request("CreateHealthCheck", "/healthcheck", "POST", xml);
-
-        const healthCheckBlock = extractXMLValue(response.body, "Id");
-        if (!healthCheckBlock) {
-            throw new Error("Failed to extract health check ID from response");
+        // A health check an earlier, interrupted create made carries this
+        // entity's caller reference: use it rather than make another.
+        let check = this.findOwn();
+        if (check) {
+            cli.output(`Health check ${check.id} made by an earlier create; using it`);
+            this.updateCheck(check.id);
+        } else {
+            cli.output(`Creating health check: ${checkType} for ${target}`);
+            check = this.createCheck();
         }
 
         this.state.existing = false;
-        this.state.health_check_id = healthCheckBlock;
+        this.state.health_check_id = check.id;
         this.state.check_type = checkType;
-        this.state.target = this.definition.fqdn || this.definition.ip_address;
+        this.state.target = target;
 
-        // Apply tags
-        if (this.definition.tags && Object.keys(this.definition.tags).length > 0) {
-            this.applyTags(this.state.health_check_id, this.definition.tags);
-        }
-
-        cli.output(`Health check created: ${this.state.health_check_id}`);
+        const tags = flatTags(this.definition.tags);
+        if (Object.keys(tags).length > 0) syncTags("healthcheck", check.id, tags, true);
+        cli.output(`Health check created: ${check.id}`);
     }
 
     override update(): void {
@@ -129,55 +146,47 @@ export class HealthCheck extends AWSRoute53Entity<HealthCheckDefinition, HealthC
             this.create();
             return;
         }
-
-        cli.output(`Updating health check: ${this.state.health_check_id}`);
-
-        const xml = this.buildUpdateHealthCheckXml();
-        this.route53Request(
-            "UpdateHealthCheck",
-            `/healthcheck/${this.state.health_check_id}`,
-            "POST",
-            xml
-        );
-
-        // Update tags
-        if (this.definition.tags && Object.keys(this.definition.tags).length > 0) {
-            this.applyTags(this.state.health_check_id, this.definition.tags);
+        const id = this.state.health_check_id;
+        cli.output(`Updating health check: ${id}`);
+        const current = this.getCheck(id);
+        if (!current) {
+            cli.output(`Health check ${id} no longer exists; creating a new one`);
+            this.state.health_check_id = undefined;
+            this.create();
+            return;
         }
-
+        this.warnImmutable(current.config);
+        this.updateCheck(id);
+        syncTags("healthcheck", id, flatTags(this.definition.tags), true);
+        this.state.check_type = xmlText(current.config, "Type") ?? this.definition.check_type;
         this.state.target = this.definition.fqdn || this.definition.ip_address;
         cli.output(`Health check updated`);
     }
 
     override delete(): void {
         if (!this.state.health_check_id) return;
-
         if (this.state.existing) {
-            cli.output(`Health check was pre-existing, skipping deletion: ${this.state.health_check_id}`);
+            cli.output(`Health check was pre-existing, leaving it in place: ${this.state.health_check_id}`);
             return;
         }
-
-        cli.output(`Deleting health check: ${this.state.health_check_id}`);
-        this.route53Request(
-            "DeleteHealthCheck",
-            `/healthcheck/${this.state.health_check_id}`,
-            "DELETE"
-        );
-        cli.output(`Health check deleted`);
+        const id = this.state.health_check_id;
+        cli.output(`Deleting health check: ${id}`);
+        try {
+            const deleted = deleteIfExists(() => {
+                route53Send("DeleteHealthCheck", "DELETE", `/healthcheck/${encodeURIComponent(id)}`);
+            });
+            cli.output(deleted ? `Health check deleted` : `Health check ${id} is already gone`);
+        } catch (e) {
+            if (route53ErrorCode(e) === "HealthCheckInUse") {
+                throw new Error(`Health check ${id} is still in use (by a traffic policy or another service); remove that use first`);
+            }
+            throw e;
+        }
     }
 
     override checkReadiness(): boolean {
         if (!this.state.health_check_id) return false;
-
-        try {
-            const response = this.route53Request(
-                "GetHealthCheck",
-                `/healthcheck/${this.state.health_check_id}`
-            );
-            return response.statusCode === 200;
-        } catch {
-            return false;
-        }
+        return this.getCheck(this.state.health_check_id) !== null;
     }
 
     checkLiveness(): boolean {
@@ -187,292 +196,240 @@ export class HealthCheck extends AWSRoute53Entity<HealthCheckDefinition, HealthC
     @action("get-status")
     getStatus(_args?: Args): void {
         if (!this.state.health_check_id) throw new Error("Health check not created yet");
-
-        const response = this.route53Request(
-            "GetHealthCheckStatus",
-            `/healthcheck/${this.state.health_check_id}/status`
-        );
-
-        const statusBlocks = extractXMLBlocks(response.body, "HealthCheckObservation");
+        const answer = route53Send("GetHealthCheckStatus", "GET", `/healthcheck/${encodeURIComponent(this.state.health_check_id)}/status`);
+        const observations = xmlBlocks(answer.body, "HealthCheckObservation");
 
         cli.output(`=== Health Check Status ===`);
         cli.output(`Health Check ID: ${this.state.health_check_id}`);
         cli.output(`Type: ${this.state.check_type}`);
         cli.output(`Target: ${this.state.target}`);
         cli.output(``);
-
-        for (const block of statusBlocks) {
-            const region = extractXMLValue(block, "Region") || "unknown";
-            const ipAddress = extractXMLValue(block, "IPAddress") || "unknown";
-            const status = extractXMLValue(block, "Status") || "unknown";
-
-            cli.output(`  ${region} (${ipAddress}): ${status}`);
+        let healthy = 0;
+        for (const block of observations) {
+            const status = xmlText(xmlBlock(block, "StatusReport"), "Status") ?? "unknown";
+            if (status.startsWith("Success")) healthy++;
+            cli.output(`  ${xmlText(block, "Region") ?? "unknown"} (${xmlText(block, "IPAddress") ?? "unknown"}): ${status}`);
         }
+        if (observations.length === 0) cli.output(`No observations yet.`);
+        this.state.health_status = observations.length === 0 ? "Unknown" : healthy * 2 > observations.length ? "Healthy" : "Unhealthy";
+        cli.output(``);
+        cli.output(`Overall: ${this.state.health_status} (${healthy}/${observations.length} checkers report success)`);
     }
 
     @action("get-last-failure-reason")
     getLastFailureReason(_args?: Args): void {
         if (!this.state.health_check_id) throw new Error("Health check not created yet");
-
-        const response = this.route53Request(
-            "GetHealthCheckLastFailureReason",
-            `/healthcheck/${this.state.health_check_id}/lastfailurereason`
-        );
-
-        const observationBlocks = extractXMLBlocks(response.body, "HealthCheckObservation");
+        const answer = route53Send("GetHealthCheckLastFailureReason", "GET", `/healthcheck/${encodeURIComponent(this.state.health_check_id)}/lastfailurereason`);
+        const observations = xmlBlocks(answer.body, "HealthCheckObservation");
 
         cli.output(`=== Last Failure Reason ===`);
         cli.output(`Health Check ID: ${this.state.health_check_id}`);
         cli.output(``);
-
-        if (observationBlocks.length === 0) {
+        if (observations.length === 0) {
             cli.output(`No failure observations found.`);
             return;
         }
-
-        for (const block of observationBlocks) {
-            const region = extractXMLValue(block, "Region") || "unknown";
-            const ipAddress = extractXMLValue(block, "IPAddress") || "unknown";
-            const status = extractXMLValue(block, "Status") || "unknown";
-
-            cli.output(`  ${region} (${ipAddress}): ${status}`);
+        for (const block of observations) {
+            const report = xmlBlock(block, "StatusReport");
+            const status = xmlText(report, "Status") ?? "unknown";
+            const at = xmlText(report, "CheckedTime");
+            cli.output(`  ${xmlText(block, "Region") ?? "unknown"} (${xmlText(block, "IPAddress") ?? "unknown"}): ${status}${at ? ` at ${at}` : ""}`);
         }
     }
 
     @action("get-cost-estimate")
     getCostEstimate(_args?: Args): void {
+        const c = this.monthlyCost();
         cli.output(`=== Route 53 Health Check Cost Estimate ===`);
         cli.output(`Health Check ID: ${this.state.health_check_id || "not created"}`);
         cli.output(`Type: ${this.definition.check_type}`);
         cli.output(`Target: ${this.definition.fqdn || this.definition.ip_address}`);
+        cli.output(`Endpoint: ${c.inAws ? "in AWS" : "outside AWS"}`);
         cli.output(``);
-
-        let monthlyCost = 0;
-
-        // Base health check cost
-        const isAwsEndpoint = this.isPrivateIp(this.definition.ip_address);
-        const baseCost = isAwsEndpoint ? 0.50 : 0.75;
-        monthlyCost += baseCost;
-        cli.output(`Pricing:`);
-        cli.output(`  Base Health Check: $${baseCost.toFixed(2)}/month ${isAwsEndpoint ? "(AWS endpoint)" : "(non-AWS endpoint)"}`);
-
-        // HTTPS add-on
-        if (this.definition.check_type === "HTTPS" || this.definition.check_type === "HTTPS_STR_MATCH") {
-            monthlyCost += 1.00;
-            cli.output(`  HTTPS: +$1.00/month`);
-        }
-
-        // String match add-on
-        if (this.definition.check_type === "HTTP_STR_MATCH" || this.definition.check_type === "HTTPS_STR_MATCH") {
-            monthlyCost += 2.00;
-            cli.output(`  String Matching: +$2.00/month`);
-        }
-
-        // Fast interval add-on
-        if (this.definition.request_interval === 10) {
-            monthlyCost += 1.00;
-            cli.output(`  Fast Interval (10s): +$1.00/month`);
-        }
-
-        // Latency measurement add-on
-        if (this.definition.measure_latency) {
-            monthlyCost += 1.00;
-            cli.output(`  Latency Measurement: +$1.00/month (optional)`);
-        }
-
+        cli.output(`Pricing (${c.source}):`);
+        cli.output(`  Health check: $${c.base.toFixed(2)}/month${c.inAws ? " (the first 50 of AWS endpoints in an account are free)" : ""}`);
+        for (const f of c.features) cli.output(`  ${f}: +$${c.featurePrice.toFixed(2)}/month`);
         cli.output(``);
-        cli.output(`Estimated Monthly Cost: $${monthlyCost.toFixed(2)}`);
+        cli.output(`Estimated Monthly Cost: $${c.total.toFixed(2)}`);
     }
 
     @action("costs")
     costs(): void {
         if (!this.state.health_check_id) {
-            cli.output(JSON.stringify({
-                type: "aws-route53-health-check",
-                costs: { month: { amount: "0", currency: "USD" } }
-            }));
+            cli.output(JSON.stringify({ type: "aws-route53-health-check", costs: { month: { amount: "0", currency: "USD" } } }));
             return;
         }
-
         try {
-            let monthlyCost = this.isPrivateIp(this.definition.ip_address) ? 0.50 : 0.75;
-
-            if (this.definition.check_type === "HTTPS" || this.definition.check_type === "HTTPS_STR_MATCH") {
-                monthlyCost += 1.00;
-            }
-            if (this.definition.check_type === "HTTP_STR_MATCH" || this.definition.check_type === "HTTPS_STR_MATCH") {
-                monthlyCost += 2.00;
-            }
-            if (this.definition.request_interval === 10) {
-                monthlyCost += 1.00;
-            }
-            if (this.definition.measure_latency) {
-                monthlyCost += 1.00;
-            }
-
-            cli.output(JSON.stringify({
-                type: "aws-route53-health-check",
-                costs: { month: { amount: monthlyCost.toFixed(2), currency: "USD" } }
-            }));
+            const c = this.monthlyCost();
+            cli.output(JSON.stringify({ type: "aws-route53-health-check", costs: { month: { amount: c.total.toFixed(2), currency: "USD" } } }));
         } catch (error) {
             cli.output(JSON.stringify({
                 type: "aws-route53-health-check",
-                costs: { month: { amount: "0", currency: "USD", error: error instanceof Error ? error.message : "Unknown error" } }
+                costs: { month: { amount: "0", currency: "USD", error: error instanceof Error ? error.message : "Unknown error" } },
             }));
         }
     }
 
-    private buildCreateHealthCheckXml(callerRef: string): string {
-        let xml = `<?xml version="1.0" encoding="UTF-8"?>
-<CreateHealthCheckRequest xmlns="https://route53.amazonaws.com/doc/2013-04-01/">
-  <CallerReference>${escapeXml(callerRef)}</CallerReference>
-  <HealthCheckConfig>
-    <Type>${escapeXml(this.definition.check_type)}</Type>`;
+    /**
+     * What the health check costs a month: the base charge for its kind of
+     * endpoint and one charge per optional feature (HTTPS, string matching,
+     * a 10-second interval, latency measurement).
+     */
+    private monthlyCost(): { inAws: boolean; base: number; featurePrice: number; features: string[]; total: number; source: string } {
+        const inAws = this.endpointInAws();
+        const basePrices = priceTiers(inAws ? "Health-Check-AWS" : "Health-Check-Non-AWS");
+        const optionPrices = priceTiers(inAws ? "Health-Check-Option-AWS" : "Health-Check-Option-Non-AWS");
+        const base = paidPrice(basePrices.tiers);
+        const featurePrice = paidPrice(optionPrices.tiers);
+        const t = (this.definition.check_type || "").toUpperCase();
+        const features: string[] = [];
+        if (t === "HTTPS" || t === "HTTPS_STR_MATCH") features.push("HTTPS");
+        if (t === "HTTP_STR_MATCH" || t === "HTTPS_STR_MATCH") features.push("String matching");
+        if (this.definition.request_interval === 10) features.push("Fast interval (10s)");
+        if (this.definition.measure_latency) features.push("Latency measurement");
+        const source = basePrices.source === optionPrices.source ? basePrices.source : `${basePrices.source}; features: ${optionPrices.source}`;
+        return { inAws, base, featurePrice, features, total: base + features.length * featurePrice, source };
+    }
 
-        if (this.definition.ip_address) {
-            xml += `
-    <IPAddress>${escapeXml(this.definition.ip_address)}</IPAddress>`;
-        }
+    private endpointInAws(): boolean {
+        if (this.definition.endpoint_in_aws !== undefined) return this.definition.endpoint_in_aws;
+        const name = (this.definition.fqdn || "").toLowerCase().replace(/\.$/, "");
+        return /\.(amazonaws\.com|cloudfront\.net|awsglobalaccelerator\.com)$/.test(name);
+    }
 
-        if (this.definition.fqdn) {
-            xml += `
-    <FullyQualifiedDomainName>${escapeXml(this.definition.fqdn)}</FullyQualifiedDomainName>`;
-        }
+    /** The prefix of this entity's caller references; the n-th create uses prefix + n. */
+    private referencePrefix(): string {
+        return `monk-${shortHash(this.path || "health-check")}-`;
+    }
 
-        if (this.definition.port !== undefined) {
-            xml += `
-    <Port>${this.definition.port}</Port>`;
-        }
-
-        if (this.definition.resource_path) {
-            xml += `
-    <ResourcePath>${escapeXml(this.definition.resource_path)}</ResourcePath>`;
-        }
-
-        if (this.definition.search_string) {
-            xml += `
-    <SearchString>${escapeXml(this.definition.search_string)}</SearchString>`;
-        }
-
-        if (this.definition.request_interval !== undefined) {
-            xml += `
-    <RequestInterval>${this.definition.request_interval}</RequestInterval>`;
-        }
-
-        if (this.definition.failure_threshold !== undefined) {
-            xml += `
-    <FailureThreshold>${this.definition.failure_threshold}</FailureThreshold>`;
-        }
-
-        if (this.definition.enable_sni !== undefined) {
-            xml += `
-    <EnableSNI>${this.definition.enable_sni}</EnableSNI>`;
-        }
-
-        if (this.definition.measure_latency) {
-            xml += `
-    <MeasureLatency>true</MeasureLatency>`;
-        }
-
-        if (this.definition.check_regions && this.definition.check_regions.length > 0) {
-            xml += `
-    <Regions>`;
-            for (const region of this.definition.check_regions) {
-                xml += `
-      <Region>${escapeXml(region)}</Region>`;
+    /**
+     * A health check this entity made: one whose caller reference has this
+     * entity's prefix, checking the same target.
+     */
+    private findOwn(): CheckInfo | null {
+        const prefix = this.referencePrefix();
+        let marker = "";
+        for (let page = 0; page < 100; page++) {
+            const path = `/healthcheck?maxitems=1000${marker ? `&marker=${encodeURIComponent(marker)}` : ""}`;
+            const answer = route53Send("ListHealthChecks", "GET", path);
+            if (!/<ListHealthChecksResponse[\s>]/.test(answer.body)) malformed("not a ListHealthChecks answer", "GET", path, answer);
+            for (const block of xmlBlocks(answer.body, "HealthCheck")) {
+                const check = checkFrom(block);
+                if (check && check.callerReference.startsWith(prefix) && this.sameTarget(check.config)) return check;
             }
-            xml += `
-    </Regions>`;
+            if (xmlText(answer.body, "IsTruncated") !== "true") break;
+            marker = xmlText(answer.body, "NextMarker") ?? "";
+            if (!marker) break;
         }
-
-        xml += `
-  </HealthCheckConfig>
-</CreateHealthCheckRequest>`;
-
-        return xml;
+        return null;
     }
 
-    private buildUpdateHealthCheckXml(): string {
-        let xml = `<?xml version="1.0" encoding="UTF-8"?>
-<UpdateHealthCheckRequest xmlns="https://route53.amazonaws.com/doc/2013-04-01/">`;
+    private sameTarget(config: string): boolean {
+        const d = this.definition;
+        return (xmlText(config, "Type") ?? "") === d.check_type &&
+            (xmlText(config, "IPAddress") ?? "") === (d.ip_address ?? "") &&
+            (xmlText(config, "FullyQualifiedDomainName") ?? "") === (d.fqdn ?? "");
+    }
 
-        if (this.definition.ip_address) {
-            xml += `
-  <IPAddress>${escapeXml(this.definition.ip_address)}</IPAddress>`;
-        }
-
-        if (this.definition.fqdn) {
-            xml += `
-  <FullyQualifiedDomainName>${escapeXml(this.definition.fqdn)}</FullyQualifiedDomainName>`;
-        }
-
-        if (this.definition.port !== undefined) {
-            xml += `
-  <Port>${this.definition.port}</Port>`;
-        }
-
-        if (this.definition.resource_path !== undefined) {
-            xml += `
-  <ResourcePath>${escapeXml(this.definition.resource_path)}</ResourcePath>`;
-        }
-
-        if (this.definition.search_string !== undefined) {
-            xml += `
-  <SearchString>${escapeXml(this.definition.search_string)}</SearchString>`;
-        }
-
-        if (this.definition.failure_threshold !== undefined) {
-            xml += `
-  <FailureThreshold>${this.definition.failure_threshold}</FailureThreshold>`;
-        }
-
-        if (this.definition.enable_sni !== undefined) {
-            xml += `
-  <EnableSNI>${this.definition.enable_sni}</EnableSNI>`;
-        }
-
-        if (this.definition.check_regions && this.definition.check_regions.length > 0) {
-            xml += `
-  <Regions>`;
-            for (const region of this.definition.check_regions) {
-                xml += `
-    <Region>${escapeXml(region)}</Region>`;
+    /**
+     * Creates the health check. Route 53 answers a create sent again with
+     * the same caller reference and settings with the check it already
+     * made, so it is resent when its answer is lost. A caller reference
+     * stays taken after its health check is deleted; then the next one is
+     * tried.
+     */
+    private createCheck(): CheckInfo {
+        const prefix = this.referencePrefix();
+        for (let n = 0; n < 100; n++) {
+            const ref = `${prefix}${n}`;
+            try {
+                const answer = route53Send("CreateHealthCheck", "POST", "/healthcheck", this.createXml(ref), true);
+                const check = checkFrom(xmlBlock(answer.body, "HealthCheck"));
+                if (!check) malformed("CreateHealthCheck answer has no health check", "POST", "/healthcheck", answer);
+                return check;
+            } catch (e) {
+                if (route53ErrorCode(e) !== "HealthCheckAlreadyExists") throw e;
             }
-            xml += `
-  </Regions>`;
         }
-
-        xml += `
-</UpdateHealthCheckRequest>`;
-
-        return xml;
+        throw new Error(`No free caller reference for a health check under ${prefix}`);
     }
 
-    private applyTags(healthCheckId: string, tags: Record<string, string>): void {
-        const tagXml = Object.entries(tags)
-            .map(([key, value]) => `<Tag><Key>${escapeXml(key)}</Key><Value>${escapeXml(value)}</Value></Tag>`)
-            .join("\n      ");
-
-        const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<ChangeTagsForResourceRequest xmlns="https://route53.amazonaws.com/doc/2013-04-01/">
-  <AddTags>
-    ${tagXml}
-  </AddTags>
-</ChangeTagsForResourceRequest>`;
-
-        this.route53Request("ChangeTagsForResource", `/tags/healthcheck/${healthCheckId}`, "POST", xml);
-        cli.output(`Applied ${Object.keys(tags).length} tag(s) to health check`);
-    }
-
-    private isPrivateIp(ip: string | undefined): boolean {
-        if (!ip) return false;
-        if (ip.startsWith("10.")) return true;
-        if (ip.startsWith("192.168.")) return true;
-        // RFC 1918: 172.16.0.0 - 172.31.255.255
-        if (ip.startsWith("172.")) {
-            const secondOctet = parseInt(ip.split(".")[1], 10);
-            return secondOctet >= 16 && secondOctet <= 31;
+    /** The health check with ID id; null if there is none. */
+    private getCheck(id: string): CheckInfo | null {
+        try {
+            const answer = route53Send("GetHealthCheck", "GET", `/healthcheck/${encodeURIComponent(id)}`);
+            const check = checkFrom(xmlBlock(answer.body, "HealthCheck"));
+            if (!check) malformed("GetHealthCheck answer has no health check", "GET", `/healthcheck/${id}`, answer);
+            return check;
+        } catch (e) {
+            if (httpFailure(e)?.status === 404) return null;
+            throw e;
         }
-        return false;
     }
+
+    private warnImmutable(config: string): void {
+        const d = this.definition;
+        const changed: string[] = [];
+        if ((xmlText(config, "Type") ?? "") !== d.check_type) changed.push("check_type");
+        const interval = xmlText(config, "RequestInterval");
+        if (d.request_interval !== undefined && interval !== undefined && String(d.request_interval) !== interval) changed.push("request_interval");
+        const latency = xmlText(config, "MeasureLatency") === "true";
+        if (d.measure_latency !== undefined && d.measure_latency !== latency) changed.push("measure_latency");
+        if (changed.length > 0) {
+            cli.output(`Warning: ${changed.join(", ")} can't be changed on an existing health check; delete and recreate the entity to change them`);
+        }
+    }
+
+    /** Applies the definition's changeable settings to health check id. */
+    private updateCheck(id: string): void {
+        const d = this.definition;
+        // Elements in the order Route 53's schema has them.
+        const parts = [`<?xml version="1.0" encoding="UTF-8"?>`, `<UpdateHealthCheckRequest xmlns="${ROUTE53_XMLNS}">`];
+        if (d.ip_address) parts.push(`  <IPAddress>${escapeXml(d.ip_address)}</IPAddress>`);
+        if (d.port !== undefined) parts.push(`  <Port>${d.port}</Port>`);
+        if (d.resource_path !== undefined) parts.push(`  <ResourcePath>${escapeXml(d.resource_path)}</ResourcePath>`);
+        if (d.fqdn) parts.push(`  <FullyQualifiedDomainName>${escapeXml(d.fqdn)}</FullyQualifiedDomainName>`);
+        if (d.search_string !== undefined) parts.push(`  <SearchString>${escapeXml(d.search_string)}</SearchString>`);
+        if (d.failure_threshold !== undefined) parts.push(`  <FailureThreshold>${d.failure_threshold}</FailureThreshold>`);
+        if (d.enable_sni !== undefined) parts.push(`  <EnableSNI>${d.enable_sni}</EnableSNI>`);
+        if (d.check_regions && d.check_regions.length > 0) {
+            parts.push(`  <Regions>`, ...d.check_regions.map((r) => `    <Region>${escapeXml(r)}</Region>`), `  </Regions>`);
+        }
+        parts.push(`</UpdateHealthCheckRequest>`);
+        // Setting the same settings again changes nothing.
+        route53Send("UpdateHealthCheck", "POST", `/healthcheck/${encodeURIComponent(id)}`, parts.join("\n"), true);
+    }
+
+    private createXml(callerReference: string): string {
+        const d = this.definition;
+        // Elements in the order Route 53's schema has them.
+        const parts = [
+            `<?xml version="1.0" encoding="UTF-8"?>`,
+            `<CreateHealthCheckRequest xmlns="${ROUTE53_XMLNS}">`,
+            `  <CallerReference>${escapeXml(callerReference)}</CallerReference>`,
+            `  <HealthCheckConfig>`,
+        ];
+        if (d.ip_address) parts.push(`    <IPAddress>${escapeXml(d.ip_address)}</IPAddress>`);
+        if (d.port !== undefined) parts.push(`    <Port>${d.port}</Port>`);
+        parts.push(`    <Type>${escapeXml(d.check_type)}</Type>`);
+        if (d.resource_path) parts.push(`    <ResourcePath>${escapeXml(d.resource_path)}</ResourcePath>`);
+        if (d.fqdn) parts.push(`    <FullyQualifiedDomainName>${escapeXml(d.fqdn)}</FullyQualifiedDomainName>`);
+        if (d.search_string) parts.push(`    <SearchString>${escapeXml(d.search_string)}</SearchString>`);
+        if (d.request_interval !== undefined) parts.push(`    <RequestInterval>${d.request_interval}</RequestInterval>`);
+        if (d.failure_threshold !== undefined) parts.push(`    <FailureThreshold>${d.failure_threshold}</FailureThreshold>`);
+        if (d.measure_latency) parts.push(`    <MeasureLatency>true</MeasureLatency>`);
+        if (d.enable_sni !== undefined) parts.push(`    <EnableSNI>${d.enable_sni}</EnableSNI>`);
+        if (d.check_regions && d.check_regions.length > 0) {
+            parts.push(`    <Regions>`, ...d.check_regions.map((r) => `      <Region>${escapeXml(r)}</Region>`), `    </Regions>`);
+        }
+        parts.push(`  </HealthCheckConfig>`, `</CreateHealthCheckRequest>`);
+        return parts.join("\n");
+    }
+}
+
+/** A health check from its <HealthCheck> block; null if it has no ID. */
+function checkFrom(block: string): CheckInfo | null {
+    const id = xmlText(block, "Id");
+    if (!id) return null;
+    return { id, callerReference: xmlText(block, "CallerReference") ?? "", config: xmlBlock(block, "HealthCheckConfig") };
 }
