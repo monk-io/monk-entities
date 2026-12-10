@@ -23,7 +23,7 @@ route-table:
       ## Composing with Other Entities
       Works with:
       - `aws-ec2/vpc`, `aws-ec2/subnet`, `aws-ec2/internet-gateway`
-    version-hash: ed2256049d8a
+    version-hash: 93a80c8a9de8
   schema:
     region:
       type: string

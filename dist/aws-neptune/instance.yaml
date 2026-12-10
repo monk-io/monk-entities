@@ -6,7 +6,7 @@ instance:
     description: |-
       AWS Neptune Instance entity.
       Creates and manages Amazon Neptune database instances within a cluster.
-      Instances provide the compute capacity for graph queries.
+      Instances provide the compute capacity for graph queries; the first one is the writer.
 
       ## Secrets
       - Reads: none (authenticated via AWS provider)
@@ -22,13 +22,12 @@ instance:
       ## Composing with Other Entities
       Works with:
       - `aws-neptune/cluster` - Parent cluster for this instance
-      - `aws-neptune/parameter-group` - Instance parameter configuration
-      - `aws-iam/role` - Grant instance access to other services
-    version-hash: 9cba3aa33c11
+      - `aws-iam/iam-role` - Grant access to other services
+    version-hash: a77c4016eb3a
   schema:
     region:
       type: string
-      description: AWS region for the Neptune resource
+      description: 'AWS region for the Neptune resource, e.g. us-east-1'
     db_instance_identifier:
       type: string
       description: 'Unique identifier for the Neptune instance (1-63 chars, starts with letter)'
@@ -58,10 +57,10 @@ instance:
             - db.t4g.medium
             - db.serverless
         - type: string
-      description: 'Instance class (e.g., db.r5.large, db.serverless)'
+      description: 'Instance class (e.g., db.t4g.medium, db.r6g.large, db.serverless)'
     engine_version:
       type: string
-      description: Neptune engine version
+      description: Neptune engine version (the cluster's by default)
     availability_zone:
       type: string
       description: Availability zone for the instance
@@ -83,6 +82,9 @@ instance:
     performance_insights_retention_period:
       type: number
       description: Performance Insights retention period (7 or 731 days)
+    apply_immediately:
+      type: boolean
+      description: 'Apply changes (such as a new instance class) at once rather than in the next maintenance window (default: true)'
     tags:
       type: object
       additionalProperties:
@@ -97,7 +99,7 @@ instance:
   state-schema:
     existing:
       type: boolean
-      description: Indicates if the resource pre-existed before this entity managed it
+      description: Indicates if the resource pre-existed before this entity managed it; such resources are left in place on delete
     db_instance_arn:
       type: string
       description: Full ARN of the instance
@@ -152,6 +154,7 @@ instance:
       description: Whether this is the primary writer instance
   lifecycle:
     sync: <<< instance-sync.js
+    wait-status: ''
     get-info: ''
     reboot: ''
     promote: ''
@@ -160,13 +163,15 @@ instance:
     costs: ''
   checks:
     readiness:
-      period: 10
+      period: 30
       initialDelay: 60
-      attempts: 90
+      attempts: 60
     liveness:
       period: 300
   requires:
     - aws-neptune/neptune-base
+    - monkec/base
+    - monkec/resilience
     - cli
-    - cloud/aws
     - aws-neptune/common
+    - aws-neptune/pricing

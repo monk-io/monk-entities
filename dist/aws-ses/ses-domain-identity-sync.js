@@ -50,294 +50,147 @@ var __privateSet = (obj, member, value, setter) => (__accessCheck(obj, member, "
 var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "access private method"), method);
 
 // input/aws-ses/domainIdentity.ts
-const sesBase = require("aws-ses/ses-base");
-const AWSSESEntity = sesBase.AWSSESEntity;
+const identityBase = require("aws-ses/identity-base");
+const SESIdentityEntity = identityBase.SESIdentityEntity;
+const identityPath = identityBase.identityPath;
 const base = require("monkec/base");
 const action = base.action;
 const cli = require("cli");
 const common = require("aws-ses/common");
 const validateDomainName = common.validateDomainName;
-var _sendTestEmail_dec, _getDnsRecords_dec, _getVerificationStatus_dec, _a, _init;
-var _SESDomainIdentity = class _SESDomainIdentity extends (_a = AWSSESEntity, _getVerificationStatus_dec = [action("get-verification-status")], _getDnsRecords_dec = [action("get-dns-records")], _sendTestEmail_dec = [action("send-test-email")], _a) {
+const dkimRecords = common.dkimRecords;
+const zoneLines = common.zoneLines;
+const sesPricing = require("aws-ses/ses-pricing");
+const printCostEstimate = sesPricing.printCostEstimate;
+const printCosts = sesPricing.printCosts;
+function mxFailureBehavior(v) {
+  if (v === "RejectMessage" || v === "REJECT_MESSAGE") return "REJECT_MESSAGE";
+  return "USE_DEFAULT_VALUE";
+}
+__name(mxFailureBehavior, "mxFailureBehavior");
+var _costs_dec, _getCostEstimate_dec, _sendTestEmail_dec, _getDnsRecords_dec, _getVerificationStatus_dec, _a, _init;
+var _SESDomainIdentity = class _SESDomainIdentity extends (_a = SESIdentityEntity, _getVerificationStatus_dec = [action("get-verification-status")], _getDnsRecords_dec = [action("get-dns-records")], _sendTestEmail_dec = [action("send-test-email")], _getCostEstimate_dec = [action("get-cost-estimate")], _costs_dec = [action("costs")], _a) {
   constructor() {
     super(...arguments);
     __runInitializers(_init, 5, this);
   }
-  create() {
-    const domainName = this.definition.domain_name;
-    if (!validateDomainName(domainName)) {
-      throw new Error(`Invalid domain name format: ${domainName}`);
+  desiredName() {
+    const domain = this.definition.domain_name;
+    if (!validateDomainName(domain)) {
+      throw new Error(`Invalid domain name format: ${domain}`);
     }
-    try {
-      const existing = this.getEmailIdentity(domainName);
-      if (existing) {
-        cli.output(`Domain identity ${domainName} already exists, adopting it`);
-        this.state.existing = true;
-        this.state.domain_name = domainName;
-        this.state.verification_status = existing.VerificationStatus;
-        this.state.verified = existing.VerificationStatus === "SUCCESS";
-        this.state.dkim_status = existing.DkimAttributes?.Status;
-        this.state.dkim_tokens = existing.DkimAttributes?.Tokens;
-        return;
+    const mailFrom = this.definition.mail_from_domain;
+    if (mailFrom && !mailFrom.toLowerCase().endsWith(`.${domain.toLowerCase()}`)) {
+      throw new Error(`mail_from_domain ${mailFrom} must be a subdomain of ${domain}`);
+    }
+    return domain;
+  }
+  stateName() {
+    return this.state.domain_name;
+  }
+  setStateName(name) {
+    this.state.domain_name = name;
+  }
+  label() {
+    return "Domain identity";
+  }
+  verificationHint(name) {
+    return `publish its DKIM CNAME records (state.dkim_records, or the get-dns-records action) in the DNS of ${name}`;
+  }
+  reconcileOwn(name, live) {
+    let changed = false;
+    const dkim = this.definition.dkim_signing_enabled;
+    if (dkim !== void 0 && (live.DkimAttributes?.SigningEnabled ?? false) !== dkim) {
+      this.send("PUT", `${identityPath(name)}/dkim`, { SigningEnabled: dkim });
+      cli.output(`DKIM signing of ${name} ${dkim ? "enabled" : "disabled"}`);
+      changed = true;
+    }
+    const mailFrom = this.definition.mail_from_domain;
+    if (mailFrom) {
+      const behavior = mxFailureBehavior(this.definition.mail_from_behavior_on_mx_failure);
+      const cur = live.MailFromAttributes ?? {};
+      if (cur.MailFromDomain !== mailFrom || cur.BehaviorOnMxFailure !== behavior) {
+        this.send("PUT", `${identityPath(name)}/mail-from`, { MailFromDomain: mailFrom, BehaviorOnMxFailure: behavior });
+        cli.output(`MAIL FROM domain of ${name} set to ${mailFrom}`);
+        changed = true;
       }
-    } catch (_error) {
     }
-    cli.output(`Creating domain identity: ${domainName}`);
-    this.createEmailIdentity(domainName);
-    if (this.definition.dkim_signing_enabled) {
-      this.updateDkimSigningAttributes(domainName);
-    }
-    if (this.definition.mail_from_domain) {
-      this.updateMailFromAttributes(domainName);
-    }
-    const identity = this.getEmailIdentity(domainName);
-    this.state.existing = false;
-    this.state.domain_name = domainName;
-    this.state.verification_status = identity.VerificationStatus || "PENDING";
-    this.state.verified = false;
-    this.state.dkim_status = identity.DkimAttributes?.Status;
-    this.state.dkim_tokens = identity.DkimAttributes?.Tokens;
-    cli.output(`Domain identity created. Add DNS records to verify.`);
+    return changed;
   }
-  start() {
-    this.checkReadiness();
-  }
-  stop() {
-  }
-  update() {
-    if (!this.state.domain_name) {
-      throw new Error("Domain identity not created yet");
-    }
-    if (this.definition.dkim_signing_enabled !== void 0) {
-      this.updateDkimSigningAttributes(this.state.domain_name);
-    }
-    if (this.definition.mail_from_domain) {
-      this.updateMailFromAttributes(this.state.domain_name);
-    }
-    const identity = this.getEmailIdentity(this.state.domain_name);
-    this.state.verification_status = identity.VerificationStatus;
-    this.state.verified = identity.VerificationStatus === "SUCCESS";
-    this.state.dkim_status = identity.DkimAttributes?.Status;
-  }
-  delete() {
-    if (!this.state.domain_name) {
-      return;
-    }
-    if (this.state.existing) {
-      cli.output(`Domain identity ${this.state.domain_name} was existing, not deleting`);
-      return;
-    }
-    cli.output(`Deleting domain identity: ${this.state.domain_name}`);
-    this.deleteEmailIdentity(this.state.domain_name);
-    this.state.domain_name = void 0;
-    this.state.verification_status = void 0;
-    this.state.verified = false;
-    this.state.dkim_status = void 0;
-    this.state.dkim_tokens = void 0;
+  fillOwnState(name, live) {
+    const records = live ? dkimRecords(name, live.DkimAttributes?.Tokens) : [];
+    this.state.dkim_records = live ? records : void 0;
+    this.state.dkim_zone_records = live ? zoneLines(records) : void 0;
+    this.state.mail_from_domain = live?.MailFromAttributes?.MailFromDomain;
+    this.state.mail_from_domain_status = live?.MailFromAttributes?.MailFromDomainStatus;
     this.state.verification_token = void 0;
   }
-  checkReadiness() {
-    if (!this.state.domain_name) {
-      return false;
-    }
-    try {
-      const identity = this.getEmailIdentity(this.state.domain_name);
-      const status = identity.VerificationStatus;
-      this.state.verification_status = status;
-      this.state.verified = status === "SUCCESS";
-      return status === "SUCCESS";
-    } catch (_error) {
-      return false;
-    }
-  }
-  checkLiveness() {
-    return this.checkReadiness();
-  }
-  // API Methods
-  createEmailIdentity(domainName) {
-    const body = JSON.stringify({
-      EmailIdentity: domainName
-    });
-    this.sesRequest(
-      "CreateEmailIdentity",
-      "/v2/email/identities",
-      "POST",
-      body
-    );
-  }
-  deleteEmailIdentity(domainName) {
-    this.sesRequest(
-      "DeleteEmailIdentity",
-      `/v2/email/identities/${encodeURIComponent(domainName)}`,
-      "DELETE"
-    );
-  }
-  getEmailIdentity(domainName) {
-    return this.sesRequest(
-      "GetEmailIdentity",
-      `/v2/email/identities/${encodeURIComponent(domainName)}`,
-      "GET"
-    );
-  }
-  updateDkimSigningAttributes(domainName) {
-    const body = JSON.stringify({
-      SigningEnabled: this.definition.dkim_signing_enabled || false,
-      SigningAttributesOrigin: "AWS_SES",
-      // Use AWS-managed DKIM
-      NextSigningKeyLength: "RSA_2048_BIT"
-      // Required for AWS SES v2 API
-    });
-    this.sesRequest(
-      "PutEmailIdentityDkimSigningAttributes",
-      `/v2/email/identities/${encodeURIComponent(domainName)}/dkim/signing`,
-      "PUT",
-      body
-    );
-  }
-  updateMailFromAttributes(domainName) {
-    if (!this.definition.mail_from_domain) {
-      return;
-    }
-    const body = JSON.stringify({
-      MailFromDomain: this.definition.mail_from_domain,
-      BehaviorOnMxFailure: this.definition.mail_from_behavior_on_mx_failure || "UseDefaultValue"
-    });
-    this.sesRequest(
-      "PutEmailIdentityMailFromAttributes",
-      `/v2/email/identities/${encodeURIComponent(domainName)}/mail-from`,
-      "PUT",
-      body
-    );
-  }
   getVerificationStatus(_args) {
-    if (!this.state.domain_name) {
-      throw new Error("Domain identity not created yet");
-    }
-    const identity = this.getEmailIdentity(this.state.domain_name);
+    const identity = this.liveIdentity();
     cli.output(`Domain Identity: ${this.state.domain_name}`);
     cli.output(`Verification Status: ${identity.VerificationStatus}`);
     cli.output(`Verified: ${identity.VerificationStatus === "SUCCESS" ? "Yes" : "No"}`);
-    cli.output(`Sending Enabled: ${identity.SendingEnabled ? "Yes" : "No"}`);
+    cli.output(`Verified For Sending: ${identity.VerifiedForSendingStatus ? "Yes" : "No"}`);
+    if (identity.ConfigurationSetName) cli.output(`Configuration Set: ${identity.ConfigurationSetName}`);
     if (identity.DkimAttributes) {
-      cli.output(`
-DKIM Configuration:`);
-      cli.output(`  Signing: ${identity.DkimAttributes.SigningEnabled ? "Enabled" : "Disabled"}`);
-      cli.output(`  Status: ${identity.DkimAttributes.Status || "N/A"}`);
+      cli.output(`DKIM Signing: ${identity.DkimAttributes.SigningEnabled ? "Enabled" : "Disabled"}`);
+      cli.output(`DKIM Status: ${identity.DkimAttributes.Status || "N/A"}`);
     }
-    if (identity.MailFromAttributes) {
-      cli.output(`
-MAIL FROM Configuration:`);
-      cli.output(`  Domain: ${identity.MailFromAttributes.MailFromDomain || "N/A"}`);
-      cli.output(`  Status: ${identity.MailFromAttributes.MailFromDomainStatus || "N/A"}`);
+    if (identity.MailFromAttributes?.MailFromDomain) {
+      cli.output(`MAIL FROM Domain: ${identity.MailFromAttributes.MailFromDomain} (${identity.MailFromAttributes.MailFromDomainStatus || "N/A"})`);
     }
   }
   getDnsRecords(_args) {
-    if (!this.state.domain_name) {
-      throw new Error("Domain identity not created yet");
+    const identity = this.liveIdentity();
+    const domain = this.state.domain_name;
+    cli.output(`DNS records for ${domain} (verification ${identity.VerificationStatus}, DKIM ${identity.DkimAttributes?.Status || "N/A"})`);
+    const records = dkimRecords(domain, identity.DkimAttributes?.Tokens);
+    if (records.length > 0) {
+      cli.output(`DKIM (required, verifies the domain):`);
+      for (const r of records) cli.output(`  ${r.name} ${r.record_type} ${r.value}`);
     }
-    const identity = this.getEmailIdentity(this.state.domain_name);
-    cli.output(`
-${"=".repeat(60)}`);
-    cli.output(`DNS Records for ${this.state.domain_name}`);
-    cli.output(`${"=".repeat(60)}
-`);
-    cli.output(`Verification Status: ${identity.VerificationStatus}`);
-    cli.output(`DKIM Status: ${identity.DkimAttributes?.Status || "N/A"}
-`);
-    if (identity.DkimAttributes?.Tokens && identity.DkimAttributes.Tokens.length > 0) {
-      cli.output(`DKIM CNAME Records (add all ${identity.DkimAttributes.Tokens.length}):`);
-      cli.output(`${"-".repeat(60)}`);
-      identity.DkimAttributes.Tokens.forEach((token, i) => {
-        cli.output(`
-Record ${i + 1}:`);
-        cli.output(`  Name:  ${token}._domainkey.${this.state.domain_name}`);
-        cli.output(`  Type:  CNAME`);
-        cli.output(`  Value: ${token}.dkim.amazonses.com`);
-      });
+    cli.output(`SPF (recommended):`);
+    cli.output(`  ${domain} TXT "v=spf1 include:amazonses.com ~all"`);
+    cli.output(`DMARC (recommended):`);
+    cli.output(`  _dmarc.${domain} TXT "v=DMARC1; p=none;"`);
+    const mailFrom = identity.MailFromAttributes?.MailFromDomain;
+    if (mailFrom) {
+      cli.output(`MAIL FROM domain (required for ${mailFrom}):`);
+      cli.output(`  ${mailFrom} MX "10 feedback-smtp.${this.region}.amazonses.com"`);
+      cli.output(`  ${mailFrom} TXT "v=spf1 include:amazonses.com ~all"`);
     }
-    cli.output(`
-${"-".repeat(60)}`);
-    cli.output(`SPF TXT Record (recommended):`);
-    cli.output(`${"-".repeat(60)}`);
-    cli.output(`  Name:  ${this.state.domain_name}`);
-    cli.output(`  Type:  TXT`);
-    cli.output(`  Value: "v=spf1 include:amazonses.com ~all"`);
-    cli.output(`
-${"-".repeat(60)}`);
-    cli.output(`DMARC TXT Record (recommended):`);
-    cli.output(`${"-".repeat(60)}`);
-    cli.output(`  Name:  _dmarc.${this.state.domain_name}`);
-    cli.output(`  Type:  TXT`);
-    cli.output(`  Value: "v=DMARC1; p=quarantine; rua=mailto:postmaster@${this.state.domain_name}"`);
-    if (this.definition.mail_from_domain) {
-      cli.output(`
-${"-".repeat(60)}`);
-      cli.output(`MAIL FROM Domain Records:`);
-      cli.output(`${"-".repeat(60)}`);
-      cli.output(`  Name:  ${this.definition.mail_from_domain}`);
-      cli.output(`  Type:  MX`);
-      cli.output(`  Value: 10 feedback-smtp.${this.region}.amazonses.com
-`);
-      cli.output(`  Name:  ${this.definition.mail_from_domain}`);
-      cli.output(`  Type:  TXT`);
-      cli.output(`  Value: "v=spf1 include:amazonses.com ~all"`);
-    }
-    cli.output(`
-${"=".repeat(60)}`);
   }
   sendTestEmail(args) {
-    if (!this.state.domain_name) {
-      throw new Error("Domain identity not created yet");
-    }
-    if (this.state.verification_status !== "SUCCESS") {
-      throw new Error(`Cannot send email: domain not verified (status: ${this.state.verification_status})`);
-    }
-    const toAddress = args?.to;
-    if (!toAddress) {
-      throw new Error("Recipient email address required (use: to=user@example.com)");
-    }
-    const fromAddress = args?.from || `noreply@${this.state.domain_name}`;
-    const subject = args?.subject || `Test email from ${this.state.domain_name}`;
-    const body = args?.body || `This is a test email sent from ${this.state.domain_name} via AWS SES.`;
-    const requestBody = JSON.stringify({
-      FromEmailAddress: fromAddress,
-      Destination: {
-        ToAddresses: [toAddress]
-      },
-      Content: {
-        Simple: {
-          Subject: {
-            Data: subject,
-            Charset: "UTF-8"
-          },
-          Body: {
-            Text: {
-              Data: body,
-              Charset: "UTF-8"
-            }
-          }
-        }
-      }
-    });
-    const response = this.sesRequest(
-      "SendEmail",
-      "/v2/email/outbound-emails",
-      "POST",
-      requestBody
+    const domain = this.state.domain_name;
+    if (!domain) throw new Error("Domain identity not created yet");
+    const to = args?.to;
+    if (!to) throw new Error("Recipient email address required (use: to=user@example.com)");
+    const from = args?.from || `noreply@${domain}`;
+    const id = this.sendEmail(
+      from,
+      to,
+      args?.subject || `Test email from ${domain}`,
+      args?.body || `This is a test email sent from ${domain} via AWS SES.`
     );
-    cli.output(`Test email sent successfully`);
-    cli.output(`From: ${fromAddress}`);
-    cli.output(`To: ${toAddress}`);
-    cli.output(`Message ID: ${response.MessageId || "N/A"}`);
+    cli.output(`Test email sent from ${from} to ${to}`);
+    cli.output(`Message ID: ${id}`);
+  }
+  getCostEstimate(_args) {
+    printCostEstimate(`SES domain identity ${this.state.domain_name ?? this.definition.domain_name}`, this.region, this.definition.estimated_monthly_messages);
+  }
+  costs(_args) {
+    printCosts("aws-ses-domain-identity", this.region, this.definition.estimated_monthly_messages, !!this.state.domain_name);
   }
 };
 _init = __decoratorStart(_a);
 __decorateElement(_init, 1, "getVerificationStatus", _getVerificationStatus_dec, _SESDomainIdentity);
 __decorateElement(_init, 1, "getDnsRecords", _getDnsRecords_dec, _SESDomainIdentity);
 __decorateElement(_init, 1, "sendTestEmail", _sendTestEmail_dec, _SESDomainIdentity);
+__decorateElement(_init, 1, "getCostEstimate", _getCostEstimate_dec, _SESDomainIdentity);
+__decorateElement(_init, 1, "costs", _costs_dec, _SESDomainIdentity);
 __decoratorMetadata(_init, _SESDomainIdentity);
 __name(_SESDomainIdentity, "SESDomainIdentity");
-__publicField(_SESDomainIdentity, "readiness", { period: 15, initialDelay: 10, attempts: 40 });
+__publicField(_SESDomainIdentity, "readiness", { period: 10, initialDelay: 2, attempts: 30 });
 var SESDomainIdentity = _SESDomainIdentity;
 
 

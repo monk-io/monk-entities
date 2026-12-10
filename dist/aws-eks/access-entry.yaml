@@ -10,13 +10,17 @@ access-entry:
       role with edit access to its namespace. The AWS identity Monk created the
       cluster with is an admin already.
 
+      A principal that had an entry already gets the policy added to it: the
+      policies and groups it had stay, and so does the entry when the entity
+      is deleted.
+
       ## Secrets
       - Reads: none (authenticated via AWS provider)
       - Writes: none
 
       ## State Fields for Composition
       - `state.username` - the principal's Kubernetes user name
-    version-hash: 5549f64a1d99
+    version-hash: 8ae8aed61584
   schema:
     region:
       type: string

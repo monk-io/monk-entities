@@ -1,6 +1,21 @@
 import { action, Args } from "monkec/base";
 import cli from "cli";
-import { EKSEntity, EKSDefinition, requestToken, defined, flatStrings, OWNER_TAG } from "./eks-base.ts";
+import { EKSEntity, EKSDefinition, requestToken, defined, flatStrings, awsErrorType, OWNER_TAG, priceOr, Rate, HOURS_PER_MONTH } from "./eks-base.ts";
+
+/**
+ * Linux on-demand prices of common node types in us-east-1, USD an hour,
+ * from the AWS Price List on 2026-12-10: used when the Price List API can
+ * not be read.
+ */
+const FALLBACK_HOURLY: Record<string, number> = {
+    "t3.small": 0.0208, "t3.medium": 0.0416, "t3.large": 0.0832, "t3.xlarge": 0.1664,
+    "t4g.small": 0.0168, "t4g.medium": 0.0336, "t4g.large": 0.0672, "t4g.xlarge": 0.1344,
+    "m5.large": 0.096, "m6i.large": 0.096, "m7i.large": 0.1008, "m6g.large": 0.077, "m7g.large": 0.0816,
+    "c5.large": 0.085, "c6i.large": 0.085, "r5.large": 0.126, "r6i.large": 0.126,
+};
+
+/** gp3 storage in us-east-1, USD a GiB-month (2026-12-10). */
+const FALLBACK_GP3 = 0.08;
 
 /**
  * A taint that keeps pods off nodes unless they tolerate it.
@@ -242,12 +257,74 @@ export class NodeGroup extends EKSEntity<NodeGroupDefinition, NodeGroupState> {
         for (const i of live.health?.issues ?? []) cli.output(`issue ${i.code}: ${i.message}`);
     }
 
+    /** Shows what the node group's EC2 instances and their root volumes cost a month. */
+    @action("get-cost-estimate")
+    getCostEstimate(_args?: Args): void {
+        const e = this.estimate();
+        cli.output(`Cost estimate for EKS node group ${this.definition.name}`);
+        cli.output(`Region: ${this.definition.region}`);
+        cli.output(`Nodes: ${e.nodes} x ${e.instanceType}${e.spot ? " (spot)" : ""}, ${e.diskGiB} GiB root volume each`);
+        cli.output(`Prices:`);
+        cli.output(`  ${e.instanceType}: $${e.instance.usd.toFixed(4)} per hour (${e.instance.source})`);
+        cli.output(`  Root volumes: $${e.disk.usd.toFixed(3)} per GiB-month (${e.disk.source})`);
+        cli.output(`ESTIMATED MONTHLY COST: $${e.monthly.toFixed(2)}`);
+        cli.output(`Notes:`);
+        cli.output(`  - ${HOURS_PER_MONTH} hours a month, at the size the group runs at now; the autoscaler or a new desired_size changes it`);
+        cli.output(`  - Linux on-demand rates${e.spot ? "; spot instances cost less, by how much varies" : ""}${e.others ? `; only the first instance type, ${e.instanceType}, is priced` : ""}`);
+        cli.output(`  - Root volumes priced as gp3; data transfer and the cluster itself (aws-eks/cluster) are not included`);
+    }
+
+    /** The node group's monthly cost, in the form Monk's billing reads. */
+    @action("costs")
+    costs(_args?: Args): void {
+        const type = "aws-eks-node-group";
+        if (!this.state.arn) {
+            cli.output(JSON.stringify({ type, costs: { month: { amount: "0", currency: "USD" } } }));
+            return;
+        }
+        try {
+            const e = this.estimate();
+            cli.output(JSON.stringify({ type, costs: { month: { amount: e.monthly.toFixed(2), currency: "USD" } } }));
+        } catch (err) {
+            cli.output(JSON.stringify({ type, costs: { month: { amount: "0", currency: "USD", error: (err as Error).message } } }));
+        }
+    }
+
+    /** The node group's prices and what a month of them comes to. */
+    private estimate() {
+        const d = this.definition;
+        const region = d.region;
+        const live = this.state.arn ? this.describe() : null;
+        const types: string[] = live?.instanceTypes ?? d.instance_types ?? ["t3.medium"];
+        const instanceType = types[0];
+        const nodes: number = live?.scalingConfig?.desiredSize ?? d.desired_size ?? 2;
+        const diskGiB: number = live?.diskSize ?? d.disk_size ?? 20;
+        const spot = (live?.capacityType ?? d.capacity_type) === "SPOT";
+        const instance: Rate = priceOr("AmazonEC2", {
+            regionCode: region, instanceType, operatingSystem: "Linux", tenancy: "Shared", preInstalledSw: "NA", capacitystatus: "Used",
+        }, (p) => /BoxUsage/.test(p.attributes.usagetype ?? ""), FALLBACK_HOURLY[instanceType], `on-demand ${instanceType} price in ${region}`);
+        const disk: Rate = priceOr("AmazonEC2", { regionCode: region, productFamily: "Storage", volumeApiName: "gp3" },
+            (p) => /EBS:VolumeUsage\.gp3$/.test(p.attributes.usagetype ?? ""), FALLBACK_GP3, `gp3 price in ${region}`);
+        const monthly = nodes * (instance.usd * HOURS_PER_MONTH + diskGiB * disk.usd);
+        return { instanceType, others: types.length > 1, nodes, diskGiB, spot, instance, disk, monthly };
+    }
+
     /**
      * Starts the first update the node group needs to match the
      * definition: the version, then size and labels. Returns what it
      * started, or nothing if none is needed.
      */
     private converge(live: any): string | undefined {
+        // EKS refuses an update while another is in progress.
+        try {
+            return this.startNext(live);
+        } catch (err) {
+            if (awsErrorType(err) === "ResourceInUseException") return `node group ${this.definition.name} has an update in progress; the next change follows it`;
+            throw err;
+        }
+    }
+
+    private startNext(live: any): string | undefined {
         const d = this.definition;
         if (d.version && d.version !== live.version) {
             this.send(`upgrading node group ${d.name}`, "POST", `${this.path_()}/update-version`, { version: d.version, clientRequestToken: requestToken() }, true);

@@ -5,7 +5,6 @@ var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __getProtoOf = Object.getPrototypeOf;
 var __hasOwnProp = Object.prototype.hasOwnProperty;
-var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
 var __export = (target, all) => {
   for (var name in all)
     __defProp(target, name, { get: all[name], enumerable: true });
@@ -27,394 +26,293 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
-var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
 
 // input/aws-iam/iamBase.ts
 var iam_base_exports = {};
 __export(iam_base_exports, {
-  AWSIAMEntity: () => AWSIAMEntity
+  AWSIAMEntity: () => AWSIAMEntity,
+  IAM_API: () => IAM_API,
+  OWNER_TAG: () => OWNER_TAG,
+  STS_API: () => STS_API,
+  canonicalJson: () => canonicalJson,
+  decodeDocument: () => decodeDocument,
+  flatStrings: () => flatStrings,
+  formatIAMResourceName: () => formatIAMResourceName,
+  iamErrorCode: () => iamErrorCode,
+  isNoSuchEntity: () => isNoSuchEntity,
+  listParams: () => listParams,
+  policyJson: () => policyJson,
+  queryCall: () => queryCall,
+  tagParams: () => tagParams,
+  unescapeXml: () => unescapeXml,
+  xmlMembers: () => xmlMembers,
+  xmlTags: () => xmlTags,
+  xmlText: () => xmlText
 });
 module.exports = __toCommonJS(iam_base_exports);
 var import_base = require("monkec/base");
+var import_resilience = require("monkec/resilience");
 var import_aws = __toESM(require("cloud/aws"));
-var AWSIAMEntity = class extends import_base.MonkEntity {
-  constructor() {
-    super(...arguments);
-    __publicField(this, "region");
+var IAM_API = "https://iam.amazonaws.com/";
+var STS_API = "https://sts.amazonaws.com/";
+var OWNER_TAG = "monk.io/owner";
+function iamErrorCode(err) {
+  const code = err?.code;
+  return typeof code === "string" ? code : void 0;
+}
+function isNoSuchEntity(err) {
+  return iamErrorCode(err) === "NoSuchEntity" || err?.status === 404;
+}
+var THROTTLED = ["Throttling", "ThrottlingException", "RequestLimitExceeded"];
+function xmlText(xml, tag) {
+  const m = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`).exec(xml);
+  if (m) return unescapeXml(m[1]).trim();
+  if (new RegExp(`<${tag}(?:\\s[^>]*)?/>`).test(xml)) return "";
+  return void 0;
+}
+function xmlMembers(xml, list) {
+  const m = new RegExp(`<${list}>([\\s\\S]*?)</${list}>`).exec(xml);
+  if (!m) return [];
+  const out = [];
+  const re = /<member>([\s\S]*?)<\/member>/g;
+  let it;
+  while ((it = re.exec(m[1])) !== null) out.push(it[1]);
+  return out;
+}
+function unescapeXml(s) {
+  return s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#xD;/g, "\r").replace(/&#xA;/g, "\n").replace(/&amp;/g, "&");
+}
+function decodeDocument(encoded) {
+  if (!encoded) return "";
+  try {
+    return decodeURIComponent(encoded);
+  } catch (_e) {
+    return encoded;
   }
-  before() {
-    this.region = this.definition.region;
+}
+function xmlTags(xml) {
+  const tags = {};
+  for (const m of xmlMembers(xml, "Tags")) {
+    const k = xmlText(m, "Key");
+    if (k !== void 0) tags[k] = xmlText(m, "Value") ?? "";
   }
-  makeAWSRequest(method, action, body) {
-    const url = "https://iam.amazonaws.com/";
-    const options = {
-      service: "iam",
-      region: this.region,
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded"
-      },
-      timeout: 3e4
-    };
-    let formData = "Action=" + encodeURIComponent(action) + "&Version=2010-05-08";
-    if (body) {
-      for (const [key, value] of Object.entries(body)) {
-        if (value !== void 0 && value !== null) {
-          if (typeof value === "object") {
-            formData += "&" + encodeURIComponent(key) + "=" + encodeURIComponent(JSON.stringify(value));
-          } else {
-            formData += "&" + encodeURIComponent(key) + "=" + encodeURIComponent(String(value));
-          }
-        }
-      }
-    }
-    options.body = formData;
-    try {
-      let response;
-      if (method === "GET") {
-        response = import_aws.default.get(url, options);
-      } else if (method === "POST") {
-        response = import_aws.default.post(url, options);
-      } else if (method === "PUT") {
-        response = import_aws.default.put(url, options);
-      } else if (method === "DELETE") {
-        response = import_aws.default.delete(url, options);
-      } else {
-        throw new Error("Unsupported HTTP method: " + method);
-      }
-      if (response.statusCode >= 400) {
-        let errorMessage = "AWS IAM API error: " + response.statusCode + " " + response.status;
-        try {
-          const errorBody = this.parseXMLError(response.body);
-          if (errorBody.Error?.Message) {
-            errorMessage += ` - ${errorBody.Error.Message}`;
-          }
-          if (errorBody.Error?.Code) {
-            errorMessage += ` - Code: ${errorBody.Error.Code}`;
-          }
-        } catch (parseError) {
-          errorMessage += ` - Raw: ${response.body}`;
-        }
-        throw new Error(errorMessage);
-      }
-      if (response.body) {
-        try {
-          return this.parseXMLResponse(response.body);
-        } catch (error) {
-          throw new Error(`Failed to parse AWS IAM API response: ${error instanceof Error ? error.message : "Unknown error"}`);
-        }
-      }
-      return response;
-    } catch (error) {
-      throw new Error(`AWS IAM API request failed: ${error instanceof Error ? error.message : "Unknown error"}`);
-    }
+  return tags;
+}
+function flatStrings(m, prefix = "") {
+  const out = {};
+  for (const [k, v] of Object.entries(m ?? {})) {
+    const key = prefix ? `${prefix}/${k}` : k;
+    if (v !== null && typeof v === "object" && !Array.isArray(v)) Object.assign(out, flatStrings(v, key));
+    else if (v !== void 0 && v !== null) out[key] = String(v);
   }
-  parseXMLError(xmlBody) {
-    const errorMatch = xmlBody.match(/<Error>(.*?)<\/Error>/s);
-    if (!errorMatch) {
-      return {};
-    }
-    const errorContent = errorMatch[1];
-    const codeMatch = errorContent.match(/<Code>(.*?)<\/Code>/);
-    const messageMatch = errorContent.match(/<Message>(.*?)<\/Message>/);
-    const typeMatch = errorContent.match(/<Type>(.*?)<\/Type>/);
-    return {
-      Error: {
-        Code: codeMatch ? codeMatch[1] : void 0,
-        Message: messageMatch ? messageMatch[1] : void 0,
-        Type: typeMatch ? typeMatch[1] : void 0
-      }
-    };
+  return out;
+}
+function flatCondition(m, prefix = "") {
+  const out = {};
+  for (const [k, v] of Object.entries(m ?? {})) {
+    const key = prefix ? `${prefix}/${k}` : k;
+    if (v !== null && typeof v === "object" && !Array.isArray(v)) Object.assign(out, flatCondition(v, key));
+    else out[key] = v;
   }
-  parseXMLResponse(xmlBody) {
-    if (xmlBody.indexOf("<CreatePolicyResponse") !== -1) {
-      return this.parseCreatePolicyResponse(xmlBody);
-    } else if (xmlBody.indexOf("<CreatePolicyVersionResponse") !== -1) {
-      return this.parseCreatePolicyVersionResponse(xmlBody);
-    } else if (xmlBody.indexOf("<GetPolicyResponse") !== -1) {
-      return this.parseGetPolicyResponse(xmlBody);
-    } else if (xmlBody.indexOf("<CreateRoleResponse") !== -1) {
-      return this.parseCreateRoleResponse(xmlBody);
-    } else if (xmlBody.indexOf("<GetRoleResponse") !== -1) {
-      return this.parseGetRoleResponse(xmlBody);
-    } else if (xmlBody.indexOf("<ListAttachedRolePoliciesResponse") !== -1) {
-      return this.parseListAttachedRolePoliciesResponse(xmlBody);
-    } else if (xmlBody.indexOf("<ListRolePoliciesResponse") !== -1) {
-      return this.parseListRolePoliciesResponse(xmlBody);
-    } else if (xmlBody.indexOf("<ListPoliciesResponse") !== -1) {
-      return this.parseListPoliciesResponse(xmlBody);
-    } else if (xmlBody.indexOf("<GetPolicyVersionResponse") !== -1) {
-      return this.parseGetPolicyVersionResponse(xmlBody);
-    }
-    return { rawBody: xmlBody };
-  }
-  parseCreatePolicyResponse(xmlBody) {
-    let policyMatch = xmlBody.match(/<Policy>(.*?)<\/Policy>/s);
-    if (!policyMatch) {
-      const resultMatch = xmlBody.match(/<CreatePolicyResult>(.*?)<\/CreatePolicyResult>/s);
-      if (resultMatch) {
-        policyMatch = resultMatch[1].match(/<Policy>(.*?)<\/Policy>/s);
+  return out;
+}
+function policyJson(doc) {
+  if (doc === void 0 || doc === null || doc === "") throw new Error("policy document is required");
+  if (typeof doc === "string") return doc;
+  const copy = JSON.parse(JSON.stringify(doc));
+  const statements = Array.isArray(copy.Statement) ? copy.Statement : copy.Statement ? [copy.Statement] : [];
+  for (const s of statements) {
+    if (s && typeof s.Condition === "object" && s.Condition !== null) {
+      for (const op of Object.keys(s.Condition)) {
+        const c = s.Condition[op];
+        if (c && typeof c === "object" && !Array.isArray(c)) s.Condition[op] = flatCondition(c);
       }
-    }
-    if (!policyMatch) {
-      return {};
-    }
-    const policyContent = policyMatch[1];
-    return {
-      Policy: {
-        PolicyName: this.extractXMLValue(policyContent, "PolicyName"),
-        PolicyId: this.extractXMLValue(policyContent, "PolicyId"),
-        Arn: this.extractXMLValue(policyContent, "Arn"),
-        Path: this.extractXMLValue(policyContent, "Path"),
-        DefaultVersionId: this.extractXMLValue(policyContent, "DefaultVersionId"),
-        CreateDate: this.extractXMLValue(policyContent, "CreateDate"),
-        UpdateDate: this.extractXMLValue(policyContent, "UpdateDate")
-      }
-    };
-  }
-  parseCreatePolicyVersionResponse(xmlBody) {
-    let versionMatch = xmlBody.match(/<PolicyVersion>(.*?)<\/PolicyVersion>/s);
-    if (!versionMatch) {
-      const resultMatch = xmlBody.match(/<CreatePolicyVersionResult>(.*?)<\/CreatePolicyVersionResult>/s);
-      if (resultMatch) {
-        versionMatch = resultMatch[1].match(/<PolicyVersion>(.*?)<\/PolicyVersion>/s);
-      }
-    }
-    if (!versionMatch) {
-      return {};
-    }
-    const versionContent = versionMatch[1];
-    return {
-      PolicyVersion: {
-        VersionId: this.extractXMLValue(versionContent, "VersionId"),
-        IsDefaultVersion: this.extractXMLValue(versionContent, "IsDefaultVersion") === "true",
-        CreateDate: this.extractXMLValue(versionContent, "CreateDate")
-      }
-    };
-  }
-  parseCreateRoleResponse(xmlBody) {
-    let roleMatch = xmlBody.match(/<Role>(.*?)<\/Role>/s);
-    if (!roleMatch) {
-      const resultMatch = xmlBody.match(/<CreateRoleResult>(.*?)<\/CreateRoleResult>/s);
-      if (resultMatch) {
-        roleMatch = resultMatch[1].match(/<Role>(.*?)<\/Role>/s);
-      }
-    }
-    if (!roleMatch) {
-      return {};
-    }
-    const roleContent = roleMatch[1];
-    return {
-      Role: {
-        RoleName: this.extractXMLValue(roleContent, "RoleName"),
-        RoleId: this.extractXMLValue(roleContent, "RoleId"),
-        Arn: this.extractXMLValue(roleContent, "Arn"),
-        Path: this.extractXMLValue(roleContent, "Path"),
-        AssumeRolePolicyDocument: this.extractXMLValue(roleContent, "AssumeRolePolicyDocument"),
-        Description: this.extractXMLValue(roleContent, "Description"),
-        MaxSessionDuration: parseInt(this.extractXMLValue(roleContent, "MaxSessionDuration") || "3600"),
-        CreateDate: this.extractXMLValue(roleContent, "CreateDate")
-      }
-    };
-  }
-  parseGetRoleResponse(xmlBody) {
-    let roleMatch = xmlBody.match(/<Role>(.*?)<\/Role>/s);
-    if (!roleMatch) {
-      const resultMatch = xmlBody.match(/<GetRoleResult>(.*?)<\/GetRoleResult>/s);
-      if (resultMatch) {
-        roleMatch = resultMatch[1].match(/<Role>(.*?)<\/Role>/s);
-      }
-    }
-    if (!roleMatch) {
-      return {};
-    }
-    const roleContent = roleMatch[1];
-    return {
-      Role: {
-        RoleName: this.extractXMLValue(roleContent, "RoleName"),
-        RoleId: this.extractXMLValue(roleContent, "RoleId"),
-        Arn: this.extractXMLValue(roleContent, "Arn"),
-        Path: this.extractXMLValue(roleContent, "Path"),
-        AssumeRolePolicyDocument: this.extractXMLValue(roleContent, "AssumeRolePolicyDocument"),
-        Description: this.extractXMLValue(roleContent, "Description"),
-        MaxSessionDuration: parseInt(this.extractXMLValue(roleContent, "MaxSessionDuration") || "3600"),
-        CreateDate: this.extractXMLValue(roleContent, "CreateDate")
-      }
-    };
-  }
-  parseListAttachedRolePoliciesResponse(xmlBody) {
-    const resultMatch = xmlBody.match(/<ListAttachedRolePoliciesResult>(.*?)<\/ListAttachedRolePoliciesResult>/s);
-    if (!resultMatch) {
-      return { AttachedPolicies: [] };
-    }
-    const resultContent = resultMatch[1];
-    const attachedPolicies = [];
-    const attachedPoliciesMatch = resultContent.match(/<AttachedPolicies>(.*?)<\/AttachedPolicies>/s);
-    if (attachedPoliciesMatch) {
-      const memberMatches = attachedPoliciesMatch[1].match(/<member>(.*?)<\/member>/gs);
-      if (memberMatches) {
-        for (const memberMatch of memberMatches) {
-          const memberContent = memberMatch.replace(/<\/?member>/g, "");
-          attachedPolicies.push({
-            PolicyName: this.extractXMLValue(memberContent, "PolicyName"),
-            PolicyArn: this.extractXMLValue(memberContent, "PolicyArn")
-          });
-        }
-      }
-    }
-    return { AttachedPolicies: attachedPolicies };
-  }
-  parseListRolePoliciesResponse(xmlBody) {
-    const resultMatch = xmlBody.match(/<ListRolePoliciesResult>(.*?)<\/ListRolePoliciesResult>/s);
-    if (!resultMatch) {
-      return { PolicyNames: [] };
-    }
-    const resultContent = resultMatch[1];
-    const policyNames = [];
-    const policyNamesMatch = resultContent.match(/<PolicyNames>(.*?)<\/PolicyNames>/s);
-    if (policyNamesMatch) {
-      const memberMatches = policyNamesMatch[1].match(/<member>(.*?)<\/member>/gs);
-      if (memberMatches) {
-        for (const memberMatch of memberMatches) {
-          const memberContent = memberMatch.replace(/<\/?member>/g, "").trim();
-          if (memberContent) {
-            policyNames.push(memberContent);
-          }
-        }
-      }
-    }
-    return { PolicyNames: policyNames };
-  }
-  parseGetPolicyResponse(xmlBody) {
-    let policyMatch = xmlBody.match(/<Policy>(.*?)<\/Policy>/s);
-    if (!policyMatch) {
-      const resultMatch = xmlBody.match(/<GetPolicyResult>(.*?)<\/GetPolicyResult>/s);
-      if (resultMatch) {
-        policyMatch = resultMatch[1].match(/<Policy>(.*?)<\/Policy>/s);
-      }
-    }
-    if (!policyMatch) {
-      return {};
-    }
-    const policyContent = policyMatch[1];
-    return {
-      Policy: {
-        PolicyName: this.extractXMLValue(policyContent, "PolicyName"),
-        PolicyId: this.extractXMLValue(policyContent, "PolicyId"),
-        Arn: this.extractXMLValue(policyContent, "Arn"),
-        Path: this.extractXMLValue(policyContent, "Path"),
-        DefaultVersionId: this.extractXMLValue(policyContent, "DefaultVersionId"),
-        AttachmentCount: parseInt(this.extractXMLValue(policyContent, "AttachmentCount") || "0"),
-        CreateDate: this.extractXMLValue(policyContent, "CreateDate"),
-        UpdateDate: this.extractXMLValue(policyContent, "UpdateDate")
-      }
-    };
-  }
-  parseListPoliciesResponse(_xmlBody) {
-    return { Policies: [] };
-  }
-  parseGetPolicyVersionResponse(xmlBody) {
-    const versionMatch = xmlBody.match(/<PolicyVersion>(.*?)<\/PolicyVersion>/s);
-    if (!versionMatch) return {};
-    const versionContent = versionMatch[1];
-    return {
-      PolicyVersion: {
-        Document: this.extractXMLValue(versionContent, "Document"),
-        VersionId: this.extractXMLValue(versionContent, "VersionId"),
-        IsDefaultVersion: this.extractXMLValue(versionContent, "IsDefaultVersion") === "true",
-        CreateDate: this.extractXMLValue(versionContent, "CreateDate")
-      }
-    };
-  }
-  extractXMLValue(content, tagName) {
-    const match = content.match(new RegExp("<" + tagName + ">(.*?)</" + tagName + ">", "s"));
-    return match ? decodeURIComponent(match[1]) : void 0;
-  }
-  checkPolicyExists(policyName) {
-    try {
-      const definition = this.definition;
-      const path = definition.path || "/";
-      const policyArn = `arn:aws:iam::${this.getAccountId()}:policy${path}${policyName}`;
-      const result = this.makeAWSRequest("POST", "GetPolicy", {
-        PolicyArn: policyArn
-      });
-      return result;
-    } catch (error) {
-      return null;
     }
   }
-  deletePolicy(policyArn, policyName) {
-    if (this.state.existing) {
-      return;
-    }
-    try {
-      this.makeAWSRequest("POST", "DeletePolicy", {
-        PolicyArn: policyArn
-      });
-    } catch (error) {
-      throw new Error(`Failed to delete IAM Policy ${policyName}: ${error instanceof Error ? error.message : "Unknown error"}`);
-    }
+  return JSON.stringify(copy);
+}
+function canonicalJson(text) {
+  let v;
+  try {
+    v = JSON.parse(text);
+  } catch (_e) {
+    return text;
   }
-  // Helper method to get AWS account ID using STS GetCallerIdentity
-  getAccountId() {
-    try {
-      const response = this.makeSTSRequest("POST", "GetCallerIdentity", {});
-      if (response.Account) {
-        return response.Account;
-      }
-    } catch (error) {
+  const sort = (x) => {
+    if (Array.isArray(x)) return x.map(sort);
+    if (x && typeof x === "object") {
+      const out = {};
+      for (const k of Object.keys(x).sort()) out[k] = sort(x[k]);
+      return out;
     }
-    return "123456789012";
+    return x;
+  };
+  return JSON.stringify(sort(v));
+}
+function tagParams(tags) {
+  const p = {};
+  let i = 1;
+  for (const [k, v] of Object.entries(tags)) {
+    p[`Tags.member.${i}.Key`] = k;
+    p[`Tags.member.${i}.Value`] = v;
+    i++;
   }
-  // Helper method to make STS API requests
-  makeSTSRequest(method, action, body) {
-    const url = "https://sts.amazonaws.com/";
-    const options = {
-      service: "sts",
+  return p;
+}
+function listParams(name, items) {
+  const p = {};
+  items.forEach((x, i) => {
+    p[`${name}.member.${i + 1}`] = x;
+  });
+  return p;
+}
+function formatIAMResourceName(name) {
+  return name.replace(/[^a-zA-Z0-9+=,.@_-]/g, "");
+}
+function failure(message, kind, status, url, body, headers) {
+  const err = new Error(message);
+  err.kind = kind;
+  err.status = status;
+  err.method = "POST";
+  err.url = url;
+  err.body = body;
+  err.headers = headers;
+  return err;
+}
+function queryCall(url, service, version, action, params) {
+  let body = `Action=${encodeURIComponent(action)}&Version=${version}`;
+  for (const [k, v] of Object.entries(params)) {
+    if (v === void 0 || v === null) continue;
+    body += `&${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`;
+  }
+  let resp;
+  try {
+    resp = import_aws.default.post(url, {
+      service,
       region: "us-east-1",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded"
-      },
-      timeout: 3e4
-    };
-    let formData = `Action=${action}&Version=2011-06-15`;
-    if (body) {
-      for (const [key, value] of Object.entries(body)) {
-        if (value !== void 0 && value !== null) {
-          formData += `&${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`;
-        }
-      }
-    }
-    options.body = formData;
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body,
+      timeout: 30
+    });
+  } catch (e) {
+    throw failure(`${service} ${action} failed: ${e instanceof Error ? e.message : String(e)}`, "transport", 0, url, "", {});
+  }
+  if (!resp || !resp.statusCode) {
+    throw failure(`${service} ${action} failed: ${resp?.error ?? "no response"}`, "transport", 0, url, "", {});
+  }
+  const text = resp.body ?? "";
+  if (resp.statusCode >= 300) {
+    const code = xmlText(text, "Code");
+    const message = xmlText(text, "Message");
+    const err = failure(`${service} ${action} failed: ${resp.statusCode}${code ? ` ${code}` : ""}${message ? `: ${message}` : ""}`, "status", resp.statusCode, url, text, resp.headers ?? {});
+    if (code) err.code = code;
+    throw err;
+  }
+  if (text.indexOf(`<${action}Response`) < 0) {
+    throw failure(`${service} ${action} answered with something that is not its response`, "malformed", resp.statusCode, url, text, resp.headers ?? {});
+  }
+  return text;
+}
+var AWSIAMEntity = class extends import_base.MonkEntity {
+  /** One IAM call, not retried. */
+  iamCall(action, params = {}) {
+    return queryCall(IAM_API, "iam", "2010-05-08", action, params);
+  }
+  /**
+   * An IAM call, retried when that is safe: always when refused for now,
+   * and, when idempotent, also when it may have gone through. Creates are
+   * never idempotent.
+   */
+  iam(action, params, idempotent) {
+    return (0, import_resilience.retry)(() => this.iamCall(action, params), {
+      when: (e) => THROTTLED.indexOf(iamErrorCode(e) ?? "") >= 0 || (0, import_resilience.isRetryable)(e, idempotent ? "PUT" : "POST"),
+      what: `IAM ${action}`,
+      budgetMs: 3e4
+    });
+  }
+  /** An IAM read: undefined when what it names doesn't exist. */
+  iamGet(action, params) {
     try {
-      let response;
-      if (method === "POST") {
-        response = import_aws.default.post(url, options);
-      } else if (method === "GET") {
-        response = import_aws.default.get(url, options);
-      } else {
-        throw new Error("Unsupported HTTP method for STS: " + method);
-      }
-      if (response.statusCode >= 400) {
-        throw new Error(`STS API error: ${response.statusCode} ${response.status}`);
-      }
-      if (response.body) {
-        return this.parseSTSResponse(response.body);
-      }
-      return response;
-    } catch (error) {
-      throw new Error(`STS API request failed: ${error instanceof Error ? error.message : "Unknown error"}`);
+      return this.iam(action, params, true);
+    } catch (e) {
+      if (isNoSuchEntity(e)) return void 0;
+      throw e;
     }
   }
-  // Simple XML parser for STS GetCallerIdentity response
-  parseSTSResponse(xmlBody) {
-    const accountMatch = xmlBody.match(/<Account>([^<]+)<\/Account>/);
-    if (accountMatch && accountMatch[1]) {
-      return { Account: accountMatch[1] };
+  /** Every member of list across the pages of a List call. */
+  iamList(action, params, list) {
+    const out = [];
+    let marker;
+    for (let page = 0; page < 100; page++) {
+      const xml = this.iam(action, { ...params, Marker: marker }, true);
+      out.push(...xmlMembers(xml, list));
+      if (xmlText(xml, "IsTruncated") !== "true") break;
+      marker = xmlText(xml, "Marker");
+      if (!marker) break;
     }
-    return { rawBody: xmlBody };
+    return out;
+  }
+  /**
+   * Runs fn, trying again for a while when IAM says what it names does not
+   * exist: something made moments ago (a policy, a role) may not be
+   * visible everywhere yet.
+   */
+  whenVisible(what, fn) {
+    return (0, import_resilience.retry)(fn, {
+      when: (e) => isNoSuchEntity(e),
+      what,
+      attempts: 5,
+      delayMs: 2e3,
+      budgetMs: 3e4
+    });
+  }
+  /** The account the cluster's credentials belong to. */
+  accountId() {
+    const xml = (0, import_resilience.retry)(() => queryCall(STS_API, "sts", "2011-06-15", "GetCallerIdentity", {}), {
+      when: (e) => THROTTLED.indexOf(iamErrorCode(e) ?? "") >= 0 || (0, import_resilience.isRetryable)(e, "GET"),
+      what: "STS GetCallerIdentity",
+      budgetMs: 3e4
+    });
+    const account = xmlText(xml, "Account");
+    if (!account) throw failure("STS GetCallerIdentity answered without an account", "malformed", 200, STS_API, xml, {});
+    return account;
+  }
+  /**
+   * Brings a resource's tags to want, leaving the owner tag alone.
+   * kind is Role, Policy or User; idParam and id name the resource.
+   */
+  syncTags(kind, idParam, id, want) {
+    const have = xmlTags(this.iam(`List${kind}Tags`, { [idParam]: id }, true));
+    const remove = Object.keys(have).filter((k) => k !== OWNER_TAG && !(k in want));
+    const set = {};
+    for (const k of Object.keys(want)) if (have[k] !== want[k]) set[k] = want[k];
+    if (remove.length > 0) this.iam(`Untag${kind}`, { [idParam]: id, ...listParams("TagKeys", remove) }, true);
+    if (Object.keys(set).length > 0) this.iam(`Tag${kind}`, { [idParam]: id, ...tagParams(set) }, true);
+  }
+  /** The owner tag of a resource, if it has one. */
+  ownerOf(kind, idParam, id) {
+    const xml = this.iamGet(`List${kind}Tags`, { [idParam]: id });
+    return xml === void 0 ? void 0 : xmlTags(xml)[OWNER_TAG];
   }
 };
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
-  AWSIAMEntity
+  AWSIAMEntity,
+  IAM_API,
+  OWNER_TAG,
+  STS_API,
+  canonicalJson,
+  decodeDocument,
+  flatStrings,
+  formatIAMResourceName,
+  iamErrorCode,
+  isNoSuchEntity,
+  listParams,
+  policyJson,
+  queryCall,
+  tagParams,
+  unescapeXml,
+  xmlMembers,
+  xmlTags,
+  xmlText
 });

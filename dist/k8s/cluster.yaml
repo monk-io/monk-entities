@@ -23,7 +23,7 @@ cluster:
       Works with:
       - `k8s/resource` - wire its connection fields to this cluster's state with
         `connection-target("cluster") entity-state get-member("kubeconfig_secret")`
-    version-hash: 3211c92939c9
+    version-hash: 83917135315e
   schema:
     kubeconfig_secret:
       type: string

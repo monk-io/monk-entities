@@ -21,7 +21,7 @@ subnet:
       - `aws-ec2/vpc` - The parent VPC
       - `aws-rds/instance` - Place database in private subnets
       - `aws-rds/db-subnet-group` - Group subnets for RDS
-    version-hash: ed2256049d8a
+    version-hash: 93a80c8a9de8
   schema:
     region:
       type: string

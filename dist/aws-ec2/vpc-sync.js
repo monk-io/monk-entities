@@ -9,6 +9,7 @@ var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "sy
 const ec2Base = require("aws-ec2/ec2-base");
 const AWSEC2Entity = ec2Base.AWSEC2Entity;
 const xmlValue = ec2Base.xmlValue;
+const isNotFound = ec2Base.isNotFound;
 var _VPC = class _VPC extends AWSEC2Entity {
   getVpcId() {
     return this.definition.vpc_id || this.state.vpc_id;
@@ -28,7 +29,7 @@ var _VPC = class _VPC extends AWSEC2Entity {
     if (!this.definition.cidr_block) {
       throw new Error("cidr_block is required to create a VPC");
     }
-    const vpcId = this.findOwnId("DescribeVpcs", "vpcId") || this.make();
+    const vpcId = this.ensureOwn("VPC", "DescribeVpcs", "vpcId", () => this.make());
     if (this.definition.enable_dns_support !== void 0) {
       this.makeEC2Request("ModifyVpcAttribute", {
         VpcId: vpcId,
@@ -107,8 +108,13 @@ var _VPC = class _VPC extends AWSEC2Entity {
     return id;
   }
   describeVpcById(vpcId) {
-    const resp = this.makeEC2Request("DescribeVpcs", { "VpcId.1": vpcId });
-    const body = resp.body || "";
+    let body = "";
+    try {
+      body = this.makeEC2Request("DescribeVpcs", { "VpcId.1": vpcId }).body || "";
+    } catch (err) {
+      if (isNotFound(err)) return null;
+      throw err;
+    }
     const idMatch = /<vpcId>(vpc-[^<]+)<\/vpcId>/i.exec(body);
     if (!idMatch) return null;
     const stateMatch = /<state>([^<]*)<\/state>/.exec(body);

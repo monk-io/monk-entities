@@ -394,6 +394,13 @@ function validateDistributionConfig(definition) {
   if (Array.isArray(definition.aliases) && definition.aliases.length > 0 && !hasCertificate) {
     errors.push("aliases need a certificate that covers them: set acm_certificate_arn (an ACM certificate in us-east-1)");
   }
+  if (Array.isArray(definition.custom_error_responses)) {
+    definition.custom_error_responses.forEach((r) => {
+      if (r && !!r.response_page_path !== !!r.response_code) {
+        errors.push(`Custom error response for ${r.error_code}: set response_page_path and response_code together, or neither (to only cache the error for error_caching_min_ttl)`);
+      }
+    });
+  }
   if (definition.caller_reference && !validateCallerReference(definition.caller_reference)) {
     errors.push("Invalid caller reference format");
   }

@@ -1,5 +1,7 @@
 REPO aws-ses
-VERSION_HASH ae264d3ba9a4
-FILES base.yaml common.yaml email-identity.yaml domain-identity.yaml configuration-set.yaml
-LOAD ses-base.yaml common.yaml ses-email-identity.yaml ses-domain-identity.yaml ses-configuration-set.yaml
-RESOURCES common.js ses-base.js ses-email-identity-sync.js ses-configuration-set-sync.js ses-domain-identity-sync.js
+VERSION_HASH d883dfdf3a58
+DESCRIPTION Email sending with Amazon SES: email and domain identities, configuration sets.
+HOSTING managed
+TAGS aws,email,ses,smtp,dkim
+LOAD identity-base.yaml ses-base.yaml common.yaml ses-email-identity.yaml ses-domain-identity.yaml ses-pricing.yaml ses-configuration-set.yaml
+RESOURCES common.js ses-base.js ses-email-identity-sync.js ses-configuration-set-sync.js ses-pricing.js identity-base.js ses-domain-identity-sync.js

@@ -52,302 +52,260 @@ var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "acce
 // input/aws-sns/subscription.ts
 const snsBase = require("aws-sns/sns-base");
 const AWSSNSEntity = snsBase.AWSSNSEntity;
+const isNotFound = snsBase.isNotFound;
+const snsErrorCode = snsBase.snsErrorCode;
+const sameJson = snsBase.sameJson;
+const xmlValue = snsBase.xmlValue;
+const xmlEntries = snsBase.xmlEntries;
+const flatStrings = snsBase.flatStrings;
+const entryParams = snsBase.entryParams;
 const base = require("monkec/base");
 const action = base.action;
+const resilience = require("monkec/resilience");
+const ensureCreated = resilience.ensureCreated;
+const deleteIfExists = resilience.deleteIfExists;
+const common = require("aws-sns/common");
+const isSubscriptionArn = common.isSubscriptionArn;
 const cli = require("cli");
+var JSON_ATTRIBUTES = ["FilterPolicy", "DeliveryPolicy", "RedrivePolicy"];
 var _confirmSubscription_dec, _setRedrivePolicy_dec, _setFilterPolicy_dec, _getAttributes_dec, _a, _init;
 var _SNSSubscription = class _SNSSubscription extends (_a = AWSSNSEntity, _getAttributes_dec = [action("get-attributes")], _setFilterPolicy_dec = [action("set-filter-policy")], _setRedrivePolicy_dec = [action("set-redrive-policy")], _confirmSubscription_dec = [action("confirm-subscription")], _a) {
   constructor() {
     super(...arguments);
     __runInitializers(_init, 5, this);
-    __publicField(this, "entityKind", "sns-subscription");
+  }
+  /** update() also applies attributes held back while the subscription was pending, so it runs every time. */
+  isIdempotentUpdateEnabled() {
+    return false;
   }
   /**
    * Create a new subscription or adopt an existing one
    */
   create() {
     const { topic_arn, protocol, endpoint } = this.definition;
-    cli.output(`Creating SNS subscription: ${protocol}:${endpoint} to topic ${topic_arn}`);
-    const existingSubscription = this.findExistingSubscription();
-    if (existingSubscription) {
-      cli.output(`Subscription already exists (ARN: ${existingSubscription.SubscriptionArn}), adopting it`);
-      this.state = {
-        subscription_arn: existingSubscription.SubscriptionArn,
-        pending_confirmation: existingSubscription.SubscriptionArn === "PendingConfirmation",
-        protocol: existingSubscription.Protocol,
-        endpoint: existingSubscription.Endpoint,
-        existing: true
-      };
-      return;
+    const { resource: arn, adopted } = ensureCreated({
+      find: /* @__PURE__ */ __name(() => this.findSubscription()?.arn, "find"),
+      create: /* @__PURE__ */ __name(() => this.subscribe(), "create"),
+      what: `subscription ${protocol}:${endpoint} of ${topic_arn}`
+    });
+    const attrs = this.getSubscriptionAttributes(arn) ?? {};
+    const pending = attrs.PendingConfirmation === "true";
+    this.state.subscription_arn = arn;
+    this.state.pending_confirmation = pending;
+    this.state.protocol = protocol;
+    this.state.endpoint = endpoint;
+    this.state.topic_arn = topic_arn;
+    this.state.existing = adopted;
+    if (adopted) {
+      cli.output(`Subscription already exists (${arn}); adopting it, it is left in place on delete`);
+    } else {
+      cli.output(`SNS subscription created: ${arn}`);
     }
-    const params = {
-      TopicArn: topic_arn,
-      Protocol: protocol,
-      Endpoint: endpoint
-    };
-    let attrIndex = 1;
-    if (this.definition.filter_policy) {
-      params[`Attributes.entry.${attrIndex}.key`] = "FilterPolicy";
-      params[`Attributes.entry.${attrIndex}.value`] = this.definition.filter_policy;
-      attrIndex++;
+    if (pending) {
+      cli.output(`The subscription is pending until ${endpoint} confirms it.`);
     }
-    if (this.definition.delivery_policy) {
-      params[`Attributes.entry.${attrIndex}.key`] = "DeliveryPolicy";
-      params[`Attributes.entry.${attrIndex}.value`] = this.definition.delivery_policy;
-      attrIndex++;
-    }
-    if (this.definition.redrive_policy) {
-      params[`Attributes.entry.${attrIndex}.key`] = "RedrivePolicy";
-      params[`Attributes.entry.${attrIndex}.value`] = this.definition.redrive_policy;
-      attrIndex++;
-    }
-    if (this.definition.raw_message_delivery !== void 0) {
-      params[`Attributes.entry.${attrIndex}.key`] = "RawMessageDelivery";
-      params[`Attributes.entry.${attrIndex}.value`] = String(this.definition.raw_message_delivery);
-      attrIndex++;
-    }
-    if (this.definition.attributes) {
-      for (const [key, value] of Object.entries(this.definition.attributes)) {
-        params[`Attributes.entry.${attrIndex}.key`] = key;
-        params[`Attributes.entry.${attrIndex}.value`] = value;
-        attrIndex++;
-      }
-    }
-    const response = this.snsRequest("Subscribe", params);
-    const subscriptionArn = this.parseXmlField(response.body, "SubscriptionArn");
-    if (!subscriptionArn) {
-      throw new Error("Failed to parse SubscriptionArn from response");
-    }
-    const isPending = subscriptionArn === "PendingConfirmation";
-    cli.output(`SNS subscription created: ${subscriptionArn}`);
-    if (isPending) {
-      cli.output(`\u26A0\uFE0F  Subscription is pending confirmation. Check ${endpoint} to confirm.`);
-    }
-    this.state = {
-      subscription_arn: subscriptionArn,
-      pending_confirmation: isPending,
-      protocol,
-      endpoint,
-      existing: false
-    };
   }
   /**
    * Update subscription attributes
    */
   update() {
-    if (!this.state?.subscription_arn) {
-      throw new Error("Cannot update: subscription not created");
-    }
-    if (this.state.pending_confirmation) {
-      cli.output("\u26A0\uFE0F  Subscription is pending confirmation, skipping update");
+    const d = this.definition;
+    const arn = this.state.subscription_arn;
+    if (!isSubscriptionArn(arn)) {
+      this.create();
       return;
     }
-    cli.output(`Updating SNS subscription: ${this.state.subscription_arn}`);
-    const updates = {};
-    if (this.definition.filter_policy !== void 0) {
-      updates["FilterPolicy"] = this.definition.filter_policy;
+    const moved = this.state.topic_arn !== void 0 && this.state.topic_arn !== d.topic_arn || this.state.protocol !== void 0 && this.state.protocol !== d.protocol || this.state.endpoint !== void 0 && this.state.endpoint !== d.endpoint;
+    if (moved) {
+      cli.output("Topic, protocol or endpoint changed; replacing the subscription");
+      if (!this.state.existing) this.unsubscribe(arn);
+      this.create();
+      return;
     }
-    if (this.definition.delivery_policy !== void 0) {
-      updates["DeliveryPolicy"] = this.definition.delivery_policy;
+    const live = this.getSubscriptionAttributes(arn);
+    if (live === null) {
+      cli.output("Subscription not found; subscribing again");
+      this.create();
+      return;
     }
-    if (this.definition.redrive_policy !== void 0) {
-      updates["RedrivePolicy"] = this.definition.redrive_policy;
+    this.state.pending_confirmation = live.PendingConfirmation === "true";
+    if (this.state.pending_confirmation) {
+      cli.output("Subscription is pending confirmation; its attributes are set once it is confirmed");
+      return;
     }
-    if (this.definition.raw_message_delivery !== void 0) {
-      updates["RawMessageDelivery"] = String(this.definition.raw_message_delivery);
+    let changed = 0;
+    for (const [name, value] of Object.entries(this.desiredAttributes())) {
+      const have = live[name] ?? "";
+      if (JSON_ATTRIBUTES.indexOf(name) >= 0 ? sameJson(have, value) : have === value) continue;
+      this.setSubscriptionAttribute(arn, name, value);
+      changed++;
     }
-    if (this.definition.attributes) {
-      Object.assign(updates, this.definition.attributes);
-    }
-    for (const [key, value] of Object.entries(updates)) {
-      this.setSubscriptionAttribute(key, value);
-    }
-    cli.output("Subscription updated successfully");
+    cli.output(changed > 0 ? `Updated ${changed} attribute(s) of ${arn}` : `Subscription ${arn} is up to date`);
   }
   /**
    * Delete the subscription
    */
   delete() {
-    if (!this.state?.subscription_arn) {
+    const arn = this.state.subscription_arn;
+    if (!arn) {
       cli.output("No subscription to delete");
       return;
     }
     if (this.state.existing) {
-      cli.output(`Subscription ${this.state.subscription_arn} was adopted (existing=true), not deleting`);
+      cli.output(`Subscription ${arn} existed before; leaving it in place`);
       return;
     }
-    if (this.state.pending_confirmation) {
-      cli.output("Subscription is pending confirmation, skipping deletion");
+    if (!isSubscriptionArn(arn)) {
+      cli.output("Subscription has no ARN (it was never confirmed); SNS removes unconfirmed subscriptions itself after a few days");
       return;
     }
-    cli.output(`Deleting SNS subscription: ${this.state.subscription_arn}`);
-    this.snsRequest("Unsubscribe", {
-      SubscriptionArn: this.state.subscription_arn
-    });
-    cli.output("SNS subscription deleted successfully");
+    this.unsubscribe(arn);
   }
   /**
-   * Check if subscription is ready (exists and confirmed)
+   * Ready once the subscription exists; with wait_for_confirmation, once
+   * its endpoint has confirmed it too.
    */
   checkReadiness() {
-    if (!this.state?.subscription_arn) {
-      return false;
-    }
-    if (this.state.pending_confirmation) {
-      return false;
-    }
-    try {
-      const attributes = this.getSubscriptionAttributes();
-      const arn = this.parseXmlField(attributes, "SubscriptionArn");
-      if (arn === "PendingConfirmation") {
-        return false;
-      }
-      return true;
-    } catch (_error) {
-      return false;
-    }
-  }
-  start() {
-    this.checkReadiness();
-  }
-  stop() {
+    const arn = this.state.subscription_arn;
+    if (!isSubscriptionArn(arn)) return false;
+    const attrs = this.getSubscriptionAttributes(arn);
+    if (attrs === null) return false;
+    this.state.pending_confirmation = attrs.PendingConfirmation === "true";
+    if (this.state.pending_confirmation && this.definition.wait_for_confirmation) return false;
+    return true;
   }
   checkLiveness() {
     return this.checkReadiness();
   }
   getAttributes(_args) {
-    if (!this.state?.subscription_arn || this.state.pending_confirmation) {
-      throw new Error("Cannot get attributes: subscription not confirmed");
+    const arn = this.state.subscription_arn;
+    if (!isSubscriptionArn(arn)) throw new Error("Subscription not created yet");
+    const attrs = this.getSubscriptionAttributes(arn);
+    if (attrs === null) throw new Error(`Subscription ${arn} not found`);
+    const out = {};
+    for (const [k, v] of Object.entries(attrs)) {
+      if (JSON_ATTRIBUTES.indexOf(k) >= 0 || k === "EffectiveDeliveryPolicy") {
+        try {
+          out[k] = JSON.parse(v);
+          continue;
+        } catch (_e) {
+        }
+      }
+      out[k] = k === "RawMessageDelivery" || k === "PendingConfirmation" ? v === "true" : v;
     }
-    const response = this.getSubscriptionAttributes();
-    return this.parseAttributes(response);
+    cli.output(JSON.stringify(out, null, 2));
+    return out;
   }
   setFilterPolicy(args) {
-    if (!this.state?.subscription_arn || this.state.pending_confirmation) {
-      throw new Error("Cannot set filter policy: subscription not confirmed");
-    }
     const filterPolicy = args?.filter_policy;
     if (!filterPolicy) {
       throw new Error("Required: filter_policy (JSON string)");
     }
-    this.setSubscriptionAttribute("FilterPolicy", filterPolicy);
+    this.setSubscriptionAttribute(this.confirmedArn(), "FilterPolicy", filterPolicy);
     cli.output("Filter policy updated");
   }
   setRedrivePolicy(args) {
-    if (!this.state?.subscription_arn || this.state.pending_confirmation) {
-      throw new Error("Cannot set redrive policy: subscription not confirmed");
-    }
     const redrivePolicy = args?.redrive_policy;
     if (!redrivePolicy) {
       throw new Error("Required: redrive_policy (JSON string with deadLetterTargetArn)");
     }
-    this.setSubscriptionAttribute("RedrivePolicy", redrivePolicy);
+    this.setSubscriptionAttribute(this.confirmedArn(), "RedrivePolicy", redrivePolicy);
     cli.output("Redrive policy updated");
   }
   confirmSubscription(args) {
-    if (!this.definition.topic_arn) {
-      throw new Error("Topic ARN not available");
-    }
     const token = args?.token;
     if (!token) {
       throw new Error("Required: token (confirmation token from SNS message)");
     }
-    cli.output("Confirming subscription...");
-    const response = this.snsRequest("ConfirmSubscription", {
-      TopicArn: this.definition.topic_arn,
-      Token: token
-    });
-    const arn = this.parseXmlField(response.body, "SubscriptionArn");
+    const xml = this.send("ConfirmSubscription", { TopicArn: this.definition.topic_arn, Token: token }, false);
+    const arn = xmlValue(xml, "SubscriptionArn");
     if (arn) {
       this.state.subscription_arn = arn;
       this.state.pending_confirmation = false;
       cli.output(`Subscription confirmed: ${arn}`);
     }
   }
-  /**
-   * Find existing subscription
-   */
-  findExistingSubscription() {
+  /** The subscription's ARN, if it is confirmed. */
+  confirmedArn() {
+    const arn = this.state.subscription_arn;
+    if (!isSubscriptionArn(arn)) throw new Error("Subscription not created yet");
+    const attrs = this.getSubscriptionAttributes(arn);
+    if (attrs === null) throw new Error(`Subscription ${arn} not found`);
+    if (attrs.PendingConfirmation === "true") throw new Error("Subscription is pending confirmation");
+    return arn;
+  }
+  /** The attributes the definition asks for. */
+  desiredAttributes() {
+    const d = this.definition;
+    const attrs = {};
+    if (d.filter_policy !== void 0) attrs.FilterPolicy = d.filter_policy;
+    if (d.delivery_policy !== void 0) attrs.DeliveryPolicy = d.delivery_policy;
+    if (d.redrive_policy !== void 0) attrs.RedrivePolicy = d.redrive_policy;
+    if (d.raw_message_delivery !== void 0) attrs.RawMessageDelivery = String(d.raw_message_delivery);
+    Object.assign(attrs, flatStrings(d.attributes));
+    return attrs;
+  }
+  /** Subscribes the endpoint; returns the subscription's ARN, pending or not. */
+  subscribe() {
     const { topic_arn, protocol, endpoint } = this.definition;
-    cli.output(`Checking for existing subscription: ${protocol}:${endpoint}`);
+    const params = {
+      TopicArn: topic_arn,
+      Protocol: protocol,
+      Endpoint: endpoint,
+      // Without it SNS answers "pending confirmation" instead of an
+      // ARN until the endpoint confirms.
+      ReturnSubscriptionArn: "true"
+    };
+    entryParams(params, "Attributes", this.desiredAttributes());
+    cli.output(`Subscribing ${protocol}:${endpoint} to ${topic_arn}`);
+    const arn = xmlValue(this.send("Subscribe", params, false), "SubscriptionArn");
+    if (!isSubscriptionArn(arn)) throw new Error(`Subscribe answered without a subscription ARN (${arn ?? "none"})`);
+    return arn;
+  }
+  unsubscribe(arn) {
+    let done;
     try {
-      const response = this.snsRequest("ListSubscriptionsByTopic", {
-        TopicArn: topic_arn
+      done = deleteIfExists(() => {
+        this.send("Unsubscribe", { SubscriptionArn: arn }, true);
       });
-      const subscriptions = this.parseSubscriptions(response.body);
-      for (const sub of subscriptions) {
-        if (sub.Protocol === protocol && sub.Endpoint === endpoint) {
-          return sub;
-        }
+    } catch (e) {
+      if (snsErrorCode(e) === "InvalidParameter" && /pending confirmation/i.test(String(e.message))) {
+        cli.output(`SNS subscription ${arn} is pending confirmation, which SNS won't unsubscribe; SNS removes it itself after a few days`);
+        return;
       }
-    } catch (_error) {
-      return null;
+      throw e;
     }
-    return null;
+    cli.output(done ? `SNS subscription ${arn} deleted` : `SNS subscription ${arn} is gone already`);
   }
   /**
-   * Get subscription attributes
+   * The confirmed subscription of the definition's endpoint to its topic,
+   * if there is one. Pending ones are listed without an ARN; subscribing
+   * again gives theirs.
    */
-  getSubscriptionAttributes() {
-    const response = this.snsRequest("GetSubscriptionAttributes", {
-      SubscriptionArn: this.state.subscription_arn
-    });
-    return response.body;
-  }
-  /**
-   * Set a subscription attribute
-   */
-  setSubscriptionAttribute(name, value) {
-    cli.output(`Setting subscription attribute: ${name}`);
-    this.snsRequest("SetSubscriptionAttributes", {
-      SubscriptionArn: this.state.subscription_arn,
-      AttributeName: name,
-      AttributeValue: value
-    });
-  }
-  /**
-   * Parse subscriptions from ListSubscriptionsByTopic response
-   */
-  parseSubscriptions(xml) {
-    const subscriptions = [];
-    const memberRegex = /<member>([\s\S]*?)<\/member>/g;
-    let match;
-    while ((match = memberRegex.exec(xml)) !== null) {
-      const memberXml = match[1];
-      const subscription = {};
-      const arnMatch = /<SubscriptionArn>([^<]+)<\/SubscriptionArn>/.exec(memberXml);
-      const protocolMatch = /<Protocol>([^<]+)<\/Protocol>/.exec(memberXml);
-      const endpointMatch = /<Endpoint>([^<]+)<\/Endpoint>/.exec(memberXml);
-      if (arnMatch) subscription.SubscriptionArn = arnMatch[1];
-      if (protocolMatch) subscription.Protocol = protocolMatch[1];
-      if (endpointMatch) subscription.Endpoint = endpointMatch[1];
-      subscriptions.push(subscription);
+  findSubscription() {
+    const { topic_arn, protocol, endpoint } = this.definition;
+    for (const m of this.listAll("ListSubscriptionsByTopic", { TopicArn: topic_arn }, "member")) {
+      const sub = {
+        arn: xmlValue(m, "SubscriptionArn") ?? "",
+        protocol: xmlValue(m, "Protocol") ?? "",
+        endpoint: xmlValue(m, "Endpoint") ?? ""
+      };
+      if (sub.protocol === protocol && sub.endpoint === endpoint && isSubscriptionArn(sub.arn)) return sub;
     }
-    return subscriptions;
+    return void 0;
   }
-  /**
-   * Parse attributes from GetSubscriptionAttributes response
-   */
-  parseAttributes(xml) {
-    const attributes = {};
-    const entryRegex = /<entry><key>([^<]+)<\/key><value>([^<]*)<\/value><\/entry>/g;
-    let match;
-    while ((match = entryRegex.exec(xml)) !== null) {
-      const key = match[1];
-      const value = match[2];
-      if (key === "FilterPolicy" || key === "DeliveryPolicy" || key === "RedrivePolicy") {
-        try {
-          attributes[key] = JSON.parse(value);
-        } catch {
-          attributes[key] = value;
-        }
-      } else if (key === "RawMessageDelivery") {
-        attributes[key] = value === "true";
-      } else {
-        attributes[key] = value;
-      }
+  /** The subscription's attributes, or null when there is no such subscription. */
+  getSubscriptionAttributes(arn) {
+    try {
+      return xmlEntries(this.send("GetSubscriptionAttributes", { SubscriptionArn: arn }, true));
+    } catch (e) {
+      if (isNotFound(e)) return null;
+      throw e;
     }
-    return attributes;
+  }
+  setSubscriptionAttribute(arn, name, value) {
+    this.sendSoonAfterCreate("SetSubscriptionAttributes", { SubscriptionArn: arn, AttributeName: name, AttributeValue: value });
+    cli.output(`Set ${name} of ${arn}`);
   }
 };
 _init = __decoratorStart(_a);

@@ -63,6 +63,7 @@ const buildEncryptionConfigXml = common.buildEncryptionConfigXml;
 const parseS3Error = common.parseS3Error;
 const s3Objects = require("aws-s3/s3-objects");
 const BucketClient = s3Objects.BucketClient;
+const checksumHeader = s3Objects.checksumHeader;
 const s3ErrorCode = s3Objects.s3ErrorCode;
 const resilience = require("monkec/resilience");
 const ensureCreated = resilience.ensureCreated;
@@ -167,12 +168,7 @@ var _S3Bucket = class _S3Bucket extends (_a = AWSS3Entity, _getBucketInfo_dec = 
       cli.output(`Removed the bucket policy this entity had set`);
     }
     if (this.definition.tags) {
-      try {
-        this.setBucketTags(bucketName, this.definition.tags);
-      } catch (error) {
-        cli.output(`Warning: Failed to set bucket tags (AWS S3 tagging requires checksum headers): ${error.message}`);
-        cli.output(`Bucket created successfully, but tags were not applied. This is a known limitation.`);
-      }
+      this.setBucketTags(bucketName, this.definition.tags);
     }
   }
   /** The bucket's versioning status: Enabled, Suspended, or "" when it never had versioning. */
@@ -683,7 +679,8 @@ ${JSON.stringify(costEstimate, null, 2)}`);
         service: "s3",
         region: this.region,
         headers: {
-          "Content-Type": "application/xml"
+          "Content-Type": "application/xml",
+          ...checksumHeader(deleteRequestXml)
         },
         body: deleteRequestXml
       });

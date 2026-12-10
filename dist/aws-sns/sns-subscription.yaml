@@ -7,6 +7,8 @@ sns-subscription:
       AWS SNS Subscription entity.
       Creates and manages subscriptions to Amazon SNS topics for message delivery.
       Supports protocols: HTTP/HTTPS, email, SMS, SQS, Lambda, application, and Firehose.
+      Email and HTTP/HTTPS subscriptions stay pending until their endpoint confirms them;
+      SQS and Lambda subscriptions are confirmed at once.
 
       ## Secrets
       - Reads: none (authenticated via AWS provider)
@@ -20,14 +22,14 @@ sns-subscription:
 
       ## Composing with Other Entities
       Works with:
-      - `aws-sns/topic` - The topic to subscribe to
-      - `aws-sqs/queue` - Use queue ARN as endpoint for SQS subscriptions
-      - `aws-lambda/function` - Use function ARN for Lambda subscriptions
-    version-hash: 91dd11d9bb0e
+      - `aws-sns/sns-topic` - The topic to subscribe to
+      - `aws-sqs/sqs-queue` - Use queue ARN as endpoint for SQS subscriptions (the queue policy must let SNS send to it)
+      - `aws-lambda/lambda-function` - Use function ARN for Lambda subscriptions
+    version-hash: 4f78e94e53d0
   schema:
     region:
       type: string
-      description: AWS region for SNS operations
+      description: 'AWS region for SNS operations, e.g. us-east-1'
     topic_arn:
       type: string
       description: ARN of the SNS topic to subscribe to
@@ -46,25 +48,28 @@ sns-subscription:
       description: Protocol for the subscription
     endpoint:
       type: string
-      description: 'Endpoint for the subscription (email, URL, queue ARN, etc.)'
+      description: 'Endpoint for the subscription (email address, URL, queue ARN, function ARN, etc.)'
     filter_policy:
       type: string
       description: JSON message filtering policy
     delivery_policy:
       type: string
-      description: JSON delivery retry policy
+      description: JSON delivery retry policy (HTTP/HTTPS)
     redrive_policy:
       type: string
-      description: Dead letter queue configuration (JSON string)
+      description: Dead letter queue configuration (JSON string with deadLetterTargetArn)
     raw_message_delivery:
       type: boolean
-      description: Enable raw message delivery (for SQS/HTTP)
+      description: Enable raw message delivery (for SQS/HTTP/Firehose)
     attributes:
       type: object
       additionalProperties:
         type: string
-        description: Additional subscription attributes
-      description: Additional subscription attributes
+        description: 'Additional subscription attributes, e.g. FilterPolicyScope or SubscriptionRoleArn'
+      description: 'Additional subscription attributes, e.g. FilterPolicyScope or SubscriptionRoleArn'
+    wait_for_confirmation:
+      type: boolean
+      description: 'Report the subscription ready only once its endpoint has confirmed it (email, HTTP/HTTPS); by default a pending subscription is ready'
     required:
       - region
       - topic_arn
@@ -73,19 +78,22 @@ sns-subscription:
   state-schema:
     existing:
       type: boolean
-      description: Indicates if the resource pre-existed before this entity managed it
+      description: Indicates if the resource pre-existed before this entity managed it; such resources are left in place on delete
     subscription_arn:
       type: string
-      description: ARN of the subscription
+      description: ARN of the subscription (a real ARN also while confirmation is pending)
     pending_confirmation:
       type: boolean
-      description: Whether the subscription is pending confirmation
+      description: Whether the subscription is pending confirmation by its endpoint
     protocol:
       type: string
       description: Protocol of the subscription
     endpoint:
       type: string
       description: Endpoint of the subscription
+    topic_arn:
+      type: string
+      description: ARN of the topic subscribed to
     required:
       - existing
       - subscription_arn
@@ -108,4 +116,6 @@ sns-subscription:
   requires:
     - aws-sns/sns-base
     - monkec/base
+    - monkec/resilience
+    - aws-sns/common
     - cli

@@ -52,13 +52,21 @@ var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "acce
 // input/aws-glue-schema-registry/schemaVersion.ts
 const glueSchemaRegistryBase = require("aws-glue-schema-registry/glue-schema-registry-base");
 const AWSGlueSchemaRegistryEntity = glueSchemaRegistryBase.AWSGlueSchemaRegistryEntity;
+const OWNER_TAG = glueSchemaRegistryBase.OWNER_TAG;
+const glueErrorType = glueSchemaRegistryBase.glueErrorType;
+const isAlreadyExists = glueSchemaRegistryBase.isAlreadyExists;
+const isNotFound = glueSchemaRegistryBase.isNotFound;
 const action = glueSchemaRegistryBase.action;
+const resilience = require("monkec/resilience");
+const ensureCreated = resilience.ensureCreated;
 const cli = require("cli");
 const common = require("aws-glue-schema-registry/common");
+const MAX_METADATA = common.MAX_METADATA;
+const metadataProblem = common.metadataProblem;
 const validateSchemaName = common.validateSchemaName;
 const validateRegistryName = common.validateRegistryName;
-var _checkValidity_dec, _removeMetadata_dec, _queryMetadata_dec, _putMetadata_dec, _getDefinition_dec, _getInfo_dec, _a, _init;
-var _SchemaVersion = class _SchemaVersion extends (_a = AWSGlueSchemaRegistryEntity, _getInfo_dec = [action("get-info")], _getDefinition_dec = [action("get-definition")], _putMetadata_dec = [action("put-metadata")], _queryMetadata_dec = [action("query-metadata")], _removeMetadata_dec = [action("remove-metadata")], _checkValidity_dec = [action("check-validity")], _a) {
+var _checkValidity_dec, _removeMetadata_dec, _queryMetadata_dec, _putMetadataAction_dec, _getDefinition_dec, _getInfo_dec, _a, _init;
+var _SchemaVersion = class _SchemaVersion extends (_a = AWSGlueSchemaRegistryEntity, _getInfo_dec = [action("get-info")], _getDefinition_dec = [action("get-definition")], _putMetadataAction_dec = [action("put-metadata")], _queryMetadata_dec = [action("query-metadata")], _removeMetadata_dec = [action("remove-metadata")], _checkValidity_dec = [action("check-validity")], _a) {
   constructor() {
     super(...arguments);
     __runInitializers(_init, 5, this);
@@ -66,212 +74,272 @@ var _SchemaVersion = class _SchemaVersion extends (_a = AWSGlueSchemaRegistryEnt
   validateDefinition() {
     if (!validateRegistryName(this.definition.registry_name)) {
       throw new Error(
-        `Invalid registry name: ${this.definition.registry_name}. Must be 1-255 characters and contain only letters, numbers, hyphens, and underscores.`
+        `Invalid registry name: ${this.definition.registry_name}. Must be 1-255 letters, digits or - _ $ # .`
       );
     }
     if (!validateSchemaName(this.definition.schema_name)) {
       throw new Error(
-        `Invalid schema name: ${this.definition.schema_name}. Must be 1-255 characters and contain only letters, numbers, hyphens, underscores, and dots.`
+        `Invalid schema name: ${this.definition.schema_name}. Must be 1-255 letters, digits or - _ $ # .`
       );
     }
     if (!this.definition.schema_definition || this.definition.schema_definition.trim() === "") {
       throw new Error("schema_definition is required and cannot be empty");
     }
-    if (this.definition.metadata) {
-      for (const [key, value] of Object.entries(this.definition.metadata)) {
-        if (key.length > 256) {
-          throw new Error(`Metadata key '${key.substring(0, 50)}...' exceeds 256 character limit`);
-        }
-        if (value.length > 256) {
-          throw new Error(`Metadata value for key '${key}' exceeds 256 character limit`);
-        }
+    const metadata = this.wantedMetadata();
+    if (metadata) {
+      for (const [key, value] of Object.entries(metadata)) {
+        if (key === OWNER_TAG) throw new Error(`metadata key ${OWNER_TAG} is reserved`);
+        const problem = metadataProblem(key, value);
+        if (problem) throw new Error(problem);
+      }
+      if (Object.keys(metadata).length > MAX_METADATA - 1) {
+        throw new Error(`at most ${MAX_METADATA - 1} metadata pairs are allowed (Glue keeps ${MAX_METADATA} per version, one marks it as made by Monk)`);
       }
     }
+  }
+  wantedMetadata() {
+    const m = this.definition.version_metadata;
+    if (!m) return void 0;
+    const out = {};
+    for (const [k, v] of Object.entries(m)) {
+      if (v === void 0 || v === null) continue;
+      if (typeof v === "object") throw new Error(`version_metadata key '${k}' holds a map; keys cannot contain dots`);
+      out[k] = String(v);
+    }
+    return out;
+  }
+  schemaId() {
+    return {
+      SchemaName: this.state.schema_name ?? this.definition.schema_name,
+      RegistryName: this.state.registry_name ?? this.definition.registry_name
+    };
   }
   create() {
     this.validateDefinition();
-    const response = this.makeGlueRequest("RegisterSchemaVersion", {
-      SchemaId: {
-        SchemaName: this.definition.schema_name,
-        RegistryName: this.definition.registry_name
-      },
-      SchemaDefinition: this.definition.schema_definition
+    const schemaId = { SchemaName: this.definition.schema_name, RegistryName: this.definition.registry_name };
+    const definition = this.definition.schema_definition;
+    let ownerMarked = false;
+    const { resource: version, adopted } = ensureCreated({
+      find: /* @__PURE__ */ __name(() => this.versionByDefinition(schemaId, definition), "find"),
+      // A register that may have gone through is looked for, not sent again.
+      create: /* @__PURE__ */ __name(() => {
+        const res = this.send("RegisterSchemaVersion", { SchemaId: schemaId, SchemaDefinition: definition }, false);
+        if (typeof res.SchemaVersionId !== "string") throw new Error("Glue RegisterSchemaVersion returned no SchemaVersionId");
+        this.markOwner(res.SchemaVersionId);
+        ownerMarked = true;
+        return res;
+      }, "create"),
+      what: `version of schema ${schemaId.RegistryName}/${schemaId.SchemaName} with this definition`
     });
-    this.state = {
-      schema_version_id: response.SchemaVersionId,
-      version_number: response.VersionNumber,
-      status: response.Status,
-      schema_name: this.definition.schema_name,
-      registry_name: this.definition.registry_name,
-      existing: false
-    };
-    if (this.definition.metadata && Object.keys(this.definition.metadata).length > 0) {
-      this.addMetadata(this.definition.metadata);
+    const owned = !adopted || (this.metadataOf(version.SchemaVersionId)[OWNER_TAG] ?? []).indexOf(this.path) >= 0;
+    if (!adopted && !ownerMarked) this.markOwner(version.SchemaVersionId);
+    if (version.Status === "FAILURE") {
+      if (owned) this.removeFailed(schemaId, version.VersionNumber);
+      throw new Error(
+        `Glue refused this schema version of ${schemaId.RegistryName}/${schemaId.SchemaName}: it is not compatible with the schema's versions under its compatibility mode` + (owned ? `; the failed version ${version.VersionNumber} was removed` : "")
+      );
     }
+    this.state.existing = !owned;
+    this.state.schema_version_id = version.SchemaVersionId;
+    this.state.version_number = version.VersionNumber;
+    this.state.status = version.Status;
+    this.state.schema_name = schemaId.SchemaName;
+    this.state.registry_name = schemaId.RegistryName;
+    if (version.SchemaArn) this.state.schema_arn = version.SchemaArn;
+    if (version.DataFormat) this.state.data_format = version.DataFormat;
+    if (version.CreatedTime) this.state.created_time = version.CreatedTime;
+    if (!owned) {
+      cli.output(`version ${version.VersionNumber} of schema ${schemaId.SchemaName} holds this definition already; adopting it (it will not be deleted with this entity)`);
+      return;
+    }
+    if (!adopted) cli.output(`registered version ${version.VersionNumber} of schema ${schemaId.SchemaName}`);
+    this.syncMetadata();
   }
   checkReadiness() {
-    if (!this.state.schema_version_id) {
-      return false;
+    if (!this.state.schema_version_id) return false;
+    const info = this.versionInfo(this.state.schema_version_id);
+    if (!info) return false;
+    this.state.status = info.Status;
+    this.state.schema_arn = info.SchemaArn;
+    this.state.data_format = info.DataFormat;
+    this.state.created_time = info.CreatedTime;
+    if (info.Status === "FAILURE") {
+      throw new Error(`schema version ${info.VersionNumber} failed validation: it is not compatible with the schema's versions under its compatibility mode`);
     }
-    try {
-      const info = this.getVersionInfo();
-      if (!info) {
-        return false;
-      }
-      this.state.status = info.Status;
-      this.state.schema_arn = info.SchemaArn;
-      this.state.data_format = info.DataFormat;
-      this.state.created_time = info.CreatedTime;
-      if (info.Status === "FAILURE") {
-        throw new Error(`Schema version failed validation. Check schema compatibility settings.`);
-      }
-      return info.Status === "AVAILABLE";
-    } catch (error) {
-      if (error instanceof Error && error.message.includes("failed validation")) {
-        throw error;
-      }
-      return false;
-    }
+    return info.Status === "AVAILABLE";
   }
   checkLiveness() {
     return this.checkReadiness();
   }
   update() {
     if (!this.state.schema_version_id) {
-      throw new Error("Schema version not created yet");
+      this.create();
+      return;
     }
-    if (this.definition.metadata) {
-      const currentMetadata = this.queryAllMetadata();
-      const newMetadata = this.definition.metadata;
-      for (const key of Object.keys(currentMetadata)) {
-        if (!(key in newMetadata) || currentMetadata[key] !== newMetadata[key]) {
-          this.removeMetadataKey(key, currentMetadata);
-        }
+    this.validateDefinition();
+    if (this.definition.schema_name !== this.state.schema_name || this.definition.registry_name !== this.state.registry_name) {
+      throw new Error(
+        `schema_name and registry_name cannot change (${this.state.registry_name}/${this.state.schema_name} -> ${this.definition.registry_name}/${this.definition.schema_name}); delete this entity and create a new one`
+      );
+    }
+    const current = this.versionByDefinition(this.schemaId(), this.definition.schema_definition);
+    if (current && current.SchemaVersionId === this.state.schema_version_id) {
+      if (this.state.existing) {
+        cli.output(`version ${this.state.version_number} was adopted; leaving its metadata as it is`);
+        return;
       }
-      const keysToAdd = {};
-      for (const [key, value] of Object.entries(newMetadata)) {
-        if (!(key in currentMetadata) || currentMetadata[key] !== value) {
-          keysToAdd[key] = value;
-        }
-      }
-      if (Object.keys(keysToAdd).length > 0) {
-        this.addMetadata(keysToAdd);
-      }
+      this.syncMetadata();
+      return;
+    }
+    const old = { id: this.state.schema_version_id, number: this.state.version_number, existing: this.state.existing };
+    this.create();
+    if (!old.existing && old.number !== void 0 && old.id !== this.state.schema_version_id && this.versionInfo(old.id)) {
+      if (this.deleteVersion(old.number)) cli.output(`removed the previous version ${old.number}`);
     }
   }
   delete() {
-    if (!this.state.schema_version_id) {
+    if (!this.state.schema_version_id || this.state.version_number === void 0) {
+      cli.output("schema version was never registered; nothing to delete");
       return;
     }
     if (this.state.existing) {
+      cli.output(`version ${this.state.version_number} was adopted; leaving it in place`);
       return;
     }
-    try {
-      this.makeGlueRequest("DeleteSchemaVersions", {
-        SchemaId: {
-          SchemaName: this.state.schema_name,
-          RegistryName: this.state.registry_name
-        },
-        Versions: `${this.state.version_number}`
-      });
+    if (this.deleteVersion(this.state.version_number)) {
       this.state.status = "DELETING";
-    } catch (error) {
-      if (this.isNotFoundError(error)) {
-        return;
-      }
-      throw error;
+      cli.output(`deleted version ${this.state.version_number} of schema ${this.state.schema_name}`);
     }
   }
+  checkDeleted() {
+    if (!this.state.schema_version_id || this.state.existing) return true;
+    const info = this.versionInfo(this.state.schema_version_id);
+    return info === void 0 || this.state.status !== "DELETING";
+  }
   /**
-   * Get version information from AWS
+   * Deletes version number of the schema. Returns whether it is being
+   * deleted; a version gone already counts as deleted, and a checkpoint
+   * version (which Glue keeps until the schema goes) is left in place.
    */
-  getVersionInfo() {
+  deleteVersion(number) {
+    let res;
     try {
-      return this.makeGlueRequest("GetSchemaVersion", {
-        SchemaVersionId: this.state.schema_version_id
-      });
-    } catch (error) {
-      if (this.isNotFoundError(error)) {
-        return null;
+      res = this.send("DeleteSchemaVersions", { SchemaId: this.schemaId(), Versions: String(number) });
+    } catch (e) {
+      if (isNotFound(e)) {
+        cli.output(`version ${number} of schema ${this.state.schema_name} is gone already`);
+        return false;
       }
-      throw error;
-    }
-  }
-  /**
-   * Add metadata to the schema version
-   */
-  addMetadata(metadata) {
-    if (!this.state.schema_version_id) {
-      return;
-    }
-    for (const [key, value] of Object.entries(metadata)) {
-      try {
-        this.makeGlueRequest("PutSchemaVersionMetadata", {
-          SchemaVersionId: this.state.schema_version_id,
-          MetadataKeyValue: {
-            MetadataKey: key,
-            MetadataValue: value
-          }
-        });
-      } catch (error) {
-        console.log(`Warning: Failed to add metadata key '${key}': ${error instanceof Error ? error.message : "Unknown error"}`);
+      if (glueErrorType(e) === "InvalidInputException" && /checkpoint/i.test(e instanceof Error ? e.message : "")) {
+        cli.output(`version ${number} is the schema's compatibility checkpoint, which Glue keeps until the schema is deleted; leaving it`);
+        return false;
       }
+      throw e;
     }
+    for (const err of res.SchemaVersionErrors ?? []) {
+      const code = err?.ErrorDetails?.ErrorCode;
+      if (code === "ResourceNotFoundException" || code === "EntityNotFoundException") {
+        cli.output(`version ${number} of schema ${this.state.schema_name} is gone already`);
+        return false;
+      }
+      throw new Error(`Glue could not delete version ${err?.VersionNumber ?? number}: ${code ?? "error"}: ${err?.ErrorDetails?.ErrorMessage ?? ""}`);
+    }
+    return true;
   }
-  /**
-   * Query all metadata for this version
-   */
-  queryAllMetadata() {
-    if (!this.state.schema_version_id) {
-      return {};
-    }
+  removeFailed(schemaId, number) {
     try {
-      const response = this.makeGlueRequest("QuerySchemaVersionMetadata", {
-        SchemaVersionId: this.state.schema_version_id
-      });
-      const result = {};
-      if (response.MetadataInfoMap) {
-        for (const [key, info] of Object.entries(response.MetadataInfoMap)) {
-          result[key] = info.MetadataValue || "";
+      this.send("DeleteSchemaVersions", { SchemaId: schemaId, Versions: String(number) });
+    } catch (e) {
+      cli.output(`could not remove failed version ${number}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  /** A schema version by id, or undefined if there is none. */
+  versionInfo(id) {
+    return this.getOrNone("GetSchemaVersion", { SchemaVersionId: id });
+  }
+  /** The version of the schema holding definition, or undefined. */
+  versionByDefinition(schemaId, definition) {
+    const found = this.getOrNone("GetSchemaByDefinition", { SchemaId: schemaId, SchemaDefinition: definition });
+    if (!found) return void 0;
+    return this.versionInfo(found.SchemaVersionId) ?? found;
+  }
+  /** Marks version id as this entity's own (metadata monk.io/owner = its path). */
+  markOwner(id) {
+    this.putMetadata(id, OWNER_TAG, this.path);
+  }
+  /** Adds a metadata value; a value there already counts as added. */
+  putMetadata(id, key, value) {
+    try {
+      this.send("PutSchemaVersionMetadata", { SchemaVersionId: id, MetadataKeyValue: { MetadataKey: key, MetadataValue: value } });
+      return true;
+    } catch (e) {
+      if (isAlreadyExists(e)) return false;
+      throw e;
+    }
+  }
+  /** Removes a metadata value; a value not there counts as removed. */
+  removeMetadataValue(id, key, value) {
+    try {
+      this.send("RemoveSchemaVersionMetadata", { SchemaVersionId: id, MetadataKeyValue: { MetadataKey: key, MetadataValue: value } });
+      return true;
+    } catch (e) {
+      if (isNotFound(e)) return false;
+      throw e;
+    }
+  }
+  /** Every value of every metadata key of version id (a key can hold several). */
+  metadataOf(id) {
+    const out = {};
+    let token;
+    do {
+      const params = { SchemaVersionId: id };
+      if (token) params.NextToken = token;
+      const res = this.send("QuerySchemaVersionMetadata", params);
+      for (const [key, info] of Object.entries(res.MetadataInfoMap ?? {})) {
+        const values = out[key] ?? [];
+        if (info?.MetadataValue !== void 0) values.push(info.MetadataValue);
+        for (const other of info?.OtherMetadataValueList ?? []) {
+          if (other?.MetadataValue !== void 0) values.push(other.MetadataValue);
         }
+        out[key] = values;
       }
-      return result;
-    } catch (error) {
-      return {};
-    }
+      token = res.NextToken;
+    } while (token);
+    return out;
   }
   /**
-   * Remove a metadata key from this version
-   * Note: AWS API requires the actual stored value to match for deletion
+   * Brings the version's metadata to the definition's: each key holds just
+   * the value asked for, and keys not asked for are removed. Without
+   * `metadata` in the definition, the version's metadata is left alone.
    */
-  removeMetadataKey(key, currentMetadata) {
-    if (!this.state.schema_version_id) {
-      return;
+  syncMetadata() {
+    const want = this.wantedMetadata();
+    const id = this.state.schema_version_id;
+    if (!want || !id) return;
+    const have = this.metadataOf(id);
+    const changed = [];
+    for (const [key, value] of Object.entries(want)) {
+      const values = have[key] ?? [];
+      if (values.length === 1 && values[0] === value) continue;
+      if (values.indexOf(value) < 0) this.putMetadata(id, key, value);
+      for (const old of values) if (old !== value) this.removeMetadataValue(id, key, old);
+      changed.push(key);
     }
-    const currentValue = currentMetadata[key];
-    if (currentValue === void 0) {
-      return;
+    for (const [key, values] of Object.entries(have)) {
+      if (key === OWNER_TAG || key in want) continue;
+      for (const old of values) this.removeMetadataValue(id, key, old);
+      changed.push(key);
     }
-    try {
-      this.makeGlueRequest("RemoveSchemaVersionMetadata", {
-        SchemaVersionId: this.state.schema_version_id,
-        MetadataKeyValue: {
-          MetadataKey: key,
-          MetadataValue: currentValue
-          // Must match the actual stored value
-        }
-      });
-    } catch (error) {
-    }
+    if (changed.length > 0) cli.output(`updated metadata ${changed.join(", ")} of version ${this.state.version_number}`);
+  }
+  requireVersion() {
+    if (!this.state.schema_version_id) throw new Error("Schema version not created yet");
+    return this.state.schema_version_id;
   }
   getInfo() {
-    if (!this.state.schema_version_id) {
-      throw new Error("Schema version not created yet");
-    }
-    const info = this.getVersionInfo();
-    if (!info) {
-      throw new Error(`Schema version ${this.state.schema_version_id} not found`);
-    }
+    const id = this.requireVersion();
+    const info = this.versionInfo(id);
+    if (!info) throw new Error(`Schema version ${id} not found`);
     cli.output("==================================================");
     cli.output(`Schema Version Details`);
     cli.output("==================================================");
@@ -281,138 +349,77 @@ var _SchemaVersion = class _SchemaVersion extends (_a = AWSGlueSchemaRegistryEnt
     cli.output(`Status: ${info.Status}`);
     cli.output(`Data Format: ${info.DataFormat}`);
     cli.output(`Created: ${info.CreatedTime}`);
-    const metadata = this.queryAllMetadata();
+    const metadata = this.metadataOf(id);
     if (Object.keys(metadata).length > 0) {
       cli.output("");
       cli.output("Metadata:");
-      for (const [key, value] of Object.entries(metadata)) {
-        cli.output(`  ${key}: ${value}`);
-      }
+      for (const [key, values] of Object.entries(metadata)) cli.output(`  ${key}: ${values.join(", ")}`);
     }
     cli.output("==================================================");
   }
   getDefinition() {
-    if (!this.state.schema_version_id) {
-      throw new Error("Schema version not created yet");
-    }
-    const info = this.getVersionInfo();
-    if (!info) {
-      throw new Error(`Schema version ${this.state.schema_version_id} not found`);
-    }
+    const id = this.requireVersion();
+    const info = this.versionInfo(id);
+    if (!info) throw new Error(`Schema version ${id} not found`);
     cli.output(info.SchemaDefinition);
   }
-  putMetadata(args) {
-    if (!this.state.schema_version_id) {
-      throw new Error("Schema version not created yet");
+  putMetadataAction(args) {
+    const id = this.requireVersion();
+    if (!args?.key) throw new Error("key is required");
+    if (!args?.value) throw new Error("value is required");
+    if (args.key === OWNER_TAG) throw new Error(`metadata key ${OWNER_TAG} is reserved`);
+    const problem = metadataProblem(args.key, args.value);
+    if (problem) throw new Error(problem);
+    if (this.putMetadata(id, args.key, args.value)) {
+      cli.output(`Metadata added to version ${this.state.version_number}: ${args.key}=${args.value}`);
+    } else {
+      cli.output(`Version ${this.state.version_number} has ${args.key}=${args.value} already`);
     }
-    if (!args?.key) {
-      throw new Error("key is required");
-    }
-    if (!args?.value) {
-      throw new Error("value is required");
-    }
-    if (args.key.length > 256) {
-      throw new Error("Metadata key exceeds 256 character limit");
-    }
-    if (args.value.length > 256) {
-      throw new Error("Metadata value exceeds 256 character limit");
-    }
-    cli.output(`Adding metadata to version ${this.state.version_number}...`);
-    this.makeGlueRequest("PutSchemaVersionMetadata", {
-      SchemaVersionId: this.state.schema_version_id,
-      MetadataKeyValue: {
-        MetadataKey: args.key,
-        MetadataValue: args.value
-      }
-    });
-    cli.output("");
-    cli.output("\u2705 Metadata added successfully!");
-    cli.output(`   Key: ${args.key}`);
-    cli.output(`   Value: ${args.value}`);
   }
   queryMetadata(args) {
-    if (!this.state.schema_version_id) {
-      throw new Error("Schema version not created yet");
-    }
-    const params = {
-      SchemaVersionId: this.state.schema_version_id
-    };
-    if (args?.key) {
-      params.MetadataKeyValue = {
-        MetadataKey: args.key
-      };
-    }
-    const response = this.makeGlueRequest("QuerySchemaVersionMetadata", params);
+    const id = this.requireVersion();
+    const metadata = this.metadataOf(id);
+    const keys = Object.keys(metadata).filter((k) => !args?.key || k === args.key);
     cli.output("==================================================");
     cli.output(`Metadata for Version ${this.state.version_number}`);
     cli.output("==================================================");
-    if (response.MetadataInfoMap && Object.keys(response.MetadataInfoMap).length > 0) {
-      for (const [key, info] of Object.entries(response.MetadataInfoMap)) {
-        cli.output(`${key}: ${info.MetadataValue}`);
-        if (info.CreatedTime) {
-          cli.output(`  Created: ${info.CreatedTime}`);
-        }
-      }
-    } else {
+    if (keys.length === 0) {
       cli.output("No metadata found.");
+    } else {
+      for (const key of keys) cli.output(`${key}: ${metadata[key].join(", ")}`);
     }
     cli.output("==================================================");
   }
   removeMetadata(args) {
-    if (!this.state.schema_version_id) {
-      throw new Error("Schema version not created yet");
-    }
-    if (!args?.key) {
-      throw new Error("key is required");
-    }
-    cli.output(`Removing metadata key '${args.key}' from version ${this.state.version_number}...`);
-    const metadata = this.queryAllMetadata();
-    const currentValue = metadata[args.key];
-    if (!currentValue) {
+    const id = this.requireVersion();
+    if (!args?.key) throw new Error("key is required");
+    if (args.key === OWNER_TAG) throw new Error(`metadata key ${OWNER_TAG} is reserved`);
+    const values = (this.metadataOf(id)[args.key] ?? []).filter((v) => !args.value || v === args.value);
+    if (values.length === 0) {
       cli.output(`Metadata key '${args.key}' not found.`);
       return;
     }
-    this.makeGlueRequest("RemoveSchemaVersionMetadata", {
-      SchemaVersionId: this.state.schema_version_id,
-      MetadataKeyValue: {
-        MetadataKey: args.key,
-        MetadataValue: currentValue
-      }
-    });
-    cli.output("");
-    cli.output("\u2705 Metadata removed successfully!");
+    for (const v of values) this.removeMetadataValue(id, args.key, v);
+    cli.output(`Metadata key '${args.key}' removed from version ${this.state.version_number}.`);
   }
   checkValidity() {
-    if (!this.state.schema_version_id) {
-      throw new Error("Schema version not created yet");
-    }
-    const info = this.getVersionInfo();
-    if (!info) {
-      throw new Error(`Schema version ${this.state.schema_version_id} not found`);
-    }
-    cli.output("==================================================");
-    cli.output(`Version Validity Check`);
-    cli.output("==================================================");
-    cli.output(`Version: ${info.VersionNumber}`);
-    cli.output(`Status: ${info.Status}`);
+    const id = this.requireVersion();
+    const info = this.versionInfo(id);
+    if (!info) throw new Error(`Schema version ${id} not found`);
+    cli.output(`Version ${info.VersionNumber}: ${info.Status}`);
     if (info.Status === "AVAILABLE") {
-      cli.output("");
-      cli.output("\u2705 Schema version is VALID and available for use.");
+      cli.output("The schema version is valid and available for use.");
     } else if (info.Status === "PENDING") {
-      cli.output("");
-      cli.output("\u23F3 Schema version is still being validated...");
+      cli.output("The schema version is still being validated.");
     } else if (info.Status === "FAILURE") {
-      cli.output("");
-      cli.output("\u274C Schema version FAILED validation.");
-      cli.output("   This may be due to compatibility issues with previous versions.");
+      cli.output("The schema version failed validation: it is not compatible with the schema's versions under its compatibility mode.");
     }
-    cli.output("==================================================");
   }
 };
 _init = __decoratorStart(_a);
 __decorateElement(_init, 1, "getInfo", _getInfo_dec, _SchemaVersion);
 __decorateElement(_init, 1, "getDefinition", _getDefinition_dec, _SchemaVersion);
-__decorateElement(_init, 1, "putMetadata", _putMetadata_dec, _SchemaVersion);
+__decorateElement(_init, 1, "putMetadataAction", _putMetadataAction_dec, _SchemaVersion);
 __decorateElement(_init, 1, "queryMetadata", _queryMetadata_dec, _SchemaVersion);
 __decorateElement(_init, 1, "removeMetadata", _removeMetadata_dec, _SchemaVersion);
 __decorateElement(_init, 1, "checkValidity", _checkValidity_dec, _SchemaVersion);

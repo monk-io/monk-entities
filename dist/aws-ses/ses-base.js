@@ -30,96 +30,156 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // input/aws-ses/sesBase.ts
 var ses_base_exports = {};
 __export(ses_base_exports, {
-  AWSSESEntity: () => AWSSESEntity
+  AWSSESEntity: () => AWSSESEntity,
+  OWNER_TAG: () => OWNER_TAG,
+  failure: () => failure,
+  isNotFound: () => isNotFound,
+  sesCall: () => sesCall,
+  sesErrorType: () => sesErrorType,
+  tagValue: () => tagValue
 });
 module.exports = __toCommonJS(ses_base_exports);
 var import_base = require("monkec/base");
+var import_resilience = require("monkec/resilience");
 var import_aws = __toESM(require("cloud/aws"));
-var import_cli = __toESM(require("cli"));
-
-// input/aws-ses/common.ts
-function parseSESError(response) {
-  if (response.body) {
-    const messageMatch = response.body.match(/<Message>(.*?)<\/Message>/);
-    if (messageMatch) {
-      return messageMatch[1];
-    }
-    const errorMatch = response.body.match(/<Error>(.*?)<\/Error>/s);
-    if (errorMatch) {
-      return errorMatch[1].replace(/<[^>]+>/g, " ").trim();
-    }
-  }
-  return `HTTP ${response.statusCode}: ${response.status || "Unknown error"}`;
+var OWNER_TAG = "monk.io/owner";
+function sesErrorType(err) {
+  const code = err?.code;
+  return typeof code === "string" ? code : void 0;
 }
-
-// input/aws-ses/sesBase.ts
+function isNotFound(err) {
+  return (0, import_resilience.httpFailure)(err)?.status === 404 || sesErrorType(err) === "NotFoundException";
+}
+function headerValue(headers, name) {
+  const want = name.toLowerCase();
+  for (const k of Object.keys(headers ?? {})) if (k.toLowerCase() === want) return headers[k];
+  return void 0;
+}
+function failure(message, kind, status, method, url, body, headers, code) {
+  const err = new Error(message);
+  err.kind = kind;
+  err.status = status;
+  err.method = method;
+  err.url = url;
+  err.body = body;
+  err.headers = headers;
+  if (code) err.code = code;
+  return err;
+}
+function sesCall(region, method, path, body) {
+  const url = `https://email.${region}.amazonaws.com${path}`;
+  const options = { service: "email", region, headers: {}, timeout: 30 };
+  if (body !== void 0) {
+    options.headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(body);
+  }
+  let resp;
+  try {
+    if (method === "GET") resp = import_aws.default.get(url, options);
+    else if (method === "POST") resp = import_aws.default.post(url, options);
+    else if (method === "PUT") resp = import_aws.default.put(url, options);
+    else if (method === "DELETE") resp = import_aws.default.delete(url, options);
+    else throw new Error(`Unsupported HTTP method: ${method}`);
+  } catch (e) {
+    throw failure(`SES ${method} ${path} failed: ${e instanceof Error ? e.message : String(e)}`, "transport", 0, method, url, "", {});
+  }
+  if (!resp || !resp.statusCode) {
+    throw failure(`SES ${method} ${path} failed: ${resp?.error ?? "no response"}`, "transport", 0, method, url, "", {});
+  }
+  const headers = resp.headers ?? {};
+  const text = resp.body ?? "";
+  if (resp.statusCode >= 300) {
+    let type = headerValue(headers, "x-amzn-errortype")?.split(":")[0];
+    let message = "";
+    try {
+      const parsed = JSON.parse(text || "{}");
+      message = parsed.message ?? parsed.Message ?? "";
+      type = type || (typeof parsed.__type === "string" ? parsed.__type.split("#").pop() : void 0);
+    } catch (_e) {
+      message = text.slice(0, 200);
+    }
+    throw failure(
+      `SES ${method} ${path} failed: ${resp.statusCode}${type ? ` ${type}` : ""}${message ? `: ${message}` : ""}`,
+      "status",
+      resp.statusCode,
+      method,
+      url,
+      text,
+      headers,
+      type
+    );
+  }
+  if (!text) return {};
+  try {
+    const parsed = JSON.parse(text);
+    if (parsed === null || typeof parsed !== "object") throw new Error("not an object");
+    return parsed;
+  } catch (_e) {
+    throw failure(`SES ${method} ${path} answered with a body that is not JSON`, "malformed", resp.statusCode, method, url, text, headers);
+  }
+}
+function tagValue(tags, key) {
+  for (const t of tags ?? []) if (t?.Key === key) return t.Value;
+  return void 0;
+}
 var AWSSESEntity = class extends import_base.MonkEntity {
   get region() {
     return this.definition.region;
   }
-  /**
-   * Make a request to SES API v2
-   */
-  sesRequest(action, path, method = "GET", body) {
-    const url = `https://email.${this.region}.amazonaws.com${path}`;
-    const options = {
-      service: "email",
-      region: this.region,
-      headers: {}
-    };
-    if (body) {
-      options.headers["Content-Type"] = "application/json";
-      options.body = body;
-    }
-    import_cli.default.output(`[SES API] ${method} ${url}`);
-    if (body) {
-      import_cli.default.output(`[SES API Request Body] ${body}`);
-    }
-    let response;
-    try {
-      if (method === "GET") {
-        response = import_aws.default.get(url, options);
-      } else if (method === "POST") {
-        response = import_aws.default.post(url, options);
-      } else if (method === "PUT") {
-        response = import_aws.default.put(url, options);
-      } else if (method === "DELETE") {
-        response = import_aws.default.delete(url, options);
-      } else {
-        throw new Error(`Unsupported HTTP method: ${method}`);
-      }
-    } catch (error) {
-      throw new Error(`SES API request failed: ${error instanceof Error ? error.message : String(error)}`);
-    }
-    import_cli.default.output(`[SES API Response] Status: ${response.statusCode}`);
-    import_cli.default.output(`[SES API Response] Headers: ${JSON.stringify(response.headers || {})}`);
-    if (response.body) {
-      import_cli.default.output(`[SES API Response] Body: ${response.body}`);
-    }
-    if (response.error) {
-      import_cli.default.output(`[SES API Response] Error: ${response.error}`);
-    }
-    if (response.statusCode >= 400) {
-      const errorMessage = parseSESError(response);
-      throw new Error(`SES API error (${action}): ${errorMessage}`);
-    }
-    if (response.body && response.statusCode >= 200 && response.statusCode < 300) {
-      try {
-        return JSON.parse(response.body);
-      } catch (e) {
-        return response;
-      }
-    }
-    return response;
+  /** Every update compares with SES, so changes made outside Monk are put right. */
+  isIdempotentUpdateEnabled() {
+    return false;
   }
   /**
-   * Enable debug mode to print API requests and responses
+   * Sends an SES call, retrying what is safe to send again: anything
+   * refused for now (429, 503) and, for GET, PUT and DELETE, calls that
+   * may have gone through. A POST is never sent again after that.
    */
-  get debug() {
-    return false;
+  send(method, path, body) {
+    return (0, import_resilience.retry)(() => sesCall(this.region, method, path, body), {
+      when: (e) => (0, import_resilience.isRetryable)(e, method),
+      what: `SES ${method} ${path}`,
+      budgetMs: 3e4
+    });
+  }
+  /** GET path, or undefined if SES says it does not exist. */
+  find(path) {
+    try {
+      return this.send("GET", path);
+    } catch (e) {
+      if (isNotFound(e)) return void 0;
+      throw e;
+    }
+  }
+  /**
+   * GET path, retried as a read; something just made may answer 404 for a
+   * moment, so that is retried too.
+   */
+  read(path) {
+    return (0, import_resilience.retry)(() => this.send("GET", path), {
+      when: (e) => isNotFound(e) || (0, import_resilience.isRetryable)(e, "GET"),
+      what: `SES GET ${path}`,
+      attempts: 4,
+      delayMs: 1e3,
+      budgetMs: 15e3
+    });
+  }
+  /** The owner tag for what this entity creates; none when it has no path. */
+  ownerTags() {
+    return this.path ? [{ Key: OWNER_TAG, Value: this.path }] : [];
+  }
+  /** Whether a resource with these tags was made by this entity. */
+  madeByThis(tags) {
+    return !!this.path && tagValue(tags, OWNER_TAG) === this.path;
   }
 };
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
-  AWSSESEntity
+  AWSSESEntity,
+  OWNER_TAG,
+  failure,
+  isNotFound,
+  sesCall,
+  sesErrorType,
+  tagValue
 });

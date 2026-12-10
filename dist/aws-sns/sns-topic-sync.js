@@ -52,631 +52,413 @@ var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "acce
 // input/aws-sns/topic.ts
 const snsBase = require("aws-sns/sns-base");
 const AWSSNSEntity = snsBase.AWSSNSEntity;
+const OWNER_TAG = snsBase.OWNER_TAG;
+const isNotFound = snsBase.isNotFound;
+const sameJson = snsBase.sameJson;
+const snsErrorCode = snsBase.snsErrorCode;
+const xmlBlocks = snsBase.xmlBlocks;
+const xmlValue = snsBase.xmlValue;
+const xmlEntries = snsBase.xmlEntries;
+const flatStrings = snsBase.flatStrings;
+const entryParams = snsBase.entryParams;
+const tagParams = snsBase.tagParams;
 const base = require("monkec/base");
 const action = base.action;
+const resilience = require("monkec/resilience");
+const ensureCreated = resilience.ensureCreated;
+const deleteIfExists = resilience.deleteIfExists;
 const cli = require("cli");
-const aws = require("cloud/aws");
 const common = require("aws-sns/common");
 const validateTopicName = common.validateTopicName;
 const parseTopicArn = common.parseTopicArn;
+const isSubscriptionArn = common.isSubscriptionArn;
 const TopicAttributes = common.TopicAttributes;
+const snsPricing = require("aws-sns/sns-pricing");
+const fetchSNSRates = snsPricing.fetchSNSRates;
+const topicMetric = snsPricing.topicMetric;
 var _costs_dec, _getCostEstimate_dec, _removePermission_dec, _addPermission_dec, _publish_dec, _unsubscribe_dec, _subscribe_dec, _listSubscriptions_dec, _getAttributes_dec, _a, _init;
 var _SNSTopic = class _SNSTopic extends (_a = AWSSNSEntity, _getAttributes_dec = [action("get-attributes")], _listSubscriptions_dec = [action("list-subscriptions")], _subscribe_dec = [action("subscribe")], _unsubscribe_dec = [action("unsubscribe")], _publish_dec = [action("publish")], _addPermission_dec = [action("add-permission")], _removePermission_dec = [action("remove-permission")], _getCostEstimate_dec = [action("get-cost-estimate")], _costs_dec = [action("costs")], _a) {
   constructor() {
     super(...arguments);
     __runInitializers(_init, 5, this);
   }
+  /** update() reconciles the topic with AWS (a topic deleted elsewhere, changed attributes), so it runs every time. */
+  isIdempotentUpdateEnabled() {
+    return false;
+  }
   create() {
-    let topicName = this.definition.topic_name;
-    if (!validateTopicName(topicName)) {
-      throw new Error(`Invalid topic name: ${topicName}. Must be 1-256 characters, alphanumeric, hyphens, and underscores only.`);
-    }
+    const name = this.topicName();
     const isFifo = this.definition.fifo_topic === true;
-    if (isFifo && !topicName.endsWith(".fifo")) {
-      topicName = `${topicName}.fifo`;
-      cli.output(`FIFO topic name adjusted to: ${topicName}`);
-    } else if (!isFifo && topicName.endsWith(".fifo")) {
-      throw new Error("Non-FIFO topic name cannot end with .fifo");
+    const { resource: arn, adopted } = ensureCreated({
+      find: /* @__PURE__ */ __name(() => this.findTopic(name), "find"),
+      create: /* @__PURE__ */ __name(() => this.createTopic(name, isFifo), "create"),
+      what: `SNS topic ${name}`
+    });
+    const owned = !adopted || this.ownerOf(arn) === this.path;
+    this.state.existing = !owned;
+    this.state.topic_name = name;
+    this.state.topic_arn = arn;
+    this.state.is_fifo = name.endsWith(".fifo");
+    if (adopted && !owned) {
+      cli.output(`SNS topic ${name} already exists (${arn}); adopting it, it is left in place on delete`);
+    } else {
+      cli.output(`SNS topic created: ${arn}`);
     }
-    try {
-      const existingTopics = this.listTopics();
-      const existing = existingTopics.find((arn) => {
-        const name = parseTopicArn(arn);
-        return name === topicName;
-      });
-      if (existing) {
-        cli.output(`Topic ${topicName} already exists (ARN: ${existing}), adopting it`);
-        this.state.existing = true;
-        this.state.topic_name = topicName;
-        this.state.topic_arn = existing;
-        this.state.is_fifo = existing.endsWith(".fifo");
-        return;
-      }
-    } catch (_error) {
-    }
-    cli.output(`Creating SNS topic: ${topicName}`);
-    const params = {
-      Name: topicName
-    };
-    let attrIndex = 1;
-    if (this.definition.display_name) {
-      params[`Attributes.entry.${attrIndex}.key`] = TopicAttributes.DISPLAY_NAME;
-      params[`Attributes.entry.${attrIndex}.value`] = this.definition.display_name;
-      attrIndex++;
-    }
-    if (isFifo) {
-      params[`Attributes.entry.${attrIndex}.key`] = TopicAttributes.FIFO_TOPIC;
-      params[`Attributes.entry.${attrIndex}.value`] = "true";
-      attrIndex++;
-      if (this.definition.content_based_deduplication) {
-        params[`Attributes.entry.${attrIndex}.key`] = TopicAttributes.CONTENT_BASED_DEDUPLICATION;
-        params[`Attributes.entry.${attrIndex}.value`] = "true";
-        attrIndex++;
-      }
-    }
-    if (this.definition.kms_master_key_id) {
-      params[`Attributes.entry.${attrIndex}.key`] = TopicAttributes.KMS_MASTER_KEY_ID;
-      params[`Attributes.entry.${attrIndex}.value`] = this.definition.kms_master_key_id;
-      attrIndex++;
-    }
-    if (this.definition.policy) {
-      params[`Attributes.entry.${attrIndex}.key`] = TopicAttributes.POLICY;
-      params[`Attributes.entry.${attrIndex}.value`] = this.definition.policy;
-      attrIndex++;
-    }
-    if (this.definition.delivery_policy) {
-      params[`Attributes.entry.${attrIndex}.key`] = TopicAttributes.DELIVERY_POLICY;
-      params[`Attributes.entry.${attrIndex}.value`] = this.definition.delivery_policy;
-      attrIndex++;
-    }
-    if (this.definition.tags) {
-      let tagIndex = 1;
-      for (const [key, value] of Object.entries(this.definition.tags)) {
-        params[`Tags.member.${tagIndex}.Key`] = key;
-        params[`Tags.member.${tagIndex}.Value`] = value;
-        tagIndex++;
-      }
-    }
-    const response = this.snsRequest("CreateTopic", params);
-    const topicArn = this.parseXmlField(response.body, "TopicArn");
-    if (!topicArn) {
-      throw new Error("Failed to extract TopicArn from CreateTopic response");
-    }
-    this.state.existing = false;
-    this.state.topic_name = topicName;
-    this.state.topic_arn = topicArn;
-    this.state.is_fifo = isFifo;
-    cli.output(`SNS topic created: ${topicArn}`);
-  }
-  start() {
-    this.checkReadiness();
-  }
-  stop() {
   }
   update() {
-    if (!this.state.topic_arn) {
-      throw new Error("Topic not created yet");
+    const arn = this.state.topic_arn;
+    const live = arn ? this.getTopicAttributes(arn) : null;
+    if (!arn || live === null) {
+      cli.output("SNS topic not found; creating it");
+      this.create();
+      return;
     }
-    cli.output(`Updating SNS topic: ${this.state.topic_arn}`);
-    if (this.definition.display_name !== void 0) {
-      this.setTopicAttribute(TopicAttributes.DISPLAY_NAME, this.definition.display_name);
-    }
-    if (this.definition.kms_master_key_id !== void 0) {
-      this.setTopicAttribute(TopicAttributes.KMS_MASTER_KEY_ID, this.definition.kms_master_key_id);
-    }
-    if (this.definition.policy !== void 0) {
-      this.setTopicAttribute(TopicAttributes.POLICY, this.definition.policy);
-    }
-    if (this.definition.delivery_policy !== void 0) {
-      this.setTopicAttribute(TopicAttributes.DELIVERY_POLICY, this.definition.delivery_policy);
-    }
-    cli.output("Topic updated successfully");
+    this.applyAttributes(arn, live);
+    this.syncTags(arn);
+    cli.output(`SNS topic ${this.state.topic_name} is up to date`);
   }
   delete() {
-    if (!this.state.topic_arn) {
+    const arn = this.state.topic_arn;
+    if (!arn) {
+      cli.output("SNS topic was never created; nothing to delete");
       return;
     }
     if (this.state.existing) {
-      cli.output(`Topic ${this.state.topic_arn} was existing, not deleting`);
+      cli.output(`SNS topic ${arn} existed before; leaving it in place`);
       return;
     }
-    cli.output(`Deleting SNS topic: ${this.state.topic_arn}`);
-    this.deleteTopic(this.state.topic_arn);
+    const deleted = deleteIfExists(() => {
+      this.send("DeleteTopic", { TopicArn: arn }, true);
+    });
+    cli.output(deleted ? `SNS topic ${arn} deleted` : `SNS topic ${arn} is gone already`);
     this.state.topic_name = void 0;
     this.state.topic_arn = void 0;
     this.state.is_fifo = void 0;
-    cli.output("Topic deleted successfully");
   }
   checkReadiness() {
-    if (!this.state.topic_arn) {
-      return false;
-    }
-    try {
-      this.getTopicAttributes(this.state.topic_arn);
-      return true;
-    } catch (_error) {
-      return false;
-    }
+    if (!this.state.topic_arn) return false;
+    return this.getTopicAttributes(this.state.topic_arn) !== null;
   }
   checkLiveness() {
     return this.checkReadiness();
   }
-  // API Methods
-  listTopics() {
-    const response = this.snsRequest("ListTopics", {});
-    return this.parseXmlArray(response.body, "Topics", "TopicArn");
-  }
-  deleteTopic(topicArn) {
-    this.snsRequest("DeleteTopic", {
-      TopicArn: topicArn
-    });
-  }
-  getTopicAttributes(topicArn) {
-    const response = this.snsRequest("GetTopicAttributes", {
-      TopicArn: topicArn
-    });
-    const attributes = {};
-    const attrRegex = /<entry><key>([^<]+)<\/key><value>([^<]*)<\/value><\/entry>/g;
-    let match;
-    while ((match = attrRegex.exec(response.body)) !== null) {
-      attributes[match[1]] = match[2];
+  /** The topic name to create: validated, with .fifo for FIFO topics. */
+  topicName() {
+    let name = this.definition.topic_name;
+    const isFifo = this.definition.fifo_topic === true;
+    if (isFifo && !name?.endsWith(".fifo")) {
+      name = `${name}.fifo`;
+    } else if (!isFifo && name?.endsWith(".fifo")) {
+      throw new Error("A topic whose name ends with .fifo must set fifo_topic: true");
     }
+    if (!validateTopicName(name)) {
+      throw new Error(`Invalid topic name: ${name}. Must be 1-256 characters: letters, digits, hyphens and underscores, and .fifo at the end of a FIFO topic's`);
+    }
+    return name;
+  }
+  /** The ARN of the topic named name, if there is one. */
+  findTopic(name) {
+    for (const member of this.listAll("ListTopics", {}, "member")) {
+      const arn = xmlValue(member, "TopicArn");
+      if (arn && parseTopicArn(arn) === name) return arn;
+    }
+    return void 0;
+  }
+  createTopic(name, isFifo) {
+    const attrs = {};
+    const d = this.definition;
+    if (d.display_name) attrs[TopicAttributes.DISPLAY_NAME] = d.display_name;
+    if (isFifo) {
+      attrs[TopicAttributes.FIFO_TOPIC] = "true";
+      if (d.content_based_deduplication) attrs[TopicAttributes.CONTENT_BASED_DEDUPLICATION] = "true";
+    }
+    if (d.kms_master_key_id) attrs[TopicAttributes.KMS_MASTER_KEY_ID] = d.kms_master_key_id;
+    if (d.policy) attrs[TopicAttributes.POLICY] = d.policy;
+    if (d.delivery_policy) attrs[TopicAttributes.DELIVERY_POLICY] = d.delivery_policy;
+    const params = { Name: name };
+    entryParams(params, "Attributes", attrs);
+    tagParams(params, { ...flatStrings(d.tags), [OWNER_TAG]: this.path });
+    cli.output(`Creating SNS topic: ${name}`);
+    const arn = xmlValue(this.send("CreateTopic", params, false), "TopicArn");
+    if (!arn) throw new Error("CreateTopic answered without a TopicArn");
+    return arn;
+  }
+  /** The topic's owner tag, if it has one and its tags can be read. */
+  ownerOf(arn) {
+    try {
+      return this.listTags(arn)[OWNER_TAG];
+    } catch (e) {
+      if (snsErrorCode(e) === "AuthorizationError") return void 0;
+      throw e;
+    }
+  }
+  /** Sets the attributes the definition gives where the topic's differ. */
+  applyAttributes(arn, live) {
+    const d = this.definition;
+    const want = [
+      [TopicAttributes.DISPLAY_NAME, d.display_name, false],
+      [TopicAttributes.KMS_MASTER_KEY_ID, d.kms_master_key_id, false],
+      [TopicAttributes.POLICY, d.policy, true],
+      [TopicAttributes.DELIVERY_POLICY, d.delivery_policy, true]
+    ];
+    if (live.FifoTopic === "true" && d.content_based_deduplication !== void 0) {
+      want.push([TopicAttributes.CONTENT_BASED_DEDUPLICATION, String(d.content_based_deduplication), false]);
+    }
+    for (const [name, value, isJson] of want) {
+      if (value === void 0) continue;
+      const have = live[name] ?? "";
+      if (isJson ? sameJson(have, value) : have === value) continue;
+      this.sendSoonAfterCreate("SetTopicAttributes", { TopicArn: arn, AttributeName: name, AttributeValue: value });
+      cli.output(`Set ${name} of SNS topic ${arn}`);
+    }
+  }
+  /** Brings the topic's tags to the definition's, leaving the owner tag alone. */
+  syncTags(arn) {
+    const want = flatStrings(this.definition.tags);
+    const have = this.listTags(arn);
+    const remove = this.state.existing ? [] : Object.keys(have).filter((k) => k !== OWNER_TAG && !(k in want));
+    const set = {};
+    for (const k of Object.keys(want)) if (have[k] !== want[k]) set[k] = want[k];
+    if (remove.length > 0) {
+      const params = { ResourceArn: arn };
+      remove.forEach((k, i) => {
+        params[`TagKeys.member.${i + 1}`] = k;
+      });
+      this.send("UntagResource", params, true);
+    }
+    if (Object.keys(set).length > 0) {
+      const params = { ResourceArn: arn };
+      tagParams(params, set);
+      this.send("TagResource", params, true);
+    }
+  }
+  listTags(arn) {
+    const xml = this.send("ListTagsForResource", { ResourceArn: arn }, true);
+    const tags = {};
+    for (const m of xmlBlocks(xml, "member")) {
+      const k = xmlValue(m, "Key");
+      if (k !== void 0) tags[k] = xmlValue(m, "Value") ?? "";
+    }
+    return tags;
+  }
+  /** The topic's attributes, or null when there is no such topic. */
+  getTopicAttributes(arn) {
+    try {
+      return xmlEntries(this.send("GetTopicAttributes", { TopicArn: arn }, true));
+    } catch (e) {
+      if (isNotFound(e)) return null;
+      throw e;
+    }
+  }
+  /** The topic's subscriptions, confirmed or not. */
+  listSubscriptionsByTopic(arn) {
+    return this.listAll("ListSubscriptionsByTopic", { TopicArn: arn }, "member").map((m) => {
+      const subArn = xmlValue(m, "SubscriptionArn") ?? "";
+      return {
+        arn: subArn,
+        protocol: xmlValue(m, "Protocol") ?? "",
+        endpoint: xmlValue(m, "Endpoint") ?? "",
+        pending: !isSubscriptionArn(subArn)
+      };
+    });
+  }
+  requireArn() {
+    if (!this.state.topic_arn) throw new Error("Topic not created yet");
+    return this.state.topic_arn;
+  }
+  getAttributes(_args) {
+    const arn = this.requireArn();
+    const attributes = this.getTopicAttributes(arn);
+    if (attributes === null) throw new Error(`SNS topic ${arn} not found`);
+    cli.output(`Topic ARN: ${arn}`);
+    cli.output(JSON.stringify(attributes, null, 2));
     return attributes;
   }
-  setTopicAttribute(attributeName, attributeValue) {
-    this.snsRequest("SetTopicAttributes", {
-      TopicArn: this.state.topic_arn,
-      AttributeName: attributeName,
-      AttributeValue: attributeValue
-    });
-  }
-  listSubscriptionsByTopic(topicArn) {
-    const response = this.snsRequest("ListSubscriptionsByTopic", {
-      TopicArn: topicArn
-    });
-    const subscriptions = [];
-    const subRegex = /<member>(.*?)<\/member>/gs;
-    let match;
-    while ((match = subRegex.exec(response.body)) !== null) {
-      const subXml = match[1];
-      const arnMatch = /<SubscriptionArn>([^<]+)<\/SubscriptionArn>/.exec(subXml);
-      const protocolMatch = /<Protocol>([^<]+)<\/Protocol>/.exec(subXml);
-      const endpointMatch = /<Endpoint>([^<]+)<\/Endpoint>/.exec(subXml);
-      if (arnMatch && protocolMatch && endpointMatch) {
-        subscriptions.push({
-          SubscriptionArn: arnMatch[1],
-          Protocol: protocolMatch[1],
-          Endpoint: endpointMatch[1]
-        });
-      }
+  listSubscriptions(_args) {
+    const arn = this.requireArn();
+    const subscriptions = this.listSubscriptionsByTopic(arn);
+    cli.output(`Subscriptions of topic ${arn}: ${subscriptions.length}`);
+    for (const s of subscriptions) {
+      cli.output(`  ${s.protocol} ${s.endpoint} ${s.pending ? "(pending confirmation)" : s.arn}`);
     }
     return subscriptions;
   }
-  getAttributes(_args) {
-    if (!this.state.topic_arn) {
-      throw new Error("Topic not created yet");
-    }
-    const attributes = this.getTopicAttributes(this.state.topic_arn);
-    cli.output(`
-Topic ARN: ${this.state.topic_arn}`);
-    cli.output(`
-Attributes:`);
-    cli.output(`${"=".repeat(60)}`);
-    for (const [key, value] of Object.entries(attributes)) {
-      if (value && value.length > 80) {
-        cli.output(`${key}:`);
-        cli.output(`  ${value.substring(0, 77)}...`);
-      } else {
-        cli.output(`${key}: ${value || "(empty)"}`);
-      }
-    }
-    cli.output(`${"=".repeat(60)}`);
-  }
-  listSubscriptions(_args) {
-    if (!this.state.topic_arn) {
-      throw new Error("Topic not created yet");
-    }
-    const subscriptions = this.listSubscriptionsByTopic(this.state.topic_arn);
-    cli.output(`
-Subscriptions for topic: ${this.state.topic_arn}`);
-    cli.output(`${"=".repeat(60)}`);
-    if (subscriptions.length === 0) {
-      cli.output("No subscriptions found");
-    } else {
-      subscriptions.forEach((sub, index) => {
-        cli.output(`
-Subscription ${index + 1}:`);
-        cli.output(`  ARN: ${sub.SubscriptionArn}`);
-        cli.output(`  Protocol: ${sub.Protocol}`);
-        cli.output(`  Endpoint: ${sub.Endpoint}`);
-      });
-    }
-    cli.output(`
-${"=".repeat(60)}`);
-    cli.output(`Total: ${subscriptions.length} subscription(s)`);
-  }
   subscribe(args) {
-    if (!this.state.topic_arn) {
-      throw new Error("Topic not created yet");
-    }
+    const arn = this.requireArn();
     const protocol = args?.protocol;
     const endpoint = args?.endpoint;
     if (!protocol || !endpoint) {
       throw new Error("Both 'protocol' and 'endpoint' are required (e.g., protocol=email endpoint=user@example.com)");
     }
-    cli.output(`Creating subscription: ${protocol} -> ${endpoint}`);
-    const response = this.snsRequest("Subscribe", {
-      TopicArn: this.state.topic_arn,
-      Protocol: protocol,
-      Endpoint: endpoint
-    });
-    const subscriptionArn = this.parseXmlField(response.body, "SubscriptionArn");
-    cli.output(`Subscription created: ${subscriptionArn}`);
-    if (protocol === "email" || protocol === "email-json") {
-      cli.output(`
-Note: Email subscriptions require confirmation. Check ${endpoint} for a confirmation email.`);
+    cli.output(`Subscribing ${protocol} ${endpoint}`);
+    const xml = this.send("Subscribe", { TopicArn: arn, Protocol: protocol, Endpoint: endpoint, ReturnSubscriptionArn: "true" }, false);
+    const subArn = xmlValue(xml, "SubscriptionArn") ?? "";
+    cli.output(`Subscription: ${subArn}`);
+    if (protocol === "email" || protocol === "email-json" || protocol === "http" || protocol === "https") {
+      cli.output(`The subscription is pending until ${endpoint} confirms it.`);
     }
+    return subArn;
   }
   unsubscribe(args) {
     const subscriptionArn = args?.subscription_arn;
     if (!subscriptionArn) {
       throw new Error("'subscription_arn' is required (use list-subscriptions to find ARN)");
     }
-    cli.output(`Unsubscribing: ${subscriptionArn}`);
-    this.snsRequest("Unsubscribe", {
-      SubscriptionArn: subscriptionArn
+    const done = deleteIfExists(() => {
+      this.send("Unsubscribe", { SubscriptionArn: subscriptionArn }, true);
     });
-    cli.output("Unsubscribed successfully");
+    cli.output(done ? `Unsubscribed ${subscriptionArn}` : `${subscriptionArn} is gone already`);
   }
   publish(args) {
-    if (!this.state.topic_arn) {
-      throw new Error("Topic not created yet");
-    }
+    const arn = this.requireArn();
     const message = args?.message;
     if (!message) {
       throw new Error("'message' is required (e.g., message='Hello World')");
     }
-    const subject = args?.subject || "SNS Message";
-    cli.output(`Publishing message to topic: ${this.state.topic_arn}`);
     const params = {
-      TopicArn: this.state.topic_arn,
+      TopicArn: arn,
       Message: message,
-      Subject: subject
+      Subject: args?.subject || "SNS Message"
     };
     if (this.state.is_fifo) {
-      const messageGroupId = args?.message_group_id || "default";
-      params.MessageGroupId = messageGroupId;
-      if (!this.definition.content_based_deduplication) {
-        const deduplicationId = args?.message_deduplication_id || `${Date.now()}-${Math.random()}`;
-        params.MessageDeduplicationId = deduplicationId;
+      params.MessageGroupId = args?.message_group_id || "default";
+      if (args?.message_deduplication_id) {
+        params.MessageDeduplicationId = args.message_deduplication_id;
+      } else if (!this.definition.content_based_deduplication) {
+        params.MessageDeduplicationId = `${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
       }
     }
-    const response = this.snsRequest("Publish", params);
-    const messageId = this.parseXmlField(response.body, "MessageId");
-    cli.output(`Message published successfully`);
+    const messageId = xmlValue(this.send("Publish", params, false), "MessageId") ?? "";
+    cli.output(`Message published to ${arn}`);
     cli.output(`Message ID: ${messageId}`);
+    return messageId;
   }
   addPermission(args) {
-    if (!this.state.topic_arn) {
-      throw new Error("Topic not created yet");
-    }
+    const arn = this.requireArn();
     const label = args?.label;
     const awsAccountId = args?.aws_account_id;
     const actionName = args?.action_name;
     if (!label || !awsAccountId || !actionName) {
       throw new Error("Required: label, aws_account_id, action_name (e.g., label=MyPermission aws_account_id=123456789012 action_name=Publish)");
     }
-    cli.output(`Adding permission: ${label}`);
-    this.snsRequest("AddPermission", {
-      TopicArn: this.state.topic_arn,
+    this.send("AddPermission", {
+      TopicArn: arn,
       Label: label,
       "AWSAccountId.member.1": awsAccountId,
       "ActionName.member.1": actionName
-    });
-    cli.output("Permission added successfully");
+    }, false);
+    cli.output(`Permission ${label} added`);
   }
   removePermission(args) {
-    if (!this.state.topic_arn) {
-      throw new Error("Topic not created yet");
-    }
+    const arn = this.requireArn();
     const label = args?.label;
     if (!label) {
       throw new Error("'label' is required (permission label to remove)");
     }
-    cli.output(`Removing permission: ${label}`);
-    this.snsRequest("RemovePermission", {
-      TopicArn: this.state.topic_arn,
-      Label: label
-    });
-    cli.output("Permission removed successfully");
+    this.send("RemovePermission", { TopicArn: arn, Label: label }, true);
+    cli.output(`Permission ${label} removed`);
   }
   // ==================== COST ESTIMATION ====================
   /**
-   * Parse pricing response from AWS Price List API — returns the first non-zero
-   * USD price together with its unit string.  The unit is used by callers to
-   * detect whether the API already expresses the price per-bulk-quantity (e.g.
-   * "per 1 million requests") so they can avoid applying a redundant multiplier.
+   * The topic's monthly cost: publishes, and deliveries priced by the
+   * protocols of its confirmed subscriptions (SNS doesn't report
+   * deliveries per protocol, so they are split evenly among them).
    */
-  parsePricingResponse(responseBody) {
-    try {
-      const data = JSON.parse(responseBody);
-      if (!data.PriceList || data.PriceList.length === 0) {
-        return { price: 0, unit: "" };
-      }
-      for (const priceItem of data.PriceList) {
-        const product = typeof priceItem === "string" ? JSON.parse(priceItem) : priceItem;
-        const terms = product.terms?.OnDemand;
-        if (!terms) continue;
-        for (const termKey of Object.keys(terms)) {
-          const priceDimensions = terms[termKey].priceDimensions;
-          for (const dimKey of Object.keys(priceDimensions)) {
-            const dim = priceDimensions[dimKey];
-            const price = parseFloat(dim.pricePerUnit?.USD || "0");
-            if (price > 0) {
-              return { price, unit: (dim.unit || "").toLowerCase() };
-            }
-          }
-        }
-      }
-    } catch (error) {
-      cli.output(`Warning: Failed to parse pricing: ${error.message}`);
-    }
-    return { price: 0, unit: "" };
-  }
-  /**
-   * Map AWS region codes to location names for Pricing API
-   */
-  getRegionToLocationMap() {
-    return {
-      "us-east-1": "US East (N. Virginia)",
-      "us-east-2": "US East (Ohio)",
-      "us-west-1": "US West (N. California)",
-      "us-west-2": "US West (Oregon)",
-      "af-south-1": "Africa (Cape Town)",
-      "ap-east-1": "Asia Pacific (Hong Kong)",
-      "ap-south-1": "Asia Pacific (Mumbai)",
-      "ap-south-2": "Asia Pacific (Hyderabad)",
-      "ap-southeast-1": "Asia Pacific (Singapore)",
-      "ap-southeast-2": "Asia Pacific (Sydney)",
-      "ap-southeast-3": "Asia Pacific (Jakarta)",
-      "ap-southeast-4": "Asia Pacific (Melbourne)",
-      "ap-northeast-1": "Asia Pacific (Tokyo)",
-      "ap-northeast-2": "Asia Pacific (Seoul)",
-      "ap-northeast-3": "Asia Pacific (Osaka)",
-      "ca-central-1": "Canada (Central)",
-      "eu-central-1": "EU (Frankfurt)",
-      "eu-central-2": "EU (Zurich)",
-      "eu-west-1": "EU (Ireland)",
-      "eu-west-2": "EU (London)",
-      "eu-west-3": "EU (Paris)",
-      "eu-south-1": "EU (Milan)",
-      "eu-south-2": "EU (Spain)",
-      "eu-north-1": "EU (Stockholm)",
-      "il-central-1": "Israel (Tel Aviv)",
-      "me-south-1": "Middle East (Bahrain)",
-      "me-central-1": "Middle East (UAE)",
-      "sa-east-1": "South America (Sao Paulo)"
-    };
-  }
-  /**
-   * Fetch SNS pricing from AWS Price List API
-   */
-  fetchSNSPricing() {
-    const pricingRegion = "us-east-1";
-    const url = `https://api.pricing.${pricingRegion}.amazonaws.com/`;
-    const location = this.getRegionToLocationMap()[this.region];
-    if (!location) {
-      throw new Error(`Unsupported region for SNS pricing: ${this.region}`);
-    }
-    const publishFilters = [
-      { Type: "TERM_MATCH", Field: "serviceCode", Value: "AmazonSNS" },
-      { Type: "TERM_MATCH", Field: "location", Value: location },
-      { Type: "TERM_MATCH", Field: "group", Value: "SNS-Requests-Tier1" }
-    ];
-    const publishResponse = aws.post(url, {
-      service: "pricing",
-      region: pricingRegion,
-      headers: {
-        "Content-Type": "application/x-amz-json-1.1",
-        "X-Amz-Target": "AWSPriceListService.GetProducts"
-      },
-      body: JSON.stringify({
-        ServiceCode: "AmazonSNS",
-        Filters: publishFilters,
-        MaxResults: 10
-      })
-    });
-    const httpFilters = [
-      { Type: "TERM_MATCH", Field: "serviceCode", Value: "AmazonSNS" },
-      { Type: "TERM_MATCH", Field: "location", Value: location },
-      { Type: "TERM_MATCH", Field: "group", Value: "SNS-HTTP-Notifications" }
-    ];
-    const httpResponse = aws.post(url, {
-      service: "pricing",
-      region: pricingRegion,
-      headers: {
-        "Content-Type": "application/x-amz-json-1.1",
-        "X-Amz-Target": "AWSPriceListService.GetProducts"
-      },
-      body: JSON.stringify({
-        ServiceCode: "AmazonSNS",
-        Filters: httpFilters,
-        MaxResults: 10
-      })
-    });
-    if (publishResponse.statusCode !== 200) {
-      throw new Error(`AWS Pricing API returned status ${publishResponse.statusCode} for SNS publish pricing`);
-    }
-    const { price: publishPerRequest, unit: publishUnit } = this.parsePricingResponse(publishResponse.body);
-    if (publishPerRequest <= 0) {
-      throw new Error("Could not parse SNS publish pricing from AWS Price List API response");
-    }
-    const publishPerMillion = publishUnit.includes("million") ? publishPerRequest : publishPerRequest * 1e6;
-    if (httpResponse.statusCode !== 200) {
-      throw new Error(`AWS Pricing API returned status ${httpResponse.statusCode} for SNS HTTP delivery pricing`);
-    }
-    const { price: httpPerDelivery, unit: httpUnit } = this.parsePricingResponse(httpResponse.body);
-    if (httpPerDelivery <= 0) {
-      throw new Error("Could not parse SNS HTTP delivery pricing from AWS Price List API response");
-    }
-    const httpDeliveryPer100k = httpUnit.includes("100,000") || httpUnit.includes("100000") ? httpPerDelivery : httpPerDelivery * 1e5;
-    return {
-      publishPerMillion,
-      httpDeliveryPer100k,
-      source: "AWS Price List API"
-    };
-  }
-  /**
-   * Get CloudWatch metrics for SNS topic (last 30 days).
-   *
-   * Also returns httpHttpsDeliveryFraction: the fraction of subscriptions that
-   * use HTTP or HTTPS protocols.  SNS CloudWatch does not expose per-protocol
-   * delivery counts, so we approximate billable HTTP/HTTPS deliveries by
-   * multiplying total deliveries by this fraction.  SQS and Lambda deliveries
-   * are free and must not be included in the delivery cost calculation.
-   */
-  getSNSCloudWatchMetrics() {
-    if (!this.state.topic_name) return null;
-    try {
-      const endTime = (/* @__PURE__ */ new Date()).toISOString();
-      const startTime = new Date(Date.now() - 30 * 24 * 60 * 60 * 1e3).toISOString();
-      const getMetric = /* @__PURE__ */ __name((metricName) => {
-        try {
-          const queryParams = [
-            "Action=GetMetricStatistics",
-            "Version=2010-08-01",
-            "Namespace=AWS%2FSNS",
-            `MetricName=${encodeURIComponent(metricName)}`,
-            `StartTime=${encodeURIComponent(startTime)}`,
-            `EndTime=${encodeURIComponent(endTime)}`,
-            "Period=2592000",
-            "Statistics.member.1=Sum",
-            "Dimensions.member.1.Name=TopicName",
-            `Dimensions.member.1.Value=${encodeURIComponent(this.state.topic_name)}`
-          ];
-          const cwUrl = `https://monitoring.${this.region}.amazonaws.com/?${queryParams.join("&")}`;
-          const response = aws.get(cwUrl, {
-            service: "monitoring",
-            region: this.region
-          });
-          if (response.statusCode === 200) {
-            const sumMatch = response.body.match(/<Sum>([\d.]+)<\/Sum>/);
-            return sumMatch ? parseFloat(sumMatch[1]) : 0;
-          }
-          return 0;
-        } catch (_e) {
-          return 0;
-        }
-      }, "getMetric");
-      let httpHttpsDeliveryFraction = 1;
-      try {
-        if (this.state.topic_arn) {
-          const subscriptions = this.listSubscriptionsByTopic(this.state.topic_arn);
-          if (subscriptions.length > 0) {
-            const httpHttpsCount = subscriptions.filter(
-              (s) => s.Protocol === "http" || s.Protocol === "https"
-            ).length;
-            httpHttpsDeliveryFraction = httpHttpsCount / subscriptions.length;
-          }
-        }
-      } catch (_e) {
-      }
-      return {
-        numberOfMessagesPublished: getMetric("NumberOfMessagesPublished"),
-        numberOfNotificationsDelivered: getMetric("NumberOfNotificationsDelivered"),
-        numberOfNotificationsFailed: getMetric("NumberOfNotificationsFailed"),
-        httpHttpsDeliveryFraction
-      };
-    } catch (error) {
-      return null;
-    }
-  }
-  getCostEstimate() {
-    if (!this.state.topic_arn) {
-      throw new Error("Topic not created yet");
-    }
-    const isFifo = this.state.is_fifo || this.definition.fifo_topic === true;
-    const pricing = this.fetchSNSPricing();
-    cli.output(`
-\u{1F4B0} Cost Estimate for SNS Topic: ${this.state.topic_name}`);
-    cli.output(`${"=".repeat(60)}`);
-    cli.output(`
-\u{1F4CA} Topic Configuration:`);
-    cli.output(`   Topic Name: ${this.state.topic_name}`);
-    cli.output(`   Topic Type: ${isFifo ? "FIFO" : "Standard"}`);
-    cli.output(`   Topic ARN: ${this.state.topic_arn}`);
-    cli.output(`   Region: ${this.region}`);
-    cli.output(`
-\u{1F4B5} Pricing (${pricing.source}):`);
-    cli.output(`   Publish: $${pricing.publishPerMillion.toFixed(2)} per million requests`);
-    cli.output(`   HTTP/HTTPS Delivery: $${pricing.httpDeliveryPer100k.toFixed(2)} per 100,000`);
-    cli.output(`   Email Delivery: $2.00 per 100,000`);
-    cli.output(`   SQS Delivery: Free`);
-    cli.output(`   Lambda Delivery: Free`);
-    cli.output(`   SMS Delivery: Varies by country ($0.00645+ per message)`);
-    const metrics = this.getSNSCloudWatchMetrics();
-    let totalMonthlyCost = 0;
-    if (metrics) {
-      const publishCost = metrics.numberOfMessagesPublished / 1e6 * pricing.publishPerMillion;
-      const httpHttpsDeliveries = metrics.numberOfNotificationsDelivered * metrics.httpHttpsDeliveryFraction;
-      const deliveryCost = httpHttpsDeliveries / 1e5 * pricing.httpDeliveryPer100k;
-      totalMonthlyCost = publishCost + deliveryCost;
-      cli.output(`
-\u{1F4C8} Usage (Last 30 Days from CloudWatch):`);
-      cli.output(`   Messages Published: ${metrics.numberOfMessagesPublished.toLocaleString()}`);
-      cli.output(`   Notifications Delivered (total): ${metrics.numberOfNotificationsDelivered.toLocaleString()}`);
-      cli.output(`   HTTP/HTTPS Deliveries (billable): ${Math.round(httpHttpsDeliveries).toLocaleString()} (${Math.round(metrics.httpHttpsDeliveryFraction * 100)}% of subscriptions)`);
-      cli.output(`   Notifications Failed: ${metrics.numberOfNotificationsFailed.toLocaleString()}`);
-      cli.output(`
-\u{1F4B5} Cost Breakdown:`);
-      cli.output(`   Publish Costs: $${publishCost.toFixed(4)}`);
-      cli.output(`   HTTP/HTTPS Delivery Costs: $${deliveryCost.toFixed(4)}`);
+  estimate(rates) {
+    const name = this.state.topic_name ?? this.definition.topic_name;
+    const fifo = this.state.is_fifo === true || this.definition.fifo_topic === true;
+    let published = this.definition.estimated_monthly_messages ?? 0;
+    let delivered = 0;
+    let fromCloudWatch = false;
+    const subs = this.state.topic_arn ? this.listSubscriptionsByTopic(this.state.topic_arn).filter((s) => !s.pending) : [];
+    if (this.definition.estimated_monthly_messages !== void 0) {
+      delivered = published * subs.length;
     } else {
-      cli.output(`
-\u26A0\uFE0F CloudWatch metrics unavailable - usage costs not included`);
-    }
-    cli.output(`
-${"=".repeat(60)}`);
-    cli.output(`\u{1F4B0} ESTIMATED MONTHLY COST: $${totalMonthlyCost.toFixed(2)}`);
-    cli.output(`${"=".repeat(60)}`);
-    cli.output(`
-\u{1F4DD} Notes:`);
-    cli.output(`   - SNS is purely usage-based (no fixed monthly cost)`);
-    cli.output(`   - First 1 million publishes/month: Free (free tier)`);
-    cli.output(`   - First 100,000 HTTP deliveries/month: Free`);
-    cli.output(`   - First 1,000 email deliveries/month: Free`);
-  }
-  costs() {
-    if (!this.state.topic_arn) {
-      const result = {
-        type: "aws-sns-topic",
-        costs: { month: { amount: "0", currency: "USD" } }
-      };
-      cli.output(JSON.stringify(result));
-      return;
-    }
-    try {
-      const pricing = this.fetchSNSPricing();
-      let totalMonthlyCost = 0;
-      const metrics = this.getSNSCloudWatchMetrics();
-      if (metrics) {
-        const publishCost = metrics.numberOfMessagesPublished / 1e6 * pricing.publishPerMillion;
-        const httpHttpsDeliveries = metrics.numberOfNotificationsDelivered * metrics.httpHttpsDeliveryFraction;
-        const deliveryCost = httpHttpsDeliveries / 1e5 * pricing.httpDeliveryPer100k;
-        totalMonthlyCost = publishCost + deliveryCost;
+      const p = topicMetric(this.region, name, "NumberOfMessagesPublished");
+      const dl = topicMetric(this.region, name, "NumberOfNotificationsDelivered");
+      if (p !== void 0 && dl !== void 0) {
+        published = p;
+        delivered = dl;
+        fromCloudWatch = true;
       }
-      const result = {
-        type: "aws-sns-topic",
-        costs: { month: { amount: totalMonthlyCost.toFixed(2), currency: "USD" } }
-      };
-      cli.output(JSON.stringify(result));
-    } catch (error) {
-      const result = {
-        type: "aws-sns-topic",
-        costs: { month: { amount: "0", currency: "USD", error: error.message } }
-      };
-      cli.output(JSON.stringify(result));
     }
+    const byProtocol = {};
+    for (const s of subs) byProtocol[s.protocol] = (byProtocol[s.protocol] ?? 0) + 1;
+    const unpriced = [];
+    let deliveryCost = 0;
+    for (const [protocol, count] of Object.entries(byProtocol)) {
+      const share = subs.length > 0 ? delivered * count / subs.length : 0;
+      let rate = 0;
+      switch (protocol) {
+        case "http":
+        case "https":
+          rate = rates.http;
+          break;
+        case "email":
+        case "email-json":
+          rate = rates.email;
+          break;
+        case "firehose":
+          rate = rates.firehose;
+          break;
+        case "application":
+          rate = rates.mobile;
+          break;
+        case "sqs":
+          rate = fifo ? rates.fifoDelivery : 0;
+          break;
+        case "lambda":
+          rate = 0;
+          break;
+        default:
+          unpriced.push(protocol);
+      }
+      deliveryCost += share * rate;
+    }
+    const publishCost = published * (fifo ? rates.fifoPublish : rates.publish);
+    return { published, delivered, fromCloudWatch, byProtocol, publishCost, deliveryCost, unpriced };
+  }
+  getCostEstimate(_args) {
+    const fifo = this.state.is_fifo === true || this.definition.fifo_topic === true;
+    const rates = fetchSNSRates(this.region);
+    const e = this.estimate(rates);
+    const total = e.publishCost + e.deliveryCost;
+    cli.output(`Cost estimate for SNS topic ${this.state.topic_name ?? this.definition.topic_name} (${fifo ? "FIFO" : "standard"}, ${this.region})`);
+    cli.output(`Prices (${rates.source}):`);
+    cli.output(`  Publish:              $${((fifo ? rates.fifoPublish : rates.publish) * 1e6).toFixed(2)} per million`);
+    cli.output(`  HTTP/HTTPS delivery:  $${(rates.http * 1e5).toFixed(2)} per 100,000`);
+    cli.output(`  Email delivery:       $${(rates.email * 1e5).toFixed(2)} per 100,000`);
+    cli.output(`  Firehose delivery:    $${(rates.firehose * 1e6).toFixed(2)} per million`);
+    cli.output(`  Mobile push delivery: $${(rates.mobile * 1e6).toFixed(2)} per million`);
+    cli.output(`  SQS delivery:         ${fifo ? `$${(rates.fifoDelivery * 1e6).toFixed(2)} per million` : "free"}`);
+    cli.output(`  Lambda delivery:      free`);
+    const source = this.definition.estimated_monthly_messages !== void 0 ? "estimated_monthly_messages" : e.fromCloudWatch ? "CloudWatch, last 30 days" : "CloudWatch unavailable: no usage counted";
+    cli.output(`Usage (${source}):`);
+    cli.output(`  Messages published:      ${Math.round(e.published)}`);
+    cli.output(`  Notifications delivered: ${Math.round(e.delivered)}`);
+    const protocols = Object.entries(e.byProtocol).map(([p, n]) => `${p} x${n}`).join(", ");
+    cli.output(`  Confirmed subscriptions: ${protocols || "none"}`);
+    cli.output(`Cost:`);
+    cli.output(`  Publishes:  $${e.publishCost.toFixed(4)}`);
+    cli.output(`  Deliveries: $${e.deliveryCost.toFixed(4)}`);
+    cli.output(`  Total:      $${total.toFixed(2)} per month`);
+    cli.output("Notes: SNS has no fixed cost; free tiers (1M publishes, 100K HTTP and 1K email deliveries a month per account) are not subtracted; payload and filtering charges per GB are not included.");
+    if (e.unpriced.length > 0) cli.output(`  Not estimated: ${e.unpriced.join(", ")} deliveries (SMS is priced per destination country).`);
+  }
+  costs(_args) {
+    let amount = 0;
+    let error;
+    if (this.state.topic_arn) {
+      try {
+        const e = this.estimate(fetchSNSRates(this.region));
+        amount = e.publishCost + e.deliveryCost;
+      } catch (err) {
+        error = err instanceof Error ? err.message : String(err);
+      }
+    }
+    const month = { amount: amount.toFixed(2), currency: "USD" };
+    if (error) month.error = error;
+    cli.output(JSON.stringify({ type: "aws-sns-topic", costs: { month } }));
   }
 };
 _init = __decoratorStart(_a);

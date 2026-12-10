@@ -1,0 +1,7 @@
+namespace: monkec-ts
+resilience:
+  defines: module
+  metadata:
+    version: 0.1.0
+    version-hash: 7fe396d8af64
+  source: <<< resilience.ts

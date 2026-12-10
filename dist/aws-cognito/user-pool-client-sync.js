@@ -52,6 +52,7 @@ var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "acce
 const cognitoBase = require("aws-cognito/cognito-base");
 const AWSCognitoEntity = cognitoBase.AWSCognitoEntity;
 const isNotFound = cognitoBase.isNotFound;
+const isoDate = cognitoBase.isoDate;
 const tieredCost = cognitoBase.tieredCost;
 const base = require("monkec/base");
 const action = base.action;
@@ -59,12 +60,6 @@ const resilience = require("monkec/resilience");
 const ensureCreated = resilience.ensureCreated;
 const cli = require("cli");
 const secret = require("secret");
-function isoDate(v) {
-  if (typeof v === "number") return new Date(v * 1e3).toISOString();
-  if (typeof v === "string") return v;
-  return void 0;
-}
-__name(isoDate, "isoDate");
 var _testAuthConfig_dec, _getOAuthConfig_dec, _getClientInfo_dec, _costs_dec, _getCostEstimate_dec, _a, _init;
 var _UserPoolClient = class _UserPoolClient extends (_a = AWSCognitoEntity, _getCostEstimate_dec = [action("get-cost-estimate")], _costs_dec = [action("costs")], _getClientInfo_dec = [action("get-client-info")], _getOAuthConfig_dec = [action("get-oauth-config")], _testAuthConfig_dec = [action("test-auth-config")], _a) {
   constructor() {
@@ -337,8 +332,8 @@ var _UserPoolClient = class _UserPoolClient extends (_a = AWSCognitoEntity, _get
       cli.output(`Client ID: ${client.ClientId || "N/A"}`);
       cli.output(`User Pool ID: ${client.UserPoolId || "N/A"}`);
       cli.output(`Has Secret: ${client.ClientSecret ? "Yes" : "No"}`);
-      cli.output(`Creation Date: ${client.CreationDate || "N/A"}`);
-      cli.output(`Last Modified: ${client.LastModifiedDate || "N/A"}`);
+      cli.output(`Creation Date: ${isoDate(client.CreationDate) || "N/A"}`);
+      cli.output(`Last Modified: ${isoDate(client.LastModifiedDate) || "N/A"}`);
       if (client.ExplicitAuthFlows && Array.isArray(client.ExplicitAuthFlows)) {
         cli.output(`Auth Flows: ${client.ExplicitAuthFlows.join(", ")}`);
       }

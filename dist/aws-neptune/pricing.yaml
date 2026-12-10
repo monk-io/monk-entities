@@ -1,0 +1,7 @@
+namespace: aws-neptune
+
+pricing:
+  defines: module
+  metadata:
+    version-hash: a77c4016eb3a
+  source: <<< pricing.js

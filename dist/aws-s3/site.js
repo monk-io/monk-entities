@@ -52,6 +52,7 @@ var import_resilience2 = require("monkec/resilience");
 
 // input/aws-s3/s3Objects.ts
 var import_aws = __toESM(require("cloud/aws"));
+var import_crypto = __toESM(require("crypto"));
 var import_resilience = require("monkec/resilience");
 function requestFailure(message, kind, status, method, url, body, headers) {
   const err = new Error(message);

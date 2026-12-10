@@ -19,48 +19,51 @@ sns-topic:
 
       ## Composing with Other Entities
       Works with:
-      - `aws-sqs/queue` - Subscribe queues for fanout message distribution
-      - `aws-lambda/function` - Invoke functions on message publish
-      - `aws-sns/subscription` - Add email, HTTP, or other endpoint subscriptions
-    version-hash: 91dd11d9bb0e
+      - `aws-sqs/sqs-queue` - Subscribe queues for fanout message distribution
+      - `aws-lambda/lambda-function` - Invoke functions on message publish
+      - `aws-sns/sns-subscription` - Add SQS, Lambda, email, HTTP, or other endpoint subscriptions
+    version-hash: 4f78e94e53d0
   schema:
     region:
       type: string
-      description: AWS region for SNS operations
+      description: 'AWS region for SNS operations, e.g. us-east-1'
     topic_name:
       type: string
-      description: Name of the SNS topic
+      description: Name of the SNS topic; .fifo is appended for FIFO topics when missing
     display_name:
       type: string
-      description: Display name for the topic (max 100 characters)
+      description: 'Display name for the topic (max 100 characters), used as the sender of SMS and email'
     fifo_topic:
       type: boolean
-      description: Whether this is a FIFO topic
+      description: 'Whether this is a FIFO topic (set at creation, can''t be changed)'
     content_based_deduplication:
       type: boolean
       description: Enable content-based deduplication for FIFO topics
     kms_master_key_id:
       type: string
-      description: KMS key ID for server-side encryption
+      description: 'KMS key ID, ARN or alias for server-side encryption, e.g. alias/aws/sns'
     policy:
       type: string
-      description: JSON policy document for the topic
+      description: JSON access policy document for the topic
     delivery_policy:
       type: string
-      description: JSON delivery policy for the topic
+      description: JSON delivery policy for HTTP/HTTPS subscriptions of the topic
     tags:
       type: object
       additionalProperties:
         type: string
         description: Resource tags for the topic
       description: Resource tags for the topic
+    estimated_monthly_messages:
+      type: number
+      description: 'Expected messages published per month, for cost estimates; CloudWatch usage of the last 30 days is used when left out'
     required:
       - region
       - topic_name
   state-schema:
     existing:
       type: boolean
-      description: Indicates if the resource pre-existed before this entity managed it
+      description: Indicates if the resource pre-existed before this entity managed it; such resources are left in place on delete
     topic_name:
       type: string
       description: SNS topic name
@@ -93,6 +96,7 @@ sns-topic:
   requires:
     - aws-sns/sns-base
     - monkec/base
+    - monkec/resilience
     - cli
-    - cloud/aws
     - aws-sns/common
+    - aws-sns/sns-pricing

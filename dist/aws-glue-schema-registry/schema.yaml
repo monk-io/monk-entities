@@ -7,6 +7,10 @@ schema:
       AWS Glue Schema entity.
       Creates and manages schemas within AWS Glue Schema Registry for data validation and evolution.
       Supports AVRO, JSON Schema, and Protobuf formats with configurable compatibility modes.
+      Changing `schema_definition` registers a new schema version; Glue refuses one that
+      breaks the compatibility mode, and the update fails with that reason.
+      A schema that already exists under the name (and was not made by this entity)
+      is adopted: it is left as it is, and it is not deleted with the entity.
 
       ## Secrets
       - Reads: none (authenticated via AWS provider)
@@ -17,7 +21,7 @@ schema:
       - `state.schema_name` - Schema name for version registration
       - `state.registry_name` - Parent registry name
       - `state.latest_schema_version` - Latest version number for consumers
-      - `state.schema_version_id` - UUID of latest version for SerDe operations
+      - `state.schema_version_id` - UUID of the version holding schema_definition, for SerDe operations
 
       ## Composing with Other Entities
       Works with:
@@ -25,24 +29,24 @@ schema:
       - `aws-glue-schema-registry/schema-version` - Register additional versions
       - `aws-lambda/function` - Validate data in Lambda functions
       - `aws-kinesis/stream` - Schema validation for streaming data
-    version-hash: e3a70da9d9fd
+    version-hash: ede5e1774c21
   schema:
     region:
       type: string
-      description: AWS region for the Schema Registry
+      description: 'AWS region for the Schema Registry, e.g. us-east-1'
     registry_name:
       type: string
-      description: Name of the registry containing this schema
+      description: Name of the registry containing this schema; fixed once created
     schema_name:
       type: string
-      description: Unique name for the schema within the registry (1-255 chars)
+      description: 'Unique name for the schema within the registry (1-255 letters, digits or - _ $ # .); fixed once created'
     data_format:
       type: string
       enum:
         - AVRO
         - JSON
         - PROTOBUF
-      description: Data format for the schema
+      description: 'Data format for the schema (AVRO, JSON or PROTOBUF); fixed once created'
       default: AVRO
     compatibility:
       type: string
@@ -59,7 +63,10 @@ schema:
       default: BACKWARD
     schema_definition:
       type: string
-      description: 'Initial schema definition (AVRO JSON, JSON Schema, or Protobuf)'
+      description: |-
+        Schema definition (Avro JSON, JSON Schema, or Protobuf). The first version
+        of the schema; changing it registers a new version, which Glue refuses if it breaks
+        the compatibility mode
     schema_description:
       type: string
       description: Human-readable description of the schema
@@ -77,7 +84,7 @@ schema:
   state-schema:
     existing:
       type: boolean
-      description: Indicates if the resource pre-existed before this entity managed it
+      description: The resource existed before this entity and was adopted; it is left in place on delete
     schema_arn:
       type: string
       description: Full ARN of the schema
@@ -121,7 +128,10 @@ schema:
       description: Latest schema version number
     schema_version_id:
       type: string
-      description: UUID of the latest schema version
+      description: UUID of the version holding schema_definition (the latest version for an adopted schema)
+    schema_version_number:
+      type: number
+      description: Number of the version holding schema_definition
     schema_version_status:
       type: string
       enum:
@@ -129,7 +139,7 @@ schema:
         - PENDING
         - FAILURE
         - DELETING
-      description: Status of the latest schema version
+      description: 'Status of that version (AVAILABLE, PENDING, FAILURE)'
     created_time:
       type: string
       description: Schema creation timestamp
@@ -149,10 +159,11 @@ schema:
     readiness:
       period: 5
       initialDelay: 2
-      attempts: 12
+      attempts: 24
     liveness:
       period: 300
   requires:
     - aws-glue-schema-registry/glue-schema-registry-base
+    - monkec/resilience
     - cli
     - aws-glue-schema-registry/common

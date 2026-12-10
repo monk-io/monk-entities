@@ -50,1459 +50,684 @@ var __privateSet = (obj, member, value, setter) => (__accessCheck(obj, member, "
 var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "access private method"), method);
 
 // input/aws-rds/instance.ts
-const rdsBase = require("aws-rds/rds-base");
-const AWSRDSEntity = rdsBase.AWSRDSEntity;
 const base = require("monkec/base");
 const action = base.action;
+const resilience = require("monkec/resilience");
+const ensureCreated = resilience.ensureCreated;
+const deleteIfExists = resilience.deleteIfExists;
 const cli = require("cli");
 const secret = require("secret");
-const aws = require("cloud/aws");
+const rdsBase = require("aws-rds/rds-base");
+const AWSRDSRegionalEntity = rdsBase.AWSRDSRegionalEntity;
+const OWNER_TAG = rdsBase.OWNER_TAG;
+const awsErrorCode = rdsBase.awsErrorCode;
+const child = rdsBase.child;
+const children = rdsBase.children;
+const errorText = rdsBase.errorText;
+const flatStrings = rdsBase.flatStrings;
+const listParams = rdsBase.listParams;
+const tagParams = rdsBase.tagParams;
+const text = rdsBase.text;
 const common = require("aws-rds/common");
+const getDefaultPort = common.getDefaultPort;
+const normalizeEngine = common.normalizeEngine;
+const parseDBInstance = common.parseDBInstance;
+const parseDBSnapshot = common.parseDBSnapshot;
 const validateDBInstanceIdentifier = common.validateDBInstanceIdentifier;
 const validateStorageSize = common.validateStorageSize;
-const buildCreateInstanceParams = common.buildCreateInstanceParams;
-const buildModifyInstanceParams = common.buildModifyInstanceParams;
-const formatInstanceState = common.formatInstanceState;
-var _getConnectionInfo_dec, _costs_dec, _getCostEstimate_dec, _getRestoreStatus_dec, _restoreFromSnapshot_dec, _deleteSnapshot_dec, _describeSnapshot_dec, _listSnapshots_dec, _createSnapshot_dec, _getBackupInfo_dec, _updatePassword_dec, _getInstanceInfo_dec, _a, _init;
-var _RDSInstance = class _RDSInstance extends (_a = AWSRDSEntity, _getInstanceInfo_dec = [action("get-instance-info")], _updatePassword_dec = [action("update-password")], _getBackupInfo_dec = [action("get-backup-info")], _createSnapshot_dec = [action("create-snapshot")], _listSnapshots_dec = [action("list-snapshots")], _describeSnapshot_dec = [action("describe-snapshot")], _deleteSnapshot_dec = [action("delete-snapshot")], _restoreFromSnapshot_dec = [action("restore")], _getRestoreStatus_dec = [action("get-restore-status")], _getCostEstimate_dec = [action("get-cost-estimate")], _costs_dec = [action("costs")], _getConnectionInfo_dec = [action("get-connection-info")], _a) {
+const securityGroup = require("aws-rds/security-group");
+const deleteSecurityGroup = securityGroup.deleteSecurityGroup;
+const ensureSecurityGroup = securityGroup.ensureSecurityGroup;
+const findSecurityGroupByName = securityGroup.findSecurityGroupByName;
+const syncIngress = securityGroup.syncIngress;
+const pricing = require("aws-rds/pricing");
+const HOURS_PER_MONTH = pricing.HOURS_PER_MONTH;
+const LIST_PRICES = pricing.LIST_PRICES;
+const cloudWatchAverage = pricing.cloudWatchAverage;
+const fetchBackupRate = pricing.fetchBackupRate;
+const fetchRDSRates = pricing.fetchRDSRates;
+var FAILED = ["failed", "incompatible-restore", "incompatible-parameters", "incompatible-network", "incompatible-option-group", "inaccessible-encryption-credentials", "storage-full"];
+var _costs_dec, _getCostEstimate_dec, _getRestoreStatus_dec, _restoreFromSnapshot_dec, _deleteSnapshot_dec, _describeSnapshotAction_dec, _listSnapshots_dec, _createSnapshot_dec, _getBackupInfo_dec, _updatePassword_dec, _getConnectionInfo_dec, _getInstanceInfo_dec, _waitStatus_dec, _a, _init;
+var _RDSInstance = class _RDSInstance extends (_a = AWSRDSRegionalEntity, _waitStatus_dec = [action("wait-status")], _getInstanceInfo_dec = [action("get-instance-info")], _getConnectionInfo_dec = [action("get-connection-info")], _updatePassword_dec = [action("update-password")], _getBackupInfo_dec = [action("get-backup-info")], _createSnapshot_dec = [action("create-snapshot")], _listSnapshots_dec = [action("list-snapshots")], _describeSnapshotAction_dec = [action("describe-snapshot")], _deleteSnapshot_dec = [action("delete-snapshot")], _restoreFromSnapshot_dec = [action("restore")], _getRestoreStatus_dec = [action("get-restore-status")], _getCostEstimate_dec = [action("get-cost-estimate")], _costs_dec = [action("costs")], _a) {
   constructor() {
     super(...arguments);
     __runInitializers(_init, 5, this);
   }
-  getDBInstanceIdentifier() {
+  get id() {
     return this.definition.db_instance_identifier;
   }
-  updatePasswordForExistingInstance(dbInstanceIdentifier) {
+  get secretRef() {
+    return this.definition.password_secret_ref || `${this.id}-master-password`;
+  }
+  get port() {
+    return this.definition.port || getDefaultPort(this.definition.engine);
+  }
+  /** The instance by identifier; undefined if it doesn't exist. */
+  describeInstance(identifier) {
     try {
-      const password = this.getOrCreatePassword();
-      const modifyParams = {
-        MasterUserPassword: password,
-        ApplyImmediately: "true"
-      };
-      const response = this.modifyDBInstance(dbInstanceIdentifier, modifyParams);
-      if (response?.DBInstance) {
-        const updatedState = formatInstanceState(response.DBInstance, true);
-        Object.assign(this.state, updatedState);
-      }
-    } catch (error) {
-      console.log(`Warning: Could not update password for existing instance ${dbInstanceIdentifier}: ${error instanceof Error ? error.message : "Unknown error"}`);
+      const r = this.rds("DescribeDBInstances", { DBInstanceIdentifier: identifier }, true);
+      const n = children(child(r, "DBInstances"), "DBInstance")[0];
+      return n ? parseDBInstance(n) : void 0;
+    } catch (e) {
+      if (awsErrorCode(e) === "DBInstanceNotFound" || awsErrorCode(e) === "DBInstanceNotFoundFault") return void 0;
+      throw e;
     }
   }
-  /** Get or create password for the RDS instance */
+  record(inst) {
+    this.state.db_instance_identifier = inst.identifier;
+    this.state.db_instance_arn = inst.arn;
+    this.state.db_instance_status = inst.status;
+    if (inst.endpointAddress) this.state.endpoint_address = inst.endpointAddress;
+    if (inst.endpointPort) this.state.endpoint_port = inst.endpointPort;
+    this.state.allocated_storage = inst.allocatedStorage;
+    this.state.creation_time = inst.createTime;
+  }
+  /** The master password from its secret; one is generated into the secret when it is empty. */
   getOrCreatePassword() {
-    const secretRef = this.definition.password_secret_ref || `${this.definition.db_instance_identifier}-master-password`;
+    let password;
     try {
-      const storedPassword = secret.get(secretRef);
-      if (!storedPassword) {
-        throw new Error("Password not found");
-      }
-      return storedPassword;
+      password = secret.get(this.secretRef);
     } catch (_e) {
-      const password = secret.randString(16);
-      secret.set(secretRef, password);
-      return password;
+      password = void 0;
     }
+    if (password) return password;
+    let generated = "";
+    for (let i = 0; i < 10 && generated.length < 20; i++) {
+      generated += secret.randString(32).replace(/[^A-Za-z0-9]/g, "");
+    }
+    generated = generated.slice(0, 20);
+    secret.set(this.secretRef, generated);
+    return generated;
+  }
+  createParams(password, securityGroupIds) {
+    const d = this.definition;
+    const p = {
+      DBInstanceIdentifier: this.id,
+      DBInstanceClass: d.db_instance_class,
+      Engine: normalizeEngine(d.engine),
+      MasterUsername: d.master_username,
+      MasterUserPassword: password,
+      AllocatedStorage: d.allocated_storage,
+      EngineVersion: d.engine_version,
+      Port: this.port,
+      DBName: d.db_name,
+      DBSubnetGroupName: d.db_subnet_group_name,
+      BackupRetentionPeriod: d.backup_retention_period,
+      PreferredBackupWindow: d.preferred_backup_window,
+      PreferredMaintenanceWindow: d.preferred_maintenance_window,
+      AutoMinorVersionUpgrade: d.auto_minor_version_upgrade,
+      MultiAZ: d.multi_az,
+      PubliclyAccessible: d.publicly_accessible,
+      StorageType: d.storage_type,
+      StorageEncrypted: d.storage_encrypted,
+      KmsKeyId: d.kms_key_id,
+      DeletionProtection: d.deletion_protection,
+      ...listParams("VpcSecurityGroupIds", securityGroupIds),
+      ...tagParams({ ...flatStrings(d.tags), [OWNER_TAG]: this.path })
+    };
+    return p;
+  }
+  /** Whether the definition asks for a security group to be made for the instance. */
+  wantsOwnSecurityGroup() {
+    return !this.definition.vpc_security_group_ids?.length && this.definition.auto_create_security_group !== false;
+  }
+  get securityGroupName() {
+    return this.definition.security_group_name || `${this.id}-sg`;
+  }
+  /** Whether this entity keeps the rules of its security group (allowed_* set). */
+  managesRules() {
+    return this.definition.allowed_cidr_blocks !== void 0 || this.definition.allowed_security_group_names !== void 0;
+  }
+  syncRules() {
+    const sg = this.state.created_security_group_id;
+    if (!sg || this.state.created_security_group_existing || !this.managesRules()) return;
+    const r = syncIngress(this.region, sg, this.port, [...this.definition.allowed_cidr_blocks ?? []], [...this.definition.allowed_security_group_names ?? []], this.definition.vpc_id);
+    if (r.added || r.removed) cli.output(`security group ${sg}: ${r.added} rule(s) added, ${r.removed} removed on port ${this.port}`);
+  }
+  /** The security groups the instance is created with; makes its own when asked to. */
+  securityGroupsForCreate() {
+    const d = this.definition;
+    if (d.vpc_security_group_ids?.length) return [...d.vpc_security_group_ids];
+    if (!this.wantsOwnSecurityGroup()) return [];
+    const sg = ensureSecurityGroup(
+      this.region,
+      this.securityGroupName,
+      d.security_group_description || `Security group for RDS instance ${this.id}`,
+      this.path,
+      d.vpc_id
+    );
+    this.state.created_security_group_id = sg.id;
+    this.state.created_security_group_existing = !sg.owned;
+    if (!sg.owned) cli.output(`security group ${this.securityGroupName} (${sg.id}) existed before; using it as it is`);
+    this.syncRules();
+    return [sg.id];
   }
   create() {
-    const dbInstanceIdentifier = this.getDBInstanceIdentifier();
-    if (!validateDBInstanceIdentifier(dbInstanceIdentifier)) {
-      throw new Error(`Invalid DB instance identifier: ${dbInstanceIdentifier}. Must be 1-63 alphanumeric characters or hyphens, start with a letter, and not end with hyphen or contain consecutive hyphens.`);
+    const d = this.definition;
+    if (!validateDBInstanceIdentifier(this.id)) {
+      throw new Error(`Invalid DB instance identifier: ${this.id}. Must be 1-63 letters, digits or hyphens, start with a letter, and not end with a hyphen or contain two hyphens in a row.`);
     }
-    if (!validateStorageSize(this.definition.engine, this.definition.allocated_storage)) {
-      throw new Error(`Invalid storage size: ${this.definition.allocated_storage}GB. Minimum storage for ${this.definition.engine} is 20GB.`);
+    if (!validateStorageSize(d.engine, d.allocated_storage)) {
+      throw new Error(`Invalid storage size: ${d.allocated_storage}GB. RDS needs at least 20GB.`);
     }
-    const existingInstance = this.checkDBInstanceExists(dbInstanceIdentifier);
-    if (existingInstance) {
-      const state = formatInstanceState(existingInstance.DBInstance, true);
-      Object.assign(this.state, state);
-      this.updatePasswordForExistingInstance(dbInstanceIdentifier);
+    const { resource, adopted } = ensureCreated({
+      find: /* @__PURE__ */ __name(() => this.describeInstance(this.id), "find"),
+      create: /* @__PURE__ */ __name(() => {
+        const password = this.getOrCreatePassword();
+        const sgs = this.securityGroupsForCreate();
+        const r = this.rds("CreateDBInstance", this.createParams(password, sgs), false);
+        const n = child(r, "DBInstance");
+        if (!n) throw new Error(`CreateDBInstance ${this.id} answered without the instance`);
+        return parseDBInstance(n);
+      }, "create"),
+      what: `RDS instance ${this.id}`,
+      verifyAttempts: 5,
+      verifyDelayMs: 5e3
+    });
+    const owned = !adopted || resource.tags[OWNER_TAG] === this.path;
+    this.state.existing = !owned;
+    this.record(resource);
+    if (!owned) {
+      cli.output(`RDS instance ${this.id} existed before; using it as it is: it is not modified and not deleted`);
       return;
     }
-    const password = this.getOrCreatePassword();
-    const securityGroupIds = this.getOrCreateSecurityGroup();
-    const params = buildCreateInstanceParams(this.definition, password, securityGroupIds);
-    try {
-      const response = this.createDBInstance(params);
-      if (response.DBInstance) {
-        const state = formatInstanceState(response.DBInstance, false);
-        Object.assign(this.state, state);
+    if (adopted && this.wantsOwnSecurityGroup() && !this.state.created_security_group_id) {
+      const sg = findSecurityGroupByName(this.region, this.securityGroupName, d.vpc_id);
+      if (sg && resource.securityGroupIds.some((m) => m.id === sg.id)) {
+        this.state.created_security_group_id = sg.id;
+        this.state.created_security_group_existing = sg.tags[OWNER_TAG] !== this.path;
       }
-    } catch (error) {
-      throw new Error(`Failed to create DB instance ${dbInstanceIdentifier}: ${error instanceof Error ? error.message : "Unknown error"}`);
     }
+    this.state.last_modified = (/* @__PURE__ */ new Date()).toISOString();
+    cli.output(`${adopted ? "found" : "creating"} RDS instance ${this.id} (${resource.status ?? "unknown"})`);
   }
-  start() {
-    this.updateStateFromAWS();
-  }
-  stop() {
-    const dbInstanceIdentifier = this.getDBInstanceIdentifier();
-    try {
-      const response = this.checkDBInstanceExists(dbInstanceIdentifier);
-      if (response) {
-        this.updateStateFromAWS();
-      }
-    } catch (error) {
-      throw new Error(`Failed to stop DB instance ${dbInstanceIdentifier}: ${error instanceof Error ? error.message : "Unknown error"}`);
+  /** The changes ModifyDBInstance needs to bring inst to the definition. */
+  modifyParams(inst) {
+    const d = this.definition;
+    const p = {};
+    const pending = inst.pending;
+    const cls = pending.DBInstanceClass ?? inst.instanceClass;
+    if (d.db_instance_class && d.db_instance_class !== cls) p.DBInstanceClass = d.db_instance_class;
+    const storage = Number(pending.AllocatedStorage ?? inst.allocatedStorage ?? 0);
+    if (d.allocated_storage > storage) p.AllocatedStorage = d.allocated_storage;
+    else if (d.allocated_storage < storage) cli.output(`RDS can't shrink storage: ${this.id} keeps ${storage}GB (asked for ${d.allocated_storage}GB)`);
+    const version = pending.EngineVersion ?? inst.engineVersion ?? "";
+    if (d.engine_version && version !== d.engine_version && !version.startsWith(`${d.engine_version}.`)) {
+      p.EngineVersion = d.engine_version;
+      if (d.engine_version.split(".")[0] !== version.split(".")[0]) p.AllowMajorVersionUpgrade = true;
     }
+    const retention = pending.BackupRetentionPeriod !== void 0 ? Number(pending.BackupRetentionPeriod) : inst.backupRetentionPeriod;
+    if (d.backup_retention_period !== void 0 && d.backup_retention_period !== retention) p.BackupRetentionPeriod = d.backup_retention_period;
+    if (d.preferred_backup_window && d.preferred_backup_window !== inst.preferredBackupWindow) p.PreferredBackupWindow = d.preferred_backup_window;
+    if (d.preferred_maintenance_window && d.preferred_maintenance_window.toLowerCase() !== (inst.preferredMaintenanceWindow ?? "").toLowerCase()) {
+      p.PreferredMaintenanceWindow = d.preferred_maintenance_window;
+    }
+    if (d.auto_minor_version_upgrade !== void 0 && d.auto_minor_version_upgrade !== inst.autoMinorVersionUpgrade) p.AutoMinorVersionUpgrade = d.auto_minor_version_upgrade;
+    const multiAZ = pending.MultiAZ !== void 0 ? pending.MultiAZ === "true" : inst.multiAZ;
+    if (d.multi_az !== void 0 && d.multi_az !== multiAZ) p.MultiAZ = d.multi_az;
+    if (d.publicly_accessible !== void 0 && d.publicly_accessible !== inst.publiclyAccessible) p.PubliclyAccessible = d.publicly_accessible;
+    if (d.deletion_protection !== void 0 && d.deletion_protection !== inst.deletionProtection) p.DeletionProtection = d.deletion_protection;
+    const storageType = pending.StorageType ?? inst.storageType;
+    if (d.storage_type && d.storage_type !== storageType) p.StorageType = d.storage_type;
+    if (d.port && inst.endpointPort && d.port !== inst.endpointPort) p.DBPortNumber = d.port;
+    const wantSgs = d.vpc_security_group_ids?.length ? [...d.vpc_security_group_ids] : this.state.created_security_group_id ? [this.state.created_security_group_id] : void 0;
+    if (wantSgs) {
+      const have = inst.securityGroupIds.filter((m) => m.status !== "removing").map((m) => m.id).sort();
+      if (wantSgs.slice().sort().join(",") !== have.join(",")) Object.assign(p, listParams("VpcSecurityGroupIds", wantSgs));
+    }
+    return p;
+  }
+  /** The instance once it is available, waiting up to 10 minutes; throws if it isn't by then. */
+  whenAvailable(inst) {
+    let cur = inst;
+    for (let i = 0; i < 20 && cur && cur.status !== "available"; i++) {
+      if (FAILED.indexOf(cur.status ?? "") >= 0) throw new Error(`RDS instance ${this.id} is ${cur.status}`);
+      cli.output(`RDS instance ${this.id} is ${cur.status}; waiting for it to be available before changing it`);
+      sleep(3e4);
+      cur = this.describeInstance(this.id);
+    }
+    if (!cur) throw new Error(`RDS instance ${this.id} is gone`);
+    if (cur.status !== "available") throw new Error(`RDS instance ${this.id} is still ${cur.status}; its changes are made on the next update`);
+    return cur;
   }
   update() {
-    const dbInstanceIdentifier = this.getDBInstanceIdentifier();
-    if (!this.state.db_instance_identifier) {
-      throw new Error(`Cannot update DB instance: instance not found in state`);
+    if (this.state.existing) {
+      const inst2 = this.describeInstance(this.id);
+      if (inst2) this.record(inst2);
+      cli.output(`RDS instance ${this.id} existed before; leaving it as it is`);
+      return;
     }
-    try {
-      this.updateSecurityGroupRules();
-      const securityGroupIds = this.getOrCreateSecurityGroup();
-      const modifyParams = buildModifyInstanceParams(this.definition, securityGroupIds);
-      if (Object.keys(modifyParams).length > 1) {
-        const isAvailable = this.waitForDBInstanceState(dbInstanceIdentifier, "available", 40);
-        if (!isAvailable) {
-          throw new Error(`DB instance ${dbInstanceIdentifier} did not become available within timeout`);
-        }
-        const response = this.modifyDBInstance(dbInstanceIdentifier, modifyParams);
-        if (response?.DBInstance) {
-          const updatedState = formatInstanceState(response.DBInstance, this.state.existing);
-          Object.assign(this.state, updatedState);
-        }
-      } else {
-        this.updateStateFromAWS();
-      }
-    } catch (error) {
-      throw new Error(`Failed to update DB instance ${dbInstanceIdentifier}: ${error instanceof Error ? error.message : "Unknown error"}`);
+    let inst = this.describeInstance(this.id);
+    if (!inst) {
+      cli.output(`RDS instance ${this.id} is gone; creating it again`);
+      this.create();
+      return;
     }
+    this.record(inst);
+    this.syncRules();
+    let changes = this.modifyParams(inst);
+    if (Object.keys(changes).length > 0) {
+      inst = this.whenAvailable(inst);
+      changes = this.modifyParams(inst);
+    }
+    if (Object.keys(changes).length > 0) {
+      const r = this.rds("ModifyDBInstance", { DBInstanceIdentifier: this.id, ApplyImmediately: true, ...changes }, true);
+      const n = child(r, "DBInstance");
+      if (n) this.record(parseDBInstance(n));
+      this.state.last_modified = (/* @__PURE__ */ new Date()).toISOString();
+      const names = Object.keys(changes).map((k) => k.replace(/\.member\.\d+$/, "")).filter((k, i, a) => a.indexOf(k) === i);
+      cli.output(`modifying RDS instance ${this.id}: ${names.join(", ")}`);
+    }
+    if (inst.arn) this.syncRdsTags(inst.arn, inst.tags, flatStrings(this.definition.tags));
   }
   delete() {
-    const dbInstanceIdentifier = this.getDBInstanceIdentifier();
-    if (this.state.db_instance_identifier && !this.state.existing) {
-      try {
-        const skipFinalSnapshot = this.definition.skip_final_snapshot ?? true;
-        const finalSnapshotId = this.definition.final_db_snapshot_identifier;
-        this.deleteDBInstance(dbInstanceIdentifier, skipFinalSnapshot, finalSnapshotId);
-        console.log(`Waiting for DB instance ${dbInstanceIdentifier} deletion to complete before security group cleanup...`);
-        const deletionComplete = this.waitForDBInstanceDeletion(dbInstanceIdentifier, 40);
-        if (!deletionComplete) {
-          console.log(`Warning: DB instance ${dbInstanceIdentifier} deletion did not complete within timeout. Security group cleanup may fail.`);
-        }
-        this.state.existing = false;
-        this.state.db_instance_status = void 0;
-        this.state.db_instance_identifier = void 0;
-      } catch (error) {
-        throw new Error(`Failed to delete DB instance ${dbInstanceIdentifier}: ${error instanceof Error ? error.message : "Unknown error"}`);
-      }
-    } else if (this.state.existing) {
-      this.state.db_instance_identifier = void 0;
-      this.state.db_instance_status = void 0;
+    if (this.state.existing) {
+      cli.output(`RDS instance ${this.id} existed before; leaving it in place`);
+      return;
     }
-    this.cleanupCreatedSecurityGroup();
+    if (!this.state.db_instance_identifier) {
+      cli.output(`RDS instance ${this.id} was never created; nothing to delete`);
+      return;
+    }
+    const inst = this.describeInstance(this.id);
+    if (!inst) {
+      cli.output(`RDS instance ${this.id} is already deleted`);
+      return;
+    }
+    if (inst.status === "deleting") {
+      cli.output(`RDS instance ${this.id} is being deleted`);
+      return;
+    }
+    const skip = this.definition.skip_final_snapshot ?? true;
+    const params = { DBInstanceIdentifier: this.id, SkipFinalSnapshot: skip };
+    if (!skip) {
+      params.FinalDBSnapshotIdentifier = this.definition.final_db_snapshot_identifier || `${this.id}-final-${(/* @__PURE__ */ new Date()).toISOString().replace(/[^0-9]/g, "").slice(0, 14)}`;
+    }
+    try {
+      if (deleteIfExists(() => {
+        this.rds("DeleteDBInstance", params, true);
+      })) {
+        cli.output(`deleting RDS instance ${this.id}${skip ? "" : ` (final snapshot ${params.FinalDBSnapshotIdentifier})`}`);
+      } else {
+        cli.output(`RDS instance ${this.id} is already deleted`);
+      }
+    } catch (e) {
+      if (awsErrorCode(e) === "InvalidDBInstanceState" && /already being deleted/i.test(errorText(e))) {
+        cli.output(`RDS instance ${this.id} is being deleted`);
+        return;
+      }
+      if (awsErrorCode(e) === "InvalidParameterCombination" && /deletion protection/i.test(errorText(e))) {
+        throw new Error(`RDS instance ${this.id} has deletion protection on; set deletion_protection: false and update before deleting`);
+      }
+      throw e;
+    }
+  }
+  /** Deleted once the instance is gone and its own security group with it. */
+  checkDeleted() {
+    if (!this.state.existing && this.state.db_instance_identifier) {
+      const inst = this.describeInstance(this.id);
+      if (inst) {
+        cli.output(`RDS instance ${this.id} is ${inst.status}`);
+        return false;
+      }
+    }
+    const sg = this.state.created_security_group_id;
+    if (sg && !this.state.created_security_group_existing && !this.state.existing) {
+      let deleted = deleteSecurityGroup(this.region, sg);
+      for (let i = 0; i < 6 && !deleted; i++) {
+        sleep(15e3);
+        deleted = deleteSecurityGroup(this.region, sg);
+      }
+      if (!deleted) {
+        cli.output(`security group ${sg} is still in use; deleting it later`);
+        return false;
+      }
+      cli.output(`deleted security group ${sg}`);
+    }
+    this.state.created_security_group_id = void 0;
+    this.state.created_security_group_existing = void 0;
+    this.state.db_instance_identifier = void 0;
+    this.state.db_instance_status = void 0;
+    this.state.endpoint_address = void 0;
+    this.state.endpoint_port = void 0;
+    return true;
   }
   checkReadiness() {
-    const dbInstanceIdentifier = this.getDBInstanceIdentifier();
-    try {
-      if (this.state && this.state.db_instance_identifier && this.state.db_instance_status === "available") {
-        return true;
-      }
-      const response = this.checkDBInstanceExists(dbInstanceIdentifier);
-      if (!response) {
-        return false;
-      }
-      if (!response.DBInstance) {
-        return false;
-      }
-      const status = response.DBInstance.DBInstanceStatus;
-      if (status === "available" || status === "Available") {
-        const state = formatInstanceState(response.DBInstance, this.state.existing);
-        Object.assign(this.state, state);
-        return true;
-      }
-      return false;
-    } catch (error) {
-      console.log(`Readiness check failed for ${dbInstanceIdentifier}: ${error instanceof Error ? error.message : "Unknown error"}`);
-      return false;
-    }
+    const inst = this.describeInstance(this.id);
+    if (!inst) return false;
+    this.record(inst);
+    if (FAILED.indexOf(inst.status ?? "") >= 0) throw new Error(`RDS instance ${this.id} is ${inst.status}`);
+    return inst.status === "available";
   }
   checkLiveness() {
     return this.checkReadiness();
   }
-  getInstanceInfo(_args) {
-    const dbInstanceIdentifier = this.getDBInstanceIdentifier();
-    try {
-      if (!this.state.db_instance_identifier) {
-        cli.output(`DB instance ${dbInstanceIdentifier} not found in entity state`);
-        throw new Error(`DB instance ${dbInstanceIdentifier} not found`);
-      }
-      const response = this.checkDBInstanceExists(dbInstanceIdentifier);
-      if (!response) {
-        cli.output(`DB instance ${dbInstanceIdentifier} not found in AWS`);
-        throw new Error(`DB instance ${dbInstanceIdentifier} not found`);
-      }
-      const dbInstance = response.DBInstance;
-      if (!dbInstance) {
-        cli.output(`No DB instance data returned for ${dbInstanceIdentifier}`);
-        throw new Error(`No DB instance data returned for ${dbInstanceIdentifier}`);
-      }
-      cli.output("=== DB Instance Information ===");
-      cli.output(`Identifier: ${dbInstance.DBInstanceIdentifier || "N/A"}`);
-      cli.output(`Status: ${dbInstance.DBInstanceStatus || "unknown"}`);
-      cli.output(`Engine: ${dbInstance.Engine || "unknown"} ${dbInstance.EngineVersion || ""}`);
-      cli.output(`Class: ${dbInstance.DBInstanceClass || "N/A"}`);
-      cli.output(`Storage: ${dbInstance.AllocatedStorage || 0}GB (${dbInstance.StorageType || "N/A"})`);
-      cli.output(`Master Username: ${dbInstance.MasterUsername || "N/A"}`);
-      if (dbInstance.Endpoint) {
-        cli.output(`Endpoint: ${dbInstance.Endpoint.Address}:${dbInstance.Endpoint.Port}`);
-      } else {
-        cli.output(`Endpoint: Not available`);
-      }
-      cli.output(`Multi-AZ: ${dbInstance?.MultiAZ ? "Yes" : "No"}`);
-      const publiclyAccessible = dbInstance.PubliclyAccessible;
-      const accessibilityDisplay = publiclyAccessible === void 0 ? "Unknown (check AWS Console)" : publiclyAccessible === true || publiclyAccessible === "true" ? "Yes" : "No";
-      cli.output(`Publicly Accessible: ${accessibilityDisplay}`);
-      cli.output(`Backup Retention: ${dbInstance.BackupRetentionPeriod || 0} days`);
-      cli.output(`Preferred Backup Window: ${dbInstance.PreferredBackupWindow || "N/A"}`);
-      cli.output(`Preferred Maintenance Window: ${dbInstance.PreferredMaintenanceWindow || "N/A"}`);
-      if (dbInstance.VpcSecurityGroups && dbInstance.VpcSecurityGroups.length > 0) {
-        cli.output("Security Groups:");
-        dbInstance.VpcSecurityGroups.forEach((sg) => {
-          cli.output(`  - ${sg.VpcSecurityGroupId} (${sg.Status})`);
-        });
-      }
-      const engine = (dbInstance.Engine || "").toLowerCase();
-      const status = (dbInstance.DBInstanceStatus || "").toLowerCase();
-      if (engine.includes("mysql")) {
-        cli.output(`\u2713 Engine type: mysql detected`);
-      }
-      if (engine.includes("postgres")) {
-        cli.output(`\u2713 Engine type: postgres detected`);
-      }
-      if (status === "available") {
-        cli.output(`\u2713 Status: available confirmed`);
-      }
-      const state = formatInstanceState(dbInstance, this.state.existing);
-      Object.assign(this.state, state);
-      cli.output("=== End DB Instance Information ===");
-    } catch (error) {
-      const errorMsg = `Failed to get instance info for ${dbInstanceIdentifier}: ${error instanceof Error ? error.message : "Unknown error"}`;
-      cli.output(errorMsg);
-      throw new Error(errorMsg);
+  waitStatus(args) {
+    const want = String(args?.status ?? "available");
+    const minutes = Number(args?.timeout ?? 30) || 30;
+    let last = "";
+    for (let i = 0; i <= minutes * 2; i++) {
+      if (i > 0) sleep(3e4);
+      const inst = this.describeInstance(this.id);
+      const status = inst?.status ?? "deleted";
+      if (inst) this.record(inst);
+      if (status !== last) cli.output(`RDS instance ${this.id}: ${status}`);
+      last = status;
+      if (status === want) return;
+      if (FAILED.indexOf(status) >= 0) throw new Error(`RDS instance ${this.id} is ${status}`);
+      if (want !== "deleted" && status === "deleted") throw new Error(`RDS instance ${this.id} not found`);
     }
+    throw new Error(`RDS instance ${this.id} is still ${last} after ${minutes} minutes`);
   }
-  updatePassword(_args) {
-    const dbInstanceIdentifier = this.getDBInstanceIdentifier();
-    try {
-      if (!this.state.db_instance_identifier) {
-        cli.output(`DB instance ${dbInstanceIdentifier} not found in entity state`);
-        throw new Error(`DB instance ${dbInstanceIdentifier} not found`);
-      }
-      cli.output("=== Updating Database Password ===");
-      cli.output(`Instance ID: ${dbInstanceIdentifier}`);
-      const secretRef = this.definition.password_secret_ref || `${dbInstanceIdentifier}-master-password`;
-      const password = this.getOrCreatePassword();
-      cli.output(`Secret Reference: ${secretRef}`);
-      cli.output("Updating master password...");
-      const modifyParams = {
-        MasterUserPassword: password,
-        ApplyImmediately: "true"
-      };
-      const response = this.modifyDBInstance(dbInstanceIdentifier, modifyParams);
-      if (response?.DBInstance) {
-        const updatedState = formatInstanceState(response.DBInstance, this.state.existing);
-        Object.assign(this.state, updatedState);
-        cli.output(`Status: ${response.DBInstance.DBInstanceStatus || "Unknown"}`);
-        cli.output("Password update initiated successfully");
-        cli.output("Note: Password change may take a few minutes to complete");
-      }
-      cli.output("=== Password Update Completed ===");
-    } catch (error) {
-      const errorMsg = `Failed to update password: ${error instanceof Error ? error.message : "Unknown error"}`;
-      cli.output(errorMsg);
-      throw new Error(errorMsg);
+  /** The instance, which must exist, for actions. */
+  instanceForAction() {
+    const inst = this.describeInstance(this.id);
+    if (!inst) throw new Error(`RDS instance ${this.id} not found`);
+    return inst;
+  }
+  getInstanceInfo(_args) {
+    const inst = this.instanceForAction();
+    this.record(inst);
+    cli.output("=== DB Instance Information ===");
+    cli.output(`Identifier: ${inst.identifier}`);
+    cli.output(`Status: ${inst.status ?? "unknown"}`);
+    cli.output(`Engine: ${inst.engine ?? "unknown"} ${inst.engineVersion ?? ""}`);
+    cli.output(`Class: ${inst.instanceClass ?? "N/A"}`);
+    cli.output(`Storage: ${inst.allocatedStorage ?? 0}GB (${inst.storageType ?? "N/A"})`);
+    cli.output(`Master Username: ${inst.masterUsername ?? "N/A"}`);
+    cli.output(`Endpoint: ${inst.endpointAddress ? `${inst.endpointAddress}:${inst.endpointPort}` : "Not available"}`);
+    cli.output(`Multi-AZ: ${inst.multiAZ ? "Yes" : "No"}`);
+    cli.output(`Publicly Accessible: ${inst.publiclyAccessible ? "Yes" : "No"}`);
+    cli.output(`Backup Retention: ${inst.backupRetentionPeriod ?? 0} days`);
+    cli.output(`Preferred Backup Window: ${inst.preferredBackupWindow ?? "N/A"}`);
+    cli.output(`Preferred Maintenance Window: ${inst.preferredMaintenanceWindow ?? "N/A"}`);
+    cli.output(`Deletion Protection: ${inst.deletionProtection ? "Yes" : "No"}`);
+    cli.output(`Managed by this entity: ${this.state.existing ? "No (existed before)" : "Yes"}`);
+    if (inst.securityGroupIds.length > 0) {
+      cli.output("Security Groups:");
+      for (const sg of inst.securityGroupIds) cli.output(`  - ${sg.id} (${sg.status ?? "unknown"})`);
     }
+    if (Object.keys(inst.pending).length > 0) {
+      cli.output(`Pending changes: ${Object.entries(inst.pending).map(([k, v]) => `${k}=${v}`).join(", ")}`);
+    }
+    cli.output("=== End DB Instance Information ===");
+  }
+  getConnectionInfo(_args) {
+    const inst = this.instanceForAction();
+    if (!inst.endpointAddress) {
+      cli.output(`RDS instance ${this.id} has no endpoint yet (${inst.status})`);
+      return;
+    }
+    const host = inst.endpointAddress;
+    const port = inst.endpointPort;
+    const user = inst.masterUsername;
+    cli.output("=== Connection Information ===");
+    cli.output(`Host: ${host}`);
+    cli.output(`Port: ${port}`);
+    cli.output(`Database Engine: ${inst.engine}`);
+    cli.output(`Master Username: ${user}`);
+    if (!this.state.existing) cli.output(`Password: in Monk secret ${this.secretRef}`);
+    cli.output(`Connection String: ${inst.engine}://${user}@${host}:${port}/${inst.dbName ?? ""}`);
+    if (inst.engine === "mysql" || inst.engine === "mariadb") {
+      cli.output(`MySQL/MariaDB CLI: mysql -h ${host} -P ${port} -u ${user} -p`);
+    } else if (inst.engine === "postgres") {
+      cli.output(`PostgreSQL CLI: psql -h ${host} -p ${port} -U ${user} -d ${inst.dbName ?? "postgres"}`);
+    }
+    cli.output("=== End Connection Information ===");
+  }
+  updatePassword(args) {
+    if (this.state.existing) {
+      throw new Error(`RDS instance ${this.id} existed before this entity; its password is not changed`);
+    }
+    const inst = this.whenAvailable(this.instanceForAction());
+    if (String(args?.rotate ?? "") === "true") {
+      secret.set(this.secretRef, "");
+    }
+    const password = this.getOrCreatePassword();
+    const r = this.rds("ModifyDBInstance", { DBInstanceIdentifier: inst.identifier, MasterUserPassword: password, ApplyImmediately: true }, false);
+    const n = child(r, "DBInstance");
+    if (n) this.record(parseDBInstance(n));
+    this.state.last_modified = (/* @__PURE__ */ new Date()).toISOString();
+    cli.output(`master password of RDS instance ${this.id} set from Monk secret ${this.secretRef}; it takes effect within a few minutes`);
   }
   getBackupInfo(_args) {
-    const dbInstanceIdentifier = this.getDBInstanceIdentifier();
-    cli.output(`==================================================`);
-    cli.output(`\u{1F4E6} Backup Information for RDS instance`);
-    cli.output(`Instance: ${dbInstanceIdentifier}`);
-    cli.output(`Region: ${this.region}`);
-    cli.output(`==================================================`);
-    if (!this.state.db_instance_identifier) {
-      cli.output(`
-\u274C DB instance ${dbInstanceIdentifier} not found in entity state`);
-      throw new Error(`DB instance ${dbInstanceIdentifier} not found`);
-    }
+    const inst = this.instanceForAction();
+    const retention = inst.backupRetentionPeriod ?? 0;
+    cli.output(`=== Backup Information: ${this.id} (${this.region}) ===`);
+    cli.output(`Backup Retention Period: ${retention} days`);
+    cli.output(`Automated Backups: ${retention > 0 ? "Enabled" : "Disabled (set backup_retention_period > 0)"}`);
+    cli.output(`Preferred Backup Window: ${inst.preferredBackupWindow ?? "Not set"}`);
+    if (inst.latestRestorableTime) cli.output(`Latest Restorable Time: ${inst.latestRestorableTime}`);
+    cli.output("Manual snapshots: monk do <path>/create-snapshot, monk do <path>/list-snapshots");
+  }
+  describeSnapshot(snapshotId) {
     try {
-      const response = this.checkDBInstanceExists(dbInstanceIdentifier);
-      if (!response) {
-        cli.output(`
-\u274C DB instance ${dbInstanceIdentifier} not found in AWS`);
-        throw new Error(`DB instance ${dbInstanceIdentifier} not found`);
-      }
-      const dbInstance = response.DBInstance;
-      if (!dbInstance) {
-        cli.output(`
-\u274C No DB instance data returned for ${dbInstanceIdentifier}`);
-        throw new Error(`No DB instance data returned for ${dbInstanceIdentifier}`);
-      }
-      cli.output(`
-\u{1F527} Backup Configuration:`);
-      cli.output(`   Backup Retention Period: ${dbInstance.BackupRetentionPeriod || 0} days`);
-      cli.output(`   Preferred Backup Window: ${dbInstance.PreferredBackupWindow || "Not set"}`);
-      cli.output(`   Auto Minor Version Upgrade: ${dbInstance?.AutoMinorVersionUpgrade ? "Yes" : "No"}`);
-      const backupEnabled = (dbInstance.BackupRetentionPeriod || 0) > 0;
-      cli.output(`   Automated Backups: ${backupEnabled ? "\u2705 Enabled" : "\u274C Disabled"}`);
-      if (!backupEnabled) {
-        cli.output(`
-\u26A0\uFE0F  Note: Set backup_retention_period > 0 to enable automated backups`);
-      }
-      if (dbInstance?.LatestRestorableTime) {
-        cli.output(`
-\u{1F4C5} Latest Restorable Time: ${dbInstance.LatestRestorableTime}`);
-      }
-      cli.output(`
-\u{1F4CB} To create a manual snapshot:`);
-      cli.output(`   monk do namespace/instance create-snapshot`);
-      cli.output(`
-\u{1F4CB} To list all snapshots:`);
-      cli.output(`   monk do namespace/instance list-snapshots`);
-      cli.output(`
-==================================================`);
-    } catch (error) {
-      cli.output(`
-\u274C Failed to get backup info`);
-      throw new Error(`Get backup info failed: ${error instanceof Error ? error.message : "Unknown error"}`);
+      const r = this.rds("DescribeDBSnapshots", { DBSnapshotIdentifier: snapshotId }, true);
+      const n = children(child(r, "DBSnapshots"), "DBSnapshot")[0];
+      return n ? parseDBSnapshot(n) : void 0;
+    } catch (e) {
+      if (awsErrorCode(e) === "DBSnapshotNotFound" || awsErrorCode(e) === "DBSnapshotNotFoundFault") return void 0;
+      throw e;
     }
+  }
+  listSnapshotsOf(snapshotType) {
+    const out = [];
+    let marker;
+    for (let page = 0; page < 50; page++) {
+      const r = this.rds("DescribeDBSnapshots", { DBInstanceIdentifier: this.id, SnapshotType: snapshotType, MaxRecords: 100, Marker: marker }, true);
+      out.push(...children(child(r, "DBSnapshots"), "DBSnapshot").map(parseDBSnapshot));
+      marker = text(r, "Marker");
+      if (!marker) break;
+    }
+    return out;
   }
   createSnapshot(args) {
-    const dbInstanceIdentifier = this.getDBInstanceIdentifier();
-    cli.output(`==================================================`);
-    cli.output(`Creating backup snapshot for RDS instance`);
-    cli.output(`Instance: ${dbInstanceIdentifier}`);
-    cli.output(`Region: ${this.region}`);
-    cli.output(`==================================================`);
-    if (!this.state.db_instance_identifier) {
-      cli.output(`
-\u274C DB instance ${dbInstanceIdentifier} not found in entity state`);
-      throw new Error(`DB instance ${dbInstanceIdentifier} not found`);
-    }
-    const snapshotId = args?.snapshot_id || `${dbInstanceIdentifier}-snapshot-${Date.now()}`;
-    const description = args?.description;
-    cli.output(`Snapshot ID: ${snapshotId}`);
-    if (description) {
-      cli.output(`Description: ${description}`);
-    }
-    try {
-      const tags = {};
-      if (description) {
-        tags["Description"] = description;
-      }
-      tags["CreatedBy"] = "monk-rds-entity";
-      tags["CreatedAt"] = (/* @__PURE__ */ new Date()).toISOString();
-      const snapshot = this.createDBSnapshot(dbInstanceIdentifier, snapshotId, tags);
-      cli.output(`
-\u2705 Snapshot creation initiated successfully!`);
-      cli.output(`Snapshot ID: ${snapshot.db_snapshot_identifier}`);
-      cli.output(`Status: ${snapshot.status || "creating"}`);
-      cli.output(`Engine: ${snapshot.engine || this.definition.engine}`);
-      if (snapshot.snapshot_create_time) {
-        cli.output(`Created at: ${snapshot.snapshot_create_time}`);
-      }
-      cli.output(`
-\u{1F4CB} Note: Snapshot creation may take several minutes depending on database size.`);
-      cli.output(`Use 'monk do namespace/instance list-snapshots' to check status.`);
-      cli.output(`==================================================`);
-    } catch (error) {
-      cli.output(`
-\u274C Failed to create backup snapshot`);
-      throw new Error(`Snapshot creation failed: ${error instanceof Error ? error.message : "Unknown error"}`);
-    }
+    this.instanceForAction();
+    const snapshotId = args?.snapshot_id || `${this.id}-snapshot-${Date.now()}`;
+    const tags = { CreatedBy: "monk-rds-entity" };
+    if (args?.description) tags.Description = String(args.description);
+    const { resource, adopted } = ensureCreated({
+      find: /* @__PURE__ */ __name(() => this.describeSnapshot(snapshotId), "find"),
+      create: /* @__PURE__ */ __name(() => {
+        const r = this.rds("CreateDBSnapshot", { DBInstanceIdentifier: this.id, DBSnapshotIdentifier: snapshotId, ...tagParams(tags) }, false);
+        const n = child(r, "DBSnapshot");
+        return n ? parseDBSnapshot(n) : { db_snapshot_identifier: snapshotId, status: "creating" };
+      }, "create"),
+      what: `snapshot ${snapshotId}`
+    });
+    if (adopted) throw new Error(`snapshot ${snapshotId} already exists (${resource.status})`);
+    cli.output(`creating snapshot ${snapshotId} of RDS instance ${this.id} (${resource.status ?? "creating"}); see list-snapshots for its progress`);
   }
   listSnapshots(args) {
-    const dbInstanceIdentifier = this.getDBInstanceIdentifier();
-    cli.output(`==================================================`);
-    cli.output(`Listing backup snapshots for RDS instance`);
-    cli.output(`Instance: ${dbInstanceIdentifier}`);
-    cli.output(`Region: ${this.region}`);
-    cli.output(`==================================================`);
-    if (!this.state.db_instance_identifier) {
-      cli.output(`
-\u274C DB instance ${dbInstanceIdentifier} not found in entity state`);
-      throw new Error(`DB instance ${dbInstanceIdentifier} not found`);
-    }
     const limit = Number(args?.limit) || 10;
-    const snapshotType = args?.snapshot_type;
-    if (snapshotType) {
-      cli.output(`Filter: ${snapshotType} snapshots only`);
-    }
-    try {
-      const snapshots = this.listDBSnapshots(dbInstanceIdentifier, snapshotType);
-      cli.output(`
-Total snapshots found: ${snapshots.length}`);
-      cli.output(`Showing: ${Math.min(snapshots.length, limit)} snapshot(s)
-`);
-      if (snapshots.length === 0) {
-        cli.output(`No snapshots found for this instance.`);
-        cli.output(`Create a snapshot using: monk do namespace/instance create-snapshot`);
-      } else {
-        const sortedSnapshots = [...snapshots].sort((a, b) => {
-          const timeA = a.snapshot_create_time ? new Date(a.snapshot_create_time).getTime() : 0;
-          const timeB = b.snapshot_create_time ? new Date(b.snapshot_create_time).getTime() : 0;
-          return timeB - timeA;
-        });
-        const displaySnapshots = sortedSnapshots.slice(0, limit);
-        for (let i = 0; i < displaySnapshots.length; i++) {
-          const snapshot = displaySnapshots[i];
-          const statusIcon = this.getSnapshotStatusIcon(snapshot.status);
-          cli.output(`${statusIcon} Snapshot #${i + 1}`);
-          cli.output(`   ID: ${snapshot.db_snapshot_identifier}`);
-          cli.output(`   Status: ${snapshot.status || "unknown"}`);
-          cli.output(`   Type: ${snapshot.snapshot_type || "manual"}`);
-          cli.output(`   Created: ${snapshot.snapshot_create_time || "N/A"}`);
-          cli.output(`   Engine: ${snapshot.engine || "N/A"} ${snapshot.engine_version || ""}`);
-          cli.output(`   Storage: ${snapshot.allocated_storage || 0} GB (${snapshot.storage_type || "N/A"})`);
-          if (snapshot.encrypted) {
-            cli.output(`   Encrypted: Yes`);
-          }
-          if (snapshot.percent_progress !== void 0 && snapshot.percent_progress < 100) {
-            cli.output(`   Progress: ${snapshot.percent_progress}%`);
-          }
-          cli.output(``);
-        }
-        if (snapshots.length > limit) {
-          cli.output(`... and ${snapshots.length - limit} more snapshot(s)`);
-          cli.output(`Increase limit with: monk do namespace/instance list-snapshots limit=${snapshots.length}`);
-        }
-      }
-      cli.output(`==================================================`);
-    } catch (error) {
-      cli.output(`
-\u274C Failed to list backup snapshots`);
-      throw new Error(`List snapshots failed: ${error instanceof Error ? error.message : "Unknown error"}`);
+    const snapshots = this.listSnapshotsOf(args?.snapshot_type);
+    snapshots.sort((a, b) => (b.snapshot_create_time ?? "").localeCompare(a.snapshot_create_time ?? ""));
+    cli.output(`Snapshots of ${this.id}: ${snapshots.length}${snapshots.length > limit ? ` (showing ${limit})` : ""}`);
+    for (const s of snapshots.slice(0, limit)) {
+      const progress = s.percent_progress !== void 0 && s.percent_progress < 100 ? `, ${s.percent_progress}%` : "";
+      cli.output(`- ${s.db_snapshot_identifier}: ${s.status ?? "unknown"}${progress}, ${s.snapshot_type ?? "manual"}, created ${s.snapshot_create_time ?? "N/A"}, ${s.allocated_storage ?? 0} GB`);
     }
   }
-  describeSnapshot(args) {
-    cli.output(`==================================================`);
-    cli.output(`Describing backup snapshot`);
-    cli.output(`==================================================`);
+  describeSnapshotAction(args) {
     const snapshotId = args?.snapshot_id;
-    if (!snapshotId) {
-      cli.output(`
-\u274C 'snapshot_id' is required`);
-      throw new Error(
-        `'snapshot_id' is required.
-Usage: monk do namespace/instance describe-snapshot snapshot_id="your-snapshot-id"
-
-To find snapshot IDs, run: monk do namespace/instance list-snapshots`
-      );
-    }
-    cli.output(`Snapshot ID: ${snapshotId}`);
-    try {
-      const snapshot = this.describeDBSnapshot(snapshotId);
-      if (!snapshot) {
-        cli.output(`
-\u274C Snapshot not found: ${snapshotId}`);
-        throw new Error(`Snapshot ${snapshotId} not found`);
-      }
-      const statusIcon = this.getSnapshotStatusIcon(snapshot.status);
-      cli.output(`
-${statusIcon} Snapshot Details`);
-      cli.output(`   Identifier: ${snapshot.db_snapshot_identifier}`);
-      cli.output(`   Source Instance: ${snapshot.db_instance_identifier}`);
-      cli.output(`   Status: ${snapshot.status || "unknown"}`);
-      cli.output(`   Type: ${snapshot.snapshot_type || "manual"}`);
-      cli.output(`   Created: ${snapshot.snapshot_create_time || "N/A"}`);
-      cli.output(`   Engine: ${snapshot.engine || "N/A"} ${snapshot.engine_version || ""}`);
-      cli.output(`   Storage: ${snapshot.allocated_storage || 0} GB`);
-      cli.output(`   Storage Type: ${snapshot.storage_type || "N/A"}`);
-      cli.output(`   Availability Zone: ${snapshot.availability_zone || "N/A"}`);
-      cli.output(`   VPC ID: ${snapshot.vpc_id || "N/A"}`);
-      cli.output(`   Encrypted: ${snapshot.encrypted ? "Yes" : "No"}`);
-      if (snapshot.kms_key_id) {
-        cli.output(`   KMS Key: ${snapshot.kms_key_id}`);
-      }
-      if (snapshot.db_snapshot_arn) {
-        cli.output(`   ARN: ${snapshot.db_snapshot_arn}`);
-      }
-      if (snapshot.percent_progress !== void 0) {
-        cli.output(`   Progress: ${snapshot.percent_progress}%`);
-      }
-      if (snapshot.status === "available") {
-        cli.output(`
-\u{1F4CB} This snapshot can be used for restore operations.`);
-        cli.output(`   Use: monk do namespace/instance restore snapshot_id="${snapshotId}" target_id="new-instance"`);
-      } else if (snapshot.status === "creating") {
-        cli.output(`
-\u23F3 Snapshot is still being created. Check back later.`);
-      }
-      cli.output(`
-==================================================`);
-    } catch (error) {
-      if (error instanceof Error && error.message.includes("not found")) {
-        throw error;
-      }
-      cli.output(`
-\u274C Failed to describe snapshot`);
-      throw new Error(`Describe snapshot failed: ${error instanceof Error ? error.message : "Unknown error"}`);
-    }
+    if (!snapshotId) throw new Error("'snapshot_id' is required, e.g. monk do <path>/describe-snapshot snapshot_id=my-snapshot");
+    const s = this.describeSnapshot(snapshotId);
+    if (!s) throw new Error(`Snapshot ${snapshotId} not found`);
+    cli.output(`Snapshot ${s.db_snapshot_identifier}`);
+    cli.output(`   Source Instance: ${s.db_instance_identifier}`);
+    cli.output(`   Status: ${s.status ?? "unknown"}`);
+    cli.output(`   Type: ${s.snapshot_type ?? "manual"}`);
+    cli.output(`   Created: ${s.snapshot_create_time ?? "N/A"}`);
+    cli.output(`   Engine: ${s.engine ?? "N/A"} ${s.engine_version ?? ""}`);
+    cli.output(`   Storage: ${s.allocated_storage ?? 0} GB (${s.storage_type ?? "N/A"})`);
+    cli.output(`   Encrypted: ${s.encrypted ? "Yes" : "No"}`);
+    if (s.percent_progress !== void 0) cli.output(`   Progress: ${s.percent_progress}%`);
+    if (s.db_snapshot_arn) cli.output(`   ARN: ${s.db_snapshot_arn}`);
   }
   deleteSnapshot(args) {
-    cli.output(`==================================================`);
-    cli.output(`\u26A0\uFE0F  DELETE SNAPSHOT - READ CAREFULLY!`);
-    cli.output(`==================================================`);
     const snapshotId = args?.snapshot_id;
-    if (!snapshotId) {
-      cli.output(`
-\u274C 'snapshot_id' is required`);
-      throw new Error(
-        `'snapshot_id' is required.
-Usage: monk do namespace/instance delete-snapshot snapshot_id="your-snapshot-id"
-
-To find snapshot IDs, run: monk do namespace/instance list-snapshots`
-      );
+    if (!snapshotId) throw new Error("'snapshot_id' is required, e.g. monk do <path>/delete-snapshot snapshot_id=my-snapshot");
+    const s = this.describeSnapshot(snapshotId);
+    if (!s) throw new Error(`Snapshot ${snapshotId} not found`);
+    if (s.snapshot_type === "automated") {
+      throw new Error("Automated snapshots can't be deleted; they follow backup_retention_period. Only manual snapshots can be deleted.");
     }
-    cli.output(`Snapshot ID: ${snapshotId}`);
-    try {
-      const snapshot = this.describeDBSnapshot(snapshotId);
-      if (!snapshot) {
-        cli.output(`
-\u274C Snapshot not found: ${snapshotId}`);
-        throw new Error(`Snapshot ${snapshotId} not found`);
-      }
-      if (snapshot.snapshot_type === "automated") {
-        cli.output(`
-\u274C Cannot delete automated snapshots`);
-        throw new Error(
-          "Automated snapshots cannot be deleted directly. They are managed by the backup_retention_period setting. Only manual snapshots can be deleted."
-        );
-      }
-      cli.output(`
-\u26A0\uFE0F  WARNING: This will permanently delete the snapshot!`);
-      cli.output(`   Type: ${snapshot.snapshot_type || "manual"}`);
-      cli.output(`   Created: ${snapshot.snapshot_create_time || "N/A"}`);
-      cli.output(`   Storage: ${snapshot.allocated_storage || 0} GB`);
-      this.deleteDBSnapshot(snapshotId);
-      cli.output(`
-\u2705 Snapshot deletion initiated successfully!`);
-      cli.output(`Snapshot ID: ${snapshotId}`);
-      cli.output(`
-\u{1F4CB} Note: Snapshot deletion may take a few moments to complete.`);
-      cli.output(`==================================================`);
-    } catch (error) {
-      if (error instanceof Error && (error.message.includes("not found") || error.message.includes("Cannot delete"))) {
-        throw error;
-      }
-      cli.output(`
-\u274C Failed to delete snapshot`);
-      throw new Error(`Delete snapshot failed: ${error instanceof Error ? error.message : "Unknown error"}`);
-    }
-  }
-  /**
-   * Get status icon for snapshot status
-   */
-  getSnapshotStatusIcon(status) {
-    const statusLower = (status || "").toLowerCase();
-    switch (statusLower) {
-      case "available":
-        return "\u{1F4F8}";
-      case "creating":
-      case "pending":
-        return "\u23F3";
-      case "deleting":
-        return "\u{1F5D1}\uFE0F";
-      case "failed":
-      case "error":
-        return "\u274C";
-      default:
-        return "\u{1F4F7}";
+    if (deleteIfExists(() => {
+      this.rds("DeleteDBSnapshot", { DBSnapshotIdentifier: snapshotId }, true);
+    })) {
+      cli.output(`deleting snapshot ${snapshotId}`);
+    } else {
+      cli.output(`snapshot ${snapshotId} is already deleted`);
     }
   }
   restoreFromSnapshot(args) {
-    cli.output(`==================================================`);
-    cli.output(`\u{1F504} RESTORE RDS INSTANCE FROM SNAPSHOT`);
-    cli.output(`==================================================`);
-    cli.output(`Region: ${this.region}`);
     const snapshotId = args?.snapshot_id;
-    const targetInstanceId = args?.target_id || args?.target_instance_id;
-    if (!snapshotId) {
-      cli.output(`
-\u274C 'snapshot_id' is required`);
-      cli.output(`
-Usage:`);
-      cli.output(`  monk do namespace/instance restore snapshot_id="my-snapshot" target_id="new-db"`);
-      cli.output(`
-To find snapshot IDs, run:`);
-      cli.output(`  monk do namespace/instance list-snapshots`);
-      cli.output(`==================================================`);
-      throw new Error("'snapshot_id' is required for restore operation");
-    }
-    if (!targetInstanceId) {
-      cli.output(`
-\u274C 'target_id' is required`);
-      cli.output(`
-Usage:`);
-      cli.output(`  monk do namespace/instance restore snapshot_id="${snapshotId}" target_id="new-db"`);
-      cli.output(`==================================================`);
-      throw new Error("'target_id' is required for restore operation");
-    }
-    cli.output(`
-Validating snapshot: ${snapshotId}`);
-    const snapshot = this.describeDBSnapshot(snapshotId);
-    if (!snapshot) {
-      cli.output(`
-\u274C Snapshot not found: ${snapshotId}`);
-      throw new Error(`Snapshot ${snapshotId} not found`);
-    }
-    if (snapshot.status !== "available") {
-      cli.output(`
-\u274C Snapshot is not available (status: ${snapshot.status})`);
-      throw new Error(`Snapshot ${snapshotId} is not available for restore (status: ${snapshot.status})`);
-    }
-    const existingInstance = this.checkDBInstanceExists(targetInstanceId);
-    if (existingInstance) {
-      cli.output(`
-\u274C Target instance already exists: ${targetInstanceId}`);
-      throw new Error(`Cannot restore: DB instance ${targetInstanceId} already exists`);
-    }
-    cli.output(`\u2705 Snapshot found: ${snapshot.db_snapshot_identifier}`);
-    cli.output(`   Source Instance: ${snapshot.db_instance_identifier}`);
-    cli.output(`   Engine: ${snapshot.engine || "N/A"} ${snapshot.engine_version || ""}`);
-    cli.output(`   Storage: ${snapshot.allocated_storage || 0} GB`);
-    cli.output(`   Created: ${snapshot.snapshot_create_time || "N/A"}`);
-    const options = {};
-    if (args?.instance_class) {
-      options.dbInstanceClass = args.instance_class;
-    }
-    if (args?.port) {
-      options.port = Number(args.port);
-    }
-    if (args?.availability_zone) {
-      options.availabilityZone = args.availability_zone;
-    }
-    if (args?.db_subnet_group_name) {
-      options.dbSubnetGroupName = args.db_subnet_group_name;
-    }
-    if (args?.multi_az !== void 0) {
-      options.multiAZ = String(args.multi_az) === "true";
-    }
-    if (args?.publicly_accessible !== void 0) {
-      options.publiclyAccessible = String(args.publicly_accessible) === "true";
-    }
-    if (args?.storage_type) {
-      options.storageType = args.storage_type;
-    }
-    if (args?.vpc_security_group_ids) {
-      const sgIds = args.vpc_security_group_ids.split(",").map((s) => s.trim()).filter((s) => s);
-      if (sgIds.length > 0) {
-        options.vpcSecurityGroupIds = sgIds;
-      }
-    }
-    options.tags = {
-      "RestoredFrom": snapshotId,
-      "RestoredBy": "monk-rds-entity",
-      "RestoredAt": (/* @__PURE__ */ new Date()).toISOString()
+    const target = args?.target_id || args?.target_instance_id;
+    if (!snapshotId) throw new Error("'snapshot_id' is required for restore");
+    if (!target) throw new Error("'target_id' is required for restore");
+    if (!validateDBInstanceIdentifier(target)) throw new Error(`Invalid DB instance identifier: ${target}`);
+    const s = this.describeSnapshot(snapshotId);
+    if (!s) throw new Error(`Snapshot ${snapshotId} not found`);
+    if (s.status !== "available") throw new Error(`Snapshot ${snapshotId} is not available for restore (status: ${s.status})`);
+    const bool = /* @__PURE__ */ __name((v) => v === void 0 ? void 0 : String(v) === "true", "bool");
+    const sgs = args?.vpc_security_group_ids ? String(args.vpc_security_group_ids).split(",").map((x) => x.trim()).filter((x) => x) : [];
+    const params = {
+      DBSnapshotIdentifier: snapshotId,
+      DBInstanceIdentifier: target,
+      DBInstanceClass: args?.instance_class,
+      Port: args?.port ? Number(args.port) : void 0,
+      AvailabilityZone: args?.availability_zone,
+      DBSubnetGroupName: args?.db_subnet_group_name,
+      MultiAZ: bool(args?.multi_az),
+      PubliclyAccessible: bool(args?.publicly_accessible),
+      StorageType: args?.storage_type,
+      ...listParams("VpcSecurityGroupIds", sgs),
+      ...tagParams({ RestoredFrom: snapshotId, RestoredBy: "monk-rds-entity" })
     };
-    cli.output(`
---------------------------------------------------`);
-    cli.output(`\u{1F4CB} Restore Configuration:`);
-    cli.output(`   Target Instance ID: ${targetInstanceId}`);
-    cli.output(`   Source Snapshot: ${snapshotId}`);
-    if (options.dbInstanceClass) cli.output(`   Instance Class: ${options.dbInstanceClass}`);
-    if (options.port) cli.output(`   Port: ${options.port}`);
-    if (options.availabilityZone) cli.output(`   Availability Zone: ${options.availabilityZone}`);
-    if (options.dbSubnetGroupName) cli.output(`   Subnet Group: ${options.dbSubnetGroupName}`);
-    if (options.multiAZ !== void 0) cli.output(`   Multi-AZ: ${options.multiAZ}`);
-    if (options.publiclyAccessible !== void 0) cli.output(`   Publicly Accessible: ${options.publiclyAccessible}`);
-    if (options.storageType) cli.output(`   Storage Type: ${options.storageType}`);
-    if (options.vpcSecurityGroupIds) cli.output(`   Security Groups: ${options.vpcSecurityGroupIds.join(", ")}`);
-    cli.output(`
-\u26A0\uFE0F  WARNING: This will create a NEW RDS instance.`);
-    cli.output(`   The original instance will NOT be affected.`);
-    cli.output(`--------------------------------------------------`);
-    try {
-      cli.output(`
-\u{1F680} Initiating restore operation...`);
-      const response = this.restoreDBInstanceFromSnapshot(snapshotId, targetInstanceId, options);
-      if (response?.DBInstance) {
-        cli.output(`
-\u2705 Restore initiated successfully!`);
-        cli.output(`   New Instance ID: ${response.DBInstance.DBInstanceIdentifier}`);
-        cli.output(`   Status: ${response.DBInstance.DBInstanceStatus || "creating"}`);
-        cli.output(`   Engine: ${response.DBInstance.Engine || snapshot.engine}`);
-        if (response.DBInstance.DBInstanceClass) {
-          cli.output(`   Instance Class: ${response.DBInstance.DBInstanceClass}`);
-        }
-        cli.output(`
-\u23F3 The instance is being restored. This may take several minutes.`);
-        cli.output(`
-\u{1F4CB} To check the status of the restored instance:`);
-        cli.output(`   aws rds describe-db-instances --db-instance-identifier ${targetInstanceId} --region ${this.region}`);
-        cli.output(`
-\u{1F4CB} Once available, you can connect using the endpoint shown in AWS Console.`);
-        cli.output(`
-\u26A0\uFE0F  Note: The restored instance will have a new endpoint address.`);
-        cli.output(`   You may need to update your application configuration.`);
-      } else {
-        cli.output(`
-\u26A0\uFE0F  Restore initiated but no instance details returned.`);
-        cli.output(`   Check AWS Console for status.`);
-      }
-      cli.output(`
-==================================================`);
-    } catch (error) {
-      cli.output(`
-\u274C Failed to restore from snapshot`);
-      cli.output(`Error: ${error instanceof Error ? error.message : "Unknown error"}`);
-      cli.output(`==================================================`);
-      throw new Error(`Restore failed: ${error instanceof Error ? error.message : "Unknown error"}`);
-    }
+    const { resource, adopted } = ensureCreated({
+      find: /* @__PURE__ */ __name(() => this.describeInstance(target), "find"),
+      create: /* @__PURE__ */ __name(() => {
+        const n = child(this.rds("RestoreDBInstanceFromDBSnapshot", params, false), "DBInstance");
+        return n ? parseDBInstance(n) : { identifier: target, securityGroupIds: [], tags: {}, pending: {}, status: "creating" };
+      }, "create"),
+      what: `RDS instance ${target}`
+    });
+    if (adopted) throw new Error(`Cannot restore: DB instance ${target} already exists`);
+    cli.output(`restoring RDS instance ${target} from snapshot ${snapshotId} (${resource.status ?? "creating"}); it is not managed by Monk`);
+    cli.output(`check it with: monk do <path>/get-restore-status instance_id=${target}`);
   }
   getRestoreStatus(args) {
-    cli.output(`==================================================`);
-    cli.output(`\u{1F504} RESTORE STATUS CHECK`);
-    cli.output(`==================================================`);
-    cli.output(`Region: ${this.region}`);
     const instanceId = args?.instance_id || args?.target_id;
-    if (!instanceId) {
-      cli.output(`
-\u274C 'instance_id' is required`);
-      cli.output(`
-Usage:`);
-      cli.output(`  monk do namespace/instance/get-restore-status instance_id="restored-db"`);
-      cli.output(`
-The instance_id is the target_id used in the restore operation.`);
-      cli.output(`==================================================`);
-      throw new Error("'instance_id' is required");
-    }
-    cli.output(`Checking instance: ${instanceId}`);
-    cli.output(`--------------------------------------------------`);
-    try {
-      const response = this.checkDBInstanceExists(instanceId);
-      if (!response) {
-        cli.output(`
-\u274C Instance not found: ${instanceId}`);
-        cli.output(`   The instance may still be initializing or the ID is incorrect.`);
-        cli.output(`==================================================`);
-        throw new Error(`Instance ${instanceId} not found`);
-      }
-      const dbInstance = response.DBInstance;
-      const status = dbInstance?.DBInstanceStatus || "unknown";
-      cli.output(`
-\u{1F4CB} Instance Information`);
-      cli.output(`   Instance ID: ${dbInstance?.DBInstanceIdentifier}`);
-      cli.output(`   Status: ${this.getRestoreStatusIcon(status)} ${status}`);
-      cli.output(`   Engine: ${dbInstance?.Engine || "N/A"} ${dbInstance?.EngineVersion || ""}`);
-      cli.output(`   Instance Class: ${dbInstance?.DBInstanceClass || "N/A"}`);
-      cli.output(`   Storage: ${dbInstance?.AllocatedStorage || 0} GB`);
-      if (dbInstance?.Endpoint) {
-        cli.output(`
-\u{1F517} Connection Details`);
-        cli.output(`   Endpoint: ${dbInstance.Endpoint.Address}`);
-        cli.output(`   Port: ${dbInstance.Endpoint.Port}`);
-      } else {
-        cli.output(`
-\u23F3 Endpoint not available yet (instance still creating)`);
-      }
-      if (status === "available") {
-        cli.output(`
-\u2705 Instance is ready and available!`);
-        cli.output(`   You can now connect to the database.`);
-      } else if (status === "creating" || status === "backing-up" || status === "modifying") {
-        cli.output(`
-\u23F3 Instance is still being created/restored.`);
-        cli.output(`   Check again in a few minutes.`);
-      } else if (status === "failed") {
-        cli.output(`
-\u274C Instance creation/restore failed.`);
-        cli.output(`   Check AWS Console for more details.`);
-      }
-      cli.output(`
-==================================================`);
-    } catch (error) {
-      if (error instanceof Error && error.message.includes("not found")) {
-        throw error;
-      }
-      cli.output(`
-\u274C Failed to get instance status`);
-      cli.output(`Error: ${error instanceof Error ? error.message : "Unknown error"}`);
-      cli.output(`==================================================`);
-      throw new Error(`Get restore status failed: ${error instanceof Error ? error.message : "Unknown error"}`);
-    }
+    if (!instanceId) throw new Error("'instance_id' is required");
+    const inst = this.describeInstance(instanceId);
+    if (!inst) throw new Error(`Instance ${instanceId} not found`);
+    cli.output(`Instance ${inst.identifier}: ${inst.status ?? "unknown"}`);
+    cli.output(`   Engine: ${inst.engine ?? "N/A"} ${inst.engineVersion ?? ""}, class ${inst.instanceClass ?? "N/A"}, ${inst.allocatedStorage ?? 0} GB`);
+    cli.output(`   Endpoint: ${inst.endpointAddress ? `${inst.endpointAddress}:${inst.endpointPort}` : "not available yet"}`);
   }
-  /**
-   * Get status icon for restore/instance status
-   */
-  getRestoreStatusIcon(status) {
-    switch (status.toLowerCase()) {
-      case "available":
-        return "\u2705";
-      case "creating":
-      case "backing-up":
-      case "modifying":
-      case "rebooting":
-      case "starting":
-        return "\u23F3";
-      case "failed":
-      case "incompatible-restore":
-      case "incompatible-network":
-        return "\u274C";
-      case "stopped":
-      case "stopping":
-        return "\u23F8\uFE0F";
-      default:
-        return "\u{1F504}";
+  /** The instance's monthly costs, from list prices and CloudWatch. */
+  estimate(inst, detailed) {
+    const d = this.definition;
+    const instanceClass = inst.instanceClass || d.db_instance_class;
+    const engine = inst.engine || normalizeEngine(d.engine);
+    const storage = inst.allocatedStorage ?? d.allocated_storage;
+    const storageType = inst.storageType || d.storage_type || "gp2";
+    const multiAZ = inst.multiAZ ?? d.multi_az ?? false;
+    const rates = fetchRDSRates(this.region, engine, instanceClass, storageType, multiAZ);
+    if (rates.instanceHourly === void 0) throw new Error(`no instance price: ${rates.sources.instance}`);
+    const instanceMonthly = rates.instanceHourly * HOURS_PER_MONTH;
+    const storageMonthly = storage * rates.storagePerGBMonth;
+    const iops = storageType === "io1" || storageType === "io2" ? inst.iops ?? 0 : 0;
+    const iopsMonthly = iops * rates.iopsPerMonth;
+    const retention = inst.backupRetentionPeriod ?? d.backup_retention_period ?? 0;
+    let backupGB = 0;
+    let backupRate = 0;
+    let backupSource = "automated backups disabled";
+    if (retention > 0) {
+      const billed = cloudWatchAverage(this.region, inst.identifier, "TotalBackupStorageBilled");
+      const b = fetchBackupRate(this.region, engine);
+      backupRate = b.rate;
+      backupGB = billed ? billed / 1073741824 : 0;
+      backupSource = billed ? `CloudWatch TotalBackupStorageBilled; rate: ${b.source}` : "backup storage within the free allowance, or not reported by CloudWatch";
     }
+    const backupMonthly = backupGB * backupRate;
+    const total = instanceMonthly + storageMonthly + iopsMonthly + backupMonthly;
+    const round = /* @__PURE__ */ __name((x) => Math.round(x * 100) / 100, "round");
+    if (!detailed) return { total };
+    const metric = /* @__PURE__ */ __name((m) => cloudWatchAverage(this.region, inst.identifier, m), "metric");
+    const outAvg = metric("NetworkTransmitThroughput");
+    const outGB = outAvg ? outAvg * 30 * 24 * 3600 / 1073741824 : 0;
+    return {
+      db_instance_identifier: inst.identifier,
+      region: this.region,
+      summary: {
+        instance_class: instanceClass,
+        engine,
+        allocated_storage_gb: storage,
+        storage_type: storageType,
+        multi_az: multiAZ,
+        estimated_monthly_cost_usd: round(total)
+      },
+      instance_costs: { hourly_rate: rates.instanceHourly, hours_per_month: HOURS_PER_MONTH, monthly_cost_usd: round(instanceMonthly), source: rates.sources.instance },
+      storage_costs: { allocated_gb: storage, rate_per_gb_month: rates.storagePerGBMonth, monthly_cost_usd: round(storageMonthly), source: rates.sources.storage },
+      iops_costs: { provisioned_iops: iops, rate_per_iops_month: rates.iopsPerMonth, monthly_cost_usd: round(iopsMonthly), note: iops ? rates.sources.iops : "IOPS included with gp2/gp3 baseline" },
+      backup_costs: { retention_days: retention, billed_gb: round(backupGB), rate_per_gb_month: backupRate, monthly_cost_usd: round(backupMonthly), source: backupSource },
+      network_out: {
+        gb_last_30_days: round(outGB),
+        note: `not in the total: all traffic the instance sent (CloudWatch NetworkTransmitThroughput), most of it usually free inside the VPC; internet egress is $${LIST_PRICES.transferOutGB}/GB`
+      },
+      cloudwatch_last_30_days: {
+        cpu_utilization_avg: metric("CPUUtilization"),
+        database_connections_avg: metric("DatabaseConnections")
+      },
+      disclaimer: "On-demand prices from the AWS Price List API; reserved instances, savings plans, extra gp3 IOPS/throughput and data transfer are not included."
+    };
   }
   getCostEstimate(_args) {
-    const dbInstanceIdentifier = this.getDBInstanceIdentifier();
-    if (!this.state.db_instance_identifier) {
-      throw new Error("RDS instance not created yet");
-    }
-    try {
-      const response = this.checkDBInstanceExists(dbInstanceIdentifier);
-      if (!response || !response.DBInstance) {
-        throw new Error(`RDS instance ${dbInstanceIdentifier} not found`);
-      }
-      const dbInstance = response.DBInstance;
-      const instanceClass = dbInstance.DBInstanceClass || this.definition.db_instance_class;
-      const engine = dbInstance.Engine || this.definition.engine;
-      const allocatedStorage = dbInstance.AllocatedStorage || this.definition.allocated_storage;
-      const storageType = dbInstance.StorageType || this.definition.storage_type || "gp2";
-      const multiAZ = dbInstance.MultiAZ ?? this.definition.multi_az ?? false;
-      const pricing = this.getRDSPricingRates(instanceClass, engine, storageType);
-      const metrics = this.getCloudWatchRDSMetrics(dbInstanceIdentifier);
-      let instanceCostPerHour = pricing.instanceHourly;
-      if (multiAZ) {
-        instanceCostPerHour *= 2;
-      }
-      const instanceCostMonthly = instanceCostPerHour * 730;
-      let storageCostMonthly = allocatedStorage * pricing.storagePerGBMonth;
-      if (multiAZ) {
-        storageCostMonthly *= 2;
-      }
-      let iopsCostMonthly = 0;
-      if (storageType === "io1" || storageType === "io2") {
-        const provisionedIOPS = dbInstance.Iops || 1e3;
-        iopsCostMonthly = provisionedIOPS * pricing.iopsPerMonth;
-        if (multiAZ) {
-          iopsCostMonthly *= 2;
-        }
-      }
-      let dataTransferCostMonthly = 0;
-      let dataTransferRate = 0;
-      if (metrics && metrics.networkBytesOut > 0) {
-        const dataTransferGB = metrics.networkBytesOut / (1024 * 1024 * 1024);
-        dataTransferRate = this.fetchDataTransferOutRate();
-        dataTransferCostMonthly = dataTransferGB * dataTransferRate;
-      }
-      let backupCostMonthly = 0;
-      let backupRate = 0;
-      let estimatedBackupGB = 0;
-      const backupRetention = dbInstance.BackupRetentionPeriod || this.definition.backup_retention_period || 0;
-      if (backupRetention > 0) {
-        backupRate = this.fetchBackupStorageRate();
-        if (metrics && metrics.totalBackupStorageBilled > 0) {
-          estimatedBackupGB = metrics.totalBackupStorageBilled / (1024 * 1024 * 1024);
-        }
-        backupCostMonthly = estimatedBackupGB * backupRate;
-      }
-      const totalEstimatedCost = instanceCostMonthly + storageCostMonthly + iopsCostMonthly + dataTransferCostMonthly + backupCostMonthly;
-      const costEstimate = {
-        db_instance_identifier: dbInstanceIdentifier,
-        region: this.region,
-        summary: {
-          instance_class: instanceClass,
-          engine,
-          allocated_storage_gb: allocatedStorage,
-          storage_type: storageType,
-          multi_az: multiAZ,
-          estimated_monthly_cost_usd: Math.round(totalEstimatedCost * 100) / 100
-        },
-        instance_costs: {
-          hourly_rate: Math.round(instanceCostPerHour * 1e4) / 1e4,
-          monthly_cost_usd: Math.round(instanceCostMonthly * 100) / 100,
-          multi_az_multiplier: multiAZ ? 2 : 1,
-          note: multiAZ ? "Multi-AZ deployment doubles instance cost" : "Single-AZ deployment"
-        },
-        storage_costs: {
-          allocated_gb: allocatedStorage,
-          storage_type: storageType,
-          rate_per_gb_month: pricing.storagePerGBMonth,
-          multi_az_multiplier: multiAZ ? 2 : 1,
-          monthly_cost_usd: Math.round(storageCostMonthly * 100) / 100
-        },
-        iops_costs: {
-          provisioned_iops: storageType === "io1" || storageType === "io2" ? dbInstance.Iops || 1e3 : 0,
-          rate_per_iops_month: pricing.iopsPerMonth,
-          monthly_cost_usd: Math.round(iopsCostMonthly * 100) / 100,
-          note: storageType === "gp2" || storageType === "gp3" ? "IOPS included with gp2/gp3 storage" : "Provisioned IOPS"
-        },
-        data_transfer_costs: {
-          source: metrics ? "CloudWatch (last 30 days)" : "Not available",
-          bytes_out: metrics ? metrics.networkBytesOut : 0,
-          gb_out: metrics ? Math.round(metrics.networkBytesOut / (1024 * 1024 * 1024) * 1e3) / 1e3 : 0,
-          monthly_cost_usd: Math.round(dataTransferCostMonthly * 100) / 100,
-          pricing_note: "Data OUT pricing fetched from AWS Price List API. Data IN: Free."
-        },
-        backup_costs: {
-          retention_days: backupRetention,
-          estimated_backup_gb: Math.round(estimatedBackupGB * 100) / 100,
-          rate_per_gb_month: backupRate,
-          monthly_cost_usd: Math.round(backupCostMonthly * 100) / 100,
-          note: backupRetention > 0 ? estimatedBackupGB > 0 ? "Backup storage from CloudWatch TotalBackupStorageBilled metric - rate from AWS Price List API" : "Backup retention enabled but CloudWatch TotalBackupStorageBilled metric unavailable - backup cost not estimated" : "Automated backups disabled"
-        },
-        cloudwatch_metrics: metrics ? {
-          source: "CloudWatch (last 30 days)",
-          cpu_utilization_avg: Math.round(metrics.cpuUtilization * 100) / 100,
-          database_connections_avg: Math.round(metrics.databaseConnections),
-          read_iops_avg: Math.round(metrics.readIOPS),
-          write_iops_avg: Math.round(metrics.writeIOPS),
-          network_bytes_in: metrics.networkBytesIn,
-          network_bytes_out: metrics.networkBytesOut
-        } : {
-          source: "Not available",
-          note: "CloudWatch metrics not available or instance is new"
-        },
-        pricing_rates: {
-          source: pricing.source,
-          region: this.region,
-          currency: "USD",
-          instance_hourly: pricing.instanceHourly,
-          storage_per_gb_month: pricing.storagePerGBMonth,
-          iops_per_month: pricing.iopsPerMonth
-        },
-        disclaimer: "Pricing from AWS Price List API. Metrics from CloudWatch. Actual costs may vary based on reserved instances, savings plans, and additional features."
-      };
-      cli.output(`RDS Cost Estimate:
-${JSON.stringify(costEstimate, null, 2)}`);
-    } catch (error) {
-      throw new Error(`Failed to get cost estimate: ${error.message}`);
-    }
+    const inst = this.instanceForAction();
+    cli.output(`RDS Cost Estimate:
+${JSON.stringify(this.estimate(inst, true), null, 2)}`);
   }
   costs() {
-    const dbInstanceIdentifier = this.getDBInstanceIdentifier();
+    const result = /* @__PURE__ */ __name((amount, error) => ({
+      type: "aws-rds-instance",
+      costs: { month: error ? { amount, currency: "USD", error } : { amount, currency: "USD" } }
+    }), "result");
     if (!this.state.db_instance_identifier) {
-      const result = {
-        type: "aws-rds-instance",
-        costs: {
-          month: {
-            amount: "0",
-            currency: "USD"
-          }
-        }
-      };
-      cli.output(JSON.stringify(result));
+      cli.output(JSON.stringify(result("0")));
       return;
     }
     try {
-      const response = this.checkDBInstanceExists(dbInstanceIdentifier);
-      if (!response || !response.DBInstance) {
-        const result2 = {
-          type: "aws-rds-instance",
-          costs: {
-            month: {
-              amount: "0",
-              currency: "USD"
-            }
-          }
-        };
-        cli.output(JSON.stringify(result2));
+      const inst = this.describeInstance(this.id);
+      if (!inst) {
+        cli.output(JSON.stringify(result("0")));
         return;
       }
-      const dbInstance = response.DBInstance;
-      const instanceClass = dbInstance.DBInstanceClass || this.definition.db_instance_class;
-      const engine = dbInstance.Engine || this.definition.engine;
-      const allocatedStorage = dbInstance.AllocatedStorage || this.definition.allocated_storage;
-      const storageType = dbInstance.StorageType || this.definition.storage_type || "gp2";
-      const multiAZ = dbInstance.MultiAZ ?? this.definition.multi_az ?? false;
-      const pricing = this.getRDSPricingRates(instanceClass, engine, storageType);
-      let instanceCostPerHour = pricing.instanceHourly;
-      if (multiAZ) {
-        instanceCostPerHour *= 2;
-      }
-      const instanceCostMonthly = instanceCostPerHour * 730;
-      let storageCostMonthly = allocatedStorage * pricing.storagePerGBMonth;
-      if (multiAZ) {
-        storageCostMonthly *= 2;
-      }
-      let iopsCostMonthly = 0;
-      if (storageType === "io1" || storageType === "io2") {
-        const provisionedIOPS = dbInstance.Iops || 1e3;
-        iopsCostMonthly = provisionedIOPS * pricing.iopsPerMonth;
-        if (multiAZ) {
-          iopsCostMonthly *= 2;
-        }
-      }
-      const metrics = this.getCloudWatchRDSMetrics(dbInstanceIdentifier);
-      let dataTransferCostMonthly = 0;
-      if (metrics && metrics.networkBytesOut > 0) {
-        const dataTransferGB = metrics.networkBytesOut / (1024 * 1024 * 1024);
-        const dataTransferRate = this.fetchDataTransferOutRate();
-        dataTransferCostMonthly = dataTransferGB * dataTransferRate;
-      }
-      let backupCostMonthly = 0;
-      const backupRetention = dbInstance.BackupRetentionPeriod || this.definition.backup_retention_period || 0;
-      if (backupRetention > 0) {
-        const backupRate = this.fetchBackupStorageRate();
-        let estimatedBackupGB = 0;
-        if (metrics && metrics.totalBackupStorageBilled > 0) {
-          estimatedBackupGB = metrics.totalBackupStorageBilled / (1024 * 1024 * 1024);
-        }
-        backupCostMonthly = estimatedBackupGB * backupRate;
-      }
-      const totalMonthlyCost = instanceCostMonthly + storageCostMonthly + iopsCostMonthly + dataTransferCostMonthly + backupCostMonthly;
-      const result = {
-        type: "aws-rds-instance",
-        costs: {
-          month: {
-            amount: totalMonthlyCost.toFixed(2),
-            currency: "USD"
-          }
-        }
-      };
-      cli.output(JSON.stringify(result));
-    } catch (error) {
-      const result = {
-        type: "aws-rds-instance",
-        costs: {
-          month: {
-            amount: "0",
-            currency: "USD",
-            error: error.message
-          }
-        }
-      };
-      cli.output(JSON.stringify(result));
-    }
-  }
-  /**
-   * Get RDS pricing rates from AWS Price List API
-   */
-  getRDSPricingRates(instanceClass, engine, storageType) {
-    const apiPricing = this.fetchRDSPricingFromAPI(instanceClass, engine, storageType);
-    if (!apiPricing) {
-      throw new Error("Failed to fetch pricing from AWS Price List API. Ensure you have pricing:GetProducts permission.");
-    }
-    return { ...apiPricing, source: "AWS Price List API" };
-  }
-  /**
-   * Fetch RDS pricing from AWS Price List API
-   */
-  fetchRDSPricingFromAPI(instanceClass, engine, storageType) {
-    const pricingRegion = "us-east-1";
-    const url = `https://api.pricing.${pricingRegion}.amazonaws.com/`;
-    const location = this.getRegionToLocationMap()[this.region];
-    if (!location) {
-      throw new Error(`Unsupported region for RDS pricing: ${this.region}`);
-    }
-    const databaseEngine = this.getEngineToPricingName(engine);
-    const instanceFilters = [
-      { Type: "TERM_MATCH", Field: "serviceCode", Value: "AmazonRDS" },
-      { Type: "TERM_MATCH", Field: "location", Value: location },
-      { Type: "TERM_MATCH", Field: "instanceType", Value: instanceClass },
-      { Type: "TERM_MATCH", Field: "databaseEngine", Value: databaseEngine },
-      { Type: "TERM_MATCH", Field: "deploymentOption", Value: "Single-AZ" }
-    ];
-    const instanceRequestBody = {
-      ServiceCode: "AmazonRDS",
-      Filters: instanceFilters,
-      MaxResults: 10
-    };
-    const instanceResponse = aws.post(url, {
-      service: "pricing",
-      region: pricingRegion,
-      headers: {
-        "Content-Type": "application/x-amz-json-1.1",
-        "X-Amz-Target": "AWSPriceListService.GetProducts"
-      },
-      body: JSON.stringify(instanceRequestBody)
-    });
-    if (instanceResponse.statusCode !== 200) {
-      cli.output(`AWS Pricing API returned status ${instanceResponse.statusCode} for instance pricing`);
-      return null;
-    }
-    const instanceHourly = this.parseFirstNonZeroPrice(instanceResponse.body);
-    if (instanceHourly === 0) {
-      cli.output(`No pricing found for instance class ${instanceClass} with engine ${databaseEngine} in ${location}`);
-      return null;
-    }
-    const storageFilters = [
-      { Type: "TERM_MATCH", Field: "serviceCode", Value: "AmazonRDS" },
-      { Type: "TERM_MATCH", Field: "location", Value: location },
-      { Type: "TERM_MATCH", Field: "productFamily", Value: "Database Storage" },
-      { Type: "TERM_MATCH", Field: "volumeType", Value: this.getStorageTypePricingName(storageType) },
-      { Type: "TERM_MATCH", Field: "deploymentOption", Value: "Single-AZ" }
-    ];
-    const storageRequestBody = {
-      ServiceCode: "AmazonRDS",
-      Filters: storageFilters,
-      MaxResults: 10
-    };
-    const storageResponse = aws.post(url, {
-      service: "pricing",
-      region: pricingRegion,
-      headers: {
-        "Content-Type": "application/x-amz-json-1.1",
-        "X-Amz-Target": "AWSPriceListService.GetProducts"
-      },
-      body: JSON.stringify(storageRequestBody)
-    });
-    if (storageResponse.statusCode !== 200) {
-      cli.output(`AWS Pricing API returned status ${storageResponse.statusCode} for storage pricing`);
-      return null;
-    }
-    const storagePerGBMonth = this.parseFirstNonZeroPrice(storageResponse.body);
-    if (storagePerGBMonth === 0) {
-      cli.output(`No pricing found for storage type ${storageType} in ${location}`);
-      return null;
-    }
-    let iopsPerMonth = 0;
-    if (storageType === "io1" || storageType === "io2") {
-      const iopsFilters = [
-        { Type: "TERM_MATCH", Field: "serviceCode", Value: "AmazonRDS" },
-        { Type: "TERM_MATCH", Field: "location", Value: location },
-        { Type: "TERM_MATCH", Field: "productFamily", Value: "Provisioned IOPS" },
-        { Type: "TERM_MATCH", Field: "deploymentOption", Value: "Single-AZ" }
-      ];
-      const iopsRequestBody = {
-        ServiceCode: "AmazonRDS",
-        Filters: iopsFilters,
-        MaxResults: 10
-      };
-      const iopsResponse = aws.post(url, {
-        service: "pricing",
-        region: pricingRegion,
-        headers: {
-          "Content-Type": "application/x-amz-json-1.1",
-          "X-Amz-Target": "AWSPriceListService.GetProducts"
-        },
-        body: JSON.stringify(iopsRequestBody)
-      });
-      if (iopsResponse.statusCode === 200) {
-        iopsPerMonth = this.parseFirstNonZeroPrice(iopsResponse.body);
-      }
-      if (iopsPerMonth === 0) {
-        cli.output(`No IOPS pricing found for ${storageType} in ${location}`);
-        return null;
-      }
-    }
-    return {
-      instanceHourly,
-      storagePerGBMonth,
-      iopsPerMonth
-    };
-  }
-  /**
-   * Parse RDS IOPS pricing from API response
-   */
-  /**
-   * Parse the first non-zero USD price from an AWS Price List API response.
-   * Used for RDS instance, storage, and IOPS pricing — all of which return a
-   * single price dimension per filtered product.
-   */
-  parseFirstNonZeroPrice(responseBody) {
-    try {
-      const data = JSON.parse(responseBody);
-      if (!data.PriceList || data.PriceList.length === 0) {
-        return 0;
-      }
-      for (const priceItem of data.PriceList) {
-        const product = typeof priceItem === "string" ? JSON.parse(priceItem) : priceItem;
-        const terms = product.terms;
-        if (!terms || !terms.OnDemand) continue;
-        for (const termKey of Object.keys(terms.OnDemand)) {
-          const term = terms.OnDemand[termKey];
-          const priceDimensions = term.priceDimensions;
-          if (!priceDimensions) continue;
-          for (const dimKey of Object.keys(priceDimensions)) {
-            const dimension = priceDimensions[dimKey];
-            const pricePerUnit = dimension.pricePerUnit;
-            if (pricePerUnit && pricePerUnit.USD) {
-              const price = parseFloat(pricePerUnit.USD);
-              if (price > 0) {
-                return price;
-              }
-            }
-          }
-        }
-      }
-    } catch (error) {
-      cli.output(`Warning: Failed to parse RDS pricing: ${error.message}`);
-    }
-    return 0;
-  }
-  /**
-   * Get CloudWatch metrics for RDS instance
-   */
-  getCloudWatchRDSMetrics(dbInstanceIdentifier) {
-    try {
-      const endTime = /* @__PURE__ */ new Date();
-      const startTime = /* @__PURE__ */ new Date();
-      startTime.setDate(startTime.getDate() - 30);
-      const startTimeISO = startTime.toISOString();
-      const endTimeISO = endTime.toISOString();
-      const url = `https://monitoring.${this.region}.amazonaws.com/`;
-      const cpuUtilization = this.getCloudWatchRDSMetric(url, dbInstanceIdentifier, "CPUUtilization", startTimeISO, endTimeISO, "Average") || 0;
-      const databaseConnections = this.getCloudWatchRDSMetric(url, dbInstanceIdentifier, "DatabaseConnections", startTimeISO, endTimeISO, "Average") || 0;
-      const readIOPS = this.getCloudWatchRDSMetric(url, dbInstanceIdentifier, "ReadIOPS", startTimeISO, endTimeISO, "Average") || 0;
-      const writeIOPS = this.getCloudWatchRDSMetric(url, dbInstanceIdentifier, "WriteIOPS", startTimeISO, endTimeISO, "Average") || 0;
-      const periodSeconds = 2592e3;
-      const networkBytesInAvg = this.getCloudWatchRDSMetric(url, dbInstanceIdentifier, "NetworkReceiveThroughput", startTimeISO, endTimeISO, "Average") || 0;
-      const networkBytesIn = networkBytesInAvg * periodSeconds;
-      const networkBytesOutAvg = this.getCloudWatchRDSMetric(url, dbInstanceIdentifier, "NetworkTransmitThroughput", startTimeISO, endTimeISO, "Average") || 0;
-      const networkBytesOut = networkBytesOutAvg * periodSeconds;
-      const totalBackupStorageBilled = this.getCloudWatchRDSMetric(url, dbInstanceIdentifier, "TotalBackupStorageBilled", startTimeISO, endTimeISO, "Average") || 0;
-      return {
-        cpuUtilization,
-        databaseConnections,
-        readIOPS,
-        writeIOPS,
-        networkBytesIn,
-        networkBytesOut,
-        totalBackupStorageBilled
-      };
-    } catch (error) {
-      cli.output(`Note: CloudWatch metrics unavailable: ${error.message}`);
-      return null;
-    }
-  }
-  /**
-   * Fetch a single CloudWatch metric for RDS
-   */
-  getCloudWatchRDSMetric(url, dbInstanceIdentifier, metricName, startTime, endTime, statistic) {
-    try {
-      const queryParams = [
-        "Action=GetMetricStatistics",
-        "Version=2010-08-01",
-        "Namespace=AWS%2FRDS",
-        `MetricName=${encodeURIComponent(metricName)}`,
-        `StartTime=${encodeURIComponent(startTime)}`,
-        `EndTime=${encodeURIComponent(endTime)}`,
-        "Period=2592000",
-        // 30 days in seconds
-        `Statistics.member.1=${statistic}`,
-        "Dimensions.member.1.Name=DBInstanceIdentifier",
-        `Dimensions.member.1.Value=${encodeURIComponent(dbInstanceIdentifier)}`
-      ];
-      const requestUrl = `${url}?${queryParams.join("&")}`;
-      const response = aws.get(requestUrl, {
-        service: "monitoring",
-        region: this.region
-      });
-      if (response.statusCode !== 200) {
-        return null;
-      }
-      const statMatch = statistic === "Sum" ? response.body.match(/<Sum>([\d.]+)<\/Sum>/) : response.body.match(/<Average>([\d.]+)<\/Average>/);
-      if (statMatch) {
-        return parseFloat(statMatch[1]);
-      }
-      return 0;
-    } catch (_error) {
-      return null;
-    }
-  }
-  /**
-   * Map AWS region codes to location names for Pricing API
-   */
-  getRegionToLocationMap() {
-    return {
-      "us-east-1": "US East (N. Virginia)",
-      "us-east-2": "US East (Ohio)",
-      "us-west-1": "US West (N. California)",
-      "us-west-2": "US West (Oregon)",
-      "af-south-1": "Africa (Cape Town)",
-      "ap-east-1": "Asia Pacific (Hong Kong)",
-      "ap-south-1": "Asia Pacific (Mumbai)",
-      "ap-south-2": "Asia Pacific (Hyderabad)",
-      "ap-southeast-1": "Asia Pacific (Singapore)",
-      "ap-southeast-2": "Asia Pacific (Sydney)",
-      "ap-southeast-3": "Asia Pacific (Jakarta)",
-      "ap-southeast-4": "Asia Pacific (Melbourne)",
-      "ap-northeast-1": "Asia Pacific (Tokyo)",
-      "ap-northeast-2": "Asia Pacific (Seoul)",
-      "ap-northeast-3": "Asia Pacific (Osaka)",
-      "ca-central-1": "Canada (Central)",
-      "eu-central-1": "EU (Frankfurt)",
-      "eu-central-2": "EU (Zurich)",
-      "eu-west-1": "EU (Ireland)",
-      "eu-west-2": "EU (London)",
-      "eu-west-3": "EU (Paris)",
-      "eu-south-1": "EU (Milan)",
-      "eu-south-2": "EU (Spain)",
-      "eu-north-1": "EU (Stockholm)",
-      "il-central-1": "Israel (Tel Aviv)",
-      "me-south-1": "Middle East (Bahrain)",
-      "me-central-1": "Middle East (UAE)",
-      "sa-east-1": "South America (Sao Paulo)"
-    };
-  }
-  /**
-   * Map engine name to Pricing API database engine name
-   */
-  getEngineToPricingName(engine) {
-    const engineMap = {
-      "mysql": "MySQL",
-      "postgres": "PostgreSQL",
-      "mariadb": "MariaDB",
-      "oracle-ee": "Oracle",
-      "oracle-se2": "Oracle",
-      "sqlserver-ex": "SQL Server",
-      "sqlserver-web": "SQL Server",
-      "sqlserver-se": "SQL Server",
-      "sqlserver-ee": "SQL Server"
-    };
-    return engineMap[engine.toLowerCase()] || "MySQL";
-  }
-  /**
-   * Map storage type to Pricing API volume type name
-   */
-  getStorageTypePricingName(storageType) {
-    const storageMap = {
-      "gp2": "General Purpose",
-      "gp3": "General Purpose",
-      "io1": "Provisioned IOPS",
-      "io2": "Provisioned IOPS",
-      "standard": "Magnetic",
-      "magnetic": "Magnetic"
-    };
-    return storageMap[storageType] || "General Purpose";
-  }
-  getConnectionInfo(_args) {
-    const dbInstanceIdentifier = this.getDBInstanceIdentifier();
-    try {
-      if (!this.state.db_instance_identifier) {
-        cli.output(`DB instance ${dbInstanceIdentifier} not found in entity state`);
-        throw new Error(`DB instance ${dbInstanceIdentifier} not found`);
-      }
-      const response = this.checkDBInstanceExists(dbInstanceIdentifier);
-      if (!response) {
-        cli.output(`DB instance ${dbInstanceIdentifier} not found in AWS`);
-        throw new Error(`DB instance ${dbInstanceIdentifier} not found`);
-      }
-      const dbInstance = response.DBInstance;
-      if (dbInstance?.Endpoint) {
-        cli.output("=== Connection Information ===");
-        cli.output(`Host: ${dbInstance.Endpoint.Address}`);
-        cli.output(`Port: ${dbInstance.Endpoint.Port}`);
-        cli.output(`Database Engine: ${dbInstance.Engine}`);
-        cli.output(`Master Username: ${dbInstance.MasterUsername}`);
-        cli.output(`Connection String: ${dbInstance.Engine}://${dbInstance.MasterUsername}@${dbInstance.Endpoint.Address}:${dbInstance.Endpoint.Port}/`);
-        if (dbInstance.Engine === "mysql" || dbInstance.Engine === "mariadb") {
-          cli.output(`MySQL/MariaDB CLI: mysql -h ${dbInstance.Endpoint.Address} -P ${dbInstance.Endpoint.Port} -u ${dbInstance.MasterUsername} -p`);
-        } else if (dbInstance.Engine === "postgres") {
-          cli.output(`PostgreSQL CLI: psql -h ${dbInstance.Endpoint.Address} -p ${dbInstance.Endpoint.Port} -U ${dbInstance.MasterUsername} -d postgres`);
-        }
-        cli.output("=== End Connection Information ===");
-      } else {
-        cli.output(`DB instance ${dbInstanceIdentifier} endpoint not available yet`);
-      }
-    } catch (error) {
-      const errorMsg = `Failed to get connection info for ${dbInstanceIdentifier}: ${error instanceof Error ? error.message : "Unknown error"}`;
-      cli.output(errorMsg);
-      throw new Error(errorMsg);
-    }
-  }
-  /**
-   * Fetch data transfer out rate from AWS Price List API.
-   */
-  fetchDataTransferOutRate() {
-    const pricingRegion = "us-east-1";
-    const url = `https://api.pricing.${pricingRegion}.amazonaws.com/`;
-    const location = this.getRegionToLocationMap()[this.region];
-    if (!location) {
-      throw new Error(`Unknown region ${this.region} for data transfer pricing lookup`);
-    }
-    const filters = [
-      { Type: "TERM_MATCH", Field: "serviceCode", Value: "AWSDataTransfer" },
-      { Type: "TERM_MATCH", Field: "fromLocation", Value: location },
-      { Type: "TERM_MATCH", Field: "transferType", Value: "AWS Outbound" }
-    ];
-    const response = aws.post(url, {
-      service: "pricing",
-      region: pricingRegion,
-      headers: {
-        "Content-Type": "application/x-amz-json-1.1",
-        "X-Amz-Target": "AWSPriceListService.GetProducts"
-      },
-      body: JSON.stringify({
-        ServiceCode: "AWSDataTransfer",
-        Filters: filters,
-        MaxResults: 10
-      })
-    });
-    if (response.statusCode !== 200) {
-      throw new Error(`AWS Pricing API returned status ${response.statusCode} for data transfer pricing`);
-    }
-    const rate = this.parseFirstNonZeroPrice(response.body);
-    if (rate <= 0) {
-      throw new Error("Could not parse data transfer pricing from AWS Price List API response");
-    }
-    return rate;
-  }
-  /**
-   * Fetch RDS backup storage rate from AWS Price List API.
-   */
-  fetchBackupStorageRate() {
-    const pricingRegion = "us-east-1";
-    const url = `https://api.pricing.${pricingRegion}.amazonaws.com/`;
-    const location = this.getRegionToLocationMap()[this.region];
-    if (!location) {
-      throw new Error(`Unsupported region for RDS backup pricing: ${this.region}`);
-    }
-    const filters = [
-      { Type: "TERM_MATCH", Field: "serviceCode", Value: "AmazonRDS" },
-      { Type: "TERM_MATCH", Field: "location", Value: location },
-      { Type: "TERM_MATCH", Field: "productFamily", Value: "Storage Snapshot" }
-    ];
-    const response = aws.post(url, {
-      service: "pricing",
-      region: pricingRegion,
-      headers: {
-        "Content-Type": "application/x-amz-json-1.1",
-        "X-Amz-Target": "AWSPriceListService.GetProducts"
-      },
-      body: JSON.stringify({
-        ServiceCode: "AmazonRDS",
-        Filters: filters,
-        MaxResults: 10
-      })
-    });
-    if (response.statusCode !== 200) {
-      throw new Error(`AWS Pricing API returned status ${response.statusCode} for RDS backup storage pricing`);
-    }
-    const rate = this.parseFirstNonZeroPrice(response.body);
-    if (rate <= 0) {
-      throw new Error("Could not parse RDS backup storage pricing from AWS Price List API response");
-    }
-    return rate;
-  }
-  updateStateFromAWS() {
-    const dbInstanceIdentifier = this.getDBInstanceIdentifier();
-    try {
-      const response = this.checkDBInstanceExists(dbInstanceIdentifier);
-      if (response) {
-        const state = formatInstanceState(response.DBInstance, this.state.existing);
-        Object.assign(this.state, state);
-      } else {
-        this.state.existing = false;
-      }
-    } catch (_error) {
+      cli.output(JSON.stringify(result(this.estimate(inst, false).total.toFixed(2))));
+    } catch (e) {
+      cli.output(JSON.stringify(result("0", errorText(e))));
     }
   }
 };
 _init = __decoratorStart(_a);
+__decorateElement(_init, 1, "waitStatus", _waitStatus_dec, _RDSInstance);
 __decorateElement(_init, 1, "getInstanceInfo", _getInstanceInfo_dec, _RDSInstance);
+__decorateElement(_init, 1, "getConnectionInfo", _getConnectionInfo_dec, _RDSInstance);
 __decorateElement(_init, 1, "updatePassword", _updatePassword_dec, _RDSInstance);
 __decorateElement(_init, 1, "getBackupInfo", _getBackupInfo_dec, _RDSInstance);
 __decorateElement(_init, 1, "createSnapshot", _createSnapshot_dec, _RDSInstance);
 __decorateElement(_init, 1, "listSnapshots", _listSnapshots_dec, _RDSInstance);
-__decorateElement(_init, 1, "describeSnapshot", _describeSnapshot_dec, _RDSInstance);
+__decorateElement(_init, 1, "describeSnapshotAction", _describeSnapshotAction_dec, _RDSInstance);
 __decorateElement(_init, 1, "deleteSnapshot", _deleteSnapshot_dec, _RDSInstance);
 __decorateElement(_init, 1, "restoreFromSnapshot", _restoreFromSnapshot_dec, _RDSInstance);
 __decorateElement(_init, 1, "getRestoreStatus", _getRestoreStatus_dec, _RDSInstance);
 __decorateElement(_init, 1, "getCostEstimate", _getCostEstimate_dec, _RDSInstance);
 __decorateElement(_init, 1, "costs", _costs_dec, _RDSInstance);
-__decorateElement(_init, 1, "getConnectionInfo", _getConnectionInfo_dec, _RDSInstance);
 __decoratorMetadata(_init, _RDSInstance);
 __name(_RDSInstance, "RDSInstance");
-__publicField(_RDSInstance, "readiness", { period: 10, initialDelay: 10, attempts: 100 });
+__publicField(_RDSInstance, "readiness", { period: 20, initialDelay: 30, attempts: 90 });
+// Deleting an instance takes 5-10 minutes, then its security group can go.
+__publicField(_RDSInstance, "deletion", { period: 20, attempts: 90 });
 var RDSInstance = _RDSInstance;
 
 

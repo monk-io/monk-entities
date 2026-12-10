@@ -1,0 +1,7 @@
+namespace: aws-ses
+
+identity-base:
+  defines: module
+  metadata:
+    version-hash: d883dfdf3a58
+  source: <<< identity-base.js

@@ -30,234 +30,120 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // input/aws-sqs/sqsBase.ts
 var sqs_base_exports = {};
 __export(sqs_base_exports, {
-  AWSSQSEntity: () => AWSSQSEntity
+  AWSSQSEntity: () => AWSSQSEntity,
+  awsErrorType: () => awsErrorType,
+  isQueueMissing: () => isQueueMissing
 });
 module.exports = __toCommonJS(sqs_base_exports);
 var import_base = require("monkec/base");
+var import_resilience = require("monkec/resilience");
 var import_aws = __toESM(require("cloud/aws"));
-
-// input/aws-sqs/common.ts
-function parseSQSError(responseBody) {
-  try {
-    const parsed = JSON.parse(responseBody);
-    return {
-      code: parsed.Error?.Code || "UnknownError",
-      message: parsed.Error?.Message || "Unknown error occurred"
-    };
-  } catch (error) {
-    return {
-      code: "ParseError",
-      message: `Failed to parse error response: ${responseBody}`
-    };
-  }
+function awsErrorType(err) {
+  const code = err?.code;
+  return typeof code === "string" ? code : void 0;
 }
-var DEFAULT_STANDARD_QUEUE_ATTRIBUTES = {
-  DelaySeconds: 0,
-  MaximumMessageSize: 262144,
-  // 256 KiB
-  MessageRetentionPeriod: 345600,
-  // 4 days
-  ReceiveMessageWaitTimeSeconds: 0,
-  VisibilityTimeout: 30
-  // Note: FifoQueue is not included as AWS rejects this attribute for standard queues
-};
-var DEFAULT_FIFO_QUEUE_ATTRIBUTES = {
-  ...DEFAULT_STANDARD_QUEUE_ATTRIBUTES,
-  FifoQueue: true,
-  ContentBasedDeduplication: false
-};
-
-// input/aws-sqs/sqsBase.ts
+function isQueueMissing(err) {
+  const t = awsErrorType(err);
+  return t === "QueueDoesNotExist" || t === "AWS.SimpleQueueService.NonExistentQueue";
+}
+var THROTTLED = ["RequestThrottled", "ThrottlingException", "OverLimit", "KmsThrottled"];
 var AWSSQSEntity = class extends import_base.MonkEntity {
   get region() {
     return this.definition.region;
   }
-  getQueueUrl(queueName) {
-    const url = `https://sqs.${this.region}.amazonaws.com/`;
-    const body = `Action=GetQueueUrl&QueueName=${encodeURIComponent(queueName)}&Version=2012-11-05`;
-    const response = import_aws.default.post(url, {
-      service: "sqs",
-      region: this.region,
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded"
-      },
-      body
-    });
-    if (response.statusCode !== 200) {
-      const errorMessage = parseSQSError(response.body);
-      throw new Error(`Failed to get queue URL: ${errorMessage}`);
-    }
-    const urlMatch = /<QueueUrl>(.*?)<\/QueueUrl>/.exec(response.body);
-    if (urlMatch && urlMatch[1]) {
-      return urlMatch[1];
-    }
-    throw new Error("Queue URL not found in response");
-  }
-  createQueue(queueName, attributes) {
-    const url = `https://sqs.${this.region}.amazonaws.com/`;
-    let body = `Action=CreateQueue&QueueName=${encodeURIComponent(queueName)}&Version=2012-11-05`;
-    if (attributes) {
-      let attrIndex = 1;
-      for (const [name, value] of Object.entries(attributes)) {
-        body += `&Attribute.${attrIndex}.Name=${encodeURIComponent(name)}`;
-        body += `&Attribute.${attrIndex}.Value=${encodeURIComponent(value)}`;
-        attrIndex++;
-      }
-    }
-    const response = import_aws.default.post(url, {
-      service: "sqs",
-      region: this.region,
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded"
-      },
-      body
-    });
-    if (response.statusCode !== 200) {
-      throw new Error(`Failed to create queue: ${response.body}`);
-    }
-    const urlMatch = /<QueueUrl>(.*?)<\/QueueUrl>/.exec(response.body);
-    if (urlMatch && urlMatch[1]) {
-      return { QueueUrl: urlMatch[1] };
-    }
-    throw new Error("Queue URL not found in response");
-  }
-  deleteQueue(queueUrl) {
-    const body = `Action=DeleteQueue&QueueUrl=${encodeURIComponent(queueUrl)}&Version=2012-11-05`;
-    const response = import_aws.default.post(queueUrl, {
-      service: "sqs",
-      region: this.region,
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded"
-      },
-      body
-    });
-    if (response.statusCode !== 200) {
-      const errorMessage = parseSQSError(response.body);
-      throw new Error(`Failed to delete queue: ${errorMessage}`);
-    }
-  }
-  getQueueAttributes(queueUrl, attributeNames = ["All"]) {
-    const url = queueUrl;
-    let body = `Action=GetQueueAttributes&Version=2012-11-05`;
-    attributeNames.forEach((name, index) => {
-      body += `&AttributeName.${index + 1}=${encodeURIComponent(name)}`;
-    });
-    const response = import_aws.default.post(url, {
-      service: "sqs",
-      region: this.region,
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded"
-      },
-      body
-    });
-    if (response.statusCode !== 200) {
-      const errorMessage = parseSQSError(response.body);
-      throw new Error(`Failed to get queue attributes: ${errorMessage}`);
-    }
-    const attributes = {};
-    const patterns = [
-      /<Attribute><n>(.*?)<\/n><Value>(.*?)<\/Value><\/Attribute>/g,
-      /<Attribute><Name>(.*?)<\/Name><Value>(.*?)<\/Value><\/Attribute>/g,
-      /<member><Name>(.*?)<\/Name><Value>(.*?)<\/Value><\/member>/g
-    ];
-    for (const regex of patterns) {
-      let match;
-      while ((match = regex.exec(response.body)) !== null) {
-        attributes[match[1]] = match[2];
-      }
-      regex.lastIndex = 0;
-    }
-    return { Attributes: attributes };
-  }
-  setQueueAttributes(queueUrl, attributes) {
-    let body = `Action=SetQueueAttributes&QueueUrl=${encodeURIComponent(queueUrl)}&Version=2012-11-05`;
-    let attrIndex = 1;
-    for (const [name, value] of Object.entries(attributes)) {
-      body += `&Attribute.${attrIndex}.Name=${encodeURIComponent(name)}`;
-      body += `&Attribute.${attrIndex}.Value=${encodeURIComponent(value)}`;
-      attrIndex++;
-    }
-    const response = import_aws.default.post(queueUrl, {
-      service: "sqs",
-      region: this.region,
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded"
-      },
-      body
-    });
-    if (response.statusCode !== 200) {
-      const errorMessage = parseSQSError(response.body);
-      throw new Error(`Failed to set queue attributes: ${errorMessage}`);
-    }
-  }
-  sendMessage(queueUrl, messageBody, messageAttributes) {
-    let body = `Action=SendMessage&QueueUrl=${encodeURIComponent(queueUrl)}&MessageBody=${encodeURIComponent(messageBody)}&Version=2012-11-05`;
-    if (messageAttributes) {
-      let attrIndex = 1;
-      for (const [name, attr] of Object.entries(messageAttributes)) {
-        body += `&MessageAttribute.${attrIndex}.Name=${encodeURIComponent(name)}`;
-        body += `&MessageAttribute.${attrIndex}.Value.DataType=${encodeURIComponent(attr.DataType || "String")}`;
-        body += `&MessageAttribute.${attrIndex}.Value.StringValue=${encodeURIComponent(attr.StringValue || "")}`;
-        attrIndex++;
-      }
-    }
-    const response = import_aws.default.post(queueUrl, {
-      service: "sqs",
-      region: this.region,
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded"
-      },
-      body
-    });
-    if (response.statusCode !== 200) {
-      throw new Error(`Failed to send message: ${response.body}`);
-    }
-    const messageIdMatch = /<MessageId>(.*?)<\/MessageId>/.exec(response.body);
-    const md5Match = /<MD5OfBody>(.*?)<\/MD5OfBody>/.exec(response.body);
-    return {
-      MessageId: messageIdMatch ? messageIdMatch[1] : void 0,
-      MD5OfBody: md5Match ? md5Match[1] : void 0
-    };
-  }
-  receiveMessage(queueUrl, maxNumberOfMessages = 1, waitTimeSeconds = 0) {
-    const body = `Action=ReceiveMessage&QueueUrl=${encodeURIComponent(queueUrl)}&MaxNumberOfMessages=${maxNumberOfMessages}&WaitTimeSeconds=${waitTimeSeconds}&Version=2012-11-05`;
-    const response = import_aws.default.post(queueUrl, {
-      service: "sqs",
-      region: this.region,
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded"
-      },
-      body
-    });
-    if (response.statusCode !== 200) {
-      throw new Error(`Failed to receive messages: ${response.body}`);
-    }
-    return { Messages: [] };
-  }
-  deleteMessage(queueUrl, receiptHandle) {
-    const body = `Action=DeleteMessage&QueueUrl=${encodeURIComponent(queueUrl)}&ReceiptHandle=${encodeURIComponent(receiptHandle)}&Version=2012-11-05`;
-    const response = import_aws.default.post(queueUrl, {
-      service: "sqs",
-      region: this.region,
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded"
-      },
-      body
-    });
-    if (response.statusCode !== 200) {
-      throw new Error(`Failed to delete message: ${response.body}`);
-    }
-  }
-  queueExists(queueName) {
+  /**
+   * Sends one call and returns its JSON. A failure is thrown as an Error
+   * monkec/resilience understands, with the AWS error type as code.
+   */
+  call(action, body) {
+    const region = this.region;
+    if (!region) throw new Error("region is required");
+    const url = `https://sqs.${region}.amazonaws.com/`;
+    let resp;
     try {
-      this.getQueueUrl(queueName);
-      return true;
-    } catch (error) {
-      return false;
+      resp = import_aws.default.post(url, {
+        service: "sqs",
+        region,
+        headers: {
+          "X-Amz-Target": `AmazonSQS.${action}`,
+          "Content-Type": "application/x-amz-json-1.0"
+        },
+        body: JSON.stringify(body ?? {})
+      });
+    } catch (e) {
+      throw failure(`SQS ${action} failed: ${e instanceof Error ? e.message : String(e)}`, "transport", 0, url, "", {});
     }
+    if (!resp || !resp.statusCode) {
+      throw failure(`SQS ${action} failed: ${resp?.error ?? "no response"}`, "transport", 0, url, "", {});
+    }
+    if (resp.statusCode >= 300) {
+      let type;
+      let message = "";
+      try {
+        const parsed = JSON.parse(resp.body || "{}");
+        type = typeof parsed.__type === "string" ? parsed.__type.split("#").pop() : void 0;
+        message = parsed.message ?? parsed.Message ?? "";
+      } catch (_e) {
+        message = (resp.body || "").slice(0, 200);
+      }
+      const err = failure(`SQS ${action} failed: ${resp.statusCode}${type ? ` ${type}` : ""}${message ? `: ${message}` : ""}`, "status", resp.statusCode, url, resp.body ?? "", resp.headers ?? {});
+      if (type) err.code = type;
+      throw err;
+    }
+    if (!resp.body) return {};
+    try {
+      const parsed = JSON.parse(resp.body);
+      if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("not an object");
+      return parsed;
+    } catch (_e) {
+      throw failure(`SQS ${action} answered with a body that is not JSON`, "malformed", resp.statusCode, url, resp.body, resp.headers ?? {});
+    }
+  }
+  /**
+   * Sends a call, retrying what is safe to send again: anything refused
+   * for now and, when idempotent, calls that may have gone through.
+   */
+  send(action, body, idempotent) {
+    return (0, import_resilience.retry)(() => this.call(action, body), {
+      when: (e) => THROTTLED.indexOf(awsErrorType(e) ?? "") >= 0 || (0, import_resilience.isRetryable)(e, idempotent ? "PUT" : "POST"),
+      what: `SQS ${action}`,
+      budgetMs: 2e4
+    });
+  }
+  /** The URL of the queue named name, or undefined if there is none. */
+  findQueueUrl(name) {
+    try {
+      const res = this.send("GetQueueUrl", { QueueName: name }, true);
+      return typeof res.QueueUrl === "string" ? res.QueueUrl : void 0;
+    } catch (e) {
+      if (isQueueMissing(e)) return void 0;
+      throw e;
+    }
+  }
+  /** The queue's attributes (all of them unless names are given). */
+  queueAttributes(queueUrl, names = ["All"]) {
+    const res = this.send("GetQueueAttributes", { QueueUrl: queueUrl, AttributeNames: names }, true);
+    return res.Attributes ?? {};
+  }
+  /** The queue's tags. */
+  queueTags(queueUrl) {
+    const res = this.send("ListQueueTags", { QueueUrl: queueUrl }, true);
+    return res.Tags ?? {};
   }
 };
+function failure(message, kind, status, url, body, headers) {
+  const err = new Error(message);
+  err.kind = kind;
+  err.status = status;
+  err.method = "POST";
+  err.url = url;
+  err.body = body;
+  err.headers = headers;
+  return err;
+}
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
-  AWSSQSEntity
+  AWSSQSEntity,
+  awsErrorType,
+  isQueueMissing
 });

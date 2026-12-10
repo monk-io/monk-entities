@@ -31,7 +31,7 @@ inventory:
       ## State Fields for Composition
       - `state.namespace` - the namespace taken stock of
       - `state.objects` - what it holds
-    version-hash: 3211c92939c9
+    version-hash: 83917135315e
   schema:
     kubeconfig_secret:
       type: string

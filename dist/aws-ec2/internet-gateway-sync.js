@@ -9,11 +9,12 @@ var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "sy
 const ec2Base = require("aws-ec2/ec2-base");
 const AWSEC2Entity = ec2Base.AWSEC2Entity;
 const ec2ErrorCode = ec2Base.ec2ErrorCode;
+const isNotFound = ec2Base.isNotFound;
 const xmlValue = ec2Base.xmlValue;
 const xmlItems = ec2Base.xmlItems;
 var _InternetGateway = class _InternetGateway extends AWSEC2Entity {
   create() {
-    const id = this.findOwnId("DescribeInternetGateways", "internetGatewayId") || this.make();
+    const id = this.ensureOwn("internet gateway", "DescribeInternetGateways", "internetGatewayId", () => this.make());
     this.state.internet_gateway_id = id;
     this.state.existing = false;
     this.attach(id, this.definition.vpc_id);
@@ -45,8 +46,14 @@ var _InternetGateway = class _InternetGateway extends AWSEC2Entity {
   checkReadiness() {
     const id = this.state.internet_gateway_id;
     if (!id) return false;
-    const resp = this.makeEC2Request("DescribeInternetGateways", { "InternetGatewayId.1": id });
-    const attachment = xmlItems(resp.body || "", "attachmentSet")[0];
+    let body = "";
+    try {
+      body = this.makeEC2Request("DescribeInternetGateways", { "InternetGatewayId.1": id }).body || "";
+    } catch (err) {
+      if (isNotFound(err)) return false;
+      throw err;
+    }
+    const attachment = xmlItems(body, "attachmentSet")[0];
     return attachment !== void 0 && xmlValue(attachment, "state") === "available";
   }
   make() {

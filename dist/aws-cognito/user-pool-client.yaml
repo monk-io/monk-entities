@@ -25,7 +25,7 @@ user-pool-client:
       - `aws-cognito/user-pool` - The parent user pool
       - `aws-cognito/resource-server` - Custom scopes for allowed_oauth_scopes
       - `aws-cognito/user-pool-domain` - Hosted UI / token endpoint for OAuth flows
-    version-hash: 86f10fbc36e8
+    version-hash: 47138384559d
   schema:
     region:
       type: string

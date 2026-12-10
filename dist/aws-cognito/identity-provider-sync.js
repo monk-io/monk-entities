@@ -51,6 +51,7 @@ var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "acce
 // input/aws-cognito/identityProvider.ts
 const cognitoBase = require("aws-cognito/cognito-base");
 const AWSCognitoEntity = cognitoBase.AWSCognitoEntity;
+const isoDate = cognitoBase.isoDate;
 const base = require("monkec/base");
 const action = base.action;
 const cli = require("cli");
@@ -59,8 +60,8 @@ function formatIdentityProviderState(providerData, wasPreExisting = false) {
     existing: wasPreExisting,
     provider_name: providerData.ProviderName,
     provider_type: providerData.ProviderType,
-    creation_date: providerData.CreationDate,
-    last_modified_date: providerData.LastModifiedDate
+    creation_date: isoDate(providerData.CreationDate),
+    last_modified_date: isoDate(providerData.LastModifiedDate)
   };
 }
 __name(formatIdentityProviderState, "formatIdentityProviderState");
@@ -312,8 +313,8 @@ var _IdentityProvider = class _IdentityProvider extends (_a = AWSCognitoEntity, 
       cli.output(`Provider Name: ${provider.ProviderName || "N/A"}`);
       cli.output(`Provider Type: ${provider.ProviderType || "N/A"}`);
       cli.output(`User Pool ID: ${provider.UserPoolId || "N/A"}`);
-      cli.output(`Creation Date: ${provider.CreationDate || "N/A"}`);
-      cli.output(`Last Modified: ${provider.LastModifiedDate || "N/A"}`);
+      cli.output(`Creation Date: ${isoDate(provider.CreationDate) || "N/A"}`);
+      cli.output(`Last Modified: ${isoDate(provider.LastModifiedDate) || "N/A"}`);
       if (provider.ProviderDetails && typeof provider.ProviderDetails === "object") {
         cli.output(`Provider Details:`);
         const details = provider.ProviderDetails;
@@ -417,8 +418,8 @@ var _IdentityProvider = class _IdentityProvider extends (_a = AWSCognitoEntity, 
         response.Providers.forEach((provider, index) => {
           const p = provider;
           cli.output(`${index + 1}. ${p.ProviderName} (${p.ProviderType})`);
-          cli.output(`   Created: ${p.CreationDate || "N/A"}`);
-          cli.output(`   Modified: ${p.LastModifiedDate || "N/A"}`);
+          cli.output(`   Created: ${isoDate(p.CreationDate) || "N/A"}`);
+          cli.output(`   Modified: ${isoDate(p.LastModifiedDate) || "N/A"}`);
         });
       } else {
         cli.output(`No Identity Providers found in this User Pool`);

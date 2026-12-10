@@ -9,6 +9,7 @@ var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "sy
 const ec2Base = require("aws-ec2/ec2-base");
 const AWSEC2Entity = ec2Base.AWSEC2Entity;
 const xmlValue = ec2Base.xmlValue;
+const isNotFound = ec2Base.isNotFound;
 var _Subnet = class _Subnet extends AWSEC2Entity {
   getSubnetId() {
     return this.state.subnet_id;
@@ -21,7 +22,7 @@ var _Subnet = class _Subnet extends AWSEC2Entity {
     if (this.definition.availability_zone) {
       createParams.AvailabilityZone = this.definition.availability_zone;
     }
-    const subnetId = this.findOwnId("DescribeSubnets", "subnetId") || this.make(createParams);
+    const subnetId = this.ensureOwn("subnet", "DescribeSubnets", "subnetId", () => this.make(createParams));
     if (this.definition.map_public_ip_on_launch !== void 0) {
       this.makeEC2Request("ModifySubnetAttribute", {
         SubnetId: subnetId,
@@ -83,8 +84,13 @@ var _Subnet = class _Subnet extends AWSEC2Entity {
     return id;
   }
   describeSubnetById(subnetId) {
-    const resp = this.makeEC2Request("DescribeSubnets", { "SubnetId.1": subnetId });
-    const body = resp.body || "";
+    let body = "";
+    try {
+      body = this.makeEC2Request("DescribeSubnets", { "SubnetId.1": subnetId }).body || "";
+    } catch (err) {
+      if (isNotFound(err)) return null;
+      throw err;
+    }
     const idMatch = /<subnetId>(subnet-[^<]+)<\/subnetId>/i.exec(body);
     if (!idMatch) return null;
     const stateMatch = /<state>(.*?)<\/state>/i.exec(body);

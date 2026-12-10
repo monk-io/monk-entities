@@ -9,55 +9,66 @@ var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "sy
 const base = require("monkec/base");
 const MonkEntity = base.MonkEntity;
 const common = require("aws-neptune/common");
-const checkSecurityGroupExists = common.checkSecurityGroupExists;
-const getCurrentSecurityGroupRules = common.getCurrentSecurityGroupRules;
+const currentRules = common.currentRules;
+const getSecurityGroup = common.getSecurityGroup;
 const revokeSecurityGroupIngress = common.revokeSecurityGroupIngress;
 const updateSecurityGroupRules = common.updateSecurityGroupRules;
+const NEPTUNE_DEFAULT_PORT = common.NEPTUNE_DEFAULT_PORT;
 const cli = require("cli");
 var _NeptuneAccessList = class _NeptuneAccessList extends MonkEntity {
+  /** update() reconciles the rules with AWS, so it runs every time. */
+  isIdempotentUpdateEnabled() {
+    return false;
+  }
+  get port() {
+    return Number(this.definition.port) || NEPTUNE_DEFAULT_PORT;
+  }
   create() {
-    if (!checkSecurityGroupExists(this.definition.region, this.definition.security_group_id)) {
-      throw new Error(`Security group ${this.definition.security_group_id} not found`);
-    }
-    this.updateSecurityGroupRules();
+    this.state.existing = false;
+    this.apply();
   }
   start() {
   }
   stop() {
   }
   update() {
-    this.updateSecurityGroupRules();
+    this.apply();
   }
   delete() {
-    try {
-      const currentAwsRules = getCurrentSecurityGroupRules(
-        this.definition.region,
-        this.definition.security_group_id,
-        this.definition.port
-      );
-      if (currentAwsRules.cidrs.length > 0 || currentAwsRules.sgIds.length > 0) {
-        revokeSecurityGroupIngress(
-          this.definition.region,
-          this.definition.security_group_id,
-          "tcp",
-          this.definition.port,
-          this.definition.port,
-          currentAwsRules.cidrs,
-          currentAwsRules.sgIds
-        );
-      }
-    } catch (error) {
-      cli.output(`Warning: Failed to clean up security group rules: ${error instanceof Error ? error.message : "Unknown error"}`);
+    const group = getSecurityGroup(this.definition.region, this.definition.security_group_id);
+    if (!group) {
+      cli.output(`Security group ${this.definition.security_group_id} is gone already`);
+      return;
     }
+    const have = currentRules(group, this.port);
+    revokeSecurityGroupIngress(this.definition.region, group.id, this.port, have.cidrs, have.sgIds);
+    this.state.allowed_cidrs = [];
+    this.state.allowed_security_group_ids = [];
+    cli.output(`Removed ${have.cidrs.length + have.sgIds.length} rule(s) for port ${this.port} from ${group.id}`);
   }
-  updateSecurityGroupRules() {
-    const groupId = this.definition.security_group_id;
-    const port = this.definition.port;
-    const region = this.definition.region;
-    const vpcId = this.definition.vpc_id;
-    const allowedCidrs = this.definition.allowed_cidr_blocks || [];
-    const allowedSgNames = this.definition.allowed_security_group_names || [];
-    updateSecurityGroupRules(region, groupId, port, [...allowedCidrs], [...allowedSgNames], vpcId);
+  checkReadiness() {
+    return getSecurityGroup(this.definition.region, this.definition.security_group_id) !== void 0;
+  }
+  /** Makes the security group's rules for the port the definition's. */
+  apply() {
+    const group = getSecurityGroup(this.definition.region, this.definition.security_group_id);
+    if (!group) {
+      throw new Error(`Security group ${this.definition.security_group_id} not found`);
+    }
+    const { added, removed } = updateSecurityGroupRules(
+      this.definition.region,
+      group,
+      this.port,
+      [...this.definition.allowed_cidr_blocks ?? []],
+      [...this.definition.allowed_security_group_names ?? []],
+      this.definition.vpc_id
+    );
+    const after = getSecurityGroup(this.definition.region, group.id);
+    const now = after ? currentRules(after, this.port) : { cidrs: [], sgIds: [] };
+    this.state.allowed_cidrs = now.cidrs;
+    this.state.allowed_security_group_ids = now.sgIds;
+    const changed = added.cidrs.length + added.sgIds.length + removed.cidrs.length + removed.sgIds.length;
+    cli.output(changed === 0 ? `Rules for port ${this.port} on ${group.id} are up to date` : `Port ${this.port} on ${group.id}: added ${[...added.cidrs, ...added.sgIds].join(", ") || "nothing"}, removed ${[...removed.cidrs, ...removed.sgIds].join(", ") || "nothing"}`);
   }
 };
 __name(_NeptuneAccessList, "NeptuneAccessList");

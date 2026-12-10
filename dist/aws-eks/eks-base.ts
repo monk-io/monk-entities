@@ -1,5 +1,5 @@
 import { MonkEntity } from "monkec/base";
-import { retry, isRetryable, httpFailure } from "monkec/resilience";
+import { retry, isRetryable, httpFailure } from "monkec-ts/resilience";
 import aws from "cloud/aws";
 import cli from "cli";
 
@@ -70,6 +70,94 @@ export function sameSet(a: string[] | undefined, b: string[] | undefined): boole
     return x.length === y.length && x.every((v, i) => v === y[i]);
 }
 
+/** Hours in a month, as AWS bills them. */
+export const HOURS_PER_MONTH = 730;
+
+/** An on-demand price from the AWS Price List: the product's attributes, and USD per unit. */
+export interface ListedPrice {
+    attributes: Record<string, string>;
+    usd: number;
+    unit: string;
+}
+
+const PRICING = "https://api.pricing.us-east-1.amazonaws.com/";
+
+/**
+ * The on-demand prices the AWS Price List API has for the products of
+ * serviceCode whose attributes match filters. Throws when the API can not
+ * be read; callers fall back to prices of their own.
+ */
+export function listPrices(serviceCode: string, filters: Record<string, string>): ListedPrice[] {
+    const body = JSON.stringify({
+        ServiceCode: serviceCode,
+        Filters: Object.keys(filters).map((f) => ({ Type: "TERM_MATCH", Field: f, Value: filters[f] })),
+        FormatVersion: "aws_v1",
+        MaxResults: 100,
+    });
+    const text = retry(() => {
+        let resp;
+        try {
+            resp = aws.post(PRICING, {
+                service: "pricing",
+                region: "us-east-1",
+                headers: { "Content-Type": "application/x-amz-json-1.1", "X-Amz-Target": "AWSPriceListService.GetProducts" },
+                body,
+            });
+        } catch (e) {
+            throw failure(`Price List API failed: ${e instanceof Error ? e.message : String(e)}`, "transport", 0, "POST", PRICING, "", {});
+        }
+        if (!resp || !resp.statusCode) throw failure(`Price List API failed: ${resp?.error ?? "no response"}`, "transport", 0, "POST", PRICING, "", {});
+        if (resp.statusCode !== 200) throw failure(`Price List API answered ${resp.statusCode}`, "status", resp.statusCode, "POST", PRICING, resp.body ?? "", resp.headers ?? {});
+        return resp.body ?? "";
+    }, { when: (e) => isRetryable(e, "GET"), what: `reading ${serviceCode} prices`, budgetMs: 10000 });
+    let list: unknown;
+    try {
+        list = JSON.parse(text).PriceList;
+    } catch (_e) {
+        throw new Error("the Price List API answered with a body that is not JSON");
+    }
+    const out: ListedPrice[] = [];
+    for (const item of Array.isArray(list) ? list : []) {
+        let p: any;
+        try {
+            p = typeof item === "string" ? JSON.parse(item) : item;
+        } catch (_e) {
+            continue;
+        }
+        const attributes = p?.product?.attributes ?? {};
+        for (const term of Object.values(p?.terms?.OnDemand ?? {}) as any[]) {
+            for (const dim of Object.values(term?.priceDimensions ?? {}) as any[]) {
+                const usd = parseFloat(dim?.pricePerUnit?.USD);
+                if (!isNaN(usd)) out.push({ attributes, usd, unit: String(dim?.unit ?? "") });
+            }
+        }
+    }
+    return out;
+}
+
+/** A price for a cost estimate, and where it came from. */
+export interface Rate {
+    usd: number;
+    source: string;
+}
+
+/**
+ * The first price the Price List API has for filters and pick, or
+ * fallback, saying why, when it has none or can not be read.
+ */
+export function priceOr(serviceCode: string, filters: Record<string, string>, pick: (p: ListedPrice) => boolean, fallback: number | undefined, what: string): Rate {
+    let why: string;
+    try {
+        const found = listPrices(serviceCode, filters).filter((p) => p.usd > 0 && pick(p));
+        if (found.length > 0) return { usd: found[0].usd, source: "AWS Price List API" };
+        why = `the Price List API has no ${what}`;
+    } catch (e) {
+        why = e instanceof Error ? e.message : String(e);
+    }
+    if (fallback === undefined) throw new Error(`no price for ${what}: ${why}`);
+    return { usd: fallback, source: `built-in us-east-1 price of 2026-12-10 (${why})` };
+}
+
 /**
  * Base for EKS entities: requests to the EKS API, signed with the Monk
  * cluster's AWS credentials.
@@ -84,10 +172,18 @@ export abstract class EKSEntity<D extends EKSDefinition, S extends object> exten
         const region = this.definition.region;
         if (!region) throw new Error("region is required");
         const url = `https://eks.${region}.amazonaws.com${path}`;
-        const opts: any = { method, service: "eks", region, headers: { "Content-Type": "application/json" } };
+        const opts: any = { service: "eks", region, headers: { "Content-Type": "application/json" } };
         if (body !== undefined) opts.body = JSON.stringify(body);
-        const resp = aws.do(url, opts);
-        if (!resp.statusCode) throw failure(`EKS ${method} ${path} failed: ${resp.error ?? "no response"}`, "transport", 0, method, url, "", {});
+        let resp;
+        try {
+            if (method === "GET") resp = aws.get(url, opts);
+            else if (method === "DELETE") resp = aws.delete(url, opts);
+            else if (method === "POST") resp = aws.post(url, opts);
+            else throw new Error(`EKS requests are GET, POST or DELETE, not ${method}`);
+        } catch (e) {
+            throw failure(`EKS ${method} ${path} failed: ${e instanceof Error ? e.message : String(e)}`, "transport", 0, method, url, "", {});
+        }
+        if (!resp || !resp.statusCode) throw failure(`EKS ${method} ${path} failed: ${resp?.error ?? "no response"}`, "transport", 0, method, url, "", {});
         if (resp.statusCode >= 300) {
             const headers = resp.headers ?? {};
             let message = "";
@@ -99,16 +195,25 @@ export abstract class EKSEntity<D extends EKSDefinition, S extends object> exten
             } catch (_e) {
                 message = (resp.body || "").slice(0, 200);
             }
+            // EKS answers these two with these statuses only, so they are
+            // known without the header too.
+            if (!type && resp.statusCode === 404) type = "ResourceNotFoundException";
+            if (!type && resp.statusCode === 409) type = "ResourceInUseException";
             const err = failure(`EKS ${method} ${path} failed: ${resp.statusCode}${type ? ` ${type}` : ""}${message ? `: ${message}` : ""}`, "status", resp.statusCode, method, url, resp.body ?? "", headers);
             if (type) err.code = type;
             throw err;
         }
         if (!resp.body) return {};
+        let parsed: any;
         try {
-            return JSON.parse(resp.body);
+            parsed = JSON.parse(resp.body);
         } catch (_e) {
-            throw failure(`EKS ${method} ${path} answered with a body that is not JSON`, "malformed", resp.statusCode, method, url, resp.body, resp.headers ?? {});
+            parsed = undefined;
         }
+        if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+            throw failure(`EKS ${method} ${path} answered with a body that is not a JSON object`, "malformed", resp.statusCode, method, url, resp.body, resp.headers ?? {});
+        }
+        return parsed;
     }
 
     /**

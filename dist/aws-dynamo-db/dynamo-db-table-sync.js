@@ -65,8 +65,8 @@ const validateBillingMode = common.validateBillingMode;
 const validateKeySchemaAttributes = common.validateKeySchemaAttributes;
 const convertTagsToArray = common.convertTagsToArray;
 const convertTagsToObject = common.convertTagsToObject;
-var _costs_dec, _getCostEstimate_dec, _getRestoreStatus_dec, _restore_dec, _deleteSnapshot_dec, _describeSnapshot_dec, _listSnapshots_dec, _createSnapshot_dec, _getBackupInfo_dec, _listTags_dec, _scanTable_dec, _deleteItem_dec, _getItem_dec, _putItem_dec, _getTableDetails_dec, _a, _init;
-var _DynamoDBTable = class _DynamoDBTable extends (_a = AWSDynamoDBEntity, _getTableDetails_dec = [action()], _putItem_dec = [action()], _getItem_dec = [action()], _deleteItem_dec = [action()], _scanTable_dec = [action()], _listTags_dec = [action()], _getBackupInfo_dec = [action("get-backup-info")], _createSnapshot_dec = [action("create-snapshot")], _listSnapshots_dec = [action("list-snapshots")], _describeSnapshot_dec = [action("describe-snapshot")], _deleteSnapshot_dec = [action("delete-snapshot")], _restore_dec = [action("restore")], _getRestoreStatus_dec = [action("get-restore-status")], _getCostEstimate_dec = [action("get-cost-estimate")], _costs_dec = [action("costs")], _a) {
+var _costs_dec, _getCostEstimate_dec, _getRestoreStatus_dec, _restore_dec, _deleteSnapshot_dec, _describeSnapshot_dec, _listSnapshots_dec, _createSnapshot_dec, _getBackupInfo_dec, _listTagsAction_dec, _scanTable_dec, _deleteItem_dec, _getItem_dec, _putItem_dec, _getTableDetails_dec, _a, _init;
+var _DynamoDBTable = class _DynamoDBTable extends (_a = AWSDynamoDBEntity, _getTableDetails_dec = [action()], _putItem_dec = [action()], _getItem_dec = [action()], _deleteItem_dec = [action()], _scanTable_dec = [action()], _listTagsAction_dec = [action("list-tags")], _getBackupInfo_dec = [action("get-backup-info")], _createSnapshot_dec = [action("create-snapshot")], _listSnapshots_dec = [action("list-snapshots")], _describeSnapshot_dec = [action("describe-snapshot")], _deleteSnapshot_dec = [action("delete-snapshot")], _restore_dec = [action("restore")], _getRestoreStatus_dec = [action("get-restore-status")], _getCostEstimate_dec = [action("get-cost-estimate")], _costs_dec = [action("costs")], _a) {
   constructor() {
     super(...arguments);
     __runInitializers(_init, 5, this);
@@ -226,6 +226,9 @@ var _DynamoDBTable = class _DynamoDBTable extends (_a = AWSDynamoDBEntity, _getT
       if (isReady && !this.timeToLiveInSync()) {
         this.reconcileTimeToLive();
       }
+      if (isReady && !this.pointInTimeRecoveryInSync()) {
+        this.updatePointInTimeRecovery();
+      }
       return isReady;
     } catch (error) {
       return false;
@@ -341,6 +344,7 @@ var _DynamoDBTable = class _DynamoDBTable extends (_a = AWSDynamoDBEntity, _getT
       throw new Error("Table not created yet");
     }
     const tableInfo = super.getTableInfo(this.state.table_name);
+    cli.output(JSON.stringify(tableInfo, null, 2));
     return tableInfo;
   }
   putItem(args) {
@@ -382,10 +386,9 @@ var _DynamoDBTable = class _DynamoDBTable extends (_a = AWSDynamoDBEntity, _getT
       Key: key
     };
     const response = this.makeDynamoDBRequest("GetItem", params);
-    if (response.Item) {
-      return response.Item;
-    }
-    return null;
+    const item = response.Item ?? null;
+    cli.output(JSON.stringify(item, null, 2));
+    return item;
   }
   deleteItem(args) {
     if (!this.state.table_name) {
@@ -419,12 +422,19 @@ var _DynamoDBTable = class _DynamoDBTable extends (_a = AWSDynamoDBEntity, _getT
       params.Limit = parseInt(limit, 10);
     }
     const response = this.makeDynamoDBRequest("Scan", params);
-    return {
+    const result = {
       Items: response.Items || [],
       Count: response.Count || 0,
       ScannedCount: response.ScannedCount || 0,
       LastEvaluatedKey: response.LastEvaluatedKey
     };
+    cli.output(JSON.stringify(result, null, 2));
+    return result;
+  }
+  listTagsAction() {
+    const tags = this.listTags();
+    cli.output(JSON.stringify(tags, null, 2));
+    return tags;
   }
   listTags() {
     if (!this.state.table_arn) {
@@ -797,16 +807,25 @@ var _DynamoDBTable = class _DynamoDBTable extends (_a = AWSDynamoDBEntity, _getT
     const want = this.definition.point_in_time_recovery_enabled === true;
     try {
       const current = this.makeDynamoDBRequest("DescribeContinuousBackups", { TableName: this.state.table_name });
-      const status = current?.ContinuousBackupsDescription?.PointInTimeRecoveryDescription?.PointInTimeRecoveryStatus;
+      const status = current?.ContinuousBackupsDescription?.PointInTimeRecoveryDescription?.PointInTimeRecoveryStatus ?? "DISABLED";
+      this.state.point_in_time_recovery_status = status;
       if (status === "ENABLED" === want) return;
-      this.makeDynamoDBRequest("UpdateContinuousBackups", {
+      const res = this.makeDynamoDBRequest("UpdateContinuousBackups", {
         TableName: this.state.table_name,
         PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: want }
       });
+      this.state.point_in_time_recovery_status = res?.ContinuousBackupsDescription?.PointInTimeRecoveryDescription?.PointInTimeRecoveryStatus ?? (want ? "ENABLED" : "DISABLED");
+      cli.output(`point-in-time recovery on ${this.state.table_name} ${want ? "enabled" : "disabled"}`);
     } catch (error) {
       if (error?.code !== "ContinuousBackupsUnavailableException") throw error;
       cli.output(`point-in-time recovery on ${this.state.table_name} not changed yet: continuous backups are still being enabled`);
     }
+  }
+  /** Whether the point-in-time recovery last seen on the table is what the definition asks for. */
+  pointInTimeRecoveryInSync() {
+    const want = this.definition.point_in_time_recovery_enabled;
+    if (want === void 0) return true;
+    return this.state.point_in_time_recovery_status === (want ? "ENABLED" : "DISABLED");
   }
   /**
    * Whether the TTL last seen on the table is what the definition asks
@@ -930,185 +949,109 @@ var _DynamoDBTable = class _DynamoDBTable extends (_a = AWSDynamoDBEntity, _getT
     };
   }
   /**
-   * Fetch DynamoDB pricing from AWS Price List API
+   * Fetch DynamoDB list prices for the table's region from the AWS Price
+   * List API. On-demand and provisioned prices share a product group
+   * (DDB-ReadUnits, DDB-WriteUnits), and standard storage is listed with
+   * IA and PITR storage, so each price is picked by its usage type, and
+   * within it the tier past the free tier (the highest price).
    */
   fetchDynamoDBPricing() {
-    const pricingRegion = "us-east-1";
-    const url = `https://api.pricing.${pricingRegion}.amazonaws.com/`;
     const location = this.getRegionToLocationMap()[this.region];
     if (!location) {
       throw new Error(`Unsupported region for DynamoDB pricing: ${this.region}`);
     }
-    const readFilters = [
-      { Type: "TERM_MATCH", Field: "serviceCode", Value: "AmazonDynamoDB" },
-      { Type: "TERM_MATCH", Field: "location", Value: location },
-      { Type: "TERM_MATCH", Field: "group", Value: "DDB-ReadUnits" }
-    ];
-    const readResponse = aws.post(url, {
-      service: "pricing",
-      region: pricingRegion,
-      headers: {
-        "Content-Type": "application/x-amz-json-1.1",
-        "X-Amz-Target": "AWSPriceListService.GetProducts"
-      },
-      body: JSON.stringify({
-        ServiceCode: "AmazonDynamoDB",
-        Filters: readFilters,
-        MaxResults: 10
-      })
-    });
-    if (readResponse.statusCode !== 200) {
-      throw new Error(`AWS Pricing API error for DynamoDB on-demand read: ${readResponse.statusCode} ${readResponse.body}`);
+    const reads = this.getPriceListProducts(location, "group", "DDB-ReadUnits");
+    const writes = this.getPriceListProducts(location, "group", "DDB-WriteUnits");
+    const storage = this.getPriceListProducts(location, "productFamily", "Database Storage");
+    const onDemandReadUnit = priceForUsage(reads, "ReadRequestUnits");
+    const onDemandWriteUnit = priceForUsage(writes, "WriteRequestUnits");
+    const readCapacityUnit = priceForUsage(reads, "ReadCapacityUnit-Hrs");
+    const writeCapacityUnit = priceForUsage(writes, "WriteCapacityUnit-Hrs");
+    const storagePerGBMonth = priceForUsage(storage, "TimedStorage-ByteHrs");
+    const missing = [];
+    if (onDemandReadUnit <= 0) missing.push("on-demand read");
+    if (onDemandWriteUnit <= 0) missing.push("on-demand write");
+    if (readCapacityUnit <= 0) missing.push("provisioned read capacity");
+    if (writeCapacityUnit <= 0) missing.push("provisioned write capacity");
+    if (storagePerGBMonth <= 0) missing.push("storage");
+    if (missing.length > 0) {
+      throw new Error(`Could not retrieve DynamoDB pricing for ${location} from AWS Price List API: missing rates for ${missing.join(", ")}`);
     }
-    const writeFilters = [
-      { Type: "TERM_MATCH", Field: "serviceCode", Value: "AmazonDynamoDB" },
-      { Type: "TERM_MATCH", Field: "location", Value: location },
-      { Type: "TERM_MATCH", Field: "group", Value: "DDB-WriteUnits" }
-    ];
-    const writeResponse = aws.post(url, {
-      service: "pricing",
-      region: pricingRegion,
-      headers: {
-        "Content-Type": "application/x-amz-json-1.1",
-        "X-Amz-Target": "AWSPriceListService.GetProducts"
-      },
-      body: JSON.stringify({
-        ServiceCode: "AmazonDynamoDB",
-        Filters: writeFilters,
-        MaxResults: 10
-      })
-    });
-    if (writeResponse.statusCode !== 200) {
-      throw new Error(`AWS Pricing API error for DynamoDB on-demand write: ${writeResponse.statusCode} ${writeResponse.body}`);
-    }
-    const storageFilters = [
-      { Type: "TERM_MATCH", Field: "serviceCode", Value: "AmazonDynamoDB" },
-      { Type: "TERM_MATCH", Field: "location", Value: location },
-      { Type: "TERM_MATCH", Field: "productFamily", Value: "Database Storage" }
-    ];
-    const storageResponse = aws.post(url, {
-      service: "pricing",
-      region: pricingRegion,
-      headers: {
-        "Content-Type": "application/x-amz-json-1.1",
-        "X-Amz-Target": "AWSPriceListService.GetProducts"
-      },
-      body: JSON.stringify({
-        ServiceCode: "AmazonDynamoDB",
-        Filters: storageFilters,
-        MaxResults: 10
-      })
-    });
-    if (storageResponse.statusCode !== 200) {
-      throw new Error(`AWS Pricing API error for DynamoDB storage: ${storageResponse.statusCode} ${storageResponse.body}`);
-    }
-    const { price: rawOnDemandRead, unit: onDemandReadUnit_unit } = this.parsePricingResponseWithUnit(readResponse.body);
-    const { price: rawOnDemandWrite, unit: onDemandWriteUnit_unit } = this.parsePricingResponseWithUnit(writeResponse.body);
-    const storagePerGBMonth = this.parsePricingResponse(storageResponse.body);
-    const onDemandReadUnit = onDemandReadUnit_unit.includes("million") ? rawOnDemandRead / 1e6 : rawOnDemandRead;
-    const onDemandWriteUnit = onDemandWriteUnit_unit.includes("million") ? rawOnDemandWrite / 1e6 : rawOnDemandWrite;
-    if (onDemandReadUnit <= 0 || onDemandWriteUnit <= 0 || storagePerGBMonth <= 0) {
-      const missing = [];
-      if (onDemandReadUnit <= 0) missing.push("on-demand read");
-      if (onDemandWriteUnit <= 0) missing.push("on-demand write");
-      if (storagePerGBMonth <= 0) missing.push("storage");
-      throw new Error(`Could not retrieve DynamoDB pricing from AWS Price List API: missing rates for ${missing.join(", ")}`);
-    }
-    const provReadFilters = [
-      { Type: "TERM_MATCH", Field: "serviceCode", Value: "AmazonDynamoDB" },
-      { Type: "TERM_MATCH", Field: "location", Value: location },
-      { Type: "TERM_MATCH", Field: "group", Value: "DDB-ReadCapacityUnit-Hrs" }
-    ];
-    const provReadResponse = aws.post(url, {
-      service: "pricing",
-      region: pricingRegion,
-      headers: {
-        "Content-Type": "application/x-amz-json-1.1",
-        "X-Amz-Target": "AWSPriceListService.GetProducts"
-      },
-      body: JSON.stringify({
-        ServiceCode: "AmazonDynamoDB",
-        Filters: provReadFilters,
-        MaxResults: 10
-      })
-    });
-    if (provReadResponse.statusCode !== 200) {
-      throw new Error(`AWS Pricing API error for DynamoDB provisioned read capacity: ${provReadResponse.statusCode} ${provReadResponse.body}`);
-    }
-    const provWriteFilters = [
-      { Type: "TERM_MATCH", Field: "serviceCode", Value: "AmazonDynamoDB" },
-      { Type: "TERM_MATCH", Field: "location", Value: location },
-      { Type: "TERM_MATCH", Field: "group", Value: "DDB-WriteCapacityUnit-Hrs" }
-    ];
-    const provWriteResponse = aws.post(url, {
-      service: "pricing",
-      region: pricingRegion,
-      headers: {
-        "Content-Type": "application/x-amz-json-1.1",
-        "X-Amz-Target": "AWSPriceListService.GetProducts"
-      },
-      body: JSON.stringify({
-        ServiceCode: "AmazonDynamoDB",
-        Filters: provWriteFilters,
-        MaxResults: 10
-      })
-    });
-    if (provWriteResponse.statusCode !== 200) {
-      throw new Error(`AWS Pricing API error for DynamoDB provisioned write capacity: ${provWriteResponse.statusCode} ${provWriteResponse.body}`);
-    }
-    const { price: rawReadCap, unit: readCap_unit } = this.parsePricingResponseWithUnit(provReadResponse.body);
-    const { price: rawWriteCap, unit: writeCap_unit } = this.parsePricingResponseWithUnit(provWriteResponse.body);
-    const readCapacityUnit = readCap_unit.includes("month") && !readCap_unit.includes("hour") ? rawReadCap / 730 : rawReadCap;
-    const writeCapacityUnit = writeCap_unit.includes("month") && !writeCap_unit.includes("hour") ? rawWriteCap / 730 : rawWriteCap;
-    if (readCapacityUnit <= 0 || writeCapacityUnit <= 0) {
-      const missing = [];
-      if (readCapacityUnit <= 0) missing.push("provisioned read capacity");
-      if (writeCapacityUnit <= 0) missing.push("provisioned write capacity");
-      throw new Error(`Could not retrieve DynamoDB provisioned pricing from AWS Price List API: missing rates for ${missing.join(", ")}`);
-    }
-    return {
-      readCapacityUnit,
-      writeCapacityUnit,
-      onDemandReadUnit,
-      onDemandWriteUnit,
-      storagePerGBMonth
-    };
+    return { readCapacityUnit, writeCapacityUnit, onDemandReadUnit, onDemandWriteUnit, storagePerGBMonth };
   }
   /**
-   * Parse pricing response from AWS Price List API.
-   * Returns the raw price and the unit string from the first non-zero price dimension.
+   * The body of a read-only AWS request (Price List, CloudWatch) that
+   * send makes, once it answers 200 with a body valid accepts. Failures
+   * are retried as for a GET: these requests change nothing.
    */
-  parsePricingResponseWithUnit(responseBody) {
-    try {
-      const data = JSON.parse(responseBody);
-      if (!data.PriceList || data.PriceList.length === 0) {
-        return { price: 0, unit: "" };
+  readAws(what, url, send, valid) {
+    const fail = /* @__PURE__ */ __name((kind, status, body, headers, message) => {
+      const err = new Error(`${what} failed: ${message}`);
+      err.kind = kind;
+      err.status = status;
+      err.method = "GET";
+      err.url = url;
+      err.body = body;
+      err.headers = headers;
+      return err;
+    }, "fail");
+    return retry(() => {
+      let response;
+      try {
+        response = send();
+      } catch (error) {
+        throw fail("transport", 0, "", {}, error instanceof Error ? error.message : String(error));
       }
-      for (const priceItem of data.PriceList) {
-        const product = typeof priceItem === "string" ? JSON.parse(priceItem) : priceItem;
-        const terms = product.terms?.OnDemand;
-        if (!terms) continue;
-        for (const termKey of Object.keys(terms)) {
-          const priceDimensions = terms[termKey].priceDimensions;
-          for (const dimKey of Object.keys(priceDimensions)) {
-            const dim = priceDimensions[dimKey];
-            const price = parseFloat(dim.pricePerUnit?.USD || "0");
-            if (price > 0) {
-              return { price, unit: (dim.unit || "").toLowerCase() };
-            }
-          }
+      if (!response || !response.statusCode) {
+        throw fail("transport", 0, "", {}, `no response${response?.error ? `: ${response.error}` : ""}`);
+      }
+      const body = String(response.body ?? "");
+      if (response.statusCode !== 200) {
+        throw fail("status", response.statusCode, body, response.headers ?? {}, `${response.statusCode} ${body}`);
+      }
+      if (!valid(body)) {
+        throw fail("malformed", response.statusCode, body, response.headers ?? {}, "unexpected response");
+      }
+      return body;
+    }, { when: /* @__PURE__ */ __name((e) => isRetryable(e, "GET"), "when"), what, budgetMs: 3e4 });
+  }
+  /** The Price List API's DynamoDB products in location whose field is value, every page of them. */
+  getPriceListProducts(location, field, value) {
+    const pricingRegion = "us-east-1";
+    const url = `https://api.pricing.${pricingRegion}.amazonaws.com/`;
+    const products = [];
+    let next;
+    do {
+      const body = JSON.stringify({
+        ServiceCode: "AmazonDynamoDB",
+        Filters: [
+          { Type: "TERM_MATCH", Field: "location", Value: location },
+          { Type: "TERM_MATCH", Field: field, Value: value }
+        ],
+        MaxResults: 100,
+        ...next ? { NextToken: next } : {}
+      });
+      const data = JSON.parse(this.readAws(`AWS Pricing API GetProducts for DynamoDB ${value}`, url, () => aws.post(url, {
+        service: "pricing",
+        region: pricingRegion,
+        headers: {
+          "Content-Type": "application/x-amz-json-1.1",
+          "X-Amz-Target": "AWSPriceListService.GetProducts"
+        },
+        body
+      }), (text) => {
+        try {
+          return Array.isArray(JSON.parse(text).PriceList);
+        } catch (_e) {
+          return false;
         }
+      }));
+      for (const item of data.PriceList ?? []) {
+        products.push(typeof item === "string" ? JSON.parse(item) : item);
       }
-    } catch (error) {
-    }
-    return { price: 0, unit: "" };
-  }
-  /**
-   * Parse pricing response from AWS Price List API.
-   * Returns only the raw price (wrapper around parsePricingResponseWithUnit).
-   */
-  parsePricingResponse(responseBody) {
-    return this.parsePricingResponseWithUnit(responseBody).price;
+      next = data.NextToken;
+    } while (next);
+    return products;
   }
   /**
    * Get CloudWatch metrics for DynamoDB table
@@ -1132,15 +1075,12 @@ var _DynamoDBTable = class _DynamoDBTable extends (_a = AWSDynamoDBEntity, _getT
           `Dimensions.member.1.Value=${encodeURIComponent(this.state.table_name)}`
         ];
         const url = `https://monitoring.${this.region}.amazonaws.com/?${queryParams.join("&")}`;
-        const response = aws.get(url, {
+        const body = this.readAws(`CloudWatch ${metricName} of ${this.state.table_name}`, url, () => aws.get(url, {
           service: "monitoring",
           region: this.region
-        });
-        if (response.statusCode === 200) {
-          const sumMatch = response.body.match(/<Sum>([\d.]+)<\/Sum>/);
-          return sumMatch ? parseFloat(sumMatch[1]) : 0;
-        }
-        return 0;
+        }), (text) => text.indexOf("</GetMetricStatisticsResponse>") >= 0);
+        const sumMatch = body.match(/<Sum>([\d.]+)<\/Sum>/);
+        return sumMatch ? parseFloat(sumMatch[1]) : 0;
       }, "getMetric");
       return {
         consumedReadCapacity: getMetric("ConsumedReadCapacityUnits"),
@@ -1317,7 +1257,7 @@ __decorateElement(_init, 1, "putItem", _putItem_dec, _DynamoDBTable);
 __decorateElement(_init, 1, "getItem", _getItem_dec, _DynamoDBTable);
 __decorateElement(_init, 1, "deleteItem", _deleteItem_dec, _DynamoDBTable);
 __decorateElement(_init, 1, "scanTable", _scanTable_dec, _DynamoDBTable);
-__decorateElement(_init, 1, "listTags", _listTags_dec, _DynamoDBTable);
+__decorateElement(_init, 1, "listTagsAction", _listTagsAction_dec, _DynamoDBTable);
 __decorateElement(_init, 1, "getBackupInfo", _getBackupInfo_dec, _DynamoDBTable);
 __decorateElement(_init, 1, "createSnapshot", _createSnapshot_dec, _DynamoDBTable);
 __decorateElement(_init, 1, "listSnapshots", _listSnapshots_dec, _DynamoDBTable);
@@ -1331,6 +1271,21 @@ __decoratorMetadata(_init, _DynamoDBTable);
 __name(_DynamoDBTable, "DynamoDBTable");
 __publicField(_DynamoDBTable, "readiness", { period: 10, initialDelay: 5, attempts: 30 });
 var DynamoDBTable = _DynamoDBTable;
+function priceForUsage(products, usage) {
+  const pattern = new RegExp(`^(?:[A-Z]+[0-9]+-)?${usage}$`);
+  let best = 0;
+  for (const product of products) {
+    if (!pattern.test(String(product?.product?.attributes?.usagetype ?? ""))) continue;
+    for (const term of Object.values(product.terms?.OnDemand ?? {})) {
+      for (const dim of Object.values(term.priceDimensions ?? {})) {
+        const price = parseFloat(dim?.pricePerUnit?.USD ?? "0");
+        if (price > best) best = price;
+      }
+    }
+  }
+  return best;
+}
+__name(priceForUsage, "priceForUsage");
 
 
 

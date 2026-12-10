@@ -30,99 +30,205 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // input/aws-sns/snsBase.ts
 var sns_base_exports = {};
 __export(sns_base_exports, {
-  AWSSNSEntity: () => AWSSNSEntity
+  AWSSNSEntity: () => AWSSNSEntity,
+  OWNER_TAG: () => OWNER_TAG,
+  entryParams: () => entryParams,
+  failure: () => failure,
+  flatStrings: () => flatStrings,
+  isNotFound: () => isNotFound,
+  queryCall: () => queryCall,
+  sameJson: () => sameJson,
+  snsErrorCode: () => snsErrorCode,
+  tagParams: () => tagParams,
+  xmlBlocks: () => xmlBlocks,
+  xmlEntries: () => xmlEntries,
+  xmlUnescape: () => xmlUnescape,
+  xmlValue: () => xmlValue
 });
 module.exports = __toCommonJS(sns_base_exports);
 var import_base = require("monkec/base");
+var import_resilience = require("monkec/resilience");
 var import_aws = __toESM(require("cloud/aws"));
-var import_cli = __toESM(require("cli"));
-
-// input/aws-sns/common.ts
-function parseSNSError(response) {
-  if (!response.body) {
-    return `HTTP ${response.statusCode}: ${response.error || "Unknown error"}`;
-  }
-  const errorCodeMatch = /<Code>([^<]+)<\/Code>/.exec(response.body);
-  const errorMessageMatch = /<Message>([^<]+)<\/Message>/.exec(response.body);
-  if (errorCodeMatch && errorMessageMatch) {
-    return `${errorCodeMatch[1]}: ${errorMessageMatch[1]}`;
-  }
-  if (errorMessageMatch) {
-    return errorMessageMatch[1];
-  }
-  return `HTTP ${response.statusCode}: ${response.body.substring(0, 200)}`;
+var OWNER_TAG = "monk.io/owner";
+function snsErrorCode(err) {
+  const code = err?.code;
+  return typeof code === "string" ? code : void 0;
 }
-
-// input/aws-sns/snsBase.ts
+function isNotFound(err) {
+  const code = snsErrorCode(err);
+  return code === "NotFound" || code === "ResourceNotFound" || err?.status === 404;
+}
+var THROTTLED = ["Throttling", "ThrottlingException", "Throttled", "RequestLimitExceeded", "TooManyRequestsException"];
+function xmlUnescape(s) {
+  return s.replace(/&#x([0-9a-fA-F]+);/g, (_m, h) => String.fromCharCode(parseInt(h, 16))).replace(/&#([0-9]+);/g, (_m, d) => String.fromCharCode(parseInt(d, 10))).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+}
+function xmlValue(xml, tag) {
+  const m = new RegExp(`<${tag}>([^<]*)</${tag}>`).exec(xml);
+  return m ? xmlUnescape(m[1]) : void 0;
+}
+function xmlBlocks(xml, tag) {
+  const out = [];
+  const re = new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, "g");
+  let m;
+  while ((m = re.exec(xml)) !== null) out.push(m[1]);
+  return out;
+}
+function xmlEntries(xml) {
+  const out = {};
+  for (const entry of xmlBlocks(xml, "entry")) {
+    const key = xmlValue(entry, "key");
+    if (key === void 0) continue;
+    out[key] = xmlValue(entry, "value") ?? "";
+  }
+  return out;
+}
+function flatStrings(m, prefix = "") {
+  const out = {};
+  for (const [k, v] of Object.entries(m ?? {})) {
+    const key = prefix ? `${prefix}/${k}` : k;
+    if (v !== null && typeof v === "object" && !Array.isArray(v)) Object.assign(out, flatStrings(v, key));
+    else if (v !== void 0 && v !== null) out[key] = String(v);
+  }
+  return out;
+}
+function entryParams(params, name, attrs) {
+  let i = 1;
+  for (const [k, v] of Object.entries(attrs)) {
+    params[`${name}.entry.${i}.key`] = k;
+    params[`${name}.entry.${i}.value`] = v;
+    i++;
+  }
+}
+function tagParams(params, tags) {
+  let i = 1;
+  for (const [k, v] of Object.entries(tags)) {
+    params[`Tags.member.${i}.Key`] = k;
+    params[`Tags.member.${i}.Value`] = v;
+    i++;
+  }
+}
+function sameJson(a, b) {
+  try {
+    return canonical(JSON.parse(a)) === canonical(JSON.parse(b));
+  } catch (_e) {
+    return a === b;
+  }
+}
+function canonical(v) {
+  if (Array.isArray(v)) return `[${v.map(canonical).join(",")}]`;
+  if (v !== null && typeof v === "object") {
+    return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonical(v[k])}`).join(",")}}`;
+  }
+  return JSON.stringify(v);
+}
 var AWSSNSEntity = class extends import_base.MonkEntity {
   get region() {
     return this.definition.region;
   }
   /**
-   * Make a request to SNS API using query-based format
+   * Sends one SNS call and returns its XML. A failure is thrown as an
+   * Error monkec/resilience understands, with the AWS error code as code.
    */
-  snsRequest(action, params = {}) {
-    const url = `https://sns.${this.region}.amazonaws.com/`;
-    const queryParams = {
-      Action: action,
-      Version: "2010-03-31",
-      ...params
-    };
-    const body = Object.entries(queryParams).map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join("&");
-    import_cli.default.output(`[SNS API] ${action} ${url}`);
-    import_cli.default.output(`[SNS API Request Body] ${body}`);
-    let response;
-    try {
-      response = import_aws.default.post(url, {
-        service: "sns",
-        region: this.region,
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded"
-        },
-        body
-      });
-    } catch (error) {
-      throw new Error(`SNS API request failed: ${error instanceof Error ? error.message : String(error)}`);
-    }
-    import_cli.default.output(`[SNS API Response] Status: ${response.statusCode}`);
-    if (response.body) {
-      import_cli.default.output(`[SNS API Response] Body: ${response.body}`);
-    }
-    if (response.error) {
-      import_cli.default.output(`[SNS API Response] Error: ${response.error}`);
-    }
-    if (response.statusCode >= 400) {
-      const errorMessage = parseSNSError(response);
-      throw new Error(`SNS API error (${action}): ${errorMessage}`);
-    }
-    return response;
+  call(action, params = {}) {
+    return queryCall(`https://sns.${this.region}.amazonaws.com/`, "sns", this.region, "2010-03-31", action, params);
   }
   /**
-   * Parse XML response and extract a specific field
+   * Sends an SNS call, retrying what is safe to send again: anything
+   * refused for now and, when idempotent, calls that may have gone through.
    */
-  parseXmlField(xml, fieldName) {
-    const regex = new RegExp(`<${fieldName}>([^<]*)</${fieldName}>`, "i");
-    const match = regex.exec(xml);
-    return match ? match[1] : void 0;
+  send(action, params, idempotent) {
+    return (0, import_resilience.retry)(() => this.call(action, params), {
+      when: (e) => THROTTLED.indexOf(snsErrorCode(e) ?? "") >= 0 || (0, import_resilience.isRetryable)(e, idempotent ? "PUT" : "POST"),
+      what: `SNS ${action}`,
+      budgetMs: 2e4
+    });
   }
   /**
-   * Parse XML array of items
+   * Sends an idempotent call about something just made, which SNS may
+   * answer NotFound for a few seconds (a subscription right after Subscribe).
    */
-  parseXmlArray(xml, containerTag, itemTag) {
-    const results = [];
-    const containerRegex = new RegExp(`<${containerTag}>(.*?)</${containerTag}>`, "gs");
-    const containerMatch = containerRegex.exec(xml);
-    if (containerMatch && containerMatch[1]) {
-      const itemRegex = new RegExp(`<${itemTag}>([^<]*)</${itemTag}>`, "g");
-      let match;
-      while ((match = itemRegex.exec(containerMatch[1])) !== null) {
-        results.push(match[1]);
-      }
+  sendSoonAfterCreate(action, params) {
+    return (0, import_resilience.retry)(() => this.send(action, params, true), {
+      when: (e) => isNotFound(e),
+      what: `SNS ${action}`,
+      attempts: 5,
+      delayMs: 2e3,
+      budgetMs: 3e4
+    });
+  }
+  /** Every item of a paginated List* call: blocks of itemTag from each page. */
+  listAll(action, params, itemTag) {
+    const items = [];
+    let token;
+    for (let page = 0; page < 1e3; page++) {
+      const p = { ...params };
+      if (token) p.NextToken = token;
+      const xml = this.send(action, p, true);
+      items.push(...xmlBlocks(xml, itemTag));
+      token = xmlValue(xml, "NextToken");
+      if (!token) break;
     }
-    return results;
+    return items;
   }
 };
+function queryCall(url, service, region, version, action, params) {
+  const form = { Action: action, Version: version, ...params };
+  const body = Object.entries(form).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&");
+  let resp;
+  try {
+    resp = import_aws.default.post(url, {
+      service,
+      region,
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body,
+      timeout: 30
+    });
+  } catch (e) {
+    throw failure(`${service} ${action} failed: ${e instanceof Error ? e.message : String(e)}`, "transport", 0, url, "", void 0);
+  }
+  if (!resp || !resp.statusCode) {
+    throw failure(`${service} ${action} failed: ${resp?.error ?? "no response"}`, "transport", 0, url, "", void 0);
+  }
+  const text = resp.body ?? "";
+  if (resp.statusCode >= 300) {
+    const code = xmlValue(text, "Code");
+    const message = xmlValue(text, "Message");
+    let msg = `${service} ${action} failed: ${resp.statusCode}`;
+    if (code) msg += ` ${code}`;
+    if (message) msg += `: ${message}`;
+    else if (!code && text) msg += `: ${text.slice(0, 200)}`;
+    throw failure(msg, "status", resp.statusCode, url, text, code, resp.headers);
+  }
+  if (text.indexOf(`<${action}Response`) < 0) {
+    throw failure(`${service} ${action} answered with something that is not its response`, "malformed", resp.statusCode, url, text, void 0, resp.headers);
+  }
+  return text;
+}
+function failure(message, kind, status, url, body, code, headers) {
+  const err = new Error(message);
+  err.kind = kind;
+  err.status = status;
+  err.method = "POST";
+  err.url = url;
+  err.body = body;
+  err.headers = headers ?? {};
+  if (code) err.code = code;
+  return err;
+}
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
-  AWSSNSEntity
+  AWSSNSEntity,
+  OWNER_TAG,
+  entryParams,
+  failure,
+  flatStrings,
+  isNotFound,
+  queryCall,
+  sameJson,
+  snsErrorCode,
+  tagParams,
+  xmlBlocks,
+  xmlEntries,
+  xmlUnescape,
+  xmlValue
 });

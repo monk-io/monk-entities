@@ -3,5 +3,5 @@ namespace: aws-neptune
 common:
   defines: module
   metadata:
-    version-hash: 9cba3aa33c11
+    version-hash: a77c4016eb3a
   source: <<< common.js

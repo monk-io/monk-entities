@@ -22,7 +22,7 @@ permission:
       - `aws-lambda/lambda-function` - The function whose policy is changed
       - `aws-cognito/user-pool` - Lambda triggers need principal cognito-idp.amazonaws.com
       - `aws-api-gateway/api-gateway` - Adds its own permissions automatically; use this for other APIs
-    version-hash: 92268548b6ec
+    version-hash: 3ce6b97f46c6
   schema:
     region:
       type: string

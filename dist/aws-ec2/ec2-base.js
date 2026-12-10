@@ -36,18 +36,29 @@ __export(ec2_base_exports, {
   OWNER_TAG: () => OWNER_TAG,
   ec2ErrorCode: () => ec2ErrorCode,
   flatStrings: () => flatStrings,
+  isNotFound: () => isNotFound,
+  unescapeXml: () => unescapeXml,
   xmlItems: () => xmlItems,
+  xmlTags: () => xmlTags,
   xmlValue: () => xmlValue
 });
 module.exports = __toCommonJS(ec2_base_exports);
 var import_base = require("monkec/base");
+var import_resilience = require("monkec/resilience");
 var import_aws = __toESM(require("cloud/aws"));
 var OWNER_TAG = "monk.io/owner";
 function ec2ErrorCode(err) {
   if (typeof err !== "object" || err === null) return void 0;
   const code = err.code;
-  return typeof code === "string" ? code : void 0;
+  if (typeof code === "string") return code;
+  const f = (0, import_resilience.httpFailure)(err);
+  return f ? xmlValue(f.body || "", "Code") : void 0;
 }
+function isNotFound(err) {
+  return /\.NotFound$/.test(ec2ErrorCode(err) || "");
+}
+var THROTTLED = ["RequestLimitExceeded", "Throttling", "ThrottlingException", "ServiceUnavailable", "Unavailable"];
+var MAKES_NEW = ["CreateVpc", "CreateSubnet", "CreateSecurityGroup", "CreateInternetGateway", "CreateRouteTable"];
 function flatStrings(m, prefix = "") {
   const out = {};
   for (const [k, v] of Object.entries(m || {})) {
@@ -61,18 +72,55 @@ function flatStrings(m, prefix = "") {
   }
   return out;
 }
+function unescapeXml(s) {
+  return s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+}
 function xmlValue(xml, tag) {
   const m = new RegExp(`<${tag}>([^<]*)</${tag}>`).exec(xml);
-  return m ? m[1] : void 0;
+  return m ? unescapeXml(m[1]) : void 0;
 }
 function xmlItems(xml, set) {
-  const m = new RegExp(`<${set}>([\\s\\S]*?)</${set}>`).exec(xml);
-  if (!m) return [];
+  const open = xml.indexOf(`<${set}>`);
+  if (open < 0) return [];
+  const start = open + set.length + 2;
+  const end = xml.indexOf(`</${set}>`, start);
+  if (end < 0) return [];
+  const inner = xml.slice(start, end);
   const items = [];
-  const re = /<item>([\s\S]*?)<\/item>/g;
+  const re = /<(\/?)item>/g;
+  let depth = 0;
+  let from = 0;
   let it;
-  while ((it = re.exec(m[1])) !== null) items.push(it[1]);
+  while ((it = re.exec(inner)) !== null) {
+    if (it[1] === "") {
+      if (depth === 0) from = re.lastIndex;
+      depth++;
+    } else {
+      depth--;
+      if (depth < 0) break;
+      if (depth === 0) items.push(inner.slice(from, it.index));
+    }
+  }
   return items;
+}
+function xmlTags(xml) {
+  const tags = {};
+  for (const item of xmlItems(xml, "tagSet")) {
+    const k = xmlValue(item, "key");
+    if (k !== void 0) tags[k] = xmlValue(item, "value") || "";
+  }
+  return tags;
+}
+function failure(message, kind, status, url, body, headers, code) {
+  const err = new Error(message);
+  err.kind = kind;
+  err.status = status;
+  err.method = "POST";
+  err.url = url;
+  err.body = body;
+  err.headers = headers;
+  if (code) err.code = code;
+  return err;
 }
 var AWSEC2Entity = class extends import_base.MonkEntity {
   constructor() {
@@ -83,11 +131,23 @@ var AWSEC2Entity = class extends import_base.MonkEntity {
     this.region = this.definition.region;
   }
   /**
-   * Makes an EC2 Query API request. Errors are thrown as an Error with
-   * the AWS error code (code) and how the request failed (status, kind),
-   * as monkec/resilience reads them.
+   * Makes an EC2 Query API request, retried when that is safe: always when
+   * EC2 refused it for now (throttled, unavailable), and also when it may
+   * have gone through unless it makes a new resource (see MAKES_NEW; those
+   * go through ensureCreated). Errors are thrown as an Error with the AWS
+   * error code (code) and how the request failed (status, kind), as
+   * monkec/resilience reads them.
    */
   makeEC2Request(action, params = {}) {
+    const as = MAKES_NEW.indexOf(action) >= 0 ? "POST" : "PUT";
+    return (0, import_resilience.retry)(() => this.ec2Call(action, params), {
+      when: (e) => THROTTLED.indexOf(ec2ErrorCode(e) || "") >= 0 || (0, import_resilience.isRetryable)(e, as),
+      what: `AWS EC2 ${action}`,
+      budgetMs: 3e4
+    });
+  }
+  /** One EC2 Query API request, not retried. */
+  ec2Call(action, params) {
     const url = `https://ec2.${this.region}.amazonaws.com/`;
     const formParams = {
       "Action": action,
@@ -95,41 +155,37 @@ var AWSEC2Entity = class extends import_base.MonkEntity {
     };
     this.addParamsToFormData(formParams, params);
     const formBody = Object.entries(formParams).map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join("&");
-    const response = import_aws.default.post(url, {
-      service: "ec2",
-      region: this.region,
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded"
-      },
-      body: formBody
-    });
-    if (!response.statusCode) {
-      throw this.failure(`AWS EC2 ${action} failed: ${response.error || "no response"}`, "transport", 0, url, "", void 0);
+    let response;
+    try {
+      response = import_aws.default.post(url, {
+        service: "ec2",
+        region: this.region,
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded"
+        },
+        body: formBody,
+        timeout: 30
+      });
+    } catch (e) {
+      throw failure(`AWS EC2 ${action} failed: ${e instanceof Error ? e.message : String(e)}`, "transport", 0, url, "", {});
     }
-    if (response.statusCode >= 400) {
-      const body = response.body || "";
+    if (!response || !response.statusCode) {
+      throw failure(`AWS EC2 ${action} failed: ${response?.error || "no response"}`, "transport", 0, url, "", {});
+    }
+    const body = response.body || "";
+    const headers = response.headers || {};
+    if (response.statusCode >= 300) {
       const code = xmlValue(body, "Code");
       const message = xmlValue(body, "Message");
       let text = `AWS EC2 ${action} failed: ${response.statusCode}`;
       if (message) text += ` - ${message}`;
       if (code) text += ` (${code})`;
-      throw this.failure(text, "status", response.statusCode, url, body, code);
+      throw failure(text, "status", response.statusCode, url, body, headers, code);
     }
-    if ((response.body || "").indexOf(`<${action}Response`) < 0) {
-      throw this.failure(`AWS EC2 ${action} answered with something that is not its response`, "malformed", response.statusCode, url, response.body || "", void 0);
+    if (body.indexOf(`<${action}Response`) < 0) {
+      throw failure(`AWS EC2 ${action} answered with something that is not its response`, "malformed", response.statusCode, url, body, headers);
     }
-    return response;
-  }
-  failure(message, kind, status, url, body, code) {
-    const err = new Error(message);
-    err.kind = kind;
-    err.status = status;
-    err.method = "POST";
-    err.url = url;
-    err.body = body;
-    err.headers = {};
-    if (code) err.code = code;
-    return err;
+    return { statusCode: response.statusCode, body };
   }
   /**
    * Adds params in the EC2 query form: a list is Name.1, Name.2, ...;
@@ -194,6 +250,18 @@ var AWSEC2Entity = class extends import_base.MonkEntity {
     const resp = this.makeEC2Request(describeAction, this.ownerFilter());
     return xmlValue(resp.body || "", idElement);
   }
+  /**
+   * The ID of the resource this entity made, made with make unless an
+   * earlier attempt made it already: it is found by its owner tag, before
+   * making it and again after a make whose answer was lost.
+   */
+  ensureOwn(what, describeAction, idElement, make) {
+    return (0, import_resilience.ensureCreated)({
+      find: () => this.findOwnId(describeAction, idElement),
+      create: make,
+      what
+    }).resource;
+  }
   /** Runs del, which counts as done if the resource is already gone (notFoundCode). */
   deleteIfExists(notFoundCode, del) {
     try {
@@ -213,6 +281,9 @@ var AWSEC2Entity = class extends import_base.MonkEntity {
   OWNER_TAG,
   ec2ErrorCode,
   flatStrings,
+  isNotFound,
+  unescapeXml,
   xmlItems,
+  xmlTags,
   xmlValue
 });

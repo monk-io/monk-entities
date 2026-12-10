@@ -3,5 +3,5 @@ namespace: aws-sns
 common:
   defines: module
   metadata:
-    version-hash: 91dd11d9bb0e
+    version-hash: 4f78e94e53d0
   source: <<< common.js

@@ -5,8 +5,8 @@ db-subnet-group:
     name: DBSubnetGroup
     description: |-
       AWS RDS DB Subnet Group entity.
-      Creates and manages RDS subnet groups for database placement.
-      Subnet groups define which subnets RDS instances can be launched in.
+      Creates and manages RDS subnet groups: the subnets RDS instances can be
+      launched in.
 
       ## Secrets
       - Reads: none (authenticated via AWS provider)
@@ -17,25 +17,32 @@ db-subnet-group:
       - `state.vpc_id` - VPC containing the subnets
 
       ## Composing with Other Entities
-      Works with:
-      - `aws-ec2/subnet` - Subnets to include in the group
-      - `aws-rds/instance` - RDS instances using this subnet group
-    version-hash: e5d69fe1ccaa
+      - `aws-rds/rds-instance` - set its `db_subnet_group_name` to this group's
+
+      A subnet group that exists already and was not made by this entity is
+      adopted: it is not modified and not deleted.
+    version-hash: 8cc13cdf608f
   schema:
     region:
       type: string
+      description: 'AWS region, e.g. us-east-1'
     db_subnet_group_name:
       type: string
+      description: Name for the DB subnet group
     db_subnet_group_description:
       type: string
+      description: 'Description (default: the name)'
     subnet_ids:
       type: array
       items:
         type: string
+      description: 'Subnet IDs in the VPC, in at least two availability zones'
     tags:
       type: object
       additionalProperties:
         type: string
+        description: Tags
+      description: Tags
     required:
       - region
       - db_subnet_group_name
@@ -43,18 +50,29 @@ db-subnet-group:
   state-schema:
     existing:
       type: boolean
+      description: The resource existed before this entity and was not made by it; it is left alone
     db_subnet_group_name:
       type: string
+      description: Subnet group name
+    db_subnet_group_arn:
+      type: string
+      description: Subnet group ARN
     vpc_id:
       type: string
+      description: VPC containing the subnets
+    subnet_group_status:
+      type: string
+      description: Subnet group status (Complete when usable)
   lifecycle:
     sync: <<< db-subnet-group-sync.js
   checks:
     readiness:
       period: 5
       initialDelay: 2
-      attempts: 10
+      attempts: 24
     liveness:
       period: 300
   requires:
-    - aws-rds/lite-base
+    - monkec/resilience
+    - cli
+    - aws-rds/rds-base

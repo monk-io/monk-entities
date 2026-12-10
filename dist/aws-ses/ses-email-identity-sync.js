@@ -50,208 +50,100 @@ var __privateSet = (obj, member, value, setter) => (__accessCheck(obj, member, "
 var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "access private method"), method);
 
 // input/aws-ses/emailIdentity.ts
-const sesBase = require("aws-ses/ses-base");
-const AWSSESEntity = sesBase.AWSSESEntity;
+const identityBase = require("aws-ses/identity-base");
+const SESIdentityEntity = identityBase.SESIdentityEntity;
 const base = require("monkec/base");
 const action = base.action;
 const cli = require("cli");
 const common = require("aws-ses/common");
 const validateEmailAddress = common.validateEmailAddress;
-var _getDkimTokens_dec, _sendTestEmail_dec, _getVerificationStatus_dec, _a, _init;
-var _SESEmailIdentity = class _SESEmailIdentity extends (_a = AWSSESEntity, _getVerificationStatus_dec = [action("get-verification-status")], _sendTestEmail_dec = [action("send-test-email")], _getDkimTokens_dec = [action("get-dkim-tokens")], _a) {
+const sesPricing = require("aws-ses/ses-pricing");
+const printCostEstimate = sesPricing.printCostEstimate;
+const printCosts = sesPricing.printCosts;
+var _costs_dec, _getCostEstimate_dec, _getDkimTokens_dec, _sendTestEmail_dec, _getVerificationStatus_dec, _a, _init;
+var _SESEmailIdentity = class _SESEmailIdentity extends (_a = SESIdentityEntity, _getVerificationStatus_dec = [action("get-verification-status")], _sendTestEmail_dec = [action("send-test-email")], _getDkimTokens_dec = [action("get-dkim-tokens")], _getCostEstimate_dec = [action("get-cost-estimate")], _costs_dec = [action("costs")], _a) {
   constructor() {
     super(...arguments);
     __runInitializers(_init, 5, this);
   }
-  create() {
-    const emailAddress = this.definition.email_address;
-    if (!validateEmailAddress(emailAddress)) {
-      throw new Error(`Invalid email address format: ${emailAddress}`);
+  desiredName() {
+    const email = this.definition.email_address;
+    if (!validateEmailAddress(email)) {
+      throw new Error(`Invalid email address format: ${email}`);
     }
-    try {
-      const existing = this.getEmailIdentity(emailAddress);
-      if (existing) {
-        cli.output(`Email identity ${emailAddress} already exists, adopting it`);
-        this.state.existing = true;
-        this.state.email_address = emailAddress;
-        this.state.verification_status = existing.VerificationStatus;
-        this.state.verified = existing.VerificationStatus === "SUCCESS";
-        this.state.dkim_status = existing.DkimAttributes?.Status;
-        this.state.dkim_tokens = existing.DkimAttributes?.Tokens;
-        return;
-      }
-    } catch (_error) {
-    }
-    cli.output(`Creating email identity: ${emailAddress}`);
-    this.createEmailIdentity(emailAddress);
-    const identity = this.getEmailIdentity(emailAddress);
-    this.state.existing = false;
-    this.state.email_address = emailAddress;
-    this.state.verification_status = identity.VerificationStatus || "PENDING";
-    this.state.verified = false;
-    this.state.dkim_status = identity.DkimAttributes?.Status;
-    this.state.dkim_tokens = identity.DkimAttributes?.Tokens;
-    cli.output(`Email identity created. Verification email sent to ${emailAddress}`);
+    return email;
   }
-  start() {
-    this.checkReadiness();
+  stateName() {
+    return this.state.email_address;
   }
-  stop() {
+  setStateName(name) {
+    this.state.email_address = name;
   }
-  update() {
-    if (!this.state.email_address) {
-      throw new Error("Email identity not created yet");
-    }
-    const identity = this.getEmailIdentity(this.state.email_address);
-    this.state.verification_status = identity.VerificationStatus;
-    this.state.verified = identity.VerificationStatus === "SUCCESS";
-    this.state.dkim_status = identity.DkimAttributes?.Status;
+  label() {
+    return "Email identity";
   }
-  delete() {
-    if (!this.state.email_address) {
-      return;
-    }
-    if (this.state.existing) {
-      cli.output(`Email identity ${this.state.email_address} was existing, not deleting`);
-      return;
-    }
-    cli.output(`Deleting email identity: ${this.state.email_address}`);
-    this.deleteEmailIdentity(this.state.email_address);
-    this.state.email_address = void 0;
-    this.state.verification_status = void 0;
-    this.state.verified = false;
-    this.state.dkim_status = void 0;
-    this.state.dkim_tokens = void 0;
+  verificationHint(name) {
+    return `SES sent a verification email to ${name}; the identity can send once its link is clicked`;
   }
-  checkReadiness() {
-    if (!this.state.email_address) {
-      return false;
-    }
-    try {
-      const identity = this.getEmailIdentity(this.state.email_address);
-      const status = identity.VerificationStatus;
-      this.state.verification_status = status;
-      this.state.verified = status === "SUCCESS";
-      return status === "SUCCESS" || status === "PENDING";
-    } catch (_error) {
-      return false;
-    }
+  reconcileOwn(_name, _live) {
+    return false;
   }
-  checkLiveness() {
-    return this.checkReadiness();
-  }
-  // API Methods
-  createEmailIdentity(emailAddress) {
-    const body = JSON.stringify({
-      EmailIdentity: emailAddress
-    });
-    this.sesRequest(
-      "CreateEmailIdentity",
-      "/v2/email/identities",
-      "POST",
-      body
-    );
-  }
-  deleteEmailIdentity(emailAddress) {
-    this.sesRequest(
-      "DeleteEmailIdentity",
-      `/v2/email/identities/${encodeURIComponent(emailAddress)}`,
-      "DELETE"
-    );
-  }
-  getEmailIdentity(emailAddress) {
-    return this.sesRequest(
-      "GetEmailIdentity",
-      `/v2/email/identities/${encodeURIComponent(emailAddress)}`,
-      "GET"
-    );
+  fillOwnState(_name, _live) {
   }
   getVerificationStatus(_args) {
-    if (!this.state.email_address) {
-      throw new Error("Email identity not created yet");
-    }
-    const identity = this.getEmailIdentity(this.state.email_address);
+    const identity = this.liveIdentity();
     cli.output(`Email Identity: ${this.state.email_address}`);
     cli.output(`Verification Status: ${identity.VerificationStatus}`);
     cli.output(`Verified: ${identity.VerificationStatus === "SUCCESS" ? "Yes" : "No"}`);
-    cli.output(`Sending Enabled: ${identity.SendingEnabled ? "Yes" : "No"}`);
+    cli.output(`Verified For Sending: ${identity.VerifiedForSendingStatus ? "Yes" : "No"}`);
+    if (identity.ConfigurationSetName) cli.output(`Configuration Set: ${identity.ConfigurationSetName}`);
     if (identity.DkimAttributes) {
       cli.output(`DKIM Signing: ${identity.DkimAttributes.SigningEnabled ? "Enabled" : "Disabled"}`);
       cli.output(`DKIM Status: ${identity.DkimAttributes.Status || "N/A"}`);
     }
   }
   sendTestEmail(args) {
-    if (!this.state.email_address) {
-      throw new Error("Email identity not created yet");
-    }
-    if (this.state.verification_status !== "SUCCESS") {
-      throw new Error(`Cannot send email: identity not verified (status: ${this.state.verification_status})`);
-    }
-    const toAddress = args?.to || this.state.email_address;
-    const subject = args?.subject || "Test email from AWS SES";
-    const body = args?.body || "This is a test email sent via AWS SES.";
-    const requestBody = JSON.stringify({
-      FromEmailAddress: this.state.email_address,
-      Destination: {
-        ToAddresses: [toAddress]
-      },
-      Content: {
-        Simple: {
-          Subject: {
-            Data: subject,
-            Charset: "UTF-8"
-          },
-          Body: {
-            Text: {
-              Data: body,
-              Charset: "UTF-8"
-            }
-          }
-        }
-      }
-    });
-    const response = this.sesRequest(
-      "SendEmail",
-      "/v2/email/outbound-emails",
-      "POST",
-      requestBody
+    const from = this.state.email_address;
+    if (!from) throw new Error("Email identity not created yet");
+    const to = args?.to || from;
+    const id = this.sendEmail(
+      from,
+      to,
+      args?.subject || "Test email from AWS SES",
+      args?.body || "This is a test email sent via AWS SES."
     );
-    cli.output(`Test email sent successfully`);
-    cli.output(`Message ID: ${response.MessageId || "N/A"}`);
+    cli.output(`Test email sent to ${to}`);
+    cli.output(`Message ID: ${id}`);
   }
   getDkimTokens(_args) {
-    if (!this.state.email_address) {
-      throw new Error("Email identity not created yet");
+    const identity = this.liveIdentity();
+    const tokens = identity.DkimAttributes?.Tokens ?? [];
+    if (tokens.length === 0) {
+      cli.output(`No DKIM tokens for ${this.state.email_address}: an address is DKIM-signed by its domain's identity (aws-ses/ses-domain-identity).`);
+      return;
     }
-    const identity = this.getEmailIdentity(this.state.email_address);
-    if (identity.DkimAttributes?.Tokens && identity.DkimAttributes.Tokens.length > 0) {
-      cli.output(`DKIM Tokens for ${this.state.email_address}:`);
-      cli.output(`Status: ${identity.DkimAttributes.Status}`);
-      cli.output(`
-Add these CNAME records to your DNS:`);
-      identity.DkimAttributes.Tokens.forEach((token, index) => {
-        cli.output(`
-Record ${index + 1}:`);
-        cli.output(`  Name: ${token}._domainkey.${this.extractDomain(this.state.email_address)}`);
-        cli.output(`  Type: CNAME`);
-        cli.output(`  Value: ${token}.dkim.amazonses.com`);
-      });
-    } else {
-      cli.output("No DKIM tokens available. Enable DKIM signing first.");
-    }
+    const domain = this.state.email_address.split("@")[1];
+    cli.output(`DKIM Tokens for ${this.state.email_address} (status ${identity.DkimAttributes?.Status}):`);
+    tokens.forEach((token, i) => {
+      cli.output(`Record ${i + 1}: ${token}._domainkey.${domain} CNAME ${token}.dkim.amazonses.com`);
+    });
   }
-  extractDomain(email) {
-    const parts = email.split("@");
-    return parts.length > 1 ? parts[1] : email;
+  getCostEstimate(_args) {
+    printCostEstimate(`SES email identity ${this.state.email_address ?? this.definition.email_address}`, this.region, this.definition.estimated_monthly_messages);
+  }
+  costs(_args) {
+    printCosts("aws-ses-email-identity", this.region, this.definition.estimated_monthly_messages, !!this.state.email_address);
   }
 };
 _init = __decoratorStart(_a);
 __decorateElement(_init, 1, "getVerificationStatus", _getVerificationStatus_dec, _SESEmailIdentity);
 __decorateElement(_init, 1, "sendTestEmail", _sendTestEmail_dec, _SESEmailIdentity);
 __decorateElement(_init, 1, "getDkimTokens", _getDkimTokens_dec, _SESEmailIdentity);
+__decorateElement(_init, 1, "getCostEstimate", _getCostEstimate_dec, _SESEmailIdentity);
+__decorateElement(_init, 1, "costs", _costs_dec, _SESEmailIdentity);
 __decoratorMetadata(_init, _SESEmailIdentity);
 __name(_SESEmailIdentity, "SESEmailIdentity");
-__publicField(_SESEmailIdentity, "readiness", { period: 10, initialDelay: 5, attempts: 30 });
+__publicField(_SESEmailIdentity, "readiness", { period: 10, initialDelay: 2, attempts: 30 });
 var SESEmailIdentity = _SESEmailIdentity;
 
 

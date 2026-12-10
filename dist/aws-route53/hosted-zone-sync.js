@@ -52,17 +52,35 @@ var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "acce
 // input/aws-route53/hostedZone.ts
 const base = require("monkec/base");
 const action = base.action;
+const resilience = require("monkec/resilience");
+const ensureCreated = resilience.ensureCreated;
+const deleteIfExists = resilience.deleteIfExists;
+const retry = resilience.retry;
+const isRetryable = resilience.isRetryable;
+const httpFailure = resilience.httpFailure;
+const cli = require("cli");
 const route53Base = require("aws-route53/route53-base");
 const AWSRoute53Entity = route53Base.AWSRoute53Entity;
-const cli = require("cli");
+const changeInSync = route53Base.changeInSync;
+const cloudWatchSum = route53Base.cloudWatchSum;
+const isRefused = route53Base.isRefused;
+const malformed = route53Base.malformed;
+const priceTiers = route53Base.priceTiers;
+const route53Send = route53Base.route53Send;
+const syncTags = route53Base.syncTags;
 const common = require("aws-route53/common");
-const extractXMLValue = common.extractXMLValue;
-const extractXMLValues = common.extractXMLValues;
-const extractXMLBlocks = common.extractXMLBlocks;
+const ROUTE53_XMLNS = common.ROUTE53_XMLNS;
 const escapeXml = common.escapeXml;
 const ensureTrailingDot = common.ensureTrailingDot;
+const flatTags = common.flatTags;
+const normalizeName = common.normalizeName;
+const shortHash = common.shortHash;
 const stripZoneIdPrefix = common.stripZoneIdPrefix;
 const validateDomainName = common.validateDomainName;
+const xmlBlock = common.xmlBlock;
+const xmlBlocks = common.xmlBlocks;
+const xmlText = common.xmlText;
+const xmlTexts = common.xmlTexts;
 var _costs_dec, _getCostEstimate_dec, _listRecords_dec, _getZoneInfo_dec, _a, _init;
 var _HostedZone = class _HostedZone extends (_a = AWSRoute53Entity, _getZoneInfo_dec = [action("get-zone-info")], _listRecords_dec = [action("list-records")], _getCostEstimate_dec = [action("get-cost-estimate")], _costs_dec = [action("costs")], _a) {
   constructor() {
@@ -71,211 +89,165 @@ var _HostedZone = class _HostedZone extends (_a = AWSRoute53Entity, _getZoneInfo
   }
   create() {
     const zoneName = this.definition.zone_name;
-    if (!validateDomainName(zoneName)) {
+    if (!zoneName || !validateDomainName(zoneName)) {
       throw new Error(`Invalid domain name: ${zoneName}`);
     }
-    const existing = this.findZoneByName(zoneName);
-    if (existing) {
-      cli.output(`Hosted zone for ${zoneName} already exists, adopting: ${existing.zoneId}`);
-      this.state.existing = true;
-      this.state.zone_id = existing.zoneId;
-      this.state.zone_name = existing.zoneName;
-      this.state.name_servers = existing.nameServers;
-      this.state.record_set_count = existing.recordSetCount;
-      return;
+    if (this.definition.is_private && !this.definition.vpc_id) {
+      throw new Error("A private hosted zone needs vpc_id");
     }
-    cli.output(`Creating hosted zone: ${zoneName}`);
-    const callerRef = `monk-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
-    let xml = `<?xml version="1.0" encoding="UTF-8"?>
-<CreateHostedZoneRequest xmlns="https://route53.amazonaws.com/doc/2013-04-01/">
-  <Name>${escapeXml(ensureTrailingDot(zoneName))}</Name>
-  <CallerReference>${escapeXml(callerRef)}</CallerReference>`;
-    if (this.definition.zone_comment) {
-      xml += `
-  <HostedZoneConfig>
-    <Comment>${escapeXml(this.definition.zone_comment)}</Comment>`;
-      if (this.definition.is_private) {
-        xml += `
-    <PrivateZone>true</PrivateZone>`;
-      }
-      xml += `
-  </HostedZoneConfig>`;
-    } else if (this.definition.is_private) {
-      xml += `
-  <HostedZoneConfig>
-    <PrivateZone>true</PrivateZone>
-  </HostedZoneConfig>`;
+    const fqdn = normalizeName(zoneName);
+    const ref = this.ownReferencePrefix() + Date.now().toString(36) + Math.floor(Math.random() * 1048576).toString(36);
+    const { resource, adopted } = ensureCreated({
+      find: /* @__PURE__ */ __name(() => this.findZone(fqdn), "find"),
+      create: /* @__PURE__ */ __name(() => this.createZone(fqdn, ref), "create"),
+      what: `hosted zone ${fqdn}`
+    });
+    const own = resource.callerReference.startsWith(this.ownReferencePrefix());
+    this.state.existing = adopted && !own;
+    this.state.zone_id = resource.zoneId;
+    this.state.zone_name = resource.zoneName;
+    this.state.name_servers = resource.nameServers;
+    this.state.record_set_count = resource.recordSetCount;
+    this.state.change_id = resource.changeId;
+    if (this.state.existing) {
+      cli.output(`Hosted zone ${fqdn} already exists (${resource.zoneId}); using it and leaving it in place on delete`);
+    } else {
+      cli.output(`Hosted zone ${fqdn}: ${resource.zoneId}`);
     }
-    if (this.definition.is_private && this.definition.vpc_id) {
-      xml += `
-  <VPC>
-    <VPCRegion>${escapeXml(this.definition.vpc_region || this.region)}</VPCRegion>
-    <VPCId>${escapeXml(this.definition.vpc_id)}</VPCId>
-  </VPC>`;
-    }
-    xml += `
-</CreateHostedZoneRequest>`;
-    const response = this.route53Request("CreateHostedZone", "/hostedzone", "POST", xml);
-    const rawZoneId = extractXMLValue(response.body, "Id");
-    const zoneId = rawZoneId ? stripZoneIdPrefix(rawZoneId) : void 0;
-    const nameServers = extractXMLValues(response.body, "NameServer");
-    if (!zoneId) {
-      throw new Error("Failed to extract zone ID from CreateHostedZone response");
-    }
-    this.state.existing = false;
-    this.state.zone_id = zoneId;
-    this.state.zone_name = ensureTrailingDot(zoneName);
-    this.state.name_servers = nameServers;
-    this.state.record_set_count = 2;
-    if (this.definition.tags && Object.keys(this.definition.tags).length > 0) {
-      this.applyTags(zoneId, this.definition.tags);
-    }
-    const changeInfoMatch = response.body.match(/<ChangeInfo>[\s\S]*?<Id>([^<]+)<\/Id>/);
-    if (changeInfoMatch) {
-      this.waitForChange(changeInfoMatch[1]);
-    }
-    cli.output(`Hosted zone created: ${zoneId}`);
-    cli.output(`Name servers: ${nameServers.join(", ")}`);
+    const tags = flatTags(this.definition.tags);
+    if (Object.keys(tags).length > 0 && !this.state.existing) syncTags("hostedzone", resource.zoneId, tags, true);
+    if (resource.nameServers.length > 0) cli.output(`Name servers: ${resource.nameServers.join(", ")}`);
   }
   update() {
     if (!this.state.zone_id) {
       this.create();
       return;
     }
+    const zoneId = this.state.zone_id;
+    if (this.state.zone_name && normalizeName(this.definition.zone_name) !== this.state.zone_name) {
+      cli.output(`Warning: zone_name changed to ${this.definition.zone_name}, but a hosted zone can't be renamed; still managing ${this.state.zone_name}. Delete and recreate the entity to move to the new name.`);
+    }
     if (this.definition.zone_comment !== void 0) {
-      const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<UpdateHostedZoneCommentRequest xmlns="https://route53.amazonaws.com/doc/2013-04-01/">
-  <Comment>${escapeXml(this.definition.zone_comment)}</Comment>
-</UpdateHostedZoneCommentRequest>`;
-      this.route53Request("UpdateHostedZoneComment", `/hostedzone/${this.state.zone_id}`, "POST", xml);
+      const xml = [
+        `<?xml version="1.0" encoding="UTF-8"?>`,
+        `<UpdateHostedZoneCommentRequest xmlns="${ROUTE53_XMLNS}">`,
+        `  <Comment>${escapeXml(this.definition.zone_comment)}</Comment>`,
+        `</UpdateHostedZoneCommentRequest>`
+      ].join("\n");
+      route53Send("UpdateHostedZoneComment", "POST", `/hostedzone/${zoneId}`, xml, true);
       cli.output(`Updated hosted zone comment`);
     }
-    if (this.definition.tags && Object.keys(this.definition.tags).length > 0) {
-      this.applyTags(this.state.zone_id, this.definition.tags);
+    const tags = flatTags(this.definition.tags);
+    if (Object.keys(tags).length > 0 || !this.state.existing) {
+      syncTags("hostedzone", zoneId, tags, !this.state.existing);
     }
-    this.refreshState();
+    const zone = this.getZone(zoneId);
+    if (zone) this.setFromZone(zone);
   }
   delete() {
     if (!this.state.zone_id) return;
     if (this.state.existing) {
-      cli.output(`Hosted zone was pre-existing, skipping deletion: ${this.state.zone_id}`);
+      cli.output(`Hosted zone was pre-existing, leaving it in place: ${this.state.zone_id}`);
       return;
     }
-    cli.output(`Deleting hosted zone: ${this.state.zone_id}`);
-    this.deleteNonDefaultRecords();
-    this.route53Request("DeleteHostedZone", `/hostedzone/${this.state.zone_id}`, "DELETE");
-    cli.output(`Hosted zone deleted: ${this.state.zone_id}`);
+    const zoneId = this.state.zone_id;
+    cli.output(`Deleting hosted zone: ${zoneId}`);
+    const removed = retry(() => this.deleteNonDefaultRecords(zoneId), {
+      when: /* @__PURE__ */ __name((e) => isRefused(e) || isRetryable(e, "PUT"), "when"),
+      what: `Route 53 emptying hosted zone ${zoneId}`,
+      budgetMs: 6e4
+    });
+    if (removed < 0) {
+      cli.output(`Hosted zone ${zoneId} is already gone`);
+      return;
+    }
+    if (removed > 0) cli.output(`Deleted ${removed} record(s) from the zone`);
+    const deleted = deleteIfExists(() => {
+      route53Send("DeleteHostedZone", "DELETE", `/hostedzone/${zoneId}`);
+    });
+    cli.output(deleted ? `Hosted zone deleted: ${zoneId}` : `Hosted zone ${zoneId} is already gone`);
   }
   checkReadiness() {
-    if (!this.state.zone_id) return false;
-    try {
-      const response = this.route53Request("GetHostedZone", `/hostedzone/${this.state.zone_id}`);
-      return response.statusCode === 200;
-    } catch {
-      return false;
+    const zoneId = this.state.zone_id;
+    if (!zoneId) return false;
+    if (this.state.change_id) {
+      if (!changeInSync(this.state.change_id)) {
+        cli.output(`Hosted zone ${zoneId}: change ${this.state.change_id} is still PENDING`);
+        return false;
+      }
     }
+    return this.getZone(zoneId) !== null;
   }
   checkLiveness() {
-    return this.checkReadiness();
+    const zoneId = this.state.zone_id;
+    if (!zoneId) return false;
+    return this.getZone(zoneId) !== null;
   }
   getZoneInfo(_args) {
     if (!this.state.zone_id) throw new Error("Zone not created yet");
-    this.refreshState();
+    const zone = this.getZone(this.state.zone_id);
+    if (!zone) throw new Error(`Hosted zone ${this.state.zone_id} no longer exists`);
+    this.setFromZone(zone);
     cli.output(`=== Hosted Zone Info ===`);
     cli.output(`Zone ID: ${this.state.zone_id}`);
     cli.output(`Zone Name: ${this.state.zone_name}`);
+    cli.output(`Private: ${zone.isPrivate}`);
     cli.output(`Record Sets: ${this.state.record_set_count}`);
     cli.output(`Name Servers:`);
-    if (this.state.name_servers) {
-      for (const ns of this.state.name_servers) {
-        cli.output(`  - ${ns}`);
-      }
-    }
-    cli.output(`Pre-existing: ${this.state.existing}`);
+    for (const ns of this.state.name_servers ?? []) cli.output(`  - ${ns}`);
+    cli.output(`Pre-existing: ${this.state.existing ?? false}`);
   }
   listRecords(_args) {
     if (!this.state.zone_id) throw new Error("Zone not created yet");
+    const records = this.listRecordSets(this.state.zone_id);
+    if (records === null) throw new Error(`Hosted zone ${this.state.zone_id} no longer exists`);
     cli.output(`=== DNS Records in ${this.state.zone_name} ===`);
-    let hasMore = true;
-    let nextName;
-    let nextType;
-    while (hasMore) {
-      let path = `/hostedzone/${this.state.zone_id}/rrset`;
-      if (nextName && nextType) {
-        path += `?name=${encodeURIComponent(nextName)}&type=${encodeURIComponent(nextType)}`;
-      }
-      const response = this.route53Request("ListResourceRecordSets", path);
-      const isTruncated = extractXMLValue(response.body, "IsTruncated") === "true";
-      nextName = extractXMLValue(response.body, "NextRecordName");
-      nextType = extractXMLValue(response.body, "NextRecordType");
-      hasMore = isTruncated && !!nextName && !!nextType;
-      const recordBlocks = extractXMLBlocks(response.body, "ResourceRecordSet");
-      for (const block of recordBlocks) {
-        const name = extractXMLValue(block, "Name") || "unknown";
-        const recordType = extractXMLValue(block, "Type") || "unknown";
-        const ttl = extractXMLValue(block, "TTL") || "N/A";
-        const values = extractXMLValues(block, "Value");
-        const aliasTarget = extractXMLValue(block, "DNSName");
-        if (aliasTarget) {
-          cli.output(`  ${name} ${recordType} ALIAS -> ${aliasTarget}`);
-        } else {
-          cli.output(`  ${name} ${recordType} TTL=${ttl} ${values.join(", ")}`);
-        }
+    for (const block of records) {
+      const name = normalizeName(xmlText(block, "Name") ?? "unknown");
+      const recordType = xmlText(block, "Type") ?? "unknown";
+      const setId = xmlText(block, "SetIdentifier");
+      const alias = xmlText(xmlBlock(block, "AliasTarget"), "DNSName");
+      const suffix = setId ? ` [${setId}]` : "";
+      if (alias !== void 0) {
+        cli.output(`  ${name} ${recordType} ALIAS -> ${alias}${suffix}`);
+      } else {
+        cli.output(`  ${name} ${recordType} TTL=${xmlText(block, "TTL") ?? "N/A"} ${xmlTexts(block, "Value").join(", ")}${suffix}`);
       }
     }
   }
   getCostEstimate(_args) {
+    const c = this.monthlyCost();
     cli.output(`=== Route 53 Hosted Zone Cost Estimate ===`);
     cli.output(`Zone: ${this.state.zone_name || this.definition.zone_name}`);
     cli.output(`Zone ID: ${this.state.zone_id || "not created"}`);
     cli.output(``);
-    const zoneCost = 0.5;
-    cli.output(`Pricing:`);
-    cli.output(`  Hosted Zone: $${zoneCost.toFixed(2)}/month`);
-    cli.output(`  Standard Queries: $0.40 per million`);
-    cli.output(`  Latency-Based Routing Queries: $0.60 per million`);
-    cli.output(`  Geo DNS Queries: $0.70 per million`);
+    cli.output(`Pricing (${c.source}):`);
+    cli.output(`  Hosted zone: $${c.zonePrice.toFixed(2)}/month (first 25 zones in an account; $${c.zonePriceAfter25.toFixed(2)} after)`);
+    cli.output(`  Standard queries: $${(c.queryPrice * 1e6).toFixed(2)} per million`);
     cli.output(``);
-    let queryCost = 0;
-    if (this.state.zone_id) {
-      const queryCount = this.getCloudWatchMetric(
-        "AWS/Route53",
-        "DNSQueries",
-        [{ Name: "HostedZoneId", Value: this.state.zone_id }]
-      );
-      queryCost = queryCount / 1e6 * 0.4;
+    if (c.queries === void 0) {
+      cli.output(`Usage: DNS query count not available from CloudWatch${this.definition.is_private ? " (private zones publish no query metrics)" : ""}`);
+    } else {
       cli.output(`Usage (last 30 days):`);
-      cli.output(`  DNS Queries: ${queryCount.toLocaleString()}`);
-      cli.output(`  Query Cost: $${queryCost.toFixed(2)}`);
+      cli.output(`  DNS queries: ${c.queries.toLocaleString()}`);
+      cli.output(`  Query cost: $${c.queryCost.toFixed(2)}`);
     }
-    const totalCost = zoneCost + queryCost;
     cli.output(``);
-    cli.output(`Estimated Monthly Cost: $${totalCost.toFixed(2)}`);
+    cli.output(`Estimated Monthly Cost: $${c.total.toFixed(2)}`);
     cli.output(``);
-    cli.output(`Note: Does not include health check costs, traffic policy costs,`);
-    cli.output(`or domain registration fees.`);
+    cli.output(`Notes: a zone deleted within 12 hours of being created is not charged.`);
+    cli.output(`Queries for alias records that point to AWS resources are free; latency-based`);
+    cli.output(`and geo queries cost more than standard ones. Health checks, traffic policies`);
+    cli.output(`and domain registration are billed separately.`);
   }
   costs() {
     if (!this.state.zone_id) {
-      cli.output(JSON.stringify({
-        type: "aws-route53-hosted-zone",
-        costs: { month: { amount: "0", currency: "USD" } }
-      }));
+      cli.output(JSON.stringify({ type: "aws-route53-hosted-zone", costs: { month: { amount: "0", currency: "USD" } } }));
       return;
     }
     try {
-      const zoneCost = 0.5;
-      const queryCount = this.getCloudWatchMetric(
-        "AWS/Route53",
-        "DNSQueries",
-        [{ Name: "HostedZoneId", Value: this.state.zone_id }]
-      );
-      const queryCost = queryCount / 1e6 * 0.4;
-      const totalCost = zoneCost + queryCost;
-      cli.output(JSON.stringify({
-        type: "aws-route53-hosted-zone",
-        costs: { month: { amount: totalCost.toFixed(2), currency: "USD" } }
-      }));
+      const c = this.monthlyCost();
+      cli.output(JSON.stringify({ type: "aws-route53-hosted-zone", costs: { month: { amount: c.total.toFixed(2), currency: "USD" } } }));
     } catch (error) {
       cli.output(JSON.stringify({
         type: "aws-route53-hosted-zone",
@@ -283,105 +255,169 @@ var _HostedZone = class _HostedZone extends (_a = AWSRoute53Entity, _getZoneInfo
       }));
     }
   }
-  findZoneByName(zoneName) {
-    try {
-      const fqdn = ensureTrailingDot(zoneName);
-      const response = this.route53Request(
-        "ListHostedZonesByName",
-        `/hostedzonesbyname?dnsname=${encodeURIComponent(fqdn)}&maxitems=2`
-      );
-      const wantPrivate = this.definition.is_private ?? false;
-      const zoneBlocks = extractXMLBlocks(response.body, "HostedZone");
-      for (const block of zoneBlocks) {
-        const name = extractXMLValue(block, "Name");
-        if (name !== fqdn) continue;
-        const privateZone = extractXMLValue(block, "PrivateZone") === "true";
-        if (privateZone !== wantPrivate) continue;
-        const rawId = extractXMLValue(block, "Id");
-        const zoneId = rawId ? stripZoneIdPrefix(rawId) : "";
-        const recordSetCount = parseInt(extractXMLValue(block, "ResourceRecordSetCount") || "0", 10);
-        const nsResponse = this.route53Request("GetHostedZone", `/hostedzone/${zoneId}`);
-        const nameServers = extractXMLValues(nsResponse.body, "NameServer");
-        return { zoneId, zoneName: fqdn, nameServers, recordSetCount };
+  /** What the zone costs a month: its monthly charge and last 30 days' standard queries. */
+  monthlyCost() {
+    const zone = priceTiers("HostedZone");
+    const query = priceTiers("DNS-Queries");
+    const zonePrice = zone.tiers[0]?.price ?? 0.5;
+    const zonePriceAfter25 = zone.tiers[zone.tiers.length - 1]?.price ?? 0.1;
+    const queryPrice = query.tiers[0]?.price ?? 4e-7;
+    let queries;
+    if (this.state.zone_id && !this.definition.is_private) {
+      queries = cloudWatchSum("AWS/Route53", "DNSQueries", [{ Name: "HostedZoneId", Value: this.state.zone_id }]);
+    }
+    const queryCost = queries === void 0 ? 0 : queries * queryPrice;
+    const sources = zone.source === query.source ? zone.source : `${zone.source}; queries: ${query.source}`;
+    return { zonePrice, zonePriceAfter25, queryPrice, queries, queryCost, total: zonePrice + queryCost, source: sources };
+  }
+  /** The prefix of caller references this entity's creates use. */
+  ownReferencePrefix() {
+    return `monk-${shortHash(this.path || this.definition.zone_name)}-`;
+  }
+  /** The zone named fqdn, of the kind (public or private) the definition asks for. */
+  findZone(fqdn) {
+    const wantPrivate = this.definition.is_private ?? false;
+    let dnsname = fqdn;
+    let zoneId;
+    for (let page = 0; page < 20 && dnsname !== void 0; page++) {
+      let path = `/hostedzonesbyname?dnsname=${encodeURIComponent(dnsname)}&maxitems=100`;
+      if (zoneId) path += `&hostedzoneid=${encodeURIComponent(zoneId)}`;
+      const answer = route53Send("ListHostedZonesByName", "GET", path);
+      if (!/<ListHostedZonesByNameResponse[\s>]/.test(answer.body)) malformed("not a ListHostedZonesByName answer", "GET", path, answer);
+      for (const block of xmlBlocks(xmlBlock(answer.body, "HostedZones"), "HostedZone")) {
+        const name = normalizeName(xmlText(block, "Name") ?? "");
+        if (name !== fqdn) return null;
+        const isPrivate = xmlText(xmlBlock(block, "Config"), "PrivateZone") === "true";
+        if (isPrivate !== wantPrivate) continue;
+        const id = stripZoneIdPrefix(xmlText(block, "Id") ?? "");
+        const zone = this.getZone(id);
+        if (zone) return zone;
       }
-    } catch {
+      if (xmlText(answer.body, "IsTruncated") !== "true") return null;
+      dnsname = xmlText(answer.body, "NextDNSName");
+      zoneId = xmlText(answer.body, "NextHostedZoneId");
     }
     return null;
   }
-  refreshState() {
-    if (!this.state.zone_id) return;
+  /** The zone with ID zoneId; null if there is none. */
+  getZone(zoneId) {
     try {
-      const response = this.route53Request("GetHostedZone", `/hostedzone/${this.state.zone_id}`);
-      this.state.zone_name = extractXMLValue(response.body, "Name") || this.state.zone_name;
-      this.state.record_set_count = parseInt(
-        extractXMLValue(response.body, "ResourceRecordSetCount") || "0",
-        10
-      );
-      this.state.name_servers = extractXMLValues(response.body, "NameServer");
-    } catch (error) {
-      cli.output(`Warning: Could not refresh zone state: ${error instanceof Error ? error.message : String(error)}`);
+      const answer = route53Send("GetHostedZone", "GET", `/hostedzone/${encodeURIComponent(zoneId)}`);
+      const zone = this.zoneFrom(answer.body);
+      if (!zone) malformed("GetHostedZone answer has no zone", "GET", `/hostedzone/${zoneId}`, answer);
+      return zone;
+    } catch (e) {
+      if (httpFailure(e)?.status === 404) return null;
+      throw e;
     }
   }
-  applyTags(zoneId, tags) {
-    const tagXml = Object.entries(tags).map(([key, value]) => `<Tag><Key>${escapeXml(key)}</Key><Value>${escapeXml(value)}</Value></Tag>`).join("\n      ");
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<ChangeTagsForResourceRequest xmlns="https://route53.amazonaws.com/doc/2013-04-01/">
-  <AddTags>
-    ${tagXml}
-  </AddTags>
-</ChangeTagsForResourceRequest>`;
-    this.route53Request("ChangeTagsForResource", `/tags/hostedzone/${zoneId}`, "POST", xml);
-    cli.output(`Applied ${Object.keys(tags).length} tag(s)`);
+  /** The zone in a CreateHostedZone or GetHostedZone answer. */
+  zoneFrom(body) {
+    const block = xmlBlock(body, "HostedZone");
+    const rawId = xmlText(block, "Id");
+    if (!rawId) return null;
+    const changeId = xmlText(xmlBlock(body, "ChangeInfo"), "Id");
+    return {
+      zoneId: stripZoneIdPrefix(rawId),
+      zoneName: normalizeName(xmlText(block, "Name") ?? ""),
+      callerReference: xmlText(block, "CallerReference") ?? "",
+      isPrivate: xmlText(xmlBlock(block, "Config"), "PrivateZone") === "true",
+      recordSetCount: parseInt(xmlText(block, "ResourceRecordSetCount") ?? "0", 10),
+      nameServers: xmlTexts(xmlBlock(body, "DelegationSet"), "NameServer"),
+      changeId
+    };
   }
-  deleteNonDefaultRecords() {
-    if (!this.state.zone_id) return;
+  createZone(fqdn, callerReference) {
+    cli.output(`Creating hosted zone: ${fqdn}`);
+    const parts = [
+      `<?xml version="1.0" encoding="UTF-8"?>`,
+      `<CreateHostedZoneRequest xmlns="${ROUTE53_XMLNS}">`,
+      `  <Name>${escapeXml(fqdn)}</Name>`
+    ];
+    if (this.definition.is_private) {
+      parts.push(
+        `  <VPC>`,
+        `    <VPCRegion>${escapeXml(this.definition.vpc_region || this.definition.region || "us-east-1")}</VPCRegion>`,
+        `    <VPCId>${escapeXml(this.definition.vpc_id ?? "")}</VPCId>`,
+        `  </VPC>`
+      );
+    }
+    parts.push(`  <CallerReference>${escapeXml(callerReference)}</CallerReference>`);
+    if (this.definition.zone_comment !== void 0 || this.definition.is_private) {
+      parts.push(`  <HostedZoneConfig>`);
+      if (this.definition.zone_comment !== void 0) parts.push(`    <Comment>${escapeXml(this.definition.zone_comment)}</Comment>`);
+      if (this.definition.is_private) parts.push(`    <PrivateZone>true</PrivateZone>`);
+      parts.push(`  </HostedZoneConfig>`);
+    }
+    parts.push(`</CreateHostedZoneRequest>`);
+    const answer = route53Send("CreateHostedZone", "POST", "/hostedzone", parts.join("\n"));
+    const zone = this.zoneFrom(answer.body);
+    if (!zone) malformed("CreateHostedZone answer has no zone", "POST", "/hostedzone", answer);
+    return zone;
+  }
+  setFromZone(zone) {
+    this.state.zone_name = zone.zoneName;
+    this.state.record_set_count = zone.recordSetCount;
+    this.state.name_servers = zone.nameServers;
+  }
+  /** Every record set in the zone, as XML blocks; null if the zone is gone. */
+  listRecordSets(zoneId) {
+    const out = [];
+    let next = "";
+    for (let page = 0; page < 1e3; page++) {
+      const path = `/hostedzone/${encodeURIComponent(zoneId)}/rrset?maxitems=300${next}`;
+      let answer;
+      try {
+        answer = route53Send("ListResourceRecordSets", "GET", path);
+      } catch (e) {
+        if (httpFailure(e)?.status === 404) return null;
+        throw e;
+      }
+      if (!/<ListResourceRecordSetsResponse[\s>]/.test(answer.body)) malformed("not a ListResourceRecordSets answer", "GET", path, answer);
+      out.push(...xmlBlocks(answer.body, "ResourceRecordSet"));
+      if (xmlText(answer.body, "IsTruncated") !== "true") break;
+      const name = xmlText(answer.body, "NextRecordName");
+      const type = xmlText(answer.body, "NextRecordType");
+      const id = xmlText(answer.body, "NextRecordIdentifier");
+      if (!name || !type) break;
+      next = `&name=${encodeURIComponent(name)}&type=${encodeURIComponent(type)}${id ? `&identifier=${encodeURIComponent(id)}` : ""}`;
+    }
+    return out;
+  }
+  /**
+   * Deletes every record in the zone but its SOA and apex NS. Returns how
+   * many it deleted, or -1 if the zone is gone. Each call lists the zone
+   * afresh, so calling it again after a failure deletes only what is left.
+   */
+  deleteNonDefaultRecords(zoneId) {
+    const records = this.listRecordSets(zoneId);
+    if (records === null) return -1;
     const zoneName = this.state.zone_name || ensureTrailingDot(this.definition.zone_name);
-    let hasMore = true;
-    let nextName;
-    let nextType;
-    while (hasMore) {
-      let path = `/hostedzone/${this.state.zone_id}/rrset`;
-      if (nextName && nextType) {
-        path += `?name=${encodeURIComponent(nextName)}&type=${encodeURIComponent(nextType)}`;
-      }
-      const response = this.route53Request("ListResourceRecordSets", path);
-      const isTruncated = extractXMLValue(response.body, "IsTruncated") === "true";
-      nextName = extractXMLValue(response.body, "NextRecordName");
-      nextType = extractXMLValue(response.body, "NextRecordType");
-      hasMore = isTruncated && !!nextName && !!nextType;
-      const recordBlocks = extractXMLBlocks(response.body, "ResourceRecordSet");
-      const changeBatchItems = [];
-      for (const block of recordBlocks) {
-        const recordType = extractXMLValue(block, "Type");
-        const recordName = extractXMLValue(block, "Name");
-        if (recordType === "SOA") continue;
-        if (recordType === "NS" && recordName === zoneName) continue;
-        changeBatchItems.push(`
-      <Change>
-        <Action>DELETE</Action>
-        ${block}
-      </Change>`);
-      }
-      if (changeBatchItems.length === 0) continue;
-      cli.output(`Deleting ${changeBatchItems.length} non-default record(s)...`);
-      const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<ChangeResourceRecordSetsRequest xmlns="https://route53.amazonaws.com/doc/2013-04-01/">
-  <ChangeBatch>
-    <Changes>${changeBatchItems.join("")}
-    </Changes>
-  </ChangeBatch>
-</ChangeResourceRecordSetsRequest>`;
-      const changeResponse = this.route53Request(
-        "ChangeResourceRecordSets",
-        `/hostedzone/${this.state.zone_id}/rrset`,
-        "POST",
-        xml
-      );
-      const changeId = extractXMLValue(changeResponse.body, "Id");
-      if (changeId) {
-        this.waitForChange(changeId);
+    const doomed = records.filter((block) => {
+      const recordType = xmlText(block, "Type");
+      if (recordType === "SOA") return false;
+      return !(recordType === "NS" && normalizeName(xmlText(block, "Name") ?? "") === normalizeName(zoneName));
+    });
+    for (let i = 0; i < doomed.length; i += 100) {
+      const batch = doomed.slice(i, i + 100);
+      const xml = [
+        `<?xml version="1.0" encoding="UTF-8"?>`,
+        `<ChangeResourceRecordSetsRequest xmlns="${ROUTE53_XMLNS}">`,
+        `  <ChangeBatch>`,
+        `    <Changes>`,
+        ...batch.map((block) => `      <Change><Action>DELETE</Action><ResourceRecordSet>${block}</ResourceRecordSet></Change>`),
+        `    </Changes>`,
+        `  </ChangeBatch>`,
+        `</ChangeResourceRecordSetsRequest>`
+      ].join("\n");
+      try {
+        route53Send("ChangeResourceRecordSets", "POST", `/hostedzone/${encodeURIComponent(zoneId)}/rrset`, xml);
+      } catch (e) {
+        if (httpFailure(e)?.status === 404) return -1;
+        throw e;
       }
     }
+    return doomed.length;
   }
 };
 _init = __decoratorStart(_a);
@@ -391,7 +427,7 @@ __decorateElement(_init, 1, "getCostEstimate", _getCostEstimate_dec, _HostedZone
 __decorateElement(_init, 1, "costs", _costs_dec, _HostedZone);
 __decoratorMetadata(_init, _HostedZone);
 __name(_HostedZone, "HostedZone");
-__publicField(_HostedZone, "readiness", { period: 10, initialDelay: 2, attempts: 12 });
+__publicField(_HostedZone, "readiness", { period: 10, initialDelay: 2, attempts: 30 });
 var HostedZone = _HostedZone;
 
 

@@ -15,7 +15,7 @@ ingress:
       ## State Fields for Composition
       - `state.address` - where the controller serves it, once it has an address
       - `state.url` - the routed URL
-    version-hash: 3211c92939c9
+    version-hash: 83917135315e
   schema:
     kubeconfig_secret:
       type: string

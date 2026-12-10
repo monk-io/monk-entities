@@ -16,7 +16,7 @@ volume:
 
       ## State Fields for Composition
       - `state.name` - the claim, for a workload's volumes.<name>.claim
-    version-hash: 3211c92939c9
+    version-hash: 83917135315e
   schema:
     kubeconfig_secret:
       type: string

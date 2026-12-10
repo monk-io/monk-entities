@@ -17,7 +17,7 @@ job:
       ## State Fields for Composition
       - `state.name`, `state.namespace` - the Job as it runs now
       - `state.succeeded` - pods that succeeded
-    version-hash: 3211c92939c9
+    version-hash: 83917135315e
   schema:
     kubeconfig_secret:
       type: string

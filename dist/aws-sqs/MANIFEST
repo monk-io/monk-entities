@@ -1,5 +1,5 @@
 REPO aws-sqs
-VERSION_HASH 4a75d5bae6d7
+VERSION_HASH 01b166491988
 DESCRIPTION Fully managed message queuing.
 HOSTING managed
 TAGS aws,messaging,queue,sqs

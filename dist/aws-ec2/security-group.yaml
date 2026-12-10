@@ -8,6 +8,11 @@ security-group:
       Creates and manages VPC security groups for network access control.
       Security groups act as virtual firewalls for inbound and outbound traffic.
 
+      The group is tagged monk.io/owner with the entity's path; a create whose
+      response was lost finds it by that tag rather than making another. Updates
+      add and remove rules to match the definition; the allow-all outbound rule
+      a new group has is kept.
+
       ## Secrets
       - Reads: none (authenticated via AWS provider)
       - Writes: none
@@ -21,19 +26,23 @@ security-group:
       - `aws-ec2/vpc` - The VPC containing this security group
       - `aws-rds/instance` - Assign to database instances
       - `aws-lambda/function` - Assign to Lambda functions in VPC
-    version-hash: ed2256049d8a
+    version-hash: 93a80c8a9de8
   schema:
     region:
       type: string
       description: 'AWS region, e.g. us-east-1'
     vpc_id:
       type: string
+      description: VPC the group belongs to
     group_name:
       type: string
+      description: 'Group name, unique in the VPC'
     group_description:
       type: string
+      description: The group's description; fixed once the group is made
     group_id:
       type: string
+      description: Existing security group ID to adopt; it is never changed or deleted
     ingress:
       type: array
       items:
@@ -41,19 +50,25 @@ security-group:
         properties:
           ip_protocol:
             type: string
+            description: 'Protocol: tcp, udp, icmp, or -1 for all'
           from_port:
             type: number
+            description: First port (ICMP type for icmp); left out for -1
           to_port:
             type: number
+            description: Last port (ICMP code for icmp); left out for -1
           cidr_blocks:
             type: array
             items:
               type: string
+            description: IPv4 CIDR blocks the rule allows
           source_security_group_id:
             type: string
+            description: Security group whose members the rule allows
         required:
           - ip_protocol
         additionalProperties: false
+      description: 'Inbound rules; on update, inbound rules not listed are removed'
     egress:
       type: array
       items:
@@ -61,23 +76,31 @@ security-group:
         properties:
           ip_protocol:
             type: string
+            description: 'Protocol: tcp, udp, icmp, or -1 for all'
           from_port:
             type: number
+            description: First port (ICMP type for icmp); left out for -1
           to_port:
             type: number
+            description: Last port (ICMP code for icmp); left out for -1
           cidr_blocks:
             type: array
             items:
               type: string
+            description: IPv4 CIDR blocks the rule allows
           source_security_group_id:
             type: string
+            description: Security group whose members the rule allows
         required:
           - ip_protocol
         additionalProperties: false
+      description: 'Outbound rules, besides the allow-all rule a new group has, which is kept; on update, others not listed are removed'
     tags:
       type: object
       additionalProperties:
         type: string
+        description: Resource tags
+      description: Resource tags
     required:
       - region
       - vpc_id
@@ -89,9 +112,16 @@ security-group:
       description: Whether the resource existed before this entity managed it; such resources are left in place on delete
     group_id:
       type: string
+      description: Security group ID
     group_name:
       type: string
+      description: Security group name
   lifecycle:
     sync: <<< security-group-sync.js
+  checks:
+    readiness:
+      period: 5
+      initialDelay: 2
+      attempts: 10
   requires:
     - aws-ec2/ec2-base

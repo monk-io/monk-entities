@@ -18,7 +18,7 @@ service:
       - `state.name`, `state.namespace` - the Service
       - `state.host`, `state.port`, `state.endpoint` - the best way in: its load balancer, else a node and the node port, else its cluster IP
       - `state.cluster_ip`, `state.load_balancer`, `state.node_port`, `state.node_address`
-    version-hash: 3211c92939c9
+    version-hash: 83917135315e
   schema:
     kubeconfig_secret:
       type: string

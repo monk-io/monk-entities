@@ -5,85 +5,28 @@ rds-instance:
     name: RDSInstance
     description: |-
       AWS RDS Instance entity.
-      Creates and manages Amazon RDS database instances for relational databases.
-      Supports MySQL, PostgreSQL, MariaDB, Oracle, and SQL Server engines.
+      Creates and manages Amazon RDS database instances (MySQL, PostgreSQL,
+      MariaDB, Oracle, SQL Server).
 
       ## Secrets
-      - Reads: none (authenticated via AWS provider)
-      - Writes: secret name from `password_secret_ref` property - Master password (defaults to `{db_instance_identifier}-master-password`)
+      - Reads/writes: the secret named by `password_secret_ref` (default `<db_instance_identifier>-master-password`)
+        holds the master password; one is generated when it is empty. The password is never in state or output.
 
       ## State Fields for Composition
       - `state.db_instance_identifier` - Instance identifier
       - `state.endpoint_address` - Database connection hostname
       - `state.endpoint_port` - Database connection port
       - `state.db_instance_arn` - Instance ARN for IAM policies
-      - `state.created_security_group_id` - ID of auto-created security group (for use with rds-access-list)
+      - `state.created_security_group_id` - ID of the instance's security group (for rds-access-list)
 
       ## Composing with Other Entities
-      Works with:
-      - `aws-rds/rds-access-list` - Manage security group rules dynamically at runtime (recommended)
+      - `aws-rds/rds-access-list` - opens the instance's security group to clients at runtime
+      - `aws-rds/db-subnet-group` - places the instance in chosen subnets
 
-      Alternative (manual configuration via definition properties):
-      - `vpc_security_group_ids` - Attach existing security groups directly
-      - `db_subnet_group_name` - Place database in specific VPC subnets
-
-      ---
-      ## RDS Access Patterns
-
-      **DO NOT** use hardcoded `allowed_cidr_blocks` on this entity:
-      ```yaml
-      # WRONG - opens access to entire VPC, not just client nodes
-      database:
-        allowed_cidr_blocks: ["172.31.0.0/16"]  # DO NOT DO THIS
-      ```
-
-      **ALWAYS** use `aws-rds/rds-access-list` for dynamic access control.
-      Choose pattern based on where client runs:
-
-      ### Pattern 1: Private Access (client on AWS nodes, same VPC)
-      ```yaml
-      database:
-        defines: aws-rds/rds-instance
-        publicly_accessible: false           # No public endpoint
-        auto_create_security_group: true     # Creates empty SG
-
-      access-list:
-        defines: aws-rds/rds-access-list
-        security_group_id: <- connection-target("db") entity-state get-member("created_security_group_id")
-        port: <- connection-target("db") entity-state get-member("endpoint_port")
-        allowed_security_group_names: <- runnable-peers("ns/client")  # SG-to-SG access
-        depends:
-          wait-for:
-            runnables: [ns/database, ns/client]
-      ```
-
-      ### Pattern 2: Public Access (client on other cloud/region)
-      ```yaml
-      database:
-        defines: aws-rds/rds-instance
-        publicly_accessible: true            # Public endpoint required
-        auto_create_security_group: true
-
-      access-list:
-        defines: aws-rds/rds-access-list
-        security_group_id: <- connection-target("db") entity-state get-member("created_security_group_id")
-        port: <- connection-target("db") entity-state get-member("endpoint_port")
-        allowed_cidr_blocks: <- runnable-peers-public-ips("ns/client")  # Public IP access
-        depends:
-          wait-for:
-            runnables: [ns/database, ns/client]
-      ```
-
-      ### Deployment Order (CRITICAL)
-      1. **RDS Instance** → creates DB + empty security group
-      2. **Client** → deploys to nodes (gets assigned security groups)
-      3. **Access List** → reads client's node SGs/IPs, opens access
-
-      access-list MUST depend on both database AND client.
-      If deployed before client: `runnable-peers()` returns empty → no access → connection fails.
-
-      ---
-    version-hash: e5d69fe1ccaa
+      An instance that exists already and was not made by this entity is
+      adopted: its state is read, but it is never modified, its password is
+      never changed, and it is not deleted.
+    version-hash: 8cc13cdf608f
   schema:
     region:
       type: string
@@ -93,38 +36,41 @@ rds-instance:
       description: 'DB instance identifier (1-63 chars, starts with letter)'
     db_instance_class:
       type: string
-      description: 'Instance class (e.g., db.t3.micro)'
+      description: 'Instance class (e.g., db.t4g.micro)'
     engine:
       type: string
-      description: 'Database engine (e.g., mysql, postgres)'
+      description: 'Database engine (e.g., mysql, postgres, mariadb)'
     master_username:
       type: string
       description: Master username for the database
     allocated_storage:
       type: number
-      description: Allocated storage in GB
+      description: Allocated storage in GB (at least 20)
     engine_version:
       type: string
-      description: Specific engine version
+      description: 'Engine version; a major version (e.g., "16") matches any minor version of it'
     port:
       type: number
-      description: Database port
+      description: Database port (defaults to the engine's)
     db_name:
       type: string
-      description: Secret reference to store/retrieve the master password
+      description: Name of a database to create on the instance
     password_secret_ref:
       type: string
+      description: |-
+        Monk secret holding the master password (default: `<db_instance_identifier>-master-password`).
+        A password is generated into it when it is empty.
     vpc_security_group_ids:
       type: array
       items:
         type: string
-      description: VPC security group IDs to associate
+      description: VPC security group IDs to associate (no security group is created then)
     db_subnet_group_name:
       type: string
       description: DB subnet group name
     backup_retention_period:
       type: number
-      description: Backup retention period (days)
+      description: 'Backup retention period (days, 0 disables automated backups)'
     preferred_backup_window:
       type: string
       description: 'Preferred backup window (UTC, hh24:mi-hh24:mi)'
@@ -145,19 +91,19 @@ rds-instance:
       description: 'Storage type (e.g., gp2, gp3, io1)'
     storage_encrypted:
       type: boolean
-      description: Enable storage encryption
+      description: Enable storage encryption (set at creation only)
     kms_key_id:
       type: string
-      description: KMS key ID for encryption
+      description: KMS key ID for encryption (set at creation only)
     deletion_protection:
       type: boolean
-      description: Enable deletion protection
+      description: Enable deletion protection (the instance can't be deleted while it is on)
     skip_final_snapshot:
       type: boolean
-      description: Skip final snapshot on delete
+      description: Skip the final snapshot on delete (default true)
     final_db_snapshot_identifier:
       type: string
-      description: Final snapshot identifier when not skipping
+      description: Final snapshot identifier when not skipping (default `<db_instance_identifier>-final-<time>`)
     tags:
       type: object
       additionalProperties:
@@ -166,26 +112,31 @@ rds-instance:
       description: Resource tags for the instance
     auto_create_security_group:
       type: boolean
-      description: Auto-create a security group and manage ingress rules
+      description: |-
+        Create a security group for the instance (default: true when vpc_security_group_ids is not set).
+        It is named security_group_name and deleted with the instance.
     security_group_name:
       type: string
-      description: Name for the auto-created security group
+      description: Name for the auto-created security group (default `<db_instance_identifier>-sg`)
     security_group_description:
       type: string
       description: Description for the auto-created security group
     vpc_id:
       type: string
-      description: VPC ID to use when creating or resolving security groups
+      description: 'VPC ID to use when creating or resolving security groups (default: the region''s default VPC)'
     allowed_cidr_blocks:
       type: array
       items:
         type: string
-      description: Allowed CIDR blocks for ingress on the DB port
+      description: |-
+        CIDR blocks allowed in on the DB port of the auto-created security group.
+        When set (or allowed_security_group_names is), the group's rules on that port are kept to exactly these;
+        leave both unset to manage the rules with rds-access-list instead.
     allowed_security_group_names:
       type: array
       items:
         type: string
-      description: 'Allowed security group names for ingress on the DB port, include default Monk VPC CIR 172.31.0.0/16'
+      description: Security group names allowed in on the DB port of the auto-created security group
     required:
       - region
       - db_instance_identifier
@@ -196,7 +147,7 @@ rds-instance:
   state-schema:
     existing:
       type: boolean
-      description: Indicates if the instance pre-existed before this entity managed it
+      description: The instance existed before this entity and was not made by it; it is never modified or deleted
     db_instance_identifier:
       type: string
       description: DB instance identifier
@@ -220,18 +171,20 @@ rds-instance:
       description: Instance creation timestamp
     last_modified:
       type: string
-      description: Last modified timestamp
+      description: When this entity last changed the instance
     created_security_group_id:
       type: string
-      description: ID of the auto-created security group (if any)
+      description: ID of the security group created or used for the instance (if any)
     created_security_group_existing:
       type: boolean
-      description: Whether the used security group pre-existed
+      description: Whether that security group existed before (then it is not deleted)
     required:
       - existing
   lifecycle:
     sync: <<< rds-instance-sync.js
+    wait-status: ''
     get-instance-info: ''
+    get-connection-info: ''
     update-password: ''
     get-backup-info: ''
     create-snapshot: ''
@@ -242,18 +195,19 @@ rds-instance:
     get-restore-status: ''
     get-cost-estimate: ''
     costs: ''
-    get-connection-info: ''
   checks:
     readiness:
-      period: 10
-      initialDelay: 10
-      attempts: 100
+      period: 20
+      initialDelay: 30
+      attempts: 90
     liveness:
       period: 300
   requires:
-    - aws-rds/rds-base
     - monkec/base
+    - monkec/resilience
     - cli
     - secret
-    - cloud/aws
+    - aws-rds/rds-base
     - aws-rds/common
+    - aws-rds/security-group
+    - aws-rds/pricing

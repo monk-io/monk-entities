@@ -52,15 +52,30 @@ var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "acce
 // input/aws-route53/record.ts
 const base = require("monkec/base");
 const action = base.action;
+const resilience = require("monkec/resilience");
+const ensureCreated = resilience.ensureCreated;
+const retry = resilience.retry;
+const isRetryable = resilience.isRetryable;
+const httpFailure = resilience.httpFailure;
+const cli = require("cli");
 const route53Base = require("aws-route53/route53-base");
 const AWSRoute53Entity = route53Base.AWSRoute53Entity;
-const cli = require("cli");
+const changeInSync = route53Base.changeInSync;
+const changeStatus = route53Base.changeStatus;
+const isRefused = route53Base.isRefused;
+const malformed = route53Base.malformed;
+const route53ErrorCode = route53Base.route53ErrorCode;
+const route53Send = route53Base.route53Send;
 const common = require("aws-route53/common");
-const extractXMLValue = common.extractXMLValue;
-const extractXMLValues = common.extractXMLValues;
-const extractXMLBlocks = common.extractXMLBlocks;
+const ROUTE53_XMLNS = common.ROUTE53_XMLNS;
 const escapeXml = common.escapeXml;
-const ensureTrailingDot = common.ensureTrailingDot;
+const normalizeName = common.normalizeName;
+const quoteTxt = common.quoteTxt;
+const stripZoneIdPrefix = common.stripZoneIdPrefix;
+const xmlBlock = common.xmlBlock;
+const xmlBlocks = common.xmlBlocks;
+const xmlText = common.xmlText;
+const xmlTexts = common.xmlTexts;
 var _costs_dec, _getCostEstimate_dec, _getRecordInfo_dec, _a, _init;
 var _Record = class _Record extends (_a = AWSRoute53Entity, _getRecordInfo_dec = [action("get-record-info")], _getCostEstimate_dec = [action("get-cost-estimate")], _costs_dec = [action("costs")], _a) {
   constructor() {
@@ -68,271 +83,268 @@ var _Record = class _Record extends (_a = AWSRoute53Entity, _getRecordInfo_dec =
     __runInitializers(_init, 5, this);
   }
   create() {
-    const zoneId = this.definition.zone_id;
-    const recordName = ensureTrailingDot(this.definition.record_name);
-    const recordType = this.definition.record_type;
-    if (!zoneId) throw new Error("zone_id is required");
-    if (!recordName) throw new Error("record_name is required");
-    if (!recordType) throw new Error("record_type is required");
-    const existing = this.findRecord(zoneId, recordName, recordType);
-    if (existing) {
-      cli.output(`Record ${recordName} ${recordType} already exists, adopting`);
-      this.state.existing = true;
-      this.state.zone_id = zoneId;
-      this.state.record_name = recordName;
-      this.state.record_type = recordType;
-      this.state.set_identifier = this.definition.set_identifier;
-      this.state.record_values = [...existing.values];
-      this.state.ttl = existing.ttl;
-      this.state.is_alias = existing.isAlias;
+    const key = this.wantedKey();
+    this.validate();
+    const { resource, adopted } = ensureCreated({
+      find: /* @__PURE__ */ __name(() => this.findRecord(key), "find"),
+      create: /* @__PURE__ */ __name(() => ({ block: "", changeId: this.upsert(key) }), "create"),
+      what: `record ${key.name} ${key.recordType}`
+    });
+    this.state.existing = adopted;
+    this.state.zone_id = key.zoneId;
+    this.state.record_name = key.name;
+    this.state.record_type = key.recordType;
+    this.state.set_identifier = key.setId;
+    if (adopted) {
+      const values = xmlTexts(resource.block, "Value");
+      this.state.record_values = values;
+      this.state.ttl = parseInt(xmlText(resource.block, "TTL") ?? "0", 10) || void 0;
+      this.state.is_alias = resource.block.indexOf("<AliasTarget>") >= 0;
+      this.state.change_id = void 0;
+      cli.output(`Record ${key.name} ${key.recordType} already exists; using it as it is and leaving it in place on delete`);
       return;
     }
-    cli.output(`Creating record: ${recordName} ${recordType}`);
-    this.upsertRecord(zoneId);
-    this.state.existing = false;
-    this.state.zone_id = zoneId;
-    this.state.record_name = recordName;
-    this.state.record_type = recordType;
-    this.state.set_identifier = this.definition.set_identifier;
-    this.state.record_values = this.definition.record_values ? [...this.definition.record_values] : void 0;
-    this.state.ttl = this.definition.ttl;
-    this.state.is_alias = !!this.definition.alias_dns_name;
-    cli.output(`Record created: ${recordName} ${recordType}`);
+    this.setFromDefinition(resource.changeId);
+    cli.output(`Record created: ${key.name} ${key.recordType}`);
   }
   update() {
-    if (!this.state.zone_id) {
+    if (!this.state.zone_id || !this.state.record_name || !this.state.record_type) {
       this.create();
       return;
     }
-    const newName = ensureTrailingDot(this.definition.record_name);
-    const newType = this.definition.record_type;
-    const identityChanged = this.state.record_name !== newName || this.state.record_type !== newType || this.state.zone_id !== this.definition.zone_id || this.state.set_identifier !== (this.definition.set_identifier || void 0);
-    if (identityChanged && this.state.record_name && this.state.record_type) {
-      cli.output(`Record identity changed, deleting old record: ${this.state.record_name} ${this.state.record_type}`);
-      this.deleteRecordFromState();
+    const key = this.wantedKey();
+    this.validate();
+    const old = {
+      zoneId: this.state.zone_id,
+      name: this.state.record_name,
+      recordType: this.state.record_type,
+      setId: this.state.set_identifier
+    };
+    const moved = old.zoneId !== key.zoneId || old.name !== key.name || old.recordType !== key.recordType || (old.setId ?? "") !== (key.setId ?? "");
+    if (moved && !this.state.existing) {
+      cli.output(`Record moved; deleting the old one: ${old.name} ${old.recordType}`);
+      this.deleteRecord(old);
     }
-    cli.output(`Upserting record: ${newName} ${newType}`);
-    this.upsertRecord(this.definition.zone_id);
-    this.state.zone_id = this.definition.zone_id;
-    this.state.record_name = newName;
-    this.state.record_type = newType;
-    this.state.set_identifier = this.definition.set_identifier;
-    this.state.record_values = this.definition.record_values ? [...this.definition.record_values] : void 0;
-    this.state.ttl = this.definition.ttl;
-    this.state.is_alias = !!this.definition.alias_dns_name;
-    cli.output(`Record updated`);
+    const changeId = this.upsert(key);
+    if (moved) this.state.existing = false;
+    this.state.zone_id = key.zoneId;
+    this.state.record_name = key.name;
+    this.state.record_type = key.recordType;
+    this.state.set_identifier = key.setId;
+    this.setFromDefinition(changeId);
+    cli.output(`Record updated: ${key.name} ${key.recordType}`);
   }
   delete() {
     if (!this.state.zone_id || !this.state.record_name || !this.state.record_type) return;
     if (this.state.existing) {
-      cli.output(`Record was pre-existing, skipping deletion: ${this.state.record_name}`);
+      cli.output(`Record was pre-existing, leaving it in place: ${this.state.record_name}`);
       return;
     }
-    cli.output(`Deleting record: ${this.state.record_name} ${this.state.record_type}`);
-    this.deleteRecordFromState();
-    cli.output(`Record deleted: ${this.state.record_name}`);
+    const deleted = this.deleteRecord({
+      zoneId: this.state.zone_id,
+      name: this.state.record_name,
+      recordType: this.state.record_type,
+      setId: this.state.set_identifier
+    });
+    cli.output(deleted ? `Record deleted: ${this.state.record_name} ${this.state.record_type}` : `Record ${this.state.record_name} ${this.state.record_type} is already gone`);
   }
   checkReadiness() {
-    if (!this.state.zone_id || !this.state.record_name || !this.state.record_type) return false;
-    try {
-      const record = this.findRecord(
-        this.state.zone_id,
-        this.state.record_name,
-        this.state.record_type
-      );
-      return record !== null;
-    } catch {
-      return false;
-    }
-  }
-  checkLiveness() {
-    return this.checkReadiness();
-  }
-  getRecordInfo(_args) {
-    if (!this.state.zone_id || !this.state.record_name) {
-      throw new Error("Record not created yet");
-    }
-    const record = this.findRecord(
-      this.state.zone_id,
-      this.state.record_name,
-      this.state.record_type || this.definition.record_type
-    );
-    cli.output(`=== DNS Record Info ===`);
-    cli.output(`Name: ${this.state.record_name}`);
-    cli.output(`Type: ${this.state.record_type}`);
-    cli.output(`Zone ID: ${this.state.zone_id}`);
-    if (record) {
-      if (record.isAlias) {
-        cli.output(`Alias Target: ${record.aliasTarget}`);
-      } else {
-        cli.output(`TTL: ${record.ttl}`);
-        cli.output(`Values: ${record.values.join(", ")}`);
+    const key = this.stateKey();
+    if (!key) return false;
+    if (this.state.change_id) {
+      if (!changeInSync(this.state.change_id)) {
+        cli.output(`Record ${key.name} ${key.recordType}: change ${this.state.change_id} is still PENDING`);
+        return false;
       }
     }
-    cli.output(`Pre-existing: ${this.state.existing}`);
+    return this.findRecord(key) !== null;
+  }
+  checkLiveness() {
+    const key = this.stateKey();
+    return !!key && this.findRecord(key) !== null;
+  }
+  getRecordInfo(_args) {
+    const key = this.stateKey();
+    if (!key) throw new Error("Record not created yet");
+    const found = this.findRecord(key);
+    cli.output(`=== DNS Record Info ===`);
+    cli.output(`Name: ${key.name}`);
+    cli.output(`Type: ${key.recordType}`);
+    cli.output(`Zone ID: ${key.zoneId}`);
+    if (key.setId) cli.output(`Set Identifier: ${key.setId}`);
+    if (!found) {
+      cli.output(`The record set is not in the zone`);
+    } else if (found.block.indexOf("<AliasTarget>") >= 0) {
+      cli.output(`Alias Target: ${xmlText(xmlBlock(found.block, "AliasTarget"), "DNSName")}`);
+    } else {
+      cli.output(`TTL: ${xmlText(found.block, "TTL")}`);
+      cli.output(`Values: ${xmlTexts(found.block, "Value").join(", ")}`);
+    }
+    if (this.state.change_id) cli.output(`Last change: ${this.state.change_id} (${changeStatus(this.state.change_id)})`);
+    cli.output(`Pre-existing: ${this.state.existing ?? false}`);
   }
   getCostEstimate(_args) {
     cli.output(`=== Route 53 DNS Record Cost Estimate ===`);
     cli.output(`Record: ${this.state.record_name || this.definition.record_name}`);
     cli.output(`Type: ${this.state.record_type || this.definition.record_type}`);
     cli.output(``);
-    cli.output(`DNS records do not have a per-record cost.`);
-    cli.output(`Costs are incurred at the hosted zone level:`);
-    cli.output(`  - Hosted Zone: $0.50/month`);
-    cli.output(`  - Queries: $0.40 per million (standard)`);
+    cli.output(`DNS records have no charge of their own. Route 53 bills the hosted zone`);
+    cli.output(`(see its get-cost-estimate) and the queries it answers; queries for alias`);
+    cli.output(`records that point to AWS resources are free.`);
     cli.output(``);
     cli.output(`Estimated Monthly Cost: $0.00 (included in hosted zone)`);
   }
   costs() {
-    cli.output(JSON.stringify({
-      type: "aws-route53-record",
-      costs: { month: { amount: "0.00", currency: "USD" } }
-    }));
+    cli.output(JSON.stringify({ type: "aws-route53-record", costs: { month: { amount: "0.00", currency: "USD" } } }));
   }
-  deleteRecordFromState() {
-    if (!this.state.zone_id || !this.state.record_name || !this.state.record_type) return;
-    const rawBlock = this.findRecordRawXml(this.state.zone_id, this.state.record_name, this.state.record_type);
-    if (!rawBlock) {
-      cli.output(`Record not found in zone, may already be deleted`);
-      return;
+  validate() {
+    const d = this.definition;
+    if (d.alias_dns_name) {
+      if (!d.alias_hosted_zone_id) throw new Error("alias_hosted_zone_id is required with alias_dns_name");
+    } else if (!d.record_values || d.record_values.length === 0) {
+      throw new Error("record_values is required for a record that is not an alias");
     }
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<ChangeResourceRecordSetsRequest xmlns="https://route53.amazonaws.com/doc/2013-04-01/">
-  <ChangeBatch>
-    <Changes>
-      <Change>
-        <Action>DELETE</Action>
-        ${rawBlock}
-      </Change>
-    </Changes>
-  </ChangeBatch>
-</ChangeResourceRecordSetsRequest>`;
-    const response = this.route53Request(
-      "ChangeResourceRecordSets",
-      `/hostedzone/${this.state.zone_id}/rrset`,
-      "POST",
-      xml
-    );
-    const changeId = extractXMLValue(response.body, "Id");
-    if (changeId) {
-      this.waitForChange(changeId);
+    if (d.set_identifier === void 0 && (d.weight !== void 0 || d.failover || d.latency_region || d.multi_value_answer)) {
+      throw new Error("set_identifier is required with weight, failover, latency_region or multi_value_answer");
     }
   }
-  upsertRecord(zoneId) {
-    const recordSetXml = this.buildRecordSetXml();
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<ChangeResourceRecordSetsRequest xmlns="https://route53.amazonaws.com/doc/2013-04-01/">
-  <ChangeBatch>
-    <Changes>
-      <Change>
-        <Action>UPSERT</Action>
-        ${recordSetXml}
-      </Change>
-    </Changes>
-  </ChangeBatch>
-</ChangeResourceRecordSetsRequest>`;
-    const response = this.route53Request(
-      "ChangeResourceRecordSets",
-      `/hostedzone/${zoneId}/rrset`,
-      "POST",
-      xml
-    );
-    const changeId = extractXMLValue(response.body, "Id");
-    if (changeId) {
-      this.waitForChange(changeId);
-    }
-  }
-  buildRecordSetXml() {
-    const recordName = ensureTrailingDot(this.definition.record_name);
-    const recordType = this.definition.record_type;
-    let xml = `<ResourceRecordSet>
-          <Name>${escapeXml(recordName)}</Name>
-          <Type>${escapeXml(recordType)}</Type>`;
-    if (this.definition.set_identifier) {
-      xml += `
-          <SetIdentifier>${escapeXml(this.definition.set_identifier)}</SetIdentifier>`;
-    }
-    if (this.definition.weight !== void 0) {
-      xml += `
-          <Weight>${this.definition.weight}</Weight>`;
-    }
-    if (this.definition.failover) {
-      xml += `
-          <Failover>${escapeXml(this.definition.failover)}</Failover>`;
-    }
-    if (this.definition.latency_region) {
-      xml += `
-          <Region>${escapeXml(this.definition.latency_region)}</Region>`;
-    }
-    if (this.definition.multi_value_answer) {
-      xml += `
-          <MultiValueAnswer>true</MultiValueAnswer>`;
-    }
-    if (this.definition.alias_dns_name) {
-      xml += `
-          <AliasTarget>
-            <HostedZoneId>${escapeXml(this.definition.alias_hosted_zone_id || "")}</HostedZoneId>
-            <DNSName>${escapeXml(this.definition.alias_dns_name)}</DNSName>
-            <EvaluateTargetHealth>${this.definition.alias_evaluate_target_health ?? false}</EvaluateTargetHealth>
-          </AliasTarget>`;
-    } else {
-      const ttl = this.definition.ttl ?? 300;
-      xml += `
-          <TTL>${ttl}</TTL>
-          <ResourceRecords>`;
-      if (this.definition.record_values) {
-        for (const value of this.definition.record_values) {
-          xml += `
-            <ResourceRecord><Value>${escapeXml(value)}</Value></ResourceRecord>`;
-        }
-      }
-      xml += `
-          </ResourceRecords>`;
-    }
-    if (this.definition.health_check_id) {
-      xml += `
-          <HealthCheckId>${escapeXml(this.definition.health_check_id)}</HealthCheckId>`;
-    }
-    xml += `
-        </ResourceRecordSet>`;
-    return xml;
-  }
-  findRecord(zoneId, recordName, recordType) {
-    const block = this.findRecordRawXml(zoneId, recordName, recordType);
-    if (!block) return null;
-    const aliasTarget = extractXMLValue(block, "DNSName");
-    const aliasHostedZoneId = extractXMLValue(block, "HostedZoneId");
-    const isAlias = block.includes("<AliasTarget>");
+  /** The record set the definition asks for. */
+  wantedKey() {
+    const d = this.definition;
+    if (!d.zone_id) throw new Error("zone_id is required");
+    if (!d.record_name) throw new Error("record_name is required");
+    if (!d.record_type) throw new Error("record_type is required");
     return {
-      values: extractXMLValues(block, "Value"),
-      ttl: parseInt(extractXMLValue(block, "TTL") || "0", 10),
-      isAlias,
-      aliasTarget,
-      aliasHostedZoneId
+      zoneId: stripZoneIdPrefix(d.zone_id),
+      name: normalizeName(d.record_name),
+      recordType: d.record_type.toUpperCase(),
+      setId: d.set_identifier || void 0
     };
   }
-  findRecordRawXml(zoneId, recordName, recordType) {
+  /** The record set in state, if any. */
+  stateKey() {
+    if (!this.state.zone_id || !this.state.record_name || !this.state.record_type) return null;
+    return { zoneId: this.state.zone_id, name: this.state.record_name, recordType: this.state.record_type, setId: this.state.set_identifier };
+  }
+  setFromDefinition(changeId) {
+    const d = this.definition;
+    this.state.record_values = d.alias_dns_name ? void 0 : this.values();
+    this.state.ttl = d.alias_dns_name ? void 0 : d.ttl ?? 300;
+    this.state.is_alias = !!d.alias_dns_name;
+    this.state.change_id = changeId;
+  }
+  /** The definition's values as Route 53 takes them. */
+  values() {
+    const type = this.definition.record_type.toUpperCase();
+    const values = this.definition.record_values ?? [];
+    return type === "TXT" || type === "SPF" ? values.map(quoteTxt) : [...values];
+  }
+  /**
+   * The record set under key; null if there is none. A key without a set
+   * identifier matches only a record set without one.
+   */
+  findRecord(key) {
+    const path = `/hostedzone/${encodeURIComponent(key.zoneId)}/rrset?name=${encodeURIComponent(key.name)}&type=${encodeURIComponent(key.recordType)}` + (key.setId ? `&identifier=${encodeURIComponent(key.setId)}` : "") + `&maxitems=100`;
+    let answer;
     try {
-      const fqdn = ensureTrailingDot(recordName);
-      const response = this.route53Request(
-        "ListResourceRecordSets",
-        `/hostedzone/${zoneId}/rrset?name=${encodeURIComponent(fqdn)}&type=${encodeURIComponent(recordType)}&maxitems=10`
-      );
-      const setId = this.definition.set_identifier;
-      const blocks = extractXMLBlocks(response.body, "ResourceRecordSet");
-      for (const block of blocks) {
-        const name = extractXMLValue(block, "Name");
-        const rType = extractXMLValue(block, "Type");
-        if (name !== fqdn || rType !== recordType) continue;
-        if (setId) {
-          const blockSetId = extractXMLValue(block, "SetIdentifier");
-          if (blockSetId !== setId) continue;
-        }
-        return block;
-      }
-    } catch {
+      answer = route53Send("ListResourceRecordSets", "GET", path);
+    } catch (e) {
+      if (httpFailure(e)?.status === 404) return null;
+      throw e;
+    }
+    if (!/<ListResourceRecordSetsResponse[\s>]/.test(answer.body)) malformed("not a ListResourceRecordSets answer", "GET", path, answer);
+    for (const block of xmlBlocks(answer.body, "ResourceRecordSet")) {
+      if (normalizeName(xmlText(block, "Name") ?? "") !== key.name) continue;
+      if (xmlText(block, "Type") !== key.recordType) continue;
+      if ((xmlText(block, "SetIdentifier") ?? "") !== (key.setId ?? "")) continue;
+      return { block };
     }
     return null;
+  }
+  /** Writes the record set the definition asks for under key; returns the change ID. */
+  upsert(key) {
+    const xml = [
+      `<?xml version="1.0" encoding="UTF-8"?>`,
+      `<ChangeResourceRecordSetsRequest xmlns="${ROUTE53_XMLNS}">`,
+      `  <ChangeBatch>`,
+      `    <Changes>`,
+      `      <Change>`,
+      `        <Action>UPSERT</Action>`,
+      this.recordSetXml(key),
+      `      </Change>`,
+      `    </Changes>`,
+      `  </ChangeBatch>`,
+      `</ChangeResourceRecordSetsRequest>`
+    ].join("\n");
+    const path = `/hostedzone/${encodeURIComponent(key.zoneId)}/rrset`;
+    const answer = route53Send("ChangeResourceRecordSets", "POST", path, xml, true);
+    const changeId = xmlText(xmlBlock(answer.body, "ChangeInfo"), "Id");
+    if (!changeId) malformed("ChangeResourceRecordSets answer has no change", "POST", path, answer);
+    return changeId;
+  }
+  /**
+   * Deletes the record set under key. Route 53 deletes only an exact match,
+   * so it is read first and sent back as it is; each try reads it afresh,
+   * so trying again after a lost answer is safe. Returns whether it was
+   * there to delete.
+   */
+  deleteRecord(key) {
+    return retry(() => {
+      const found = this.findRecord(key);
+      if (!found) return false;
+      const xml = [
+        `<?xml version="1.0" encoding="UTF-8"?>`,
+        `<ChangeResourceRecordSetsRequest xmlns="${ROUTE53_XMLNS}">`,
+        `  <ChangeBatch>`,
+        `    <Changes>`,
+        `      <Change><Action>DELETE</Action><ResourceRecordSet>${found.block}</ResourceRecordSet></Change>`,
+        `    </Changes>`,
+        `  </ChangeBatch>`,
+        `</ChangeResourceRecordSetsRequest>`
+      ].join("\n");
+      try {
+        route53Send("ChangeResourceRecordSets", "POST", `/hostedzone/${encodeURIComponent(key.zoneId)}/rrset`, xml);
+      } catch (e) {
+        if (httpFailure(e)?.status === 404) return false;
+        if (route53ErrorCode(e) === "InvalidChangeBatch") throw Object.assign(e, { retryRead: true });
+        throw e;
+      }
+      return true;
+    }, {
+      when: /* @__PURE__ */ __name((e) => isRefused(e) || isRetryable(e, "PUT") || e?.retryRead === true, "when"),
+      what: `Route 53 deleting record ${key.name} ${key.recordType}`,
+      attempts: 4,
+      budgetMs: 3e4
+    });
+  }
+  recordSetXml(key) {
+    const d = this.definition;
+    const parts = [
+      `        <ResourceRecordSet>`,
+      `          <Name>${escapeXml(key.name)}</Name>`,
+      `          <Type>${escapeXml(key.recordType)}</Type>`
+    ];
+    if (key.setId) parts.push(`          <SetIdentifier>${escapeXml(key.setId)}</SetIdentifier>`);
+    if (d.weight !== void 0) parts.push(`          <Weight>${d.weight}</Weight>`);
+    if (d.latency_region) parts.push(`          <Region>${escapeXml(d.latency_region)}</Region>`);
+    if (d.failover) parts.push(`          <Failover>${escapeXml(d.failover.toUpperCase())}</Failover>`);
+    if (d.multi_value_answer) parts.push(`          <MultiValueAnswer>true</MultiValueAnswer>`);
+    if (d.alias_dns_name) {
+      parts.push(
+        `          <AliasTarget>`,
+        `            <HostedZoneId>${escapeXml(stripZoneIdPrefix(d.alias_hosted_zone_id ?? ""))}</HostedZoneId>`,
+        `            <DNSName>${escapeXml(d.alias_dns_name)}</DNSName>`,
+        `            <EvaluateTargetHealth>${d.alias_evaluate_target_health ?? false}</EvaluateTargetHealth>`,
+        `          </AliasTarget>`
+      );
+    } else {
+      parts.push(`          <TTL>${d.ttl ?? 300}</TTL>`, `          <ResourceRecords>`);
+      for (const v of this.values()) parts.push(`            <ResourceRecord><Value>${escapeXml(v)}</Value></ResourceRecord>`);
+      parts.push(`          </ResourceRecords>`);
+    }
+    if (d.health_check_id) parts.push(`          <HealthCheckId>${escapeXml(d.health_check_id)}</HealthCheckId>`);
+    parts.push(`        </ResourceRecordSet>`);
+    return parts.join("\n");
   }
 };
 _init = __decoratorStart(_a);
@@ -341,7 +353,7 @@ __decorateElement(_init, 1, "getCostEstimate", _getCostEstimate_dec, _Record);
 __decorateElement(_init, 1, "costs", _costs_dec, _Record);
 __decoratorMetadata(_init, _Record);
 __name(_Record, "Record");
-__publicField(_Record, "readiness", { period: 10, initialDelay: 2, attempts: 15 });
+__publicField(_Record, "readiness", { period: 10, initialDelay: 2, attempts: 30 });
 var Record = _Record;
 
 

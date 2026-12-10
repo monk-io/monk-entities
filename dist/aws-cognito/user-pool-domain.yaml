@@ -15,13 +15,14 @@ user-pool-domain:
       ## State Fields for Composition
       - `state.domain` - Domain name (prefix or custom)
       - `state.hosted_ui_base_url` - Base URL for hosted UI
+      - `state.token_endpoint` - OAuth 2.0 token endpoint, e.g. for client_credentials
       - `state.cloudfront_distribution` - CloudFront distribution (for custom domains)
 
       ## Composing with Other Entities
       Works with:
       - `aws-cognito/user-pool` - The parent user pool
       - `aws-cognito/user-pool-client` - App clients using this domain for OAuth
-    version-hash: 86f10fbc36e8
+    version-hash: 47138384559d
   schema:
     region:
       type: string
@@ -65,6 +66,12 @@ user-pool-domain:
     user_pool_id:
       type: string
       description: User Pool the domain belongs to
+    hosted_ui_base_url:
+      type: string
+      description: 'Base URL of the hosted UI and OAuth endpoints, e.g. https://myapp.auth.us-east-1.amazoncognito.com'
+    token_endpoint:
+      type: string
+      description: 'OAuth 2.0 token endpoint (<hosted_ui_base_url>/oauth2/token), e.g. for client_credentials'
     required:
       - existing
   lifecycle:

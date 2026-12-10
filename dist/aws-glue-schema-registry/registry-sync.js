@@ -52,9 +52,15 @@ var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "acce
 // input/aws-glue-schema-registry/registry.ts
 const glueSchemaRegistryBase = require("aws-glue-schema-registry/glue-schema-registry-base");
 const AWSGlueSchemaRegistryEntity = glueSchemaRegistryBase.AWSGlueSchemaRegistryEntity;
+const OWNER_TAG = glueSchemaRegistryBase.OWNER_TAG;
+const flatTags = glueSchemaRegistryBase.flatTags;
+const isNotFound = glueSchemaRegistryBase.isNotFound;
 const action = glueSchemaRegistryBase.action;
+const resilience = require("monkec/resilience");
+const ensureCreated = resilience.ensureCreated;
 const cli = require("cli");
 const common = require("aws-glue-schema-registry/common");
+const intArg = common.intArg;
 const validateRegistryName = common.validateRegistryName;
 var _listRegistries_dec, _listSchemas_dec, _getInfo_dec, _a, _init;
 var _Registry = class _Registry extends (_a = AWSGlueSchemaRegistryEntity, _getInfo_dec = [action("get-info")], _listSchemas_dec = [action("list-schemas")], _listRegistries_dec = [action("list-registries")], _a) {
@@ -65,254 +71,190 @@ var _Registry = class _Registry extends (_a = AWSGlueSchemaRegistryEntity, _getI
   validateDefinition() {
     if (!validateRegistryName(this.definition.registry_name)) {
       throw new Error(
-        `Invalid registry name: ${this.definition.registry_name}. Must be 1-255 characters and contain only letters, numbers, hyphens, and underscores.`
+        `Invalid registry name: ${this.definition.registry_name}. Must be 1-255 letters, digits or - _ $ # .`
       );
     }
   }
   create() {
     this.validateDefinition();
-    try {
-      const existing = this.getRegistryInfo(this.definition.registry_name);
-      if (existing) {
-        this.state = {
-          registry_arn: existing.RegistryArn,
-          registry_name: existing.RegistryName,
-          status: existing.Status,
-          created_time: existing.CreatedTime,
-          updated_time: existing.UpdatedTime,
-          existing: true
+    const name = this.definition.registry_name;
+    const { resource: info, adopted } = ensureCreated({
+      find: /* @__PURE__ */ __name(() => this.registryInfo(name), "find"),
+      // A create that may have gone through is looked for, not sent again.
+      create: /* @__PURE__ */ __name(() => {
+        const params = {
+          RegistryName: name,
+          Tags: { ...flatTags(this.definition.tags), [OWNER_TAG]: this.path }
         };
-        return;
-      }
-    } catch (error) {
-      if (!this.isNotFoundError(error)) {
-        throw error;
-      }
+        if (this.definition.registry_description) params.Description = this.definition.registry_description;
+        const res = this.send("CreateRegistry", params, false);
+        if (typeof res.RegistryArn !== "string") throw new Error(`Glue CreateRegistry for ${name} returned no RegistryArn`);
+        return res;
+      }, "create"),
+      what: `registry ${name}`
+    });
+    const owned = !adopted || this.tagsOf(info.RegistryArn)[OWNER_TAG] === this.path;
+    this.state.existing = !owned;
+    this.state.registry_arn = info.RegistryArn;
+    this.state.registry_name = info.RegistryName ?? name;
+    if (info.Status) this.state.status = info.Status;
+    if (info.CreatedTime) this.state.created_time = info.CreatedTime;
+    if (info.UpdatedTime) this.state.updated_time = info.UpdatedTime;
+    if (!adopted) {
+      cli.output(`created registry ${name}`);
+    } else if (owned) {
+      this.apply(info);
+    } else {
+      cli.output(`registry ${name} already exists; adopting it as it is (it will not be deleted with this entity)`);
     }
-    const params = {
-      RegistryName: this.definition.registry_name
-    };
-    if (this.definition.registry_description) {
-      params.Description = this.definition.registry_description;
-    }
-    if (this.definition.tags && Object.keys(this.definition.tags).length > 0) {
-      params.Tags = this.definition.tags;
-    }
-    const response = this.makeGlueRequest("CreateRegistry", params);
-    this.state = {
-      registry_arn: response.RegistryArn,
-      registry_name: response.RegistryName,
-      status: response.Status,
-      existing: false
-    };
   }
   checkReadiness() {
-    if (!this.state.registry_name) {
-      return false;
-    }
-    try {
-      const info = this.getRegistryInfo(this.state.registry_name);
-      if (!info) {
-        return false;
-      }
-      this.state.status = info.Status;
-      return info.Status === "AVAILABLE";
-    } catch (error) {
-      return false;
-    }
+    if (!this.state.registry_name) return false;
+    const info = this.registryInfo(this.state.registry_name);
+    if (!info) return false;
+    this.state.status = info.Status;
+    this.state.created_time = info.CreatedTime;
+    this.state.updated_time = info.UpdatedTime;
+    return info.Status === "AVAILABLE";
   }
   checkLiveness() {
     return this.checkReadiness();
   }
   update() {
     if (!this.state.registry_name) {
-      throw new Error("Registry not created yet");
+      this.create();
+      return;
     }
     this.validateDefinition();
-    if (this.definition.registry_description !== void 0) {
-      const params = {
+    if (this.definition.registry_name !== this.state.registry_name) {
+      throw new Error(`registry_name cannot change (${this.state.registry_name} -> ${this.definition.registry_name}); registries cannot be renamed, delete this entity and create a new one`);
+    }
+    if (this.state.existing) {
+      cli.output(`registry ${this.state.registry_name} was adopted; leaving its settings as they are`);
+      return;
+    }
+    const info = this.registryInfo(this.state.registry_name);
+    if (!info) {
+      cli.output(`registry ${this.state.registry_name} is gone; creating it again`);
+      this.state.registry_name = void 0;
+      this.state.registry_arn = void 0;
+      this.create();
+      return;
+    }
+    this.apply(info);
+  }
+  /** Brings the registry's description and tags to the definition's. */
+  apply(info) {
+    const want = this.definition.registry_description;
+    if (want !== void 0 && want !== (info.Description ?? "")) {
+      this.send("UpdateRegistry", {
         RegistryId: { RegistryName: this.state.registry_name },
-        Description: this.definition.registry_description
-      };
-      this.makeGlueRequest("UpdateRegistry", params);
+        Description: want
+      });
+      cli.output(`updated the description of registry ${this.state.registry_name}`);
     }
-    if (this.definition.tags) {
-      this.updateTags();
-    }
+    this.syncTags(info.RegistryArn, flatTags(this.definition.tags));
   }
   delete() {
     if (!this.state.registry_name) {
+      cli.output("registry was never created; nothing to delete");
       return;
     }
     if (this.state.existing) {
+      cli.output(`registry ${this.state.registry_name} was adopted; leaving it in place`);
       return;
     }
     try {
-      this.makeGlueRequest("DeleteRegistry", {
-        RegistryId: { RegistryName: this.state.registry_name }
-      });
+      this.send("DeleteRegistry", { RegistryId: { RegistryName: this.state.registry_name } });
       this.state.status = "DELETING";
-    } catch (error) {
-      if (this.isNotFoundError(error)) {
-        return;
-      }
-      throw error;
+      cli.output(`deleting registry ${this.state.registry_name}`);
+    } catch (e) {
+      if (!isNotFound(e)) throw e;
+      cli.output(`registry ${this.state.registry_name} is gone already`);
     }
   }
-  /**
-   * Get registry information from AWS
-   */
-  getRegistryInfo(registryName) {
-    try {
-      return this.makeGlueRequest("GetRegistry", {
-        RegistryId: { RegistryName: registryName }
-      });
-    } catch (error) {
-      if (this.isNotFoundError(error)) {
-        return null;
-      }
-      throw error;
-    }
+  checkDeleted() {
+    if (!this.state.registry_name || this.state.existing) return true;
+    return this.registryInfo(this.state.registry_name) === void 0;
   }
-  /**
-   * Update tags on the registry
-   */
-  updateTags() {
-    if (!this.state.registry_arn || !this.definition.tags) {
-      return;
-    }
-    const currentTags = this.getTags();
-    const newTags = this.definition.tags;
-    const tagsToRemove = Object.keys(currentTags).filter((key) => !(key in newTags));
-    if (tagsToRemove.length > 0) {
-      this.makeGlueRequest("UntagResource", {
-        ResourceArn: this.state.registry_arn,
-        TagsToRemove: tagsToRemove
-      });
-    }
-    if (Object.keys(newTags).length > 0) {
-      this.makeGlueRequest("TagResource", {
-        ResourceArn: this.state.registry_arn,
-        TagsToAdd: newTags
-      });
-    }
+  /** The registry named name, or undefined if there is none. */
+  registryInfo(name) {
+    return this.getOrNone("GetRegistry", { RegistryId: { RegistryName: name } });
   }
-  /**
-   * Get current tags on the registry
-   */
-  getTags() {
-    if (!this.state.registry_arn) {
-      return {};
-    }
-    try {
-      const response = this.makeGlueRequest("GetTags", {
-        ResourceArn: this.state.registry_arn
-      });
-      return response.Tags || {};
-    } catch (error) {
-      return {};
-    }
+  requireRegistry() {
+    if (!this.state.registry_name) throw new Error("Registry not created yet");
+    return this.state.registry_name;
   }
   getInfo() {
-    if (!this.state.registry_name) {
-      throw new Error("Registry not created yet");
-    }
-    const info = this.getRegistryInfo(this.state.registry_name);
-    if (!info) {
-      throw new Error(`Registry ${this.state.registry_name} not found`);
-    }
+    const name = this.requireRegistry();
+    const info = this.registryInfo(name);
+    if (!info) throw new Error(`Registry ${name} not found`);
     cli.output("==================================================");
     cli.output(`Registry: ${info.RegistryName}`);
     cli.output("==================================================");
     cli.output(`ARN: ${info.RegistryArn}`);
     cli.output(`Status: ${info.Status}`);
-    if (info.Description) {
-      cli.output(`Description: ${info.Description}`);
-    }
+    if (info.Description) cli.output(`Description: ${info.Description}`);
     cli.output(`Created: ${info.CreatedTime}`);
-    if (info.UpdatedTime) {
-      cli.output(`Updated: ${info.UpdatedTime}`);
-    }
-    const tags = this.getTags();
+    if (info.UpdatedTime) cli.output(`Updated: ${info.UpdatedTime}`);
+    const tags = this.tagsOf(info.RegistryArn);
     if (Object.keys(tags).length > 0) {
       cli.output("");
       cli.output("Tags:");
-      for (const [key, value] of Object.entries(tags)) {
-        cli.output(`  ${key}: ${value}`);
-      }
+      for (const [key, value] of Object.entries(tags)) cli.output(`  ${key}: ${value}`);
     }
     cli.output("==================================================");
   }
   listSchemas(args) {
-    if (!this.state.registry_name) {
-      throw new Error("Registry not created yet");
-    }
-    const params = {
-      RegistryId: { RegistryName: this.state.registry_name }
-    };
-    if (args?.max_results) {
-      params.MaxResults = parseInt(args.max_results, 10);
-    }
-    if (args?.next_token) {
-      params.NextToken = args.next_token;
-    }
-    const response = this.makeGlueRequest("ListSchemas", params);
+    const name = this.requireRegistry();
+    const params = { RegistryId: { RegistryName: name } };
+    if (args?.max_results) params.MaxResults = intArg(args.max_results, "max_results");
+    if (args?.next_token) params.NextToken = args.next_token;
+    const response = this.send("ListSchemas", params);
+    const schemas = response.Schemas ?? [];
     cli.output("==================================================");
-    cli.output(`Schemas in Registry: ${this.state.registry_name}`);
+    cli.output(`Schemas in Registry: ${name}`);
     cli.output("==================================================");
-    if (response.Schemas && response.Schemas.length > 0) {
-      cli.output(`Total: ${response.Schemas.length} schema(s)`);
+    if (schemas.length === 0) {
+      cli.output("No schemas found in this registry.");
+    } else {
+      cli.output(`Total: ${schemas.length} schema(s)`);
       cli.output("");
-      for (const schema of response.Schemas) {
-        cli.output(`\u{1F4CB} ${schema.SchemaName}`);
+      for (const schema of schemas) {
+        cli.output(`${schema.SchemaName}`);
         cli.output(`   ARN: ${schema.SchemaArn}`);
         cli.output(`   Status: ${schema.SchemaStatus}`);
-        if (schema.Description) {
-          cli.output(`   Description: ${schema.Description}`);
-        }
+        if (schema.Description) cli.output(`   Description: ${schema.Description}`);
         cli.output(`   Created: ${schema.CreatedTime}`);
         cli.output("");
       }
-      if (response.NextToken) {
-        cli.output(`\u{1F4DD} More schemas available. Use next_token="${response.NextToken}" to see more.`);
-      }
-    } else {
-      cli.output("No schemas found in this registry.");
-      cli.output("");
-      cli.output("\u{1F4A1} Create a schema with aws-glue-schema-registry/schema entity");
+      if (response.NextToken) cli.output(`More schemas available. Use next_token="${response.NextToken}" to see more.`);
     }
     cli.output("==================================================");
   }
   listRegistries(args) {
     const params = {};
-    if (args?.max_results) {
-      params.MaxResults = parseInt(args.max_results, 10);
-    }
-    if (args?.next_token) {
-      params.NextToken = args.next_token;
-    }
-    const response = this.makeGlueRequest("ListRegistries", params);
+    if (args?.max_results) params.MaxResults = intArg(args.max_results, "max_results");
+    if (args?.next_token) params.NextToken = args.next_token;
+    const response = this.send("ListRegistries", params);
+    const registries = response.Registries ?? [];
     cli.output("==================================================");
     cli.output(`Schema Registries in ${this.region}`);
     cli.output("==================================================");
-    if (response.Registries && response.Registries.length > 0) {
-      cli.output(`Total: ${response.Registries.length} registry(ies)`);
+    if (registries.length === 0) {
+      cli.output("No registries found.");
+    } else {
+      cli.output(`Total: ${registries.length} registry(ies)`);
       cli.output("");
-      for (const registry of response.Registries) {
+      for (const registry of registries) {
         const isCurrent = registry.RegistryName === this.state.registry_name ? " (current)" : "";
-        cli.output(`\u{1F4E6} ${registry.RegistryName}${isCurrent}`);
+        cli.output(`${registry.RegistryName}${isCurrent}`);
         cli.output(`   ARN: ${registry.RegistryArn}`);
         cli.output(`   Status: ${registry.Status}`);
-        if (registry.Description) {
-          cli.output(`   Description: ${registry.Description}`);
-        }
+        if (registry.Description) cli.output(`   Description: ${registry.Description}`);
         cli.output("");
       }
-      if (response.NextToken) {
-        cli.output(`\u{1F4DD} More registries available. Use next_token="${response.NextToken}" to see more.`);
-      }
-    } else {
-      cli.output("No registries found.");
+      if (response.NextToken) cli.output(`More registries available. Use next_token="${response.NextToken}" to see more.`);
     }
     cli.output("==================================================");
   }

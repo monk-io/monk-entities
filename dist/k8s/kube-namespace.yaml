@@ -14,7 +14,7 @@ kube-namespace:
 
       ## State Fields for Composition
       - `state.name` - the Namespace, to wire into other k8s entities' namespace
-    version-hash: 3211c92939c9
+    version-hash: 83917135315e
   schema:
     kubeconfig_secret:
       type: string

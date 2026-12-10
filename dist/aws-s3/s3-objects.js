@@ -31,12 +31,14 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 var s3_objects_exports = {};
 __export(s3_objects_exports, {
   BucketClient: () => BucketClient,
+  checksumHeader: () => checksumHeader,
   encodeKey: () => encodeKey,
   requestFailure: () => requestFailure,
   s3ErrorCode: () => s3ErrorCode
 });
 module.exports = __toCommonJS(s3_objects_exports);
 var import_aws = __toESM(require("cloud/aws"));
+var import_crypto = __toESM(require("crypto"));
 var import_resilience = require("monkec/resilience");
 function requestFailure(message, kind, status, method, url, body, headers) {
   const err = new Error(message);
@@ -47,6 +49,12 @@ function requestFailure(message, kind, status, method, url, body, headers) {
   err.body = body;
   err.headers = headers;
   return err;
+}
+function checksumHeader(body) {
+  const hex = import_crypto.default.sha256(body);
+  let bin = "";
+  for (let i = 0; i < hex.length; i += 2) bin += String.fromCharCode(parseInt(hex.slice(i, i + 2), 16));
+  return { "x-amz-checksum-sha256": btoa(bin) };
 }
 function s3ErrorCode(err) {
   const code = err?.code;
@@ -221,6 +229,7 @@ function unescapeXml(s) {
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   BucketClient,
+  checksumHeader,
   encodeKey,
   requestFailure,
   s3ErrorCode

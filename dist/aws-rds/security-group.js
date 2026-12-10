@@ -30,521 +30,314 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // input/aws-rds/securityGroup.ts
 var security_group_exports = {};
 __export(security_group_exports, {
-  authorizeSecurityGroupIngress: () => authorizeSecurityGroupIngress,
-  checkSecurityGroupExists: () => checkSecurityGroupExists,
-  createSecurityGroup: () => createSecurityGroup,
+  authorizeIngress: () => authorizeIngress,
+  currentIngress: () => currentIngress,
   deleteSecurityGroup: () => deleteSecurityGroup,
+  describeSecurityGroup: () => describeSecurityGroup,
+  ensureSecurityGroup: () => ensureSecurityGroup,
   findSecurityGroupByName: () => findSecurityGroupByName,
-  getCurrentSecurityGroupRules: () => getCurrentSecurityGroupRules,
   getDefaultVpc: () => getDefaultVpc,
+  normalizeToCidr: () => normalizeToCidr,
   resolveSecurityGroupNames: () => resolveSecurityGroupNames,
-  revokeSecurityGroupIngress: () => revokeSecurityGroupIngress,
-  updateSecurityGroupRules: () => updateSecurityGroupRules
+  revokeIngress: () => revokeIngress,
+  syncIngress: () => syncIngress
 });
 module.exports = __toCommonJS(security_group_exports);
+var import_resilience2 = require("monkec/resilience");
 
-// input/aws-rds/common.ts
+// input/aws-rds/rdsBase.ts
+var import_base = require("monkec/base");
+var import_resilience = require("monkec/resilience");
 var import_aws = __toESM(require("cloud/aws"));
-function addParamsToFormData(formParams, params, prefix = "") {
-  for (const [key, value] of Object.entries(params)) {
-    const paramKey = prefix ? `${prefix}.${key}` : key;
-    if (value === null || value === void 0) {
+var OWNER_TAG = "monk.io/owner";
+var THROTTLED = ["Throttling", "ThrottlingException", "RequestLimitExceeded", "RequestThrottled"];
+function unescapeXml(s) {
+  return s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#xD;/g, "\r").replace(/&#xA;/g, "\n").replace(/&#(\d+);/g, (_m, d) => String.fromCharCode(parseInt(d, 10))).replace(/&amp;/g, "&");
+}
+function parseXml(xml) {
+  const root = { name: "", children: [], text: "" };
+  const stack = [root];
+  const re = /<(\/?)([A-Za-z_][\w.:-]*)([^>]*?)(\/?)>|<\?[\s\S]*?\?>|<!--[\s\S]*?-->|([^<]+)/g;
+  let m;
+  while ((m = re.exec(xml)) !== null) {
+    const top = stack[stack.length - 1];
+    if (m[5] !== void 0) {
+      top.text += m[5];
       continue;
     }
-    if (Array.isArray(value)) {
-      value.forEach((item, index) => {
-        if (typeof item === "object") {
-          addParamsToFormData(formParams, item, `${paramKey}.member.${index + 1}`);
-        } else {
-          formParams[`${paramKey}.member.${index + 1}`] = String(item);
-        }
-      });
-    } else if (typeof value === "object") {
-      addParamsToFormData(formParams, value, paramKey);
-    } else {
-      formParams[paramKey] = String(value);
+    if (m[2] === void 0) continue;
+    if (m[1] === "/") {
+      if (stack.length > 1 && top.name === m[2]) stack.pop();
+      continue;
     }
+    const node = { name: m[2], children: [], text: "" };
+    top.children.push(node);
+    if (m[4] !== "/") stack.push(node);
   }
-}
-function makeEC2Request(region, action, params = {}) {
-  const url = `https://ec2.${region}.amazonaws.com/`;
-  const formParams = {
-    "Action": action,
-    "Version": "2016-11-15"
+  const tidy = (n) => {
+    n.text = unescapeXml(n.text.trim());
+    n.children.forEach(tidy);
   };
-  addParamsToFormData(formParams, params);
-  const formBody = Object.entries(formParams).map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join("&");
-  const response = import_aws.default.post(url, {
-    service: "ec2",
-    region,
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded"
-    },
-    body: formBody
-  });
-  if (response.statusCode >= 400) {
-    let errorMessage = `AWS EC2 API error: ${response.statusCode} ${response.status}`;
-    try {
-      const errorMatch = /<message>(.*?)<\/message>/i.exec(response.body);
-      if (errorMatch) {
-        errorMessage += ` - ${errorMatch[1]}`;
-      }
-      const codeMatch = /<code>(.*?)<\/code>/i.exec(response.body);
-      if (codeMatch) {
-        errorMessage += ` (${codeMatch[1]})`;
-      }
-    } catch (_parseError) {
-      errorMessage += ` - Raw: ${response.body}`;
-    }
-    throw new Error(errorMessage);
-  }
-  const parsedResponse = parseEC2Response(response.body);
-  return parsedResponse;
+  tidy(root);
+  return root;
 }
-function parseEC2Response(xmlBody) {
-  const result = {};
-  const groupIdMatch = /<groupId>(.*?)<\/groupId>/.exec(xmlBody);
-  if (groupIdMatch) {
-    result.GroupId = groupIdMatch[1];
+function child(n, name) {
+  return n?.children.find((c) => c.name === name);
+}
+function children(n, name) {
+  if (!n) return [];
+  return name === void 0 ? n.children : n.children.filter((c) => c.name === name);
+}
+function at(n, ...path) {
+  let cur = n;
+  for (const p of path) cur = child(cur, p);
+  return cur;
+}
+function text(n, ...path) {
+  return at(n, ...path)?.text;
+}
+function findNode(n, name) {
+  if (!n) return void 0;
+  for (const c of n.children) {
+    if (c.name === name) return c;
+    const deeper = findNode(c, name);
+    if (deeper) return deeper;
   }
-  const groupNameMatch = /<groupName>(.*?)<\/groupName>/.exec(xmlBody);
-  if (groupNameMatch) {
-    result.GroupName = groupNameMatch[1];
+  return void 0;
+}
+function failure(message, kind, status, url, body, headers) {
+  const err = new Error(message);
+  err.kind = kind;
+  err.status = status;
+  err.method = "POST";
+  err.url = url;
+  err.body = body;
+  err.headers = headers;
+  return err;
+}
+function awsErrorCode(err) {
+  const code = err?.code;
+  return typeof code === "string" ? code : void 0;
+}
+function isThrottled(err) {
+  return THROTTLED.indexOf(awsErrorCode(err) ?? "") >= 0;
+}
+function queryCall(url, service, region, version, action, params) {
+  let body = `Action=${encodeURIComponent(action)}&Version=${version}`;
+  for (const [k, v] of Object.entries(params)) {
+    if (v === void 0 || v === null) continue;
+    body += `&${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`;
   }
-  const descriptionMatch = /<groupDescription>(.*?)<\/groupDescription>/.exec(xmlBody);
-  if (descriptionMatch) {
-    result.Description = descriptionMatch[1];
+  let resp;
+  try {
+    resp = import_aws.default.post(url, {
+      service,
+      region,
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body,
+      timeout: 60
+    });
+  } catch (e) {
+    throw failure(`${service} ${action} failed: ${e instanceof Error ? e.message : String(e)}`, "transport", 0, url, "", {});
   }
-  const vpcIdMatch = /<vpcId>(.*?)<\/vpcId>/.exec(xmlBody);
-  if (vpcIdMatch) {
-    result.VpcId = vpcIdMatch[1];
+  if (!resp || !resp.statusCode) {
+    throw failure(`${service} ${action} failed: ${resp?.error ?? "no response"}`, "transport", 0, url, "", {});
   }
-  const isDefaultMatch = /<isDefault>true<\/isDefault>/.exec(xmlBody);
-  if (isDefaultMatch && vpcIdMatch) {
-    result.IsDefault = true;
+  const raw = resp.body ?? "";
+  const doc = parseXml(raw);
+  if (resp.statusCode >= 300) {
+    const err = findNode(doc, "Error");
+    const code = text(err, "Code");
+    const message = text(err, "Message");
+    const e = failure(`${service} ${action} failed: ${resp.statusCode}${code ? ` ${code}` : ""}${message ? `: ${message}` : ""}`, "status", resp.statusCode, url, raw, resp.headers ?? {});
+    if (code) e.code = code;
+    throw e;
   }
-  const securityGroupInfoMatch = /<securityGroupInfo>(.*?)<\/securityGroupInfo>/s.exec(xmlBody);
-  if (securityGroupInfoMatch) {
-    const securityGroupInfoXml = securityGroupInfoMatch[1];
-    const sgMatches = [];
-    let currentIndex = 0;
-    let itemStart = securityGroupInfoXml.indexOf("<item>", currentIndex);
-    while (itemStart !== -1) {
-      let depth = 1;
-      let searchPos = itemStart + 6;
-      let itemEnd = -1;
-      while (depth > 0 && searchPos < securityGroupInfoXml.length) {
-        const nextOpen = securityGroupInfoXml.indexOf("<item>", searchPos);
-        const nextClose = securityGroupInfoXml.indexOf("</item>", searchPos);
-        if (nextClose === -1) break;
-        if (nextOpen !== -1 && nextOpen < nextClose) {
-          depth++;
-          searchPos = nextOpen + 6;
-        } else {
-          depth--;
-          if (depth === 0) {
-            itemEnd = nextClose + 7;
-          }
-          searchPos = nextClose + 7;
-        }
-      }
-      if (itemEnd !== -1) {
-        sgMatches.push(securityGroupInfoXml.substring(itemStart, itemEnd));
-        currentIndex = itemEnd;
-        itemStart = securityGroupInfoXml.indexOf("<item>", currentIndex);
-      } else {
-        break;
-      }
-    }
-    if (sgMatches.length > 0) {
-      result.SecurityGroups = [];
-      sgMatches.forEach((sgItemXml) => {
-        const sgContentMatch = /<item>(.*?)<\/item>/s.exec(sgItemXml);
-        if (!sgContentMatch) return;
-        const sgXml = sgContentMatch[1];
-        const sgIdMatch = /<groupId>(.*?)<\/groupId>/.exec(sgXml);
-        const sgNameMatch = /<groupName>(.*?)<\/groupName>/.exec(sgXml);
-        if (sgIdMatch && sgNameMatch) {
-          const vpcIdMatch2 = /<vpcId>(.*?)<\/vpcId>/.exec(sgXml);
-          const securityGroup = {
-            GroupId: sgIdMatch[1],
-            GroupName: sgNameMatch[1],
-            VpcId: vpcIdMatch2 ? vpcIdMatch2[1] : void 0
-          };
-          const ipPermissionsMatch = /<ipPermissions>(.*?)<\/ipPermissions>/s.exec(sgItemXml);
-          if (ipPermissionsMatch) {
-            const ipPermissionsXml = ipPermissionsMatch[1];
-            const permissionItems = [];
-            let currentIndex2 = 0;
-            let itemStart2 = ipPermissionsXml.indexOf("<item>", currentIndex2);
-            while (itemStart2 !== -1) {
-              let depth = 1;
-              let searchPos = itemStart2 + 6;
-              let itemEnd = -1;
-              while (depth > 0 && searchPos < ipPermissionsXml.length) {
-                const nextOpen = ipPermissionsXml.indexOf("<item>", searchPos);
-                const nextClose = ipPermissionsXml.indexOf("</item>", searchPos);
-                if (nextClose === -1) break;
-                if (nextOpen !== -1 && nextOpen < nextClose) {
-                  depth++;
-                  searchPos = nextOpen + 6;
-                } else {
-                  depth--;
-                  if (depth === 0) {
-                    itemEnd = nextClose + 7;
-                  }
-                  searchPos = nextClose + 7;
-                }
-              }
-              if (itemEnd !== -1) {
-                permissionItems.push(ipPermissionsXml.substring(itemStart2, itemEnd));
-                currentIndex2 = itemEnd;
-                itemStart2 = ipPermissionsXml.indexOf("<item>", currentIndex2);
-              } else {
-                break;
-              }
-            }
-            if (permissionItems.length > 0) {
-              securityGroup.IpPermissions = [];
-              permissionItems.forEach((permXml) => {
-                const protocolMatch = /<ipProtocol>(.*?)<\/ipProtocol>/.exec(permXml);
-                const fromPortMatch = /<fromPort>(.*?)<\/fromPort>/.exec(permXml);
-                const toPortMatch = /<toPort>(.*?)<\/toPort>/.exec(permXml);
-                if (protocolMatch) {
-                  const permission = {
-                    IpProtocol: protocolMatch[1],
-                    FromPort: fromPortMatch ? fromPortMatch[1] : null,
-                    ToPort: toPortMatch ? toPortMatch[1] : null
-                  };
-                  const ipRangesMatch = /<ipRanges>(.*?)<\/ipRanges>/s.exec(permXml);
-                  if (ipRangesMatch) {
-                    const ipRangesXml = ipRangesMatch[1];
-                    const ipRangeItems = ipRangesXml.match(/<item>.*?<\/item>/gs);
-                    if (ipRangeItems) {
-                      permission.IpRanges = [];
-                      ipRangeItems.forEach((ipXml) => {
-                        const cidrMatch = /<cidrIp>(.*?)<\/cidrIp>/.exec(ipXml);
-                        if (cidrMatch) {
-                          permission.IpRanges.push({ CidrIp: cidrMatch[1] });
-                        }
-                      });
-                    }
-                  }
-                  const groupsMatch = /<groups>(.*?)<\/groups>/s.exec(permXml);
-                  if (groupsMatch) {
-                    const groupsXml = groupsMatch[1];
-                    const groupItems = groupsXml.match(/<item>.*?<\/item>/gs);
-                    if (groupItems) {
-                      permission.UserIdGroupPairs = [];
-                      groupItems.forEach((grpXml) => {
-                        const grpIdMatch = /<groupId>(.*?)<\/groupId>/.exec(grpXml);
-                        if (grpIdMatch) {
-                          permission.UserIdGroupPairs.push({ GroupId: grpIdMatch[1] });
-                        }
-                      });
-                    }
-                  }
-                  securityGroup.IpPermissions.push(permission);
-                }
-              });
-            }
-          }
-          result.SecurityGroups.push(securityGroup);
-        }
-      });
-    }
+  const answer = child(doc, `${action}Response`);
+  if (!answer) {
+    throw failure(`${service} ${action} answered with something that is not its response`, "malformed", resp.statusCode, url, raw, resp.headers ?? {});
   }
-  return result;
+  return answer;
+}
+function queryRetried(url, service, region, version, action, params, idempotent) {
+  return (0, import_resilience.retry)(() => queryCall(url, service, region, version, action, params), {
+    when: (e) => isThrottled(e) || (0, import_resilience.isRetryable)(e, idempotent ? "PUT" : "POST"),
+    what: `${service} ${action}`,
+    budgetMs: 6e4
+  });
+}
+function ec2Call(region, action, params, idempotent) {
+  return queryRetried(`https://ec2.${region}.amazonaws.com/`, "ec2", region, "2016-11-15", action, params, idempotent);
 }
 
 // input/aws-rds/securityGroup.ts
-var import_cli = __toESM(require("cli"));
 function normalizeToCidr(ipOrCidr) {
-  if (ipOrCidr.includes("/")) {
-    return ipOrCidr;
-  }
-  const ipPattern = /^(\d{1,3}\.){3}\d{1,3}$/;
-  if (ipPattern.test(ipOrCidr)) {
-    return `${ipOrCidr}/32`;
-  }
-  return ipOrCidr;
+  const s = ipOrCidr.trim();
+  if (s.includes("/")) return s;
+  if (/^(\d{1,3}\.){3}\d{1,3}$/.test(s)) return `${s}/32`;
+  return s;
 }
-function normalizeCidrArray(ipAddresses) {
-  return ipAddresses.map((ip) => normalizeToCidr(ip.trim()));
+function items(n, list) {
+  return children(child(n, list), "item");
+}
+function parseGroup(item) {
+  const tags = {};
+  for (const t of items(item, "tagSet")) {
+    const k = text(t, "key");
+    if (k !== void 0) tags[k] = text(t, "value") ?? "";
+  }
+  return {
+    id: text(item, "groupId") ?? "",
+    name: text(item, "groupName") ?? "",
+    vpcId: text(item, "vpcId"),
+    tags,
+    ingress: items(item, "ipPermissions").map((p) => ({
+      protocol: text(p, "ipProtocol") ?? "",
+      fromPort: text(p, "fromPort") !== void 0 ? Number(text(p, "fromPort")) : void 0,
+      toPort: text(p, "toPort") !== void 0 ? Number(text(p, "toPort")) : void 0,
+      cidrs: items(p, "ipRanges").map((r) => text(r, "cidrIp") ?? "").filter((c) => c),
+      groupIds: items(p, "groups").map((g) => text(g, "groupId") ?? "").filter((g) => g)
+    }))
+  };
+}
+function describeGroups(region, params) {
+  return items(ec2Call(region, "DescribeSecurityGroups", params, true), "securityGroupInfo").map(parseGroup);
 }
 function getDefaultVpc(region) {
-  try {
-    const response = makeEC2Request(region, "DescribeVpcs", {
-      "Filter.1.Name": "isDefault",
-      "Filter.1.Value.1": "true"
-    });
-    if (response.VpcId && response.IsDefault) {
-      return response.VpcId;
-    }
-    return null;
-  } catch (error) {
-    console.log(`Warning: Could not retrieve default VPC: ${error instanceof Error ? error.message : "Unknown error"}`);
-    return null;
-  }
+  const resp = ec2Call(region, "DescribeVpcs", { "Filter.1.Name": "isDefault", "Filter.1.Value.1": "true" }, true);
+  return text(items(resp, "vpcSet")[0], "vpcId");
 }
-function resolveSecurityGroupNames(region, groupNames, vpcId) {
-  if (groupNames.length === 0) {
-    return [];
-  }
+function describeSecurityGroup(region, groupId) {
   try {
-    const params = {};
-    params["Filter.1.Name"] = "group-name";
-    groupNames.forEach((name, index) => {
-      params[`Filter.1.Value.${index + 1}`] = name;
-    });
-    if (vpcId) {
-      params["Filter.2.Name"] = "vpc-id";
-      params["Filter.2.Value.1"] = vpcId;
-    } else {
-      const defaultVpcId = getDefaultVpc(region);
-      if (defaultVpcId) {
-        params["Filter.2.Name"] = "vpc-id";
-        params["Filter.2.Value.1"] = defaultVpcId;
-      } else {
-      }
-    }
-    const response = makeEC2Request(region, "DescribeSecurityGroups", params);
-    const sgIds = [];
-    const sgMatches = response.SecurityGroups || [];
-    if (Array.isArray(sgMatches)) {
-      sgMatches.forEach((sg) => {
-        if (sg.GroupId) {
-          sgIds.push(sg.GroupId);
-        }
-      });
-    } else {
-      const xmlMatches = response.match ? response.match(/<groupId>(.*?)<\/groupId>/g) : [];
-      if (xmlMatches) {
-        xmlMatches.forEach((match) => {
-          const idMatch = /<groupId>(.*?)<\/groupId>/.exec(match);
-          if (idMatch) {
-            sgIds.push(idMatch[1]);
-          }
-        });
-      } else {
-      }
-    }
-    if (sgIds.length === 0 && (vpcId || getDefaultVpc(region))) {
-      try {
-        const allSgsResponse = makeEC2Request(region, "DescribeSecurityGroups", {});
-        if (allSgsResponse.SecurityGroups && Array.isArray(allSgsResponse.SecurityGroups)) {
-        } else {
-        }
-      } catch (_listError) {
-      }
-      const noVpcParams = {};
-      noVpcParams["Filter.1.Name"] = "group-name";
-      groupNames.forEach((name, index) => {
-        noVpcParams[`Filter.1.Value.${index + 1}`] = name;
-      });
-      const noVpcResponse = makeEC2Request(region, "DescribeSecurityGroups", noVpcParams);
-      const noVpcMatches = noVpcResponse.SecurityGroups || [];
-      if (Array.isArray(noVpcMatches)) {
-        noVpcMatches.forEach((sg) => {
-          if (sg.GroupId) {
-            sgIds.push(sg.GroupId);
-          }
-        });
-      }
-    }
-    return sgIds;
-  } catch (error) {
-    throw new Error(`Failed to resolve security group names: ${error instanceof Error ? error.message : "Unknown error"}`);
-  }
-}
-function createSecurityGroup(region, groupName, description, vpcId) {
-  const params = {
-    GroupName: groupName,
-    GroupDescription: description
-  };
-  if (vpcId) {
-    params.VpcId = vpcId;
-  }
-  const response = makeEC2Request(region, "CreateSecurityGroup", params);
-  if (!response.GroupId) {
-    throw new Error("Failed to create security group: No GroupId in response");
-  }
-  return response.GroupId;
-}
-function checkSecurityGroupExists(region, groupId) {
-  try {
-    makeEC2Request(region, "DescribeSecurityGroups", {
-      "GroupId.1": groupId
-    });
-    return true;
-  } catch (error) {
-    if (error instanceof Error && error.message.includes("InvalidGroupId.NotFound")) {
-      return false;
-    }
-    throw error;
+    return describeGroups(region, { "GroupId.1": groupId })[0];
+  } catch (e) {
+    if (awsErrorCode(e) === "InvalidGroup.NotFound" || awsErrorCode(e) === "InvalidGroupId.NotFound") return void 0;
+    throw e;
   }
 }
 function findSecurityGroupByName(region, groupName, vpcId) {
+  const vpc = vpcId || getDefaultVpc(region);
+  const params = { "Filter.1.Name": "group-name", "Filter.1.Value.1": groupName };
+  if (vpc) {
+    params["Filter.2.Name"] = "vpc-id";
+    params["Filter.2.Value.1"] = vpc;
+  }
+  return describeGroups(region, params)[0];
+}
+function resolveSecurityGroupNames(region, groupNames, vpcId) {
+  if (groupNames.length === 0) return [];
+  const params = { "Filter.1.Name": "group-name" };
+  groupNames.forEach((name, i) => {
+    params[`Filter.1.Value.${i + 1}`] = name;
+  });
+  const vpc = vpcId || getDefaultVpc(region);
+  if (vpc) {
+    const inVpc = describeGroups(region, { ...params, "Filter.2.Name": "vpc-id", "Filter.2.Value.1": vpc });
+    if (inVpc.length > 0) return inVpc.map((g) => g.id);
+  }
+  return describeGroups(region, params).map((g) => g.id);
+}
+function ensureSecurityGroup(region, groupName, groupDescription, owner, vpcId) {
+  const { resource, adopted } = (0, import_resilience2.ensureCreated)({
+    find: () => findSecurityGroupByName(region, groupName, vpcId),
+    create: () => {
+      const resp = ec2Call(region, "CreateSecurityGroup", {
+        GroupName: groupName,
+        GroupDescription: groupDescription,
+        VpcId: vpcId,
+        "TagSpecification.1.ResourceType": "security-group",
+        "TagSpecification.1.Tag.1.Key": OWNER_TAG,
+        "TagSpecification.1.Tag.1.Value": owner
+      }, false);
+      const id = text(resp, "groupId");
+      if (!id) throw new Error(`CreateSecurityGroup ${groupName} answered without a group ID`);
+      return { id, name: groupName, vpcId, tags: { [OWNER_TAG]: owner }, ingress: [] };
+    },
+    what: `security group ${groupName}`
+  });
+  return { id: resource.id, owned: !adopted || resource.tags[OWNER_TAG] === owner };
+}
+function permissionParams(groupId, protocol, port, cidrs, groupIds) {
+  const params = { GroupId: groupId };
+  let i = 1;
+  for (const cidr of cidrs) {
+    params[`IpPermissions.${i}.IpProtocol`] = protocol;
+    params[`IpPermissions.${i}.FromPort`] = port;
+    params[`IpPermissions.${i}.ToPort`] = port;
+    params[`IpPermissions.${i}.IpRanges.1.CidrIp`] = normalizeToCidr(cidr);
+    i++;
+  }
+  for (const g of groupIds) {
+    params[`IpPermissions.${i}.IpProtocol`] = protocol;
+    params[`IpPermissions.${i}.FromPort`] = port;
+    params[`IpPermissions.${i}.ToPort`] = port;
+    params[`IpPermissions.${i}.Groups.1.GroupId`] = g;
+    i++;
+  }
+  return params;
+}
+function authorizeIngress(region, groupId, port, cidrs, groupIds = []) {
+  if (cidrs.length === 0 && groupIds.length === 0) return;
   try {
-    const params = {
-      "Filter.1.Name": "group-name",
-      "Filter.1.Value.1": groupName
-    };
-    const targetVpcId = vpcId || getDefaultVpc(region);
-    if (targetVpcId) {
-      params["Filter.2.Name"] = "vpc-id";
-      params["Filter.2.Value.1"] = targetVpcId;
-    }
-    const response = makeEC2Request(region, "DescribeSecurityGroups", params);
-    if (response.SecurityGroups && response.SecurityGroups.length > 0) {
-      const securityGroups = Array.isArray(response.SecurityGroups) ? response.SecurityGroups : [response.SecurityGroups];
-      if (securityGroups.length > 0) {
-        return securityGroups[0].GroupId;
-      }
-    }
-    return null;
-  } catch (error) {
-    console.log(`Error finding security group by name: ${error instanceof Error ? error.message : "Unknown error"}`);
-    return null;
+    ec2Call(region, "AuthorizeSecurityGroupIngress", permissionParams(groupId, "tcp", port, cidrs, groupIds), true);
+  } catch (e) {
+    if (awsErrorCode(e) !== "InvalidPermission.Duplicate") throw e;
   }
 }
-function authorizeSecurityGroupIngress(region, groupId, protocol, fromPort, toPort, cidrBlocks, sourceSecurityGroupIds = []) {
-  const normalizedCidrs = normalizeCidrArray(cidrBlocks);
-  const params = {
-    GroupId: groupId
-  };
-  let permissionIndex = 1;
-  normalizedCidrs.forEach((cidr) => {
-    const permissionBase = `IpPermissions.${permissionIndex}`;
-    params[`${permissionBase}.IpProtocol`] = protocol;
-    params[`${permissionBase}.FromPort`] = fromPort.toString();
-    params[`${permissionBase}.ToPort`] = toPort.toString();
-    params[`${permissionBase}.IpRanges.1.CidrIp`] = cidr;
-    permissionIndex++;
-  });
-  sourceSecurityGroupIds.forEach((sgId) => {
-    const permissionBase = `IpPermissions.${permissionIndex}`;
-    params[`${permissionBase}.IpProtocol`] = protocol;
-    params[`${permissionBase}.FromPort`] = fromPort.toString();
-    params[`${permissionBase}.ToPort`] = toPort.toString();
-    params[`${permissionBase}.Groups.1.GroupId`] = sgId;
-    permissionIndex++;
-  });
+function revokeIngress(region, groupId, port, cidrs, groupIds = []) {
+  if (cidrs.length === 0 && groupIds.length === 0) return;
   try {
-    makeEC2Request(region, "AuthorizeSecurityGroupIngress", params);
-  } catch (error) {
-    if (error instanceof Error && !error.message.includes("InvalidPermission.Duplicate")) {
-      import_cli.default.output(`[ERROR] AuthorizeSecurityGroupIngress failed: ${error.message}`);
-      throw error;
-    }
+    ec2Call(region, "RevokeSecurityGroupIngress", permissionParams(groupId, "tcp", port, cidrs, groupIds), true);
+  } catch (e) {
+    if (awsErrorCode(e) !== "InvalidPermission.NotFound") throw e;
   }
 }
-function revokeSecurityGroupIngress(region, groupId, protocol, fromPort, toPort, cidrBlocks, sourceSecurityGroupIds = []) {
-  const normalizedCidrs = normalizeCidrArray(cidrBlocks);
-  const params = {
-    GroupId: groupId
-  };
-  let permissionIndex = 1;
-  normalizedCidrs.forEach((cidr) => {
-    const permissionBase = `IpPermissions.${permissionIndex}`;
-    params[`${permissionBase}.IpProtocol`] = protocol;
-    params[`${permissionBase}.FromPort`] = fromPort.toString();
-    params[`${permissionBase}.ToPort`] = toPort.toString();
-    params[`${permissionBase}.IpRanges.1.CidrIp`] = cidr;
-    permissionIndex++;
-  });
-  sourceSecurityGroupIds.forEach((sgId) => {
-    const permissionBase = `IpPermissions.${permissionIndex}`;
-    params[`${permissionBase}.IpProtocol`] = protocol;
-    params[`${permissionBase}.FromPort`] = fromPort.toString();
-    params[`${permissionBase}.ToPort`] = toPort.toString();
-    params[`${permissionBase}.Groups.1.GroupId`] = sgId;
-    permissionIndex++;
-  });
-  try {
-    makeEC2Request(region, "RevokeSecurityGroupIngress", params);
-  } catch (error) {
-    if (error instanceof Error && !error.message.includes("InvalidPermission.NotFound")) {
-      import_cli.default.output(`[ERROR] RevokeSecurityGroupIngress failed: ${error.message}`);
-      throw error;
-    }
+function currentIngress(group, port) {
+  const cidrs = [];
+  const groupIds = [];
+  for (const p of group.ingress) {
+    if (p.protocol !== "tcp" || p.fromPort !== port || p.toPort !== port) continue;
+    cidrs.push(...p.cidrs);
+    groupIds.push(...p.groupIds);
   }
+  return { cidrs, groupIds };
 }
-function updateSecurityGroupRules(region, groupId, port, allowedCidrs, allowedSgNames, vpcId) {
-  try {
-    const normalizedCidrs = normalizeCidrArray(allowedCidrs);
-    const currentAwsRules = getCurrentSecurityGroupRules(region, groupId, port);
-    const allowedSgIds = allowedSgNames.length > 0 ? resolveSecurityGroupNames(region, [...allowedSgNames], vpcId) : [];
-    const cidrsToAdd = normalizedCidrs.filter((cidr) => !currentAwsRules.cidrs.includes(cidr));
-    const cidrsToRemove = currentAwsRules.cidrs.filter((cidr) => !normalizedCidrs.includes(cidr));
-    const sgIdsToAdd = allowedSgIds.filter((sgId) => !currentAwsRules.sgIds.includes(sgId));
-    const sgIdsToRemove = currentAwsRules.sgIds.filter((sgId) => !allowedSgIds.includes(sgId));
-    if (cidrsToAdd.length === 0 && cidrsToRemove.length === 0 && sgIdsToAdd.length === 0 && sgIdsToRemove.length === 0) {
-      return;
-    }
-    if (cidrsToRemove.length > 0 || sgIdsToRemove.length > 0) {
-      revokeSecurityGroupIngress(region, groupId, "tcp", port, port, cidrsToRemove, sgIdsToRemove);
-    }
-    if (cidrsToAdd.length > 0 || sgIdsToAdd.length > 0) {
-      authorizeSecurityGroupIngress(region, groupId, "tcp", port, port, cidrsToAdd, sgIdsToAdd);
-    }
-  } catch (error) {
-    throw new Error(`Failed to update security group rules: ${error instanceof Error ? error.message : "Unknown error"}`);
-  }
-}
-function getCurrentSecurityGroupRules(region, groupId, port) {
-  try {
-    const response = makeEC2Request(region, "DescribeSecurityGroups", {
-      "GroupId.1": groupId
-    });
-    const actualCidrs = [];
-    const actualSgIds = [];
-    if (response.SecurityGroups && response.SecurityGroups.length > 0) {
-      const securityGroup = response.SecurityGroups[0];
-      if (securityGroup.IpPermissions) {
-        const permissions = Array.isArray(securityGroup.IpPermissions) ? securityGroup.IpPermissions : [securityGroup.IpPermissions];
-        permissions.forEach((permission) => {
-          if (permission.IpProtocol === "tcp" && parseInt(permission.FromPort) === port && parseInt(permission.ToPort) === port) {
-            if (permission.IpRanges) {
-              const ipRanges = Array.isArray(permission.IpRanges) ? permission.IpRanges : [permission.IpRanges];
-              ipRanges.forEach((range) => {
-                if (range.CidrIp) {
-                  actualCidrs.push(range.CidrIp);
-                }
-              });
-            }
-            if (permission.UserIdGroupPairs) {
-              const groups = Array.isArray(permission.UserIdGroupPairs) ? permission.UserIdGroupPairs : [permission.UserIdGroupPairs];
-              groups.forEach((group) => {
-                if (group.GroupId) {
-                  actualSgIds.push(group.GroupId);
-                }
-              });
-            }
-          }
-        });
-      }
-    }
-    return { cidrs: actualCidrs, sgIds: actualSgIds };
-  } catch (error) {
-    return { cidrs: [], sgIds: [] };
-  }
+function syncIngress(region, groupId, port, allowedCidrs, allowedGroupNames, vpcId) {
+  const group = describeSecurityGroup(region, groupId);
+  if (!group) throw new Error(`security group ${groupId} not found`);
+  const have = currentIngress(group, port);
+  const wantCidrs = allowedCidrs.map(normalizeToCidr);
+  const wantGroups = resolveSecurityGroupNames(region, allowedGroupNames, vpcId);
+  const addCidrs = wantCidrs.filter((c) => have.cidrs.indexOf(c) < 0);
+  const removeCidrs = have.cidrs.filter((c) => wantCidrs.indexOf(c) < 0);
+  const addGroups = wantGroups.filter((g) => have.groupIds.indexOf(g) < 0);
+  const removeGroups = have.groupIds.filter((g) => wantGroups.indexOf(g) < 0);
+  revokeIngress(region, groupId, port, removeCidrs, removeGroups);
+  authorizeIngress(region, groupId, port, addCidrs, addGroups);
+  return { added: addCidrs.length + addGroups.length, removed: removeCidrs.length + removeGroups.length };
 }
 function deleteSecurityGroup(region, groupId) {
-  makeEC2Request(region, "DeleteSecurityGroup", {
-    GroupId: groupId
-  });
+  try {
+    ec2Call(region, "DeleteSecurityGroup", { GroupId: groupId }, true);
+    return true;
+  } catch (e) {
+    const code = awsErrorCode(e);
+    if (code === "InvalidGroup.NotFound" || code === "InvalidGroupId.NotFound") return true;
+    if (code === "DependencyViolation") return false;
+    throw e;
+  }
 }
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
-  authorizeSecurityGroupIngress,
-  checkSecurityGroupExists,
-  createSecurityGroup,
+  authorizeIngress,
+  currentIngress,
   deleteSecurityGroup,
+  describeSecurityGroup,
+  ensureSecurityGroup,
   findSecurityGroupByName,
-  getCurrentSecurityGroupRules,
   getDefaultVpc,
+  normalizeToCidr,
   resolveSecurityGroupNames,
-  revokeSecurityGroupIngress,
-  updateSecurityGroupRules
+  revokeIngress,
+  syncIngress
 });

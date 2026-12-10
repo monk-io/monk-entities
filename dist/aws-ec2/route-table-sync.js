@@ -13,7 +13,7 @@ const xmlValue = ec2Base.xmlValue;
 const xmlItems = ec2Base.xmlItems;
 var _RouteTable = class _RouteTable extends AWSEC2Entity {
   create() {
-    const id = this.findOwnId("DescribeRouteTables", "routeTableId") || this.make();
+    const id = this.ensureOwn("route table", "DescribeRouteTables", "routeTableId", () => this.make());
     this.state.route_table_id = id;
     this.state.existing = false;
     this.sync(id);
@@ -76,7 +76,7 @@ var _RouteTable = class _RouteTable extends AWSEC2Entity {
     for (const r of live.routes) {
       if (r.gateway === "local" || r.origin !== "CreateRoute") continue;
       if (want.some((w) => w.destination_cidr_block === r.destination)) continue;
-      this.makeEC2Request("DeleteRoute", { RouteTableId: id, DestinationCidrBlock: r.destination });
+      this.deleteIfExists("InvalidRoute.NotFound", () => this.makeEC2Request("DeleteRoute", { RouteTableId: id, DestinationCidrBlock: r.destination }));
     }
     const subnets = this.definition.subnet_ids || [];
     const associations = [];
@@ -86,10 +86,7 @@ var _RouteTable = class _RouteTable extends AWSEC2Entity {
     }
     for (const s of subnets) {
       if (associations.some((a) => a.subnet_id === s)) continue;
-      const resp = this.makeEC2Request("AssociateRouteTable", { RouteTableId: id, SubnetId: s });
-      const assoc = xmlValue(resp.body || "", "associationId");
-      if (!assoc) throw new Error("Failed to parse AssociationId from AssociateRouteTable response");
-      associations.push({ subnet_id: s, association_id: assoc });
+      associations.push({ subnet_id: s, association_id: this.associate(id, s) });
     }
     this.state.associations = associations;
   }
@@ -116,6 +113,35 @@ var _RouteTable = class _RouteTable extends AWSEC2Entity {
       if (subnet && assoc && xmlValue(item, "main") !== "true") associations.push({ subnet_id: subnet, association_id: assoc });
     }
     return { routes, associations };
+  }
+  /**
+   * Makes subnet use the route table, and returns the association's ID. A
+   * subnet another route table has (or that an earlier attempt whose
+   * answer was lost associated already) is moved over to this one.
+   */
+  associate(id, subnet) {
+    try {
+      const resp = this.makeEC2Request("AssociateRouteTable", { RouteTableId: id, SubnetId: subnet });
+      const assoc = xmlValue(resp.body || "", "associationId");
+      if (!assoc) throw new Error("Failed to parse AssociationId from AssociateRouteTable response");
+      return assoc;
+    } catch (err) {
+      if (ec2ErrorCode(err) !== "Resource.AlreadyAssociated") throw err;
+    }
+    const body = this.makeEC2Request("DescribeRouteTables", { "Filter.1.Name": "association.subnet-id", "Filter.1.Value.1": subnet }).body || "";
+    for (const table of xmlItems(body, "routeTableSet")) {
+      for (const item of xmlItems(table, "associationSet")) {
+        if (xmlValue(item, "subnetId") !== subnet) continue;
+        const assoc = xmlValue(item, "routeTableAssociationId");
+        if (!assoc) continue;
+        if (xmlValue(table, "routeTableId") === id) return assoc;
+        const resp = this.makeEC2Request("ReplaceRouteTableAssociation", { AssociationId: assoc, RouteTableId: id });
+        const moved = xmlValue(resp.body || "", "newAssociationId");
+        if (!moved) throw new Error("Failed to parse NewAssociationId from ReplaceRouteTableAssociation response");
+        return moved;
+      }
+    }
+    throw new Error(`subnet ${subnet} is associated with another route table, which could not be found`);
   }
   disassociate(associationId) {
     try {

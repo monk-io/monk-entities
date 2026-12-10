@@ -30,141 +30,375 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // input/aws-route53/route53Base.ts
 var route53_base_exports = {};
 __export(route53_base_exports, {
-  AWSRoute53Entity: () => AWSRoute53Entity
+  AWSRoute53Entity: () => AWSRoute53Entity,
+  FALLBACK_PRICES: () => FALLBACK_PRICES,
+  changeInSync: () => changeInSync,
+  changeStatus: () => changeStatus,
+  changeTagsXml: () => changeTagsXml,
+  cloudWatchSum: () => cloudWatchSum,
+  isRefused: () => isRefused,
+  listTags: () => listTags,
+  malformed: () => malformed,
+  paidPrice: () => paidPrice,
+  parsePriceTiers: () => parsePriceTiers,
+  priceTiers: () => priceTiers,
+  requestFailure: () => requestFailure,
+  route53ErrorCode: () => route53ErrorCode,
+  route53Request: () => route53Request,
+  route53Send: () => route53Send,
+  syncTags: () => syncTags,
+  tieredCost: () => tieredCost
 });
 module.exports = __toCommonJS(route53_base_exports);
 var import_base = require("monkec/base");
+var import_resilience = require("monkec/resilience");
 var import_aws = __toESM(require("cloud/aws"));
-var import_cli = __toESM(require("cli"));
 
 // input/aws-route53/common.ts
-function parseRoute53Error(response) {
-  if (response.body) {
-    const messageMatch = response.body.match(/<Message>(.*?)<\/Message>/);
-    if (messageMatch) {
-      const codeMatch = response.body.match(/<Code>(.*?)<\/Code>/);
-      if (codeMatch) {
-        return `${codeMatch[1]}: ${messageMatch[1]}`;
-      }
-      return messageMatch[1];
-    }
-    const errorMatch = response.body.match(/<Error>(.*?)<\/Error>/s);
-    if (errorMatch) {
-      return errorMatch[1].replace(/<[^>]+>/g, " ").trim();
-    }
-  }
-  return `HTTP ${response.statusCode}: ${response.status || "Unknown error"}`;
+var ROUTE53_API = "https://route53.amazonaws.com/2013-04-01";
+var ROUTE53_XMLNS = "https://route53.amazonaws.com/doc/2013-04-01/";
+function xmlText(xml, tag) {
+  const m = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`).exec(xml);
+  if (m) return unescapeXml(m[1]);
+  if (new RegExp(`<${tag}(?:\\s[^>]*)?/>`).test(xml)) return "";
+  return void 0;
 }
-function extractXMLValue(xml, tagName) {
-  const regex = new RegExp(`<${tagName}>([^<]*)</${tagName}>`, "i");
-  const match = xml.match(regex);
-  return match ? match[1] : void 0;
+function xmlBlocks(xml, tag) {
+  const out = [];
+  const re = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, "g");
+  let m;
+  while ((m = re.exec(xml)) !== null) out.push(m[1]);
+  return out;
 }
-var ROUTE53_API_BASE = "https://route53.amazonaws.com";
-var ROUTE53_API_VERSION = "2013-04-01";
+function xmlBlock(xml, tag) {
+  return xmlBlocks(xml, tag)[0] ?? "";
+}
+function escapeXml(unsafe) {
+  return String(unsafe).replace(/[<>&'"]/g, (c) => {
+    switch (c) {
+      case "<":
+        return "&lt;";
+      case ">":
+        return "&gt;";
+      case "&":
+        return "&amp;";
+      case "'":
+        return "&apos;";
+      default:
+        return "&quot;";
+    }
+  });
+}
+function unescapeXml(s) {
+  return s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+}
+function stripChangeIdPrefix(changeId) {
+  return changeId.replace(/^\/change\//, "");
+}
 
 // input/aws-route53/route53Base.ts
+function requestFailure(message, kind, status, method, url, body, headers) {
+  const err = new Error(message);
+  err.kind = kind;
+  err.status = status;
+  err.method = method;
+  err.url = url;
+  err.body = body;
+  err.headers = headers;
+  return err;
+}
+function route53ErrorCode(err) {
+  const code = err?.code;
+  if (typeof code === "string") return code;
+  const f = (0, import_resilience.httpFailure)(err);
+  return f ? errorCodeOf(f.body ?? "") : void 0;
+}
+function errorCodeOf(body) {
+  const code = xmlText(body, "Code");
+  if (code) return code;
+  const root = /^\s*(?:<\?xml[^>]*\?>\s*)?<([A-Za-z]+)[\s>]/.exec(body);
+  return root && root[1] !== "ErrorResponse" ? root[1] : void 0;
+}
+var REFUSED = ["Throttling", "ThrottlingException", "PriorRequestNotComplete", "RequestLimitExceeded"];
+function isRefused(err) {
+  return REFUSED.indexOf(route53ErrorCode(err) ?? "") >= 0;
+}
+function route53Request(method, path, body) {
+  const url = `${ROUTE53_API}${path}`;
+  const opts = { service: "route53", region: "us-east-1", headers: {}, timeout: 30 };
+  if (body !== void 0) {
+    opts.headers["Content-Type"] = "application/xml";
+    opts.body = body;
+  }
+  let resp;
+  try {
+    switch (method) {
+      case "GET":
+        resp = import_aws.default.get(url, opts);
+        break;
+      case "POST":
+        resp = import_aws.default.post(url, opts);
+        break;
+      case "PUT":
+        resp = import_aws.default.put(url, opts);
+        break;
+      case "DELETE":
+        resp = import_aws.default.delete(url, opts);
+        break;
+      default:
+        throw new Error(`unsupported method ${method}`);
+    }
+  } catch (e) {
+    throw requestFailure(`Route 53 ${method} ${path} failed: ${e instanceof Error ? e.message : String(e)}`, "transport", 0, method, url, "", {});
+  }
+  const headers = resp?.headers ?? {};
+  if (!resp || !resp.statusCode) {
+    throw requestFailure(`Route 53 ${method} ${path} failed: ${resp?.error ?? "no response"}`, "transport", 0, method, url, "", {});
+  }
+  const text = resp.body ?? "";
+  if (resp.statusCode >= 300) {
+    const code = errorCodeOf(text);
+    const messages = xmlBlocks(text, "Message").join("; ");
+    const err = requestFailure(
+      `Route 53 ${method} ${path} failed: ${resp.statusCode}${code ? ` ${code}` : ""}${messages ? `: ${messages}` : ""}`,
+      "status",
+      resp.statusCode,
+      method,
+      url,
+      text,
+      headers
+    );
+    if (code) err.code = code;
+    throw err;
+  }
+  return { status: resp.statusCode, body: text, headers };
+}
+function route53Send(what, method, path, body, idempotent = false) {
+  const as = idempotent ? "PUT" : method;
+  return (0, import_resilience.retry)(() => {
+    const answer = route53Request(method, path, body);
+    if (!new RegExp(`<${what}Response[\\s>/]`).test(answer.body)) malformed(`not a ${what} answer`, method, path, answer);
+    return answer;
+  }, {
+    when: (e) => isRefused(e) || (0, import_resilience.isRetryable)(e, as),
+    what: `Route 53 ${what}`,
+    budgetMs: 3e4
+  });
+}
+function malformed(what, method, path, answer) {
+  throw requestFailure(`Route 53 ${method} ${path}: ${what}`, "malformed", answer.status, method, `${ROUTE53_API}${path}`, answer.body, answer.headers);
+}
+function changeStatus(changeId) {
+  const id = stripChangeIdPrefix(changeId);
+  try {
+    const answer = route53Send("GetChange", "GET", `/change/${encodeURIComponent(id)}`);
+    const status = xmlText(xmlBlock(answer.body, "ChangeInfo"), "Status");
+    if (!status) malformed("GetChange answer has no status", "GET", `/change/${id}`, answer);
+    return status;
+  } catch (e) {
+    if ((0, import_resilience.httpFailure)(e)?.status === 404) return "INSYNC";
+    throw e;
+  }
+}
+function changeInSync(changeId, waitMs = 2e4, everyMs = 5e3) {
+  for (let waited = 0; ; waited += everyMs) {
+    if (changeStatus(changeId) === "INSYNC") return true;
+    if (waited + everyMs > waitMs) return false;
+    sleep(everyMs);
+  }
+}
+function changeTagsXml(add, remove) {
+  const parts = [`<?xml version="1.0" encoding="UTF-8"?>`, `<ChangeTagsForResourceRequest xmlns="${ROUTE53_XMLNS}">`];
+  const adds = Object.entries(add);
+  if (adds.length > 0) {
+    parts.push("  <AddTags>");
+    for (const [k, v] of adds) parts.push(`    <Tag><Key>${escapeXml(k)}</Key><Value>${escapeXml(v)}</Value></Tag>`);
+    parts.push("  </AddTags>");
+  }
+  if (remove.length > 0) {
+    parts.push("  <RemoveTagKeys>");
+    for (const k of remove) parts.push(`    <Key>${escapeXml(k)}</Key>`);
+    parts.push("  </RemoveTagKeys>");
+  }
+  parts.push("</ChangeTagsForResourceRequest>");
+  return parts.join("\n");
+}
+function listTags(resourceType, id) {
+  const answer = route53Send("ListTagsForResource", "GET", `/tags/${resourceType}/${encodeURIComponent(id)}`);
+  const out = {};
+  for (const t of xmlBlocks(answer.body, "Tag")) {
+    const k = xmlText(t, "Key");
+    if (k !== void 0) out[k] = xmlText(t, "Value") ?? "";
+  }
+  return out;
+}
+function syncTags(resourceType, id, want, prune) {
+  const have = prune ? listTags(resourceType, id) : {};
+  const add = {};
+  for (const [k, v] of Object.entries(want)) if (!prune || have[k] !== v) add[k] = v;
+  const remove = prune ? Object.keys(have).filter((k) => !(k in want)) : [];
+  if (Object.keys(add).length === 0 && remove.length === 0) return;
+  route53Send("ChangeTagsForResource", "POST", `/tags/${resourceType}/${encodeURIComponent(id)}`, changeTagsXml(add, remove), true);
+}
+var FALLBACK_PRICES = {
+  // Per hosted zone a month: the first 25 in an account, then the rest.
+  "HostedZone": [
+    { begin: 0, end: 25, price: 0.5 },
+    { begin: 25, end: Infinity, price: 0.1 }
+  ],
+  // Per standard query: the first billion a month, then the rest.
+  "DNS-Queries": [
+    { begin: 0, end: 1e9, price: 4e-7 },
+    { begin: 1e9, end: Infinity, price: 2e-7 }
+  ],
+  // Per health check of an AWS endpoint a month; the first 50 in an account are free.
+  "Health-Check-AWS": [
+    { begin: 0, end: 50, price: 0 },
+    { begin: 50, end: Infinity, price: 0.5 }
+  ],
+  "Health-Check-Non-AWS": [{ begin: 0, end: Infinity, price: 0.75 }],
+  // Per optional feature (HTTPS, string matching, fast interval, latency measurement) a month.
+  "Health-Check-Option-AWS": [{ begin: 0, end: Infinity, price: 1 }],
+  "Health-Check-Option-Non-AWS": [{ begin: 0, end: Infinity, price: 2 }]
+};
+function parsePriceTiers(body) {
+  const tiers = [];
+  const parsed = JSON.parse(body);
+  for (const item of parsed.PriceList ?? []) {
+    const product = typeof item === "string" ? JSON.parse(item) : item;
+    for (const term of Object.values(product?.terms?.OnDemand ?? {})) {
+      for (const dim of Object.values(term?.priceDimensions ?? {})) {
+        const price = parseFloat(dim?.pricePerUnit?.USD ?? "");
+        if (isNaN(price)) continue;
+        const begin = parseFloat(dim.beginRange ?? "0");
+        const end = dim.endRange === "Inf" || dim.endRange === void 0 ? Infinity : parseFloat(dim.endRange);
+        tiers.push({ begin: isNaN(begin) ? 0 : begin, end: isNaN(end) ? Infinity : end, price });
+      }
+    }
+  }
+  tiers.sort((a, b) => a.begin - b.begin);
+  return tiers;
+}
+function priceTiers(usageType) {
+  const fallback = (why) => ({
+    tiers: FALLBACK_PRICES[usageType] ?? [],
+    source: `built-in prices from aws.amazon.com/route53/pricing, 2026-12-10 (${why})`
+  });
+  const url = "https://api.pricing.usEast-1.amazonaws.com/";
+  const body = JSON.stringify({
+    ServiceCode: "AmazonRoute53",
+    Filters: [{ Type: "TERM_MATCH", Field: "usagetype", Value: usageType }],
+    MaxResults: 10
+  });
+  try {
+    const text = (0, import_resilience.retry)(() => {
+      let response;
+      try {
+        response = import_aws.default.post(url, {
+          service: "pricing",
+          region: "us-east-1",
+          headers: { "Content-Type": "application/x-amz-json-1.1", "X-Amz-Target": "AWSPriceListService.GetProducts" },
+          body,
+          timeout: 30
+        });
+      } catch (e) {
+        throw requestFailure(`Price List API: ${e instanceof Error ? e.message : String(e)}`, "transport", 0, "POST", url, "", {});
+      }
+      if (!response || !response.statusCode) throw requestFailure(`Price List API: ${response?.error ?? "no response"}`, "transport", 0, "POST", url, "", {});
+      if (response.statusCode !== 200) throw requestFailure(`Price List API answered ${response.statusCode}`, "status", response.statusCode, "POST", url, response.body ?? "", response.headers ?? {});
+      return response.body || "{}";
+    }, { when: (e) => (0, import_resilience.isRetryable)(e, "PUT"), what: "Price List API GetProducts", attempts: 3, budgetMs: 1e4 });
+    let tiers;
+    try {
+      tiers = parsePriceTiers(text);
+    } catch (_e) {
+      return fallback("Price List API answer could not be read");
+    }
+    if (tiers.length === 0 || !tiers.some((t) => t.price > 0)) return fallback(`Price List API has no ${usageType} price`);
+    return { tiers, source: "AWS Price List API" };
+  } catch (e) {
+    const f = (0, import_resilience.httpFailure)(e);
+    return fallback(f && f.status ? `Price List API answered ${f.status}` : "Price List API could not be reached");
+  }
+}
+function paidPrice(tiers) {
+  for (const t of tiers) if (t.price > 0) return t.price;
+  return 0;
+}
+function tieredCost(units, tiers) {
+  let cost = 0;
+  for (const t of tiers) {
+    if (units <= t.begin) break;
+    cost += (Math.min(units, t.end) - t.begin) * t.price;
+  }
+  return cost;
+}
+function cloudWatchSum(namespace, metric, dimensions, region = "us-east-1") {
+  const day = 24 * 60 * 60 * 1e3;
+  const end = new Date(Math.floor(Date.now() / day) * day);
+  const start = new Date(end.getTime() - 30 * 24 * 60 * 60 * 1e3);
+  const params = [
+    "Action=GetMetricStatistics",
+    "Version=2010-08-01",
+    `Namespace=${encodeURIComponent(namespace)}`,
+    `MetricName=${encodeURIComponent(metric)}`,
+    `StartTime=${encodeURIComponent(start.toISOString())}`,
+    `EndTime=${encodeURIComponent(end.toISOString())}`,
+    "Period=86400",
+    "Statistics.member.1=Sum"
+  ];
+  dimensions.forEach((d, i) => {
+    params.push(`Dimensions.member.${i + 1}.Name=${encodeURIComponent(d.Name)}`);
+    params.push(`Dimensions.member.${i + 1}.Value=${encodeURIComponent(d.Value)}`);
+  });
+  const url = `https://monitoring.${region}.amazonaws.com/?${params.join("&")}`;
+  try {
+    const text = (0, import_resilience.retry)(() => {
+      let response;
+      try {
+        response = import_aws.default.get(url, { service: "monitoring", region, timeout: 30 });
+      } catch (e) {
+        throw requestFailure(`CloudWatch: ${e instanceof Error ? e.message : String(e)}`, "transport", 0, "GET", url, "", {});
+      }
+      if (!response || !response.statusCode) throw requestFailure(`CloudWatch: ${response?.error ?? "no response"}`, "transport", 0, "GET", url, "", {});
+      if (response.statusCode !== 200) throw requestFailure(`CloudWatch answered ${response.statusCode}`, "status", response.statusCode, "GET", url, response.body ?? "", response.headers ?? {});
+      if (!/<GetMetricStatisticsResponse[\s>]/.test(response.body ?? "")) throw requestFailure("CloudWatch: not a GetMetricStatistics answer", "malformed", 200, "GET", url, response.body ?? "", response.headers ?? {});
+      return response.body;
+    }, { when: (e) => (0, import_resilience.isRetryable)(e, "GET"), what: "CloudWatch GetMetricStatistics", attempts: 3, budgetMs: 1e4 });
+    let sum = 0;
+    for (const v of xmlBlocks(text, "Sum")) {
+      const n = parseFloat(v);
+      if (!isNaN(n)) sum += n;
+    }
+    return sum;
+  } catch (_e) {
+    return void 0;
+  }
+}
 var AWSRoute53Entity = class extends import_base.MonkEntity {
+  /** The region requests are signed for: always us-east-1, Route 53 being global. */
   get region() {
-    return this.definition.region || "us-east-1";
-  }
-  /**
-   * Make a request to Route 53 API
-   */
-  route53Request(action, path, method = "GET", body) {
-    const url = `${ROUTE53_API_BASE}/${ROUTE53_API_VERSION}${path}`;
-    const options = {
-      service: "route53",
-      region: "us-east-1",
-      // Route 53 signing always uses us-east-1
-      headers: {}
-    };
-    if (body) {
-      options.headers["Content-Type"] = "application/xml";
-      options.body = body;
-    }
-    import_cli.default.output(`[Route 53] ${method} ${path}`);
-    let response;
-    try {
-      if (method === "GET") {
-        response = import_aws.default.get(url, options);
-      } else if (method === "POST") {
-        response = import_aws.default.post(url, options);
-      } else if (method === "PUT") {
-        response = import_aws.default.put(url, options);
-      } else if (method === "DELETE") {
-        response = import_aws.default.delete(url, options);
-      } else {
-        throw new Error(`Unsupported HTTP method: ${method}`);
-      }
-    } catch (error) {
-      throw new Error(`Route 53 API request failed: ${error instanceof Error ? error.message : String(error)}`);
-    }
-    import_cli.default.output(`[Route 53 Response] Status: ${response.statusCode}`);
-    if (response.body && response.statusCode >= 400) {
-      import_cli.default.output(`[Route 53 Response] Body: ${response.body}`);
-    }
-    if (response.statusCode >= 400) {
-      const errorMessage = parseRoute53Error(response);
-      throw new Error(`Route 53 ${action} failed (${response.statusCode}): ${errorMessage}`);
-    }
-    return response;
-  }
-  /**
-   * Poll a change until it reaches INSYNC status
-   */
-  waitForChange(changeId, maxAttempts = 30, intervalMs = 1e4) {
-    const cleanId = changeId.replace(/^\/change\//, "");
-    import_cli.default.output(`Waiting for change ${cleanId} to propagate...`);
-    for (let i = 0; i < maxAttempts; i++) {
-      const response = this.route53Request("GetChange", `/change/${cleanId}`);
-      const status = extractXMLValue(response.body, "Status");
-      if (status === "INSYNC") {
-        import_cli.default.output(`Change ${cleanId} propagated successfully`);
-        return;
-      }
-      import_cli.default.output(`Change status: ${status} (attempt ${i + 1}/${maxAttempts})`);
-      sleep(intervalMs);
-    }
-    import_cli.default.output(`Warning: Change ${cleanId} still PENDING after ${maxAttempts} attempts`);
-  }
-  /**
-   * Make a CloudWatch request to get metric statistics
-   */
-  getCloudWatchMetric(metricNamespace, metricName, dimensions, stat = "Sum") {
-    const endTime = /* @__PURE__ */ new Date();
-    const startTime = new Date(endTime.getTime() - 30 * 24 * 60 * 60 * 1e3);
-    const dimParams = dimensions.map(
-      (d, i) => `Dimensions.member.${i + 1}.Name=${encodeURIComponent(d.Name)}&Dimensions.member.${i + 1}.Value=${encodeURIComponent(d.Value)}`
-    ).join("&");
-    const queryParams = [
-      `Action=GetMetricStatistics`,
-      `Namespace=${encodeURIComponent(metricNamespace)}`,
-      `MetricName=${encodeURIComponent(metricName)}`,
-      dimParams,
-      `StartTime=${startTime.toISOString()}`,
-      `EndTime=${endTime.toISOString()}`,
-      `Period=2592000`,
-      `Statistics.member.1=${stat}`,
-      `Version=2010-08-01`
-    ].join("&");
-    const url = `https://monitoring.us-east-1.amazonaws.com/?${queryParams}`;
-    try {
-      const response = import_aws.default.get(url, {
-        service: "monitoring",
-        region: "us-east-1"
-      });
-      if (response.statusCode >= 400) {
-        return 0;
-      }
-      const valueMatch = response.body.match(new RegExp(`<${stat}>([\\d.]+)</${stat}>`));
-      return valueMatch ? parseFloat(valueMatch[1]) : 0;
-    } catch {
-      return 0;
-    }
+    return "us-east-1";
   }
 };
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
-  AWSRoute53Entity
+  AWSRoute53Entity,
+  FALLBACK_PRICES,
+  changeInSync,
+  changeStatus,
+  changeTagsXml,
+  cloudWatchSum,
+  isRefused,
+  listTags,
+  malformed,
+  paidPrice,
+  parsePriceTiers,
+  priceTiers,
+  requestFailure,
+  route53ErrorCode,
+  route53Request,
+  route53Send,
+  syncTags,
+  tieredCost
 });

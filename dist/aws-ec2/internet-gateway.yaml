@@ -23,7 +23,7 @@ internet-gateway:
       Works with:
       - `aws-ec2/vpc` - The VPC it is attached to
       - `aws-ec2/route-table` - Route 0.0.0.0/0 to it
-    version-hash: ed2256049d8a
+    version-hash: 93a80c8a9de8
   schema:
     region:
       type: string

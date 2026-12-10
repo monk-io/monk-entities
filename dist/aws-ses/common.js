@@ -20,40 +20,12 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // input/aws-ses/common.ts
 var common_exports = {};
 __export(common_exports, {
-  extractXMLValue: () => extractXMLValue,
-  extractXMLValues: () => extractXMLValues,
-  parseSESError: () => parseSESError,
+  dkimRecords: () => dkimRecords,
   validateDomainName: () => validateDomainName,
-  validateEmailAddress: () => validateEmailAddress
+  validateEmailAddress: () => validateEmailAddress,
+  zoneLines: () => zoneLines
 });
 module.exports = __toCommonJS(common_exports);
-function parseSESError(response) {
-  if (response.body) {
-    const messageMatch = response.body.match(/<Message>(.*?)<\/Message>/);
-    if (messageMatch) {
-      return messageMatch[1];
-    }
-    const errorMatch = response.body.match(/<Error>(.*?)<\/Error>/s);
-    if (errorMatch) {
-      return errorMatch[1].replace(/<[^>]+>/g, " ").trim();
-    }
-  }
-  return `HTTP ${response.statusCode}: ${response.status || "Unknown error"}`;
-}
-function extractXMLValue(xml, tagName) {
-  const regex = new RegExp(`<${tagName}>([^<]*)</${tagName}>`, "i");
-  const match = xml.match(regex);
-  return match ? match[1] : void 0;
-}
-function extractXMLValues(xml, tagName) {
-  const regex = new RegExp(`<${tagName}>([^<]*)</${tagName}>`, "gi");
-  const matches = [];
-  let match;
-  while ((match = regex.exec(xml)) !== null) {
-    matches.push(match[1]);
-  }
-  return matches;
-}
 function validateEmailAddress(email) {
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   return emailRegex.test(email);
@@ -62,11 +34,20 @@ function validateDomainName(domain) {
   const domainRegex = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/i;
   return domainRegex.test(domain);
 }
+function dkimRecords(domain, tokens) {
+  return (tokens ?? []).map((token) => ({
+    name: `${token}._domainkey.${domain}`,
+    record_type: "CNAME",
+    value: `${token}.dkim.amazonses.com`
+  }));
+}
+function zoneLines(records) {
+  return records.map((r) => `${r.name}. ${r.record_type} ${r.value}.`).join("\n");
+}
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
-  extractXMLValue,
-  extractXMLValues,
-  parseSESError,
+  dkimRecords,
   validateDomainName,
-  validateEmailAddress
+  validateEmailAddress,
+  zoneLines
 });

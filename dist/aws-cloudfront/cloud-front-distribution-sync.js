@@ -625,6 +625,7 @@ var _CloudFrontDistribution = class _CloudFrontDistribution extends (_a = AWSClo
       if (!data.PriceList || data.PriceList.length === 0) {
         return 0;
       }
+      let highest = 0;
       for (const priceItem of data.PriceList) {
         const product = typeof priceItem === "string" ? JSON.parse(priceItem) : priceItem;
         const terms = product.terms?.OnDemand;
@@ -633,12 +634,13 @@ var _CloudFrontDistribution = class _CloudFrontDistribution extends (_a = AWSClo
           const priceDimensions = terms[termKey].priceDimensions;
           for (const dimKey of Object.keys(priceDimensions)) {
             const pricePerUnit = parseFloat(priceDimensions[dimKey].pricePerUnit?.USD || "0");
-            if (pricePerUnit > 0) {
-              return pricePerUnit;
+            if (pricePerUnit > highest) {
+              highest = pricePerUnit;
             }
           }
         }
       }
+      return highest;
     } catch (error) {
       cli.output(`Warning: Failed to parse pricing: ${error.message}`);
     }
@@ -691,8 +693,9 @@ var _CloudFrontDistribution = class _CloudFrontDistribution extends (_a = AWSClo
     const url = `https://api.pricing.${pricingRegion}.amazonaws.com/`;
     const transferFilters = [
       { Type: "TERM_MATCH", Field: "serviceCode", Value: "AmazonCloudFront" },
-      { Type: "TERM_MATCH", Field: "location", Value: "United States" },
-      { Type: "TERM_MATCH", Field: "productFamily", Value: "Data Transfer" }
+      { Type: "TERM_MATCH", Field: "fromLocation", Value: "United States" },
+      { Type: "TERM_MATCH", Field: "productFamily", Value: "Data Transfer" },
+      { Type: "TERM_MATCH", Field: "usagetype", Value: "US-DataTransfer-Out-Bytes" }
     ];
     const transferResponse = aws.post(url, {
       service: "pricing",
@@ -717,7 +720,8 @@ var _CloudFrontDistribution = class _CloudFrontDistribution extends (_a = AWSClo
     const requestFilters = [
       { Type: "TERM_MATCH", Field: "serviceCode", Value: "AmazonCloudFront" },
       { Type: "TERM_MATCH", Field: "location", Value: "United States" },
-      { Type: "TERM_MATCH", Field: "productFamily", Value: "Request" }
+      { Type: "TERM_MATCH", Field: "productFamily", Value: "Request" },
+      { Type: "TERM_MATCH", Field: "usagetype", Value: "US-Requests-Tier2-HTTPS" }
     ];
     const requestResponse = aws.post(url, {
       service: "pricing",

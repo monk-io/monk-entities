@@ -6,6 +6,7 @@ cluster-parameter-group:
     description: |-
       AWS Neptune Cluster Parameter Group entity.
       Creates and manages Neptune cluster parameter groups for configuring cluster-level settings.
+      Changed parameters take effect when the cluster's instances reboot.
 
       ## Secrets
       - Reads: none (authenticated via AWS provider)
@@ -18,17 +19,17 @@ cluster-parameter-group:
       ## Composing with Other Entities
       Works with:
       - `aws-neptune/cluster` - Apply this parameter group to clusters
-    version-hash: 9cba3aa33c11
+    version-hash: a77c4016eb3a
   schema:
     region:
       type: string
-      description: AWS region for the Neptune resource
+      description: 'AWS region for the Neptune resource, e.g. us-east-1'
     db_cluster_parameter_group_name:
       type: string
       description: Name for the cluster parameter group (1-255 chars)
     db_parameter_group_family:
       type: string
-      description: 'DB parameter group family (e.g., neptune1, neptune1.2)'
+      description: 'DB parameter group family, matching the cluster''s engine version (e.g., neptune1.4)'
     parameter_group_description:
       type: string
       description: Human-readable description of the parameter group
@@ -36,8 +37,8 @@ cluster-parameter-group:
       type: object
       additionalProperties:
         type: string
-        description: Parameters to set in the group
-      description: Parameters to set in the group
+        description: 'Parameters to set in the group, by name (e.g., neptune_enable_audit_log: "1")'
+      description: 'Parameters to set in the group, by name (e.g., neptune_enable_audit_log: "1")'
     tags:
       type: object
       additionalProperties:
@@ -51,7 +52,7 @@ cluster-parameter-group:
   state-schema:
     existing:
       type: boolean
-      description: Indicates if the resource pre-existed before this entity managed it
+      description: Indicates if the resource pre-existed before this entity managed it; such resources are left in place on delete
     db_cluster_parameter_group_arn:
       type: string
       description: Full ARN of the parameter group
@@ -75,4 +76,6 @@ cluster-parameter-group:
       period: 300
   requires:
     - aws-neptune/neptune-base
+    - monkec/base
+    - monkec/resilience
     - cli

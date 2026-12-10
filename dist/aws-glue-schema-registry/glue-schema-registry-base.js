@@ -5,7 +5,6 @@ var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __getProtoOf = Object.getPrototypeOf;
 var __hasOwnProp = Object.prototype.hasOwnProperty;
-var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
 var __export = (target, all) => {
   for (var name in all)
     __defProp(target, name, { get: all[name], enumerable: true });
@@ -27,101 +26,147 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
-var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
 
 // input/aws-glue-schema-registry/glueSchemaRegistryBase.ts
 var glue_schema_registry_base_exports = {};
 __export(glue_schema_registry_base_exports, {
   AWSGlueSchemaRegistryEntity: () => AWSGlueSchemaRegistryEntity,
-  action: () => import_base.action
+  OWNER_TAG: () => OWNER_TAG,
+  action: () => import_base.action,
+  flatTags: () => flatTags,
+  glueErrorType: () => glueErrorType,
+  isAlreadyExists: () => isAlreadyExists,
+  isNotFound: () => isNotFound
 });
 module.exports = __toCommonJS(glue_schema_registry_base_exports);
 var import_base = require("monkec/base");
+var import_resilience = require("monkec/resilience");
 var import_aws = __toESM(require("cloud/aws"));
+var OWNER_TAG = "monk.io/owner";
+function glueErrorType(err) {
+  const code = err?.code;
+  return typeof code === "string" ? code : void 0;
+}
+function isNotFound(err) {
+  return glueErrorType(err) === "EntityNotFoundException";
+}
+function isAlreadyExists(err) {
+  return glueErrorType(err) === "AlreadyExistsException";
+}
+var REFUSED = ["ThrottlingException", "ConcurrentModificationException"];
 var AWSGlueSchemaRegistryEntity = class extends import_base.MonkEntity {
-  constructor() {
-    super(...arguments);
-    __publicField(this, "region");
-  }
-  before() {
-    this.region = this.definition.region;
+  get region() {
+    return this.definition.region;
   }
   /**
-   * Make a request to the AWS Glue API using JSON-RPC style
-   * @param action - The Glue API action (e.g., "CreateRegistry")
-   * @param body - The request body as an object
-   * @returns Parsed JSON response
+   * Sends one call and returns its JSON. A failure is thrown as an Error
+   * monkec/resilience understands, with the AWS error type as code.
    */
-  makeGlueRequest(action2, body) {
-    const url = `https://glue.${this.region}.amazonaws.com/`;
-    const options = {
-      service: "glue",
-      region: this.region,
-      headers: {
-        "X-Amz-Target": `AWSGlue.${action2}`,
-        "Content-Type": "application/x-amz-json-1.1"
-      },
-      body: JSON.stringify(body),
-      timeout: 30
-    };
+  call(action2, body) {
+    const region = this.region;
+    if (!region) throw new Error("region is required");
+    const url = `https://glue.${region}.amazonaws.com/`;
+    let resp;
     try {
-      const response = import_aws.default.post(url, options);
-      if (response.statusCode >= 400) {
-        let errorMessage = `Glue API error: ${response.statusCode} ${response.status}`;
-        try {
-          const errorBody = JSON.parse(response.body);
-          const message = errorBody.Message || errorBody.message;
-          if (message) {
-            errorMessage += ` - ${message}`;
-          }
-          if (errorBody.__type) {
-            const exceptionName = errorBody.__type.split("#").pop() || errorBody.__type;
-            errorMessage += ` (${exceptionName})`;
-          }
-        } catch (_parseError) {
-          errorMessage += ` - Raw: ${response.body}`;
-        }
-        throw new Error(errorMessage);
+      resp = import_aws.default.post(url, {
+        service: "glue",
+        region,
+        headers: {
+          "X-Amz-Target": `AWSGlue.${action2}`,
+          "Content-Type": "application/x-amz-json-1.1"
+        },
+        body: JSON.stringify(body ?? {}),
+        timeout: 30
+      });
+    } catch (e) {
+      throw failure(`Glue ${action2} failed: ${e instanceof Error ? e.message : String(e)}`, "transport", 0, url, "", {});
+    }
+    if (!resp || !resp.statusCode) {
+      throw failure(`Glue ${action2} failed: ${resp?.error ?? "no response"}`, "transport", 0, url, "", {});
+    }
+    if (resp.statusCode >= 300) {
+      let type;
+      let message = "";
+      try {
+        const parsed = JSON.parse(resp.body || "{}");
+        type = typeof parsed.__type === "string" ? parsed.__type.split("#").pop() : void 0;
+        message = parsed.Message ?? parsed.message ?? "";
+      } catch (_e) {
+        message = (resp.body || "").slice(0, 200);
       }
-      if (response.body) {
-        try {
-          return JSON.parse(response.body);
-        } catch (_error) {
-          return {};
-        }
-      }
-      return {};
-    } catch (error) {
-      if (error instanceof Error && error.message.startsWith("Glue API error:")) {
-        throw error;
-      }
-      throw new Error(`Glue API request failed: ${error instanceof Error ? error.message : "Unknown error"}`);
+      const err = failure(`Glue ${action2} failed: ${resp.statusCode}${type ? ` ${type}` : ""}${message ? `: ${message}` : ""}`, "status", resp.statusCode, url, resp.body ?? "", resp.headers ?? {});
+      if (type) err.code = type;
+      throw err;
+    }
+    if (!resp.body) return {};
+    try {
+      const parsed = JSON.parse(resp.body);
+      if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("not an object");
+      return parsed;
+    } catch (_e) {
+      throw failure(`Glue ${action2} answered with a body that is not JSON`, "malformed", resp.statusCode, url, resp.body, resp.headers ?? {});
     }
   }
   /**
-   * Check if an error indicates the resource was not found
+   * Sends a call, retrying what is safe to send again: anything refused
+   * for now and, when idempotent, calls that may have gone through.
+   * Creates are not idempotent; use ensureCreated for them.
    */
-  isNotFoundError(error) {
-    if (error instanceof Error) {
-      return error.message.includes("EntityNotFoundException") || error.message.includes("NotFoundException");
-    }
-    return false;
+  send(action2, body, idempotent = true) {
+    return (0, import_resilience.retry)(() => this.call(action2, body), {
+      when: (e) => REFUSED.indexOf(glueErrorType(e) ?? "") >= 0 || (0, import_resilience.isRetryable)(e, idempotent ? "PUT" : "POST"),
+      what: `Glue ${action2}`,
+      budgetMs: 2e4
+    });
   }
-  /**
-   * Check if an error indicates the resource already exists
-   */
-  isAlreadyExistsError(error) {
-    if (error instanceof Error) {
-      return error.message.includes("AlreadyExistsException");
+  /** A Get* call's answer, or undefined if what it names does not exist. */
+  getOrNone(action2, body) {
+    try {
+      return this.send(action2, body);
+    } catch (e) {
+      if (isNotFound(e)) return void 0;
+      throw e;
     }
-    return false;
   }
-  delay(seconds) {
-    sleep(seconds * 1e3);
+  /** The tags of the resource with arn. */
+  tagsOf(arn) {
+    const res = this.send("GetTags", { ResourceArn: arn });
+    return res.Tags ?? {};
+  }
+  /** Brings arn's tags to want, leaving the owner tag alone. */
+  syncTags(arn, want) {
+    const have = this.tagsOf(arn);
+    const remove = Object.keys(have).filter((k) => k !== OWNER_TAG && !(k in want));
+    const set = {};
+    for (const k of Object.keys(want)) if (have[k] !== want[k]) set[k] = want[k];
+    if (remove.length > 0) this.send("UntagResource", { ResourceArn: arn, TagsToRemove: remove });
+    if (Object.keys(set).length > 0) this.send("TagResource", { ResourceArn: arn, TagsToAdd: set });
   }
 };
+function flatTags(tags) {
+  const out = {};
+  for (const [k, v] of Object.entries(tags ?? {})) {
+    if (v !== void 0 && v !== null) out[k] = String(v);
+  }
+  return out;
+}
+function failure(message, kind, status, url, body, headers) {
+  const err = new Error(message);
+  err.kind = kind;
+  err.status = status;
+  err.method = "POST";
+  err.url = url;
+  err.body = body;
+  err.headers = headers;
+  return err;
+}
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   AWSGlueSchemaRegistryEntity,
-  action
+  OWNER_TAG,
+  action,
+  flatTags,
+  glueErrorType,
+  isAlreadyExists,
+  isNotFound
 });

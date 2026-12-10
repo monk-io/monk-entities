@@ -1,5 +1,5 @@
 REPO aws-iam
-VERSION_HASH a636063f7aa3
+VERSION_HASH b83c6c8e7f29
 DESCRIPTION AWS identity and access management (users, roles, policies).
 HOSTING managed
 TAGS aws,iam,identity,policy,role,user

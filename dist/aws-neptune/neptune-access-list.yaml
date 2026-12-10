@@ -6,14 +6,17 @@ neptune-access-list:
     description: |-
       AWS Neptune Access List entity.
       Manages security group ingress rules for Neptune database access.
-      Controls which CIDR blocks and security groups can connect to the database.
+      Controls which CIDR blocks and security groups can connect to the database:
+      it owns the TCP rules for the port on the security group, adding the ones the
+      definition lists and removing the others, and removes them all on delete.
 
       ## Secrets
       - Reads: none (authenticated via AWS provider)
       - Writes: none
 
       ## State Fields for Composition
-      - `state.existing` - Whether the rules pre-existed
+      - `state.allowed_cidrs` - CIDR blocks let in
+      - `state.allowed_security_group_ids` - Security groups let in
 
       ## Composing with Other Entities
       Works with:
@@ -22,7 +25,8 @@ neptune-access-list:
       ---
       ## Dynamic Access Control
 
-      **This entity is REQUIRED** for proper Neptune access control.
+      **This entity is REQUIRED** for clients to reach a cluster whose security group the cluster created:
+      that group starts with no inbound rules.
 
       Use this entity to open database access AFTER client is deployed.
       Choose access method based on where client runs:
@@ -31,7 +35,7 @@ neptune-access-list:
       Use when client runs on AWS nodes in the same VPC as Neptune.
       ```yaml
       access-list:
-        defines: aws-neptune/access-list
+        defines: aws-neptune/neptune-access-list
         region: <- connection-target("db") entity get-member("region")
         security_group_id: <- connection-target("db") entity-state get-member("created_security_group_id")
         port: <- connection-target("db") entity-state get-member("port")
@@ -50,7 +54,7 @@ neptune-access-list:
       Use when client connects via VPN or Direct Connect.
       ```yaml
       access-list:
-        defines: aws-neptune/access-list
+        defines: aws-neptune/neptune-access-list
         region: <- connection-target("db") entity get-member("region")
         security_group_id: <- connection-target("db") entity-state get-member("created_security_group_id")
         port: <- connection-target("db") entity-state get-member("port")
@@ -78,14 +82,14 @@ neptune-access-list:
       - Via VPC peering
 
       ---
-    version-hash: 9cba3aa33c11
+    version-hash: a77c4016eb3a
   schema:
     region:
       type: string
       description: AWS region for the Neptune cluster
     security_group_id:
       type: string
-      description: Security group ID to manage rules for
+      description: Security group ID to manage rules for (usually the cluster's created_security_group_id)
     port:
       type: number
       description: 'Port number for Neptune (default: 8182)'
@@ -93,7 +97,7 @@ neptune-access-list:
       type: array
       items:
         type: string
-      description: CIDR blocks to allow access from
+      description: CIDR blocks (or single IPv4 addresses) to allow access from
     allowed_security_group_names:
       type: array
       items:
@@ -101,7 +105,7 @@ neptune-access-list:
       description: Security group names to allow access from (resolved to IDs)
     vpc_id:
       type: string
-      description: VPC ID for resolving security group names
+      description: 'VPC ID for resolving security group names (default: the security group''s VPC)'
     required:
       - region
       - security_group_id
@@ -110,10 +114,23 @@ neptune-access-list:
     existing:
       type: boolean
       description: Whether the rules pre-existed
-    required:
-      - existing
+    allowed_cidrs:
+      type: array
+      items:
+        type: string
+      description: CIDR blocks let in on the port
+    allowed_security_group_ids:
+      type: array
+      items:
+        type: string
+      description: Security group IDs let in on the port
   lifecycle:
     sync: <<< neptune-access-list-sync.js
+  checks:
+    readiness:
+      period: 5
+      initialDelay: 2
+      attempts: 20
   requires:
     - monkec/base
     - aws-neptune/common

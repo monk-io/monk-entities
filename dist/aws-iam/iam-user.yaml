@@ -5,12 +5,16 @@ iam-user:
     name: IAMUser
     description: |-
       AWS IAM User entity.
-      Creates and manages IAM users for programmatic and console access.
-      Supports access key generation and policy attachments.
+      Creates an IAM user, attaches managed policies to it and, if asked,
+      makes an access key whose ID and secret are written to Monk secrets (the
+      secret is never kept in state or printed). On delete it removes the
+      user's access keys, policies, inline policies, group memberships and
+      login profile, then the user. A user of that name that this entity did
+      not make is used but left alone: no policies or keys are added to it.
 
       ## Secrets
       - Reads: none (authenticated via AWS provider)
-      - Writes: secret names from `access_key_id_secret_ref`, `secret_access_key_secret_ref` properties (if `create_access_key` is true)
+      - Writes: `access_key_id_secret_ref`, `secret_access_key_secret_ref` (defaults `<user_name>-access-key-id`, `<user_name>-secret-access-key`) when `create_access_keys` is true
 
       ## State Fields for Composition
       - `state.user_arn` - User ARN for policies and cross-account access
@@ -19,48 +23,49 @@ iam-user:
 
       ## Composing with Other Entities
       Works with:
-      - `aws-iam/policy` - Attach policies for permissions
-    version-hash: a636063f7aa3
+      - `aws-iam/iam-policy` - Attach through `attached_policy_arns`
+    version-hash: b83c6c8e7f29
   schema:
     region:
       type: string
-      description: AWS region for IAM operations (signing region)
+      description: 'AWS region; IAM is global, so this only matters to actions that print it'
     user_name:
       type: string
-      description: Name of the IAM user
+      minLength: 1
+      maxLength: 64
+      description: Name of the IAM user (characters IAM does not allow are dropped)
     path:
       type: string
-      description: 'Path for the user (default: "/")'
+      description: Path for the user ("/" when left out); fixed once the user exists
     permissions_boundary:
       type: string
-      description: Permissions boundary policy ARN for the user
+      description: ARN of a managed policy that bounds the user's permissions; fixed once the user exists
     tags:
       type: object
       additionalProperties:
         type: string
-        description: Tags to apply to the user
-      description: Tags to apply to the user
+        description: Tags for the user
+      description: Tags for the user
     attached_policy_arns:
       type: array
       items:
         type: string
-      description: List of policy ARNs to attach to the user
+      description: ARNs of managed policies to attach to the user
     create_access_keys:
       type: boolean
-      description: Whether to create access keys for this user
+      description: Make an access key for the user and keep it in Monk secrets
     access_key_id_secret_ref:
       type: string
-      description: Secret reference for storing the access key ID
+      description: Monk secret the access key ID is written to (<user_name>-access-key-id when left out)
     secret_access_key_secret_ref:
       type: string
-      description: Secret reference for storing the secret access key
+      description: Monk secret the secret access key is written to (<user_name>-secret-access-key when left out)
     required:
-      - region
       - user_name
   state-schema:
     existing:
       type: boolean
-      description: Indicates if the resource pre-existed before this entity managed it
+      description: The resource existed before this entity and was not made by it; it is left alone
     user_arn:
       type: string
       description: IAM user ARN
@@ -69,18 +74,18 @@ iam-user:
       description: IAM user ID
     create_date:
       type: string
-      description: IAM user creation date
+      description: When the user was created
     access_key_id:
       type: string
-      description: Access key ID (if created)
+      description: ID of the access key this entity made (the key itself is only in Monk secrets)
     access_keys_created:
       type: boolean
-      description: Whether access keys were created by this entity
+      description: Whether this entity made the access key
     attached_policies:
       type: array
       items:
         type: string
-      description: List of attached policy ARNs
+      description: Managed policies this entity attached
   lifecycle:
     sync: <<< iam-user-sync.js
     get-user-info: ''
@@ -91,13 +96,13 @@ iam-user:
   checks:
     readiness:
       period: 5
-      initialDelay: 5
-      attempts: 12
+      initialDelay: 2
+      attempts: 24
     liveness:
       period: 300
   requires:
-    - aws-iam/iam-base
-    - aws-iam/common
-    - monkec/base
     - cli
     - secret
+    - monkec/base
+    - monkec/resilience
+    - aws-iam/iam-base

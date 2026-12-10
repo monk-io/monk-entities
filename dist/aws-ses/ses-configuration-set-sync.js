@@ -54,258 +54,188 @@ const sesBase = require("aws-ses/ses-base");
 const AWSSESEntity = sesBase.AWSSESEntity;
 const base = require("monkec/base");
 const action = base.action;
+const resilience = require("monkec/resilience");
+const ensureCreated = resilience.ensureCreated;
+const deleteIfExists = resilience.deleteIfExists;
 const cli = require("cli");
-var _disableSending_dec, _enableSending_dec, _getInfo_dec, _a, _init;
-var _SESConfigurationSet = class _SESConfigurationSet extends (_a = AWSSESEntity, _getInfo_dec = [action("get-info")], _enableSending_dec = [action("enable-sending")], _disableSending_dec = [action("disable-sending")], _a) {
+const sesPricing = require("aws-ses/ses-pricing");
+const printCostEstimate = sesPricing.printCostEstimate;
+const printCosts = sesPricing.printCosts;
+function setPath(name) {
+  return `/v2/email/configuration-sets/${encodeURIComponent(name)}`;
+}
+__name(setPath, "setPath");
+function sameReasons(a, b) {
+  return [...a ?? []].sort().join(",") === [...b ?? []].sort().join(",");
+}
+__name(sameReasons, "sameReasons");
+var _costs_dec, _getCostEstimate_dec, _disableSending_dec, _enableSending_dec, _getInfo_dec, _a, _init;
+var _SESConfigurationSet = class _SESConfigurationSet extends (_a = AWSSESEntity, _getInfo_dec = [action("get-info")], _enableSending_dec = [action("enable-sending")], _disableSending_dec = [action("disable-sending")], _getCostEstimate_dec = [action("get-cost-estimate")], _costs_dec = [action("costs")], _a) {
   constructor() {
     super(...arguments);
     __runInitializers(_init, 5, this);
   }
   create() {
-    const configSetName = this.definition.configuration_set_name;
-    if (!this.isValidConfigurationSetName(configSetName)) {
-      throw new Error(`Invalid configuration set name: ${configSetName}. Must be 1-64 characters, letters, numbers, underscore, or dash.`);
+    const name = this.definition.configuration_set_name;
+    if (!/^[a-zA-Z0-9_-]{1,64}$/.test(name)) {
+      throw new Error(`Invalid configuration set name: ${name}. Must be 1-64 characters, letters, numbers, underscore, or dash.`);
     }
-    try {
-      const existing = this.getConfigurationSet(configSetName);
-      if (existing) {
-        cli.output(`Configuration set ${configSetName} already exists, adopting it`);
-        this.state.existing = true;
-        this.state.configuration_set_name = configSetName;
-        this.state.sending_enabled = existing.SendingOptions?.SendingEnabled;
-        this.updateConfigurationSet(configSetName);
-        return;
-      }
-    } catch (_error) {
+    const { resource, adopted } = ensureCreated({
+      find: /* @__PURE__ */ __name(() => this.find(setPath(name)), "find"),
+      create: /* @__PURE__ */ __name(() => this.send("POST", "/v2/email/configuration-sets", this.createBody(name)), "create"),
+      what: `SES configuration set ${name}`
+    });
+    const owned = !adopted || this.madeByThis(resource?.Tags);
+    this.state.existing = !owned;
+    this.state.configuration_set_name = name;
+    let live = this.read(setPath(name));
+    if (owned) {
+      if (adopted && this.reconcile(name, live)) live = this.read(setPath(name));
+      cli.output(`Configuration set ${name} ${adopted ? "found (made by this entity earlier)" : "created"}`);
+    } else {
+      cli.output(`Configuration set ${name} already exists; adopting it as is. It is not changed, and left in place on delete`);
     }
-    cli.output(`Creating configuration set: ${configSetName}`);
-    this.createConfigurationSet(configSetName);
-    this.updateConfigurationSet(configSetName);
-    this.state.existing = false;
-    this.state.configuration_set_name = configSetName;
-    this.state.sending_enabled = this.definition.sending_enabled !== false;
-    cli.output(`Configuration set created successfully`);
+    this.fillState(live);
   }
   start() {
-    this.checkReadiness();
   }
   stop() {
   }
   update() {
-    if (!this.state.configuration_set_name) {
-      throw new Error("Configuration set not created yet");
-    }
-    this.updateConfigurationSet(this.state.configuration_set_name);
-    const configSet = this.getConfigurationSet(this.state.configuration_set_name);
-    this.state.sending_enabled = configSet.SendingOptions?.SendingEnabled;
-  }
-  delete() {
-    if (!this.state.configuration_set_name) {
+    const name = this.state.configuration_set_name;
+    const live = name ? this.find(setPath(name)) : void 0;
+    if (!name || live === void 0) {
+      cli.output("Configuration set not found in SES; creating it");
+      this.create();
       return;
     }
     if (this.state.existing) {
-      cli.output(`Configuration set ${this.state.configuration_set_name} was existing, not deleting`);
+      cli.output(`Configuration set ${name} was adopted; leaving it unchanged`);
+      this.fillState(live);
       return;
     }
-    cli.output(`Deleting configuration set: ${this.state.configuration_set_name}`);
-    this.deleteConfigurationSet(this.state.configuration_set_name);
+    this.fillState(this.reconcile(name, live) ? this.read(setPath(name)) : live);
+    cli.output(`Configuration set ${name} is up to date`);
+  }
+  delete() {
+    const name = this.state.configuration_set_name;
+    if (!name) {
+      cli.output("Configuration set was never created; nothing to delete");
+      return;
+    }
+    if (this.state.existing) {
+      cli.output(`Configuration set ${name} was adopted; leaving it in place`);
+    } else if (deleteIfExists(() => this.send("DELETE", setPath(name)))) {
+      cli.output(`Configuration set ${name} deleted`);
+    } else {
+      cli.output(`Configuration set ${name} was already deleted`);
+    }
     this.state.configuration_set_name = void 0;
-    this.state.sending_enabled = void 0;
+    this.fillState(void 0);
   }
   checkReadiness() {
-    if (!this.state.configuration_set_name) {
-      return false;
-    }
-    try {
-      const configSet = this.getConfigurationSet(this.state.configuration_set_name);
-      return Boolean(configSet.ConfigurationSetName);
-    } catch (_error) {
-      return false;
-    }
+    const name = this.state.configuration_set_name;
+    if (!name) return false;
+    const live = this.find(setPath(name));
+    this.fillState(live);
+    return live !== void 0;
   }
   checkLiveness() {
     return this.checkReadiness();
   }
-  // API Methods
-  createConfigurationSet(name) {
-    const body = JSON.stringify({
-      ConfigurationSetName: name
-    });
-    this.sesRequest(
-      "CreateConfigurationSet",
-      "/v2/email/configuration-sets",
-      "POST",
-      body
-    );
+  createBody(name) {
+    const d = this.definition;
+    const body = { ConfigurationSetName: name, Tags: this.ownerTags() };
+    if (d.reputation_metrics_enabled !== void 0) body.ReputationOptions = { ReputationMetricsEnabled: d.reputation_metrics_enabled };
+    if (d.sending_enabled !== void 0) body.SendingOptions = { SendingEnabled: d.sending_enabled };
+    if (d.custom_redirect_domain) body.TrackingOptions = { CustomRedirectDomain: d.custom_redirect_domain };
+    if (d.tls_policy) body.DeliveryOptions = { TlsPolicy: d.tls_policy };
+    if (d.suppression_list_reasons !== void 0) body.SuppressionOptions = { SuppressedReasons: d.suppression_list_reasons };
+    return body;
   }
-  deleteConfigurationSet(name) {
-    this.sesRequest(
-      "DeleteConfigurationSet",
-      `/v2/email/configuration-sets/${encodeURIComponent(name)}`,
-      "DELETE"
-    );
-  }
-  getConfigurationSet(name) {
-    return this.sesRequest(
-      "GetConfigurationSet",
-      `/v2/email/configuration-sets/${encodeURIComponent(name)}`,
-      "GET"
-    );
-  }
-  updateConfigurationSet(name) {
-    if (this.definition.reputation_metrics_enabled !== void 0) {
-      this.updateReputationOptions(name);
+  /** Sets the options that differ from the definition; true if any did. Options left out of the definition are left as they are. */
+  reconcile(name, live) {
+    const d = this.definition;
+    const path = setPath(name);
+    let changed = false;
+    if (d.reputation_metrics_enabled !== void 0 && (live.ReputationOptions?.ReputationMetricsEnabled ?? false) !== d.reputation_metrics_enabled) {
+      this.send("PUT", `${path}/reputation-options`, { ReputationMetricsEnabled: d.reputation_metrics_enabled });
+      changed = true;
     }
-    if (this.definition.sending_enabled !== void 0) {
-      this.updateSendingOptions(name);
+    if (d.sending_enabled !== void 0 && (live.SendingOptions?.SendingEnabled ?? true) !== d.sending_enabled) {
+      this.send("PUT", `${path}/sending`, { SendingEnabled: d.sending_enabled });
+      changed = true;
     }
-    if (this.definition.custom_redirect_domain) {
-      this.updateTrackingOptions(name);
+    if (d.custom_redirect_domain && live.TrackingOptions?.CustomRedirectDomain !== d.custom_redirect_domain) {
+      this.send("PUT", `${path}/tracking-options`, { CustomRedirectDomain: d.custom_redirect_domain });
+      changed = true;
     }
-    if (this.definition.tls_policy) {
-      this.updateDeliveryOptions(name);
+    if (d.tls_policy && (live.DeliveryOptions?.TlsPolicy ?? "OPTIONAL") !== d.tls_policy) {
+      const body = { TlsPolicy: d.tls_policy };
+      if (live.DeliveryOptions?.SendingPoolName) body.SendingPoolName = live.DeliveryOptions.SendingPoolName;
+      this.send("PUT", `${path}/delivery-options`, body);
+      changed = true;
     }
-    if (this.definition.suppression_list_reasons) {
-      this.updateSuppressionOptions(name);
+    if (d.suppression_list_reasons !== void 0 && (!live.SuppressionOptions || !sameReasons(live.SuppressionOptions.SuppressedReasons, d.suppression_list_reasons))) {
+      this.send("PUT", `${path}/suppression-options`, { SuppressedReasons: d.suppression_list_reasons });
+      changed = true;
     }
+    return changed;
   }
-  updateReputationOptions(name) {
-    const body = JSON.stringify({
-      ReputationMetricsEnabled: this.definition.reputation_metrics_enabled
-    });
-    this.sesRequest(
-      "PutConfigurationSetReputationOptions",
-      `/v2/email/configuration-sets/${encodeURIComponent(name)}/reputation-options`,
-      "PUT",
-      body
-    );
+  fillState(live) {
+    this.state.sending_enabled = live ? live.SendingOptions?.SendingEnabled ?? true : void 0;
+    this.state.reputation_metrics_enabled = live ? live.ReputationOptions?.ReputationMetricsEnabled ?? false : void 0;
+    this.state.tls_policy = live ? live.DeliveryOptions?.TlsPolicy ?? "OPTIONAL" : void 0;
   }
-  updateSendingOptions(name) {
-    const body = JSON.stringify({
-      SendingEnabled: this.definition.sending_enabled !== false
-    });
-    this.sesRequest(
-      "PutConfigurationSetSendingOptions",
-      `/v2/email/configuration-sets/${encodeURIComponent(name)}/sending`,
-      "PUT",
-      body
-    );
-  }
-  updateTrackingOptions(name) {
-    const body = JSON.stringify({
-      CustomRedirectDomain: this.definition.custom_redirect_domain
-    });
-    this.sesRequest(
-      "PutConfigurationSetTrackingOptions",
-      `/v2/email/configuration-sets/${encodeURIComponent(name)}/tracking-options`,
-      "PUT",
-      body
-    );
-  }
-  updateDeliveryOptions(name) {
-    const body = JSON.stringify({
-      TlsPolicy: this.definition.tls_policy || "OPTIONAL"
-    });
-    this.sesRequest(
-      "PutConfigurationSetDeliveryOptions",
-      `/v2/email/configuration-sets/${encodeURIComponent(name)}/delivery-options`,
-      "PUT",
-      body
-    );
-  }
-  updateSuppressionOptions(name) {
-    const body = JSON.stringify({
-      SuppressedReasons: this.definition.suppression_list_reasons || []
-    });
-    this.sesRequest(
-      "PutConfigurationSetSuppressionOptions",
-      `/v2/email/configuration-sets/${encodeURIComponent(name)}/suppression-options`,
-      "PUT",
-      body
-    );
-  }
-  isValidConfigurationSetName(name) {
-    return /^[a-zA-Z0-9_-]{1,64}$/.test(name);
+  liveSet() {
+    const name = this.state.configuration_set_name;
+    if (!name) throw new Error("Configuration set not created yet");
+    return this.read(setPath(name));
   }
   getInfo(_args) {
-    if (!this.state.configuration_set_name) {
-      throw new Error("Configuration set not created yet");
-    }
-    const configSet = this.getConfigurationSet(this.state.configuration_set_name);
+    const configSet = this.liveSet();
     cli.output(`Configuration Set: ${configSet.ConfigurationSetName}`);
-    if (configSet.SendingOptions) {
-      cli.output(`
-Sending Options:`);
-      cli.output(`  Sending Enabled: ${configSet.SendingOptions.SendingEnabled ? "Yes" : "No"}`);
-    }
-    if (configSet.ReputationOptions) {
-      cli.output(`
-Reputation Options:`);
-      cli.output(`  Metrics Enabled: ${configSet.ReputationOptions.ReputationMetricsEnabled ? "Yes" : "No"}`);
-      if (configSet.ReputationOptions.LastFreshStart) {
-        cli.output(`  Last Fresh Start: ${configSet.ReputationOptions.LastFreshStart}`);
-      }
-    }
-    if (configSet.TrackingOptions) {
-      cli.output(`
-Tracking Options:`);
-      cli.output(`  Custom Redirect Domain: ${configSet.TrackingOptions.CustomRedirectDomain || "Not set"}`);
-    }
-    if (configSet.DeliveryOptions) {
-      cli.output(`
-Delivery Options:`);
-      cli.output(`  TLS Policy: ${configSet.DeliveryOptions.TlsPolicy || "OPTIONAL"}`);
-      if (configSet.DeliveryOptions.SendingPoolName) {
-        cli.output(`  Sending Pool: ${configSet.DeliveryOptions.SendingPoolName}`);
-      }
-    }
-    if (configSet.SuppressionOptions) {
-      cli.output(`
-Suppression Options:`);
-      const reasons = configSet.SuppressionOptions.SuppressedReasons || [];
-      cli.output(`  Suppressed Reasons: ${reasons.length > 0 ? reasons.join(", ") : "None"}`);
-    }
+    cli.output(`Sending Enabled: ${configSet.SendingOptions?.SendingEnabled ?? true ? "Yes" : "No"}`);
+    cli.output(`Reputation Metrics Enabled: ${configSet.ReputationOptions?.ReputationMetricsEnabled ? "Yes" : "No"}`);
+    if (configSet.ReputationOptions?.LastFreshStart) cli.output(`Last Fresh Start: ${configSet.ReputationOptions.LastFreshStart}`);
+    cli.output(`Custom Redirect Domain: ${configSet.TrackingOptions?.CustomRedirectDomain || "Not set"}`);
+    cli.output(`TLS Policy: ${configSet.DeliveryOptions?.TlsPolicy || "OPTIONAL"}`);
+    if (configSet.DeliveryOptions?.SendingPoolName) cli.output(`Sending Pool: ${configSet.DeliveryOptions.SendingPoolName}`);
+    const reasons = configSet.SuppressionOptions?.SuppressedReasons;
+    cli.output(`Suppressed Reasons: ${reasons === void 0 ? "account setting" : reasons.length > 0 ? reasons.join(", ") : "None"}`);
   }
   enableSending(_args) {
-    if (!this.state.configuration_set_name) {
-      throw new Error("Configuration set not created yet");
-    }
-    const body = JSON.stringify({
-      SendingEnabled: true
-    });
-    this.sesRequest(
-      "PutConfigurationSetSendingOptions",
-      `/v2/email/configuration-sets/${encodeURIComponent(this.state.configuration_set_name)}/sending`,
-      "PUT",
-      body
-    );
-    this.state.sending_enabled = true;
-    cli.output(`Sending enabled for configuration set: ${this.state.configuration_set_name}`);
+    this.setSending(true);
   }
   disableSending(_args) {
-    if (!this.state.configuration_set_name) {
-      throw new Error("Configuration set not created yet");
+    this.setSending(false);
+  }
+  setSending(enabled) {
+    const name = this.state.configuration_set_name;
+    if (!name) throw new Error("Configuration set not created yet");
+    this.send("PUT", `${setPath(name)}/sending`, { SendingEnabled: enabled });
+    this.state.sending_enabled = enabled;
+    cli.output(`Sending ${enabled ? "enabled" : "disabled"} for configuration set: ${name}`);
+    if (this.definition.sending_enabled !== void 0 && this.definition.sending_enabled !== enabled && !this.state.existing) {
+      cli.output(`Note: the definition has sending_enabled: ${this.definition.sending_enabled}, which the next update sets again`);
     }
-    const body = JSON.stringify({
-      SendingEnabled: false
-    });
-    this.sesRequest(
-      "PutConfigurationSetSendingOptions",
-      `/v2/email/configuration-sets/${encodeURIComponent(this.state.configuration_set_name)}/sending`,
-      "PUT",
-      body
-    );
-    this.state.sending_enabled = false;
-    cli.output(`Sending disabled for configuration set: ${this.state.configuration_set_name}`);
+  }
+  getCostEstimate(_args) {
+    printCostEstimate(`SES configuration set ${this.state.configuration_set_name ?? this.definition.configuration_set_name}`, this.region, this.definition.estimated_monthly_messages);
+  }
+  costs(_args) {
+    printCosts("aws-ses-configuration-set", this.region, this.definition.estimated_monthly_messages, !!this.state.configuration_set_name);
   }
 };
 _init = __decoratorStart(_a);
 __decorateElement(_init, 1, "getInfo", _getInfo_dec, _SESConfigurationSet);
 __decorateElement(_init, 1, "enableSending", _enableSending_dec, _SESConfigurationSet);
 __decorateElement(_init, 1, "disableSending", _disableSending_dec, _SESConfigurationSet);
+__decorateElement(_init, 1, "getCostEstimate", _getCostEstimate_dec, _SESConfigurationSet);
+__decorateElement(_init, 1, "costs", _costs_dec, _SESConfigurationSet);
 __decoratorMetadata(_init, _SESConfigurationSet);
 __name(_SESConfigurationSet, "SESConfigurationSet");
-__publicField(_SESConfigurationSet, "readiness", { period: 5, initialDelay: 2, attempts: 10 });
+__publicField(_SESConfigurationSet, "readiness", { period: 5, initialDelay: 1, attempts: 12 });
 var SESConfigurationSet = _SESConfigurationSet;
 
 

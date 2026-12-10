@@ -135,6 +135,8 @@ var _UserPoolDomain = class _UserPoolDomain extends (_a = AWSCognitoEntity, _get
     this.state.custom_domain_config = void 0;
     this.state.creation_date = void 0;
     this.state.is_custom_domain = void 0;
+    this.state.hosted_ui_base_url = void 0;
+    this.state.token_endpoint = void 0;
   }
   /** Ready once the domain is ACTIVE; a FAILED domain throws. */
   checkReadiness() {
@@ -374,6 +376,8 @@ var _UserPoolDomain = class _UserPoolDomain extends (_a = AWSCognitoEntity, _get
    * Format domain state from AWS API response
    */
   formatDomainState(domainDescription, wasPreExisting = false) {
+    const name = domainDescription.Domain;
+    const base = name ? this.getFullDomainUrl(name) : void 0;
     return {
       existing: wasPreExisting,
       domain: domainDescription.Domain,
@@ -384,7 +388,9 @@ var _UserPoolDomain = class _UserPoolDomain extends (_a = AWSCognitoEntity, _get
       creation_date: domainDescription.Version,
       // Version contains creation info
       is_custom_domain: this.isCustomDomain(domainDescription.Domain),
-      user_pool_id: domainDescription.UserPoolId || this.definition.user_pool_id
+      user_pool_id: domainDescription.UserPoolId || this.definition.user_pool_id,
+      hosted_ui_base_url: base,
+      token_endpoint: base ? `${base}/oauth2/token` : void 0
     };
   }
 };

@@ -5,8 +5,10 @@ iam-role:
     name: IAMRole
     description: |-
       AWS IAM Role entity.
-      Creates and manages AWS IAM roles for granting permissions to AWS services and users.
-      Supports trust policies for cross-account access and service-linked roles.
+      Creates an IAM role with a trust policy and attaches managed policies to
+      it; keeps both, the description, session length and tags in line with the
+      definition, and deletes the role (detaching its policies first) on delete.
+      A role of that name that this entity did not make is used but left alone.
 
       ## Secrets
       - Reads: none (authenticated via AWS provider)
@@ -18,46 +20,48 @@ iam-role:
 
       ## Composing with Other Entities
       Works with:
-      - `aws-lambda/function` - Execution role for Lambda functions
-      - `aws-rds/instance` - Enhanced monitoring and S3 import roles
-      - `aws-iam/policy` - Attach custom policies for fine-grained permissions
-    version-hash: a636063f7aa3
+      - `aws-lambda/lambda-function` - Execution role for Lambda functions
+      - `aws-iam/iam-policy` - Attach custom policies through `attached_policies`
+    version-hash: b83c6c8e7f29
   schema:
     region:
       type: string
-      description: AWS region for IAM operations (signing region)
+      description: 'AWS region; IAM is global, so this only matters to actions that print it'
     role_name:
       type: string
+      minLength: 1
+      maxLength: 64
       description: IAM role name
     assume_role_policy_document:
-      description: Trust policy document allowing principals to assume this role
+      description: 'Trust policy: who may assume the role, as YAML or a JSON string'
     path:
       type: string
-      description: Optional path for the role (defaults to "/")
+      description: Path for the role ("/" when left out); fixed once the role exists
     role_description:
       type: string
-      description: Human-readable description for the role
+      description: Description of the role
     max_session_duration:
       type: number
-      description: Session duration in seconds (3600-43200)
+      minimum: 3600
+      maximum: 43200
+      description: 'Longest session, in seconds (3600 when left out)'
     tags:
       type: object
       additionalProperties:
         type: string
-        description: Resource tags for the role
-      description: Resource tags for the role
+        description: Tags for the role
+      description: Tags for the role
     attached_policies:
       type: array
       items:
         type: string
-      description: List of managed policy ARNs to attach to the role
+      description: ARNs of managed policies to attach to the role
     required:
-      - region
       - role_name
   state-schema:
     existing:
       type: boolean
-      description: Whether role pre-existed before this entity managed it
+      description: The resource existed before this entity and was not made by it; it is left alone
     role_arn:
       type: string
       description: Role ARN
@@ -66,16 +70,19 @@ iam-role:
       description: Role ID
     create_date:
       type: string
-      description: Creation timestamp
+      description: When the role was created
   lifecycle:
     sync: <<< iam-role-sync.js
+    get-info: ''
   checks:
     readiness:
       period: 5
-      initialDelay: 5
-      attempts: 10
+      initialDelay: 2
+      attempts: 24
     liveness:
       period: 300
   requires:
     - cli
+    - monkec/base
+    - monkec/resilience
     - aws-iam/iam-base

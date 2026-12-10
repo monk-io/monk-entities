@@ -20,7 +20,7 @@ identity-provider:
       Works with:
       - `aws-cognito/user-pool` - The parent user pool
       - `aws-cognito/user-pool-client` - App clients using this provider
-    version-hash: 86f10fbc36e8
+    version-hash: 47138384559d
   schema:
     region:
       type: string

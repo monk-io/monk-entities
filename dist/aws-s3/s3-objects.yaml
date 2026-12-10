@@ -3,5 +3,5 @@ namespace: aws-s3
 s3-objects:
   defines: module
   metadata:
-    version-hash: ad54b8d0ec25
+    version-hash: 4fa22c3f92c2
   source: <<< s3-objects.js

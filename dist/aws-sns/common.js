@@ -21,31 +21,17 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 var common_exports = {};
 __export(common_exports, {
   TopicAttributes: () => TopicAttributes,
-  parseSNSError: () => parseSNSError,
+  isSubscriptionArn: () => isSubscriptionArn,
   parseTopicArn: () => parseTopicArn,
   validateDisplayName: () => validateDisplayName,
   validateTopicName: () => validateTopicName
 });
 module.exports = __toCommonJS(common_exports);
-function parseSNSError(response) {
-  if (!response.body) {
-    return `HTTP ${response.statusCode}: ${response.error || "Unknown error"}`;
-  }
-  const errorCodeMatch = /<Code>([^<]+)<\/Code>/.exec(response.body);
-  const errorMessageMatch = /<Message>([^<]+)<\/Message>/.exec(response.body);
-  if (errorCodeMatch && errorMessageMatch) {
-    return `${errorCodeMatch[1]}: ${errorMessageMatch[1]}`;
-  }
-  if (errorMessageMatch) {
-    return errorMessageMatch[1];
-  }
-  return `HTTP ${response.statusCode}: ${response.body.substring(0, 200)}`;
-}
 function validateTopicName(name) {
   if (!name || name.length < 1 || name.length > 256) {
     return false;
   }
-  return /^[a-zA-Z0-9_.-]+$/.test(name);
+  return /^[a-zA-Z0-9_-]+(\.fifo)?$/.test(name);
 }
 function validateDisplayName(name) {
   return name.length <= 100;
@@ -53,6 +39,9 @@ function validateDisplayName(name) {
 function parseTopicArn(arn) {
   const parts = arn.split(":");
   return parts.length >= 6 ? parts[5] : void 0;
+}
+function isSubscriptionArn(arn) {
+  return typeof arn === "string" && arn.startsWith("arn:");
 }
 var TopicAttributes = {
   POLICY: "Policy",
@@ -66,7 +55,7 @@ var TopicAttributes = {
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   TopicAttributes,
-  parseSNSError,
+  isSubscriptionArn,
   parseTopicArn,
   validateDisplayName,
   validateTopicName

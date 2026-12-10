@@ -5,7 +5,6 @@ var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __getProtoOf = Object.getPrototypeOf;
 var __hasOwnProp = Object.prototype.hasOwnProperty;
-var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
 var __export = (target, all) => {
   for (var name in all)
     __defProp(target, name, { get: all[name], enumerable: true });
@@ -27,134 +26,267 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
-var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
 
 // input/aws-neptune/neptuneBase.ts
 var neptune_base_exports = {};
 __export(neptune_base_exports, {
   AWSNeptuneEntity: () => AWSNeptuneEntity,
-  action: () => import_base.action
+  OWNER_TAG: () => OWNER_TAG,
+  THROTTLED: () => THROTTLED,
+  child: () => child,
+  childrenOf: () => childrenOf,
+  errorCode: () => errorCode,
+  failure: () => failure,
+  findNode: () => findNode,
+  flatStrings: () => flatStrings,
+  isNotFound: () => isNotFound,
+  listOf: () => listOf,
+  listParams: () => listParams,
+  parseXml: () => parseXml,
+  queryCall: () => queryCall,
+  sameSet: () => sameSet,
+  sendQuery: () => sendQuery,
+  setParam: () => setParam,
+  tagParams: () => tagParams,
+  textOf: () => textOf,
+  textsOf: () => textsOf,
+  xmlUnescape: () => xmlUnescape
 });
 module.exports = __toCommonJS(neptune_base_exports);
 var import_base = require("monkec/base");
+var import_resilience = require("monkec/resilience");
 var import_aws = __toESM(require("cloud/aws"));
-var AWSNeptuneEntity = class extends import_base.MonkEntity {
-  constructor() {
-    super(...arguments);
-    __publicField(this, "region");
+var OWNER_TAG = "monk.io/owner";
+function xmlUnescape(s) {
+  return s.replace(/&#x([0-9a-fA-F]+);/g, (_m, h) => String.fromCharCode(parseInt(h, 16))).replace(/&#([0-9]+);/g, (_m, d) => String.fromCharCode(parseInt(d, 10))).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+}
+function parseXml(xml) {
+  const root = { name: "", children: [], text: "" };
+  const stack = [root];
+  const re = /<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<(\/?)([A-Za-z_][\w.:-]*)[^>]*?(\/?)>/g;
+  let last = 0;
+  let m;
+  while ((m = re.exec(xml)) !== null) {
+    const top = stack[stack.length - 1];
+    if (m.index > last) top.text += xml.slice(last, m.index);
+    last = re.lastIndex;
+    if (m[2] === void 0) continue;
+    if (m[1] === "/") {
+      if (stack.length > 1) {
+        const done = stack.pop();
+        done.text = xmlUnescape(done.text.trim());
+      }
+      continue;
+    }
+    const node = { name: m[2], children: [], text: "" };
+    top.children.push(node);
+    if (m[3] !== "/") stack.push(node);
   }
-  before() {
-    this.region = this.definition.region;
+  return root;
+}
+function child(node, name) {
+  return node?.children.find((c) => c.name === name);
+}
+function childrenOf(node, name) {
+  return node ? node.children.filter((c) => c.name === name) : [];
+}
+function textOf(node, name) {
+  return child(node, name)?.text;
+}
+function findNode(node, name) {
+  if (!node) return void 0;
+  for (const c of node.children) {
+    if (c.name === name) return c;
+    const deeper = findNode(c, name);
+    if (deeper) return deeper;
   }
-  /**
-   * Make a request to the AWS Neptune API
-   * @param action - The Neptune API action (e.g., "CreateDBCluster")
-   * @param params - The request parameters as an object
-   * @returns Parsed response object
-   */
-  makeNeptuneRequest(action2, params = {}) {
-    const url = `https://rds.${this.region}.amazonaws.com/`;
-    const formParams = {
-      "Action": action2,
-      "Version": "2014-10-31"
-    };
-    this.addParamsToFormData(formParams, params);
-    const formBody = Object.entries(formParams).map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join("&");
-    const response = import_aws.default.post(url, {
-      service: "rds",
-      region: this.region,
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded"
-      },
-      body: formBody
+  return void 0;
+}
+function listOf(node, listName) {
+  return child(node, listName)?.children ?? [];
+}
+function textsOf(node, listName) {
+  return listOf(node, listName).map((c) => c.text);
+}
+function errorCode(err) {
+  const code = err?.code;
+  return typeof code === "string" ? code : void 0;
+}
+function isNotFound(err) {
+  const code = errorCode(err) ?? "";
+  return err?.status === 404 || /NotFound/.test(code);
+}
+var THROTTLED = ["Throttling", "ThrottlingException", "Throttled", "RequestLimitExceeded", "TooManyRequestsException", "RequestThrottled"];
+function failure(message, kind, status, url, body, code, headers) {
+  const err = new Error(message);
+  err.kind = kind;
+  err.status = status;
+  err.method = "POST";
+  err.url = url;
+  err.body = body;
+  err.headers = headers ?? {};
+  if (code) err.code = code;
+  return err;
+}
+function queryCall(service, region, version, action, params) {
+  const url = `https://${service}.${region}.amazonaws.com/`;
+  const form = { Action: action, Version: version, ...params };
+  const body = Object.entries(form).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&");
+  let resp;
+  try {
+    resp = import_aws.default.post(url, {
+      service,
+      region,
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body,
+      timeout: 30
     });
-    if (response.statusCode >= 400) {
-      let errorMessage = `Neptune API error: ${response.statusCode} ${response.status}`;
-      try {
-        const errorMatch = /<Message>(.*?)<\/Message>/.exec(response.body);
-        if (errorMatch) {
-          errorMessage += ` - ${errorMatch[1]}`;
-        }
-        const codeMatch = /<Code>(.*?)<\/Code>/.exec(response.body);
-        if (codeMatch) {
-          errorMessage += ` (${codeMatch[1]})`;
-        }
-      } catch (_parseError) {
-        errorMessage += ` - Raw: ${response.body}`;
-      }
-      throw new Error(errorMessage);
+  } catch (e) {
+    throw failure(`${service} ${action} failed: ${e instanceof Error ? e.message : String(e)}`, "transport", 0, url, "", void 0);
+  }
+  if (!resp || !resp.statusCode) {
+    throw failure(`${service} ${action} failed: ${resp?.error ?? "no response"}`, "transport", 0, url, "", void 0);
+  }
+  const text = resp.body ?? "";
+  if (resp.statusCode >= 300) {
+    const err = findNode(parseXml(text), "Error");
+    const code = textOf(err, "Code");
+    const message = textOf(err, "Message");
+    let msg = `${service} ${action} failed: ${resp.statusCode}`;
+    if (code) msg += ` ${code}`;
+    if (message) msg += `: ${message}`;
+    else if (!code && text) msg += `: ${text.slice(0, 200)}`;
+    throw failure(msg, "status", resp.statusCode, url, text, code, resp.headers);
+  }
+  const doc = parseXml(text);
+  const answer = child(doc, `${action}Response`);
+  if (!answer) {
+    throw failure(`${service} ${action} answered with something that is not its response`, "malformed", resp.statusCode, url, text, void 0, resp.headers);
+  }
+  return child(answer, `${action}Result`) ?? answer;
+}
+function sendQuery(service, region, version, action, params, idempotent) {
+  return (0, import_resilience.retry)(() => queryCall(service, region, version, action, params), {
+    when: (e) => THROTTLED.indexOf(errorCode(e) ?? "") >= 0 || (0, import_resilience.isRetryable)(e, idempotent ? "PUT" : "POST"),
+    what: `${service} ${action}`,
+    budgetMs: 3e4
+  });
+}
+function flatStrings(m, prefix = "") {
+  const out = {};
+  for (const [k, v] of Object.entries(m ?? {})) {
+    const key = prefix ? `${prefix}/${k}` : k;
+    if (v !== null && typeof v === "object" && !Array.isArray(v)) Object.assign(out, flatStrings(v, key));
+    else if (v !== void 0 && v !== null) out[key] = String(v);
+  }
+  return out;
+}
+function listParams(params, name, values) {
+  values.forEach((v, i) => {
+    params[`${name}.${i + 1}`] = v;
+  });
+}
+function tagParams(params, tags) {
+  let i = 1;
+  for (const [k, v] of Object.entries(tags)) {
+    params[`Tags.Tag.${i}.Key`] = k;
+    params[`Tags.Tag.${i}.Value`] = v;
+    i++;
+  }
+}
+function setParam(params, key, value) {
+  if (value !== void 0 && value !== null && value !== "") params[key] = String(value);
+}
+function sameSet(a, b) {
+  if (a.length !== b.length) return false;
+  const s = [...a].sort();
+  const t = [...b].sort();
+  return s.every((v, i) => v === t[i]);
+}
+var AWSNeptuneEntity = class extends import_base.MonkEntity {
+  get region() {
+    return this.definition.region;
+  }
+  /** Sends one Neptune (RDS) call and returns its result element. */
+  send(action, params, idempotent) {
+    return sendQuery("rds", this.region, "2014-10-31", action, params, idempotent);
+  }
+  /** Every item of a paginated Describe* call: the items of listName from each page. */
+  describeAll(action, params, listName) {
+    const items = [];
+    let marker;
+    for (let page = 0; page < 100; page++) {
+      const p = { ...params };
+      if (marker) p.Marker = marker;
+      const result = this.send(action, p, true);
+      items.push(...listOf(result, listName));
+      marker = textOf(result, "Marker");
+      if (!marker) break;
     }
-    return response.body;
+    return items;
+  }
+  /** The tags of the resource with this ARN. */
+  listTags(arn) {
+    const result = this.send("ListTagsForResource", { ResourceName: arn }, true);
+    const tags = {};
+    for (const t of listOf(result, "TagList")) {
+      const k = textOf(t, "Key");
+      if (k !== void 0) tags[k] = textOf(t, "Value") ?? "";
+    }
+    return tags;
+  }
+  /** The resource's owner tag, if it has one. */
+  ownerOf(arn) {
+    if (!arn) return void 0;
+    return this.listTags(arn)[OWNER_TAG];
+  }
+  /** The tags to create a resource with: the definition's and the owner tag. */
+  createTags(tags) {
+    return { ...flatStrings(tags), [OWNER_TAG]: this.path };
   }
   /**
-   * Add parameters to form data, handling nested objects and arrays
+   * Brings the resource's tags to the definition's, leaving the owner tag
+   * alone. On a resource that existed before, tags are only added.
    */
-  addParamsToFormData(formParams, params, prefix = "") {
-    for (const [key, value] of Object.entries(params)) {
-      const paramKey = prefix ? `${prefix}.${key}` : key;
-      if (value === void 0 || value === null) {
-        continue;
-      }
-      if (Array.isArray(value)) {
-        value.forEach((item, index) => {
-          if (typeof item === "object" && item !== null) {
-            this.addParamsToFormData(formParams, item, `${paramKey}.member.${index + 1}`);
-          } else {
-            formParams[`${paramKey}.member.${index + 1}`] = String(item);
-          }
-        });
-      } else if (typeof value === "object") {
-        this.addParamsToFormData(formParams, value, paramKey);
-      } else if (typeof value === "boolean") {
-        formParams[paramKey] = value ? "true" : "false";
-      } else {
-        formParams[paramKey] = String(value);
-      }
+  syncTags(arn, tags, existing) {
+    const want = flatStrings(tags);
+    const have = this.listTags(arn);
+    const remove = existing ? [] : Object.keys(have).filter((k) => k !== OWNER_TAG && !(k in want));
+    const set = {};
+    for (const k of Object.keys(want)) if (have[k] !== want[k]) set[k] = want[k];
+    if (remove.length > 0) {
+      const params = { ResourceName: arn };
+      listParams(params, "TagKeys.member", remove);
+      this.send("RemoveTagsFromResource", params, true);
     }
-  }
-  /**
-   * Extract a value from XML response
-   */
-  extractXmlValue(xml, tag) {
-    const match = new RegExp(`<${tag}>(.*?)</${tag}>`).exec(xml);
-    return match ? match[1] : void 0;
-  }
-  /**
-   * Extract multiple values from XML response (for arrays)
-   */
-  extractXmlValues(xml, tag) {
-    const values = [];
-    const regex = new RegExp(`<${tag}>(.*?)</${tag}>`, "g");
-    let match;
-    while ((match = regex.exec(xml)) !== null) {
-      values.push(match[1]);
+    if (Object.keys(set).length > 0) {
+      const params = { ResourceName: arn };
+      tagParams(params, set);
+      this.send("AddTagsToResource", params, true);
     }
-    return values;
-  }
-  /**
-   * Check if an error indicates the resource was not found
-   */
-  isNotFoundError(error) {
-    if (error instanceof Error) {
-      return error.message.includes("NotFound") || error.message.includes("not found");
-    }
-    return false;
-  }
-  /**
-   * Check if an error indicates the resource already exists
-   */
-  isAlreadyExistsError(error) {
-    if (error instanceof Error) {
-      return error.message.includes("AlreadyExists");
-    }
-    return false;
-  }
-  delay(seconds) {
-    sleep(seconds * 1e3);
   }
 };
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   AWSNeptuneEntity,
-  action
+  OWNER_TAG,
+  THROTTLED,
+  child,
+  childrenOf,
+  errorCode,
+  failure,
+  findNode,
+  flatStrings,
+  isNotFound,
+  listOf,
+  listParams,
+  parseXml,
+  queryCall,
+  sameSet,
+  sendQuery,
+  setParam,
+  tagParams,
+  textOf,
+  textsOf,
+  xmlUnescape
 });

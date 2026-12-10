@@ -50,609 +50,284 @@ var __privateSet = (obj, member, value, setter) => (__accessCheck(obj, member, "
 var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "access private method"), method);
 
 // input/aws-iam/user.ts
-const iamBase = require("aws-iam/iam-base");
-const AWSIAMEntity = iamBase.AWSIAMEntity;
-const common = require("aws-iam/common");
-const IAM_ACTIONS = common.IAM_ACTIONS;
-const formatIAMResourceName = common.formatIAMResourceName;
-const base = require("monkec/base");
-const action = base.action;
 const cli = require("cli");
 const secret = require("secret");
+const base = require("monkec/base");
+const action = base.action;
+const resilience = require("monkec/resilience");
+const ensureCreated = resilience.ensureCreated;
+const deleteIfExists = resilience.deleteIfExists;
+const iamBase = require("aws-iam/iam-base");
+const AWSIAMEntity = iamBase.AWSIAMEntity;
+const OWNER_TAG = iamBase.OWNER_TAG;
+const xmlText = iamBase.xmlText;
+const xmlTags = iamBase.xmlTags;
+const flatStrings = iamBase.flatStrings;
+const tagParams = iamBase.tagParams;
+const formatIAMResourceName = iamBase.formatIAMResourceName;
+const iamErrorCode = iamBase.iamErrorCode;
+const isNoSuchEntity = iamBase.isNoSuchEntity;
 var _regenerateAccessKeys_dec, _createAccessKeysAction_dec, _getCredentials_dec, _listAccessKeys_dec, _getUserInfo_dec, _a, _init;
 var _IAMUser = class _IAMUser extends (_a = AWSIAMEntity, _getUserInfo_dec = [action("get-user-info")], _listAccessKeys_dec = [action("list-access-keys")], _getCredentials_dec = [action("get-credentials")], _createAccessKeysAction_dec = [action("create-access-keys")], _regenerateAccessKeys_dec = [action("regenerate-access-keys")], _a) {
   constructor() {
     super(...arguments);
     __runInitializers(_init, 5, this);
   }
-  checkReadiness() {
-    const userName = formatIAMResourceName(this.definition.user_name);
-    try {
-      if (this.state.existing) {
-        console.log(`IAM User ${userName} is existing user - checking configuration readiness`);
-        if (this.definition.create_access_keys && !this.state.access_key_id) {
-          console.log(`IAM User ${userName} not ready - access keys not created for existing user`);
-          return false;
-        }
-        console.log(`IAM User ${userName} (existing) is ready`);
-        return true;
+  create() {
+    const d = this.definition;
+    const name = this.userName();
+    const { resource: xml, adopted } = ensureCreated({
+      find: /* @__PURE__ */ __name(() => this.getUser(), "find"),
+      create: /* @__PURE__ */ __name(() => this.iam("CreateUser", {
+        UserName: name,
+        Path: d.path,
+        PermissionsBoundary: d.permissions_boundary,
+        ...tagParams({ ...flatStrings(d.tags), [OWNER_TAG]: this.path })
+      }, false), "create"),
+      what: `IAM user ${name}`,
+      verifyAttempts: 5
+    });
+    const owned = !adopted || xmlTags(xml)[OWNER_TAG] === this.path || this.ownerOf("User", "UserName", name) === this.path;
+    this.record(xml);
+    this.state.existing = !owned;
+    if (!owned) {
+      cli.output(`IAM user ${name} existed before; using it as it is and leaving it in place`);
+      if (d.create_access_keys || (d.attached_policy_arns ?? []).length > 0) {
+        cli.output("its policies and access keys are not changed: this entity only manages users it made");
       }
-      const userExists = this.checkUserExists(userName);
-      if (!userExists) {
-        console.log(`IAM User ${userName} not ready - user doesn't exist`);
-        return false;
-      }
-      if (this.definition.create_access_keys && !this.state.access_key_id) {
-        console.log(`IAM User ${userName} not ready - access keys not created`);
-        return false;
-      }
-      console.log(`IAM User ${userName} is ready`);
-      return true;
-    } catch (error) {
-      console.log(`IAM User ${userName} readiness check failed: ${error instanceof Error ? error.message : "Unknown error"}`);
-      return false;
+      return;
     }
+    cli.output(`${adopted ? "found" : "created"} IAM user ${name}`);
+    this.syncPolicies(!adopted);
+    this.syncAccessKey(!adopted);
+  }
+  update() {
+    const name = this.userName();
+    if (this.state.existing) {
+      cli.output(`IAM user ${name} existed before; leaving it as it is`);
+      return;
+    }
+    const xml = this.state.user_arn ? this.getUser() : void 0;
+    if (!xml) {
+      this.create();
+      return;
+    }
+    this.record(xml);
+    this.syncTags("User", "UserName", name, flatStrings(this.definition.tags));
+    this.syncPolicies(false);
+    this.syncAccessKey(false);
+  }
+  delete() {
+    const name = this.userName();
+    if (!this.state.user_arn) {
+      cli.output(`IAM user ${name} was never created; nothing to delete`);
+      return;
+    }
+    if (this.state.existing) {
+      cli.output(`IAM user ${name} existed before; leaving it in place`);
+      return;
+    }
+    try {
+      for (const id of this.accessKeyIds()) this.deleteKey(id);
+      this.forgetKey();
+      for (const m of this.iamList("ListAttachedUserPolicies", { UserName: name }, "AttachedPolicies")) {
+        const arn = xmlText(m, "PolicyArn");
+        if (arn) deleteIfExists(() => this.iam("DetachUserPolicy", { UserName: name, PolicyArn: arn }, true));
+      }
+      this.state.attached_policies = void 0;
+      for (const p of this.iamList("ListUserPolicies", { UserName: name }, "PolicyNames").map((m) => m.trim())) {
+        deleteIfExists(() => this.iam("DeleteUserPolicy", { UserName: name, PolicyName: p }, true));
+      }
+      for (const m of this.iamList("ListGroupsForUser", { UserName: name }, "Groups")) {
+        const group = xmlText(m, "GroupName");
+        if (group) deleteIfExists(() => this.iam("RemoveUserFromGroup", { UserName: name, GroupName: group }, true));
+      }
+      deleteIfExists(() => this.iam("DeleteLoginProfile", { UserName: name }, true));
+      if (deleteIfExists(() => this.iam("DeleteUser", { UserName: name }, true))) {
+        cli.output(`deleted IAM user ${name}`);
+      } else {
+        cli.output(`IAM user ${name} was already deleted`);
+      }
+    } catch (e) {
+      if (isNoSuchEntity(e)) {
+        this.forgetKey();
+        cli.output(`IAM user ${name} was already deleted`);
+        return;
+      }
+      if (iamErrorCode(e) === "DeleteConflict") {
+        throw new Error(`IAM user ${name} still has something attached (an MFA device, signing certificate or SSH key?): ${e.message}`);
+      }
+      throw e;
+    }
+  }
+  /**
+   * Ready once IAM shows the user and, if one was asked for, its access
+   * key is made. Right after a create IAM may not show the user yet.
+   */
+  checkReadiness() {
+    if (!this.state.user_arn) return false;
+    if (!this.getUser()) return false;
+    return !!this.state.existing || !this.definition.create_access_keys || !!this.state.access_key_id;
   }
   checkLiveness() {
     return this.checkReadiness();
   }
-  create() {
-    const userName = formatIAMResourceName(this.definition.user_name);
-    const existingUser = this.checkUserExists(userName);
-    if (existingUser) {
-      this.state.existing = true;
-      const userObj = existingUser.User;
-      this.state.user_arn = userObj?.Arn;
-      this.state.user_id = userObj?.UserId;
-      this.state.create_date = userObj?.CreateDate;
-      cli.output(`IAM User ${userName} already exists, managing existing user`);
-      this.attachPolicies();
-      this.createAccessKeysIfRequested();
+  getUserInfo(_args) {
+    const xml = this.getUser();
+    if (!xml) throw new Error(`IAM user ${this.userName()} not found`);
+    cli.output(JSON.stringify({
+      user_name: xmlText(xml, "UserName"),
+      user_id: xmlText(xml, "UserId"),
+      arn: xmlText(xml, "Arn"),
+      path: xmlText(xml, "Path"),
+      created: xmlText(xml, "CreateDate"),
+      permissions_boundary: xmlText(xml, "PermissionsBoundaryArn"),
+      existing: this.state.existing ?? false,
+      access_key_id: this.state.access_key_id,
+      access_key_id_secret: this.state.access_key_id ? this.idSecretRef() : void 0,
+      secret_access_key_secret: this.state.access_key_id ? this.keySecretRef() : void 0,
+      attached_policies: this.attachedPolicies(),
+      tags: xmlTags(xml)
+    }, null, 2));
+  }
+  listAccessKeys(_args) {
+    const keys = this.iamList("ListAccessKeys", { UserName: this.userName() }, "AccessKeyMetadata");
+    if (keys.length === 0) {
+      cli.output("No access keys");
       return;
     }
-    const params = {
-      UserName: userName
-    };
-    if (this.definition.path) {
-      params.Path = this.definition.path;
-    }
-    if (this.definition.permissions_boundary) {
-      params.PermissionsBoundary = this.definition.permissions_boundary;
-    }
-    if (this.definition.tags) {
-      let tagIndex = 1;
-      for (const [key, value] of Object.entries(this.definition.tags)) {
-        params[`Tags.member.${tagIndex}.Key`] = key;
-        params[`Tags.member.${tagIndex}.Value`] = value;
-        tagIndex++;
-      }
-    }
-    try {
-      const response = this.makeAWSRequest("POST", IAM_ACTIONS.CREATE_USER, params);
-      if (response?.User) {
-        this.state.existing = false;
-        this.state.user_arn = response.User.Arn;
-        this.state.user_id = response.User.UserId;
-        this.state.create_date = response.User.CreateDate;
-        cli.output(`Created IAM User: ${userName} (ARN: ${this.state.user_arn})`);
-        this.attachPolicies();
-        this.createAccessKeysIfRequested();
-      } else {
-        throw new Error("User creation response missing User object");
-      }
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : "Unknown error";
-      if (errorMessage.includes("EntityAlreadyExists") || errorMessage.includes("already exists")) {
-        cli.output(`IAM User ${userName} already exists, attempting to manage existing user`);
-        const existingUser2 = this.checkUserExists(userName);
-        if (existingUser2) {
-          this.state.existing = true;
-          const userObj = existingUser2.User;
-          this.state.user_arn = userObj?.Arn;
-          this.state.user_id = userObj?.UserId;
-          this.state.create_date = userObj?.CreateDate;
-          cli.output(`Managing existing IAM User: ${userName} (ARN: ${this.state.user_arn})`);
-        } else {
-          this.state.existing = true;
-          this.state.user_arn = `arn:aws:iam::*:user/${userName}`;
-          cli.output(`Managing existing IAM User: ${userName} (limited permissions - using basic ARN)`);
-        }
-        try {
-          this.attachPolicies();
-          this.createAccessKeysIfRequested();
-        } catch (policyError) {
-          const policyErrorMsg = policyError instanceof Error ? policyError.message : "Unknown error";
-          cli.output(`Note: Could not fully configure existing user: ${policyErrorMsg}`);
-        }
-        return;
-      }
-      throw new Error(`Failed to create IAM User ${userName}: ${errorMessage}`);
+    for (const m of keys) {
+      const id = xmlText(m, "AccessKeyId");
+      cli.output(`${id}  ${xmlText(m, "Status")}  created ${xmlText(m, "CreateDate")}${id === this.state.access_key_id ? "  (made by this entity)" : ""}`);
     }
   }
-  delete() {
-    const userName = formatIAMResourceName(this.definition.user_name);
-    if (this.state.existing) {
-      cli.output(`Not deleting pre-existing IAM User ${userName}`);
-      if (this.state.access_keys_created && this.state.access_key_id) {
-        this.deleteAllAccessKeys();
-      }
-      this.detachPolicies();
-      this.state.user_arn = void 0;
-      this.state.user_id = void 0;
-      this.state.access_key_id = void 0;
-      this.state.access_keys_created = void 0;
-      this.state.attached_policies = void 0;
+  getCredentials(_args) {
+    if (!this.state.access_key_id) {
+      cli.output(`No access key made for IAM user ${this.userName()}`);
       return;
     }
-    if (!this.state.user_arn) {
-      cli.output(`IAM User ${userName} not found in state, nothing to delete`);
+    cli.output(`The access key ID is in Monk secret ${this.idSecretRef()}, the secret access key in ${this.keySecretRef()}.`);
+    cli.output('Give a template permission to read them (permissions: secrets:) and read them with secret("<name>"),');
+    cli.output(`or print them with: monk secrets get --runnable <this entity> ${this.keySecretRef()}`);
+  }
+  createAccessKeysAction(_args) {
+    this.mustOwn();
+    const keys = this.accessKeyIds();
+    if (this.state.access_key_id && keys.indexOf(this.state.access_key_id) >= 0 && this.secretsSet()) {
+      cli.output(`IAM user ${this.userName()} has its access key already`);
       return;
     }
-    try {
-      this.deleteAllAccessKeys();
-      this.detachPolicies();
-      this.makeAWSRequest("POST", IAM_ACTIONS.DELETE_USER, {
-        UserName: userName
-      });
-      cli.output(`Deleted IAM User: ${userName}`);
-      this.state.user_arn = void 0;
-      this.state.user_id = void 0;
-      this.state.create_date = void 0;
-      this.state.access_key_id = void 0;
-      this.state.access_keys_created = void 0;
-      this.state.attached_policies = void 0;
-    } catch (error) {
-      throw new Error(`Failed to delete IAM User ${userName}: ${error instanceof Error ? error.message : "Unknown error"}`);
-    }
+    this.makeKey(keys);
   }
-  update() {
-    const userName = formatIAMResourceName(this.definition.user_name);
-    this.attachPolicies();
-    this.createAccessKeysIfRequested();
-    cli.output(`Updated IAM User ${userName}`);
+  regenerateAccessKeys(_args) {
+    this.mustOwn();
+    const old = this.state.access_key_id;
+    this.makeKey(this.accessKeyIds(), old);
+    if (old) this.deleteKey(old);
+    cli.output(`made a new access key for IAM user ${this.userName()}`);
   }
-  getPolicyName() {
+  userName() {
     return formatIAMResourceName(this.definition.user_name);
   }
-  checkUserExists(userName) {
-    try {
-      const response = this.makeAWSRequest("POST", IAM_ACTIONS.GET_USER, {
-        UserName: userName
-      });
-      return response;
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : "Unknown error";
-      if (errorMessage.includes("NoSuchEntity") || errorMessage.includes("does not exist") || errorMessage.includes("404")) {
-        return null;
-      }
-      console.log(`Warning: Error checking if user ${userName} exists: ${errorMessage}`);
-      return null;
-    }
+  /** The GetUser answer, or undefined if there is no such user (yet). */
+  getUser() {
+    return this.iamGet("GetUser", { UserName: this.userName() });
   }
-  attachPolicies() {
-    if (!this.definition.attached_policy_arns || this.definition.attached_policy_arns.length === 0) {
-      return;
-    }
-    const userName = formatIAMResourceName(this.definition.user_name);
-    const attachedPolicies = [];
-    for (const policyArn of this.definition.attached_policy_arns) {
-      try {
-        this.makeAWSRequest("POST", IAM_ACTIONS.ATTACH_USER_POLICY, {
-          UserName: userName,
-          PolicyArn: policyArn
-        });
-        attachedPolicies.push(policyArn);
-        cli.output(`Attached policy ${policyArn} to user ${userName}`);
-      } catch (error) {
-        if (error instanceof Error && error.message.includes("already attached")) {
-          attachedPolicies.push(policyArn);
-          cli.output(`Policy ${policyArn} already attached to user ${userName}`);
-        } else {
-          cli.output(`Failed to attach policy ${policyArn}: ${error instanceof Error ? error.message : "Unknown error"}`);
-        }
-      }
-    }
-    this.state.attached_policies = attachedPolicies;
+  record(xml) {
+    this.state.user_arn = xmlText(xml, "Arn");
+    this.state.user_id = xmlText(xml, "UserId");
+    this.state.create_date = xmlText(xml, "CreateDate");
   }
-  detachPolicies() {
-    if (!this.state.attached_policies || this.state.attached_policies.length === 0) {
-      return;
-    }
-    const userName = formatIAMResourceName(this.definition.user_name);
-    for (const policyArn of this.state.attached_policies) {
-      try {
-        this.makeAWSRequest("POST", IAM_ACTIONS.DETACH_USER_POLICY, {
-          UserName: userName,
-          PolicyArn: policyArn
-        });
-        cli.output(`Detached policy ${policyArn} from user ${userName}`);
-      } catch (error) {
-        cli.output(`Failed to detach policy ${policyArn}: ${error instanceof Error ? error.message : "Unknown error"}`);
-      }
-    }
-    this.state.attached_policies = void 0;
+  mustOwn() {
+    if (!this.state.user_arn) throw new Error(`IAM user ${this.userName()} is not created yet`);
+    if (this.state.existing) throw new Error(`IAM user ${this.userName()} existed before; this entity does not manage its access keys`);
   }
-  createAccessKeysIfRequested() {
+  attachedPolicies() {
+    return this.iamList("ListAttachedUserPolicies", { UserName: this.userName() }, "AttachedPolicies").map((m) => xmlText(m, "PolicyArn") ?? "").filter((a) => a);
+  }
+  /** Attaches the definition's policies, and detaches those this entity attached that it no longer lists. */
+  syncPolicies(fresh) {
+    const name = this.userName();
+    const want = this.definition.attached_policy_arns ?? [];
+    const ours = this.state.attached_policies ?? [];
+    const have = !fresh && (want.length > 0 || ours.length > 0) ? this.attachedPolicies() : [];
+    for (const arn of ours.filter((a) => want.indexOf(a) < 0 && have.indexOf(a) >= 0)) {
+      deleteIfExists(() => this.iam("DetachUserPolicy", { UserName: name, PolicyArn: arn }, true));
+      cli.output(`detached ${arn} from IAM user ${name}`);
+    }
+    for (const arn of want.filter((a) => have.indexOf(a) < 0)) {
+      this.whenVisible(`attach ${arn}`, () => this.iam("AttachUserPolicy", { UserName: name, PolicyArn: arn }, true));
+      cli.output(`attached ${arn} to IAM user ${name}`);
+    }
+    this.state.attached_policies = want.length > 0 ? [...want] : void 0;
+  }
+  /** Makes the access key the definition asks for, or removes the one it no longer asks for. */
+  syncAccessKey(fresh) {
+    if (fresh && !this.definition.create_access_keys) return;
+    const keys = fresh ? [] : this.accessKeyIds();
     if (!this.definition.create_access_keys) {
-      return;
-    }
-    if (this.state.access_key_id && this.state.access_keys_created) {
-      cli.output("Access keys already created for this user");
-      return;
-    }
-    const userName = formatIAMResourceName(this.definition.user_name);
-    try {
-      const response = this.makeAWSRequest("POST", IAM_ACTIONS.CREATE_ACCESS_KEY, {
-        UserName: userName
-      });
-      if (response?.AccessKey) {
-        this.state.access_key_id = response.AccessKey.AccessKeyId;
-        this.state.access_keys_created = true;
-        this.storeCredentialsInSecrets(
-          response.AccessKey.AccessKeyId,
-          response.AccessKey.SecretAccessKey
-        );
-        cli.output(`Created access keys for IAM User ${userName}`);
-        cli.output(`Access key ID stored in secret: ${this.getAccessKeyIdSecretRef()}`);
-        cli.output(`Secret access key stored in secret: ${this.getSecretAccessKeySecretRef()}`);
-      } else {
-        throw new Error("Access key creation response missing AccessKey object");
-      }
-    } catch (error) {
-      throw new Error(`Failed to create access keys for IAM User ${userName}: ${error instanceof Error ? error.message : "Unknown error"}`);
-    }
-  }
-  deleteAccessKeys() {
-    if (!this.state.access_key_id) {
-      return;
-    }
-    const userName = formatIAMResourceName(this.definition.user_name);
-    try {
-      this.makeAWSRequest("POST", IAM_ACTIONS.DELETE_ACCESS_KEY, {
-        UserName: userName,
-        AccessKeyId: this.state.access_key_id
-      });
-      this.removeCredentialsFromSecrets();
-      cli.output(`Deleted access keys for IAM User ${userName}`);
-      this.state.access_key_id = void 0;
-      this.state.access_keys_created = void 0;
-    } catch (error) {
-      cli.output(`Failed to delete access keys for IAM User ${userName}: ${error instanceof Error ? error.message : "Unknown error"}`);
-    }
-  }
-  deleteAllAccessKeys() {
-    const userName = formatIAMResourceName(this.definition.user_name);
-    try {
-      const response = this.makeAWSRequest("POST", IAM_ACTIONS.LIST_ACCESS_KEYS, {
-        UserName: userName
-      });
-      let accessKeys = [];
-      if (response && response.AccessKeys) {
-        accessKeys = response.AccessKeys;
-      } else if (response && response.AccessKeyMetadata) {
-        accessKeys = response.AccessKeyMetadata;
-      } else if (response && response.ListAccessKeysResult) {
-        if (response.ListAccessKeysResult.AccessKeys) {
-          accessKeys = response.ListAccessKeysResult.AccessKeys;
-        } else if (response.ListAccessKeysResult.AccessKeyMetadata) {
-          accessKeys = response.ListAccessKeysResult.AccessKeyMetadata;
-        }
-      }
-      if (accessKeys.length > 0) {
-        for (const keyData of accessKeys) {
-          const accessKeyId = keyData.AccessKeyId;
-          if (accessKeyId) {
-            try {
-              this.makeAWSRequest("POST", IAM_ACTIONS.DELETE_ACCESS_KEY, {
-                UserName: userName,
-                AccessKeyId: accessKeyId
-              });
-            } catch (keyError) {
-              const keyErrorMsg = keyError instanceof Error ? keyError.message : "Unknown error";
-              cli.output(`Warning: Failed to delete access key ${accessKeyId}: ${keyErrorMsg}`);
-            }
-          }
-        }
-      }
       if (this.state.access_key_id) {
-        this.removeCredentialsFromSecrets();
+        if (keys.indexOf(this.state.access_key_id) >= 0) this.deleteKey(this.state.access_key_id);
+        this.forgetKey();
+        cli.output(`removed the access key of IAM user ${this.userName()}`);
       }
-      this.state.access_key_id = void 0;
-      this.state.access_keys_created = void 0;
-    } catch (error) {
-      if (this.state.access_key_id) {
+      return;
+    }
+    if (this.state.access_key_id && keys.indexOf(this.state.access_key_id) >= 0 && this.secretsSet()) return;
+    this.makeKey(keys);
+  }
+  /**
+   * Makes an access key and writes it to the Monk secrets. A user this
+   * entity made holds only keys it made, so any key not recorded (left by
+   * a create whose answer was lost, whose secret is unknown) is deleted
+   * first, except keep.
+   */
+  makeKey(keys, keep) {
+    const name = this.userName();
+    for (const id2 of keys) {
+      if (id2 !== keep) this.deleteKey(id2);
+    }
+    const xml = this.whenVisible(`create an access key for ${name}`, () => this.iam("CreateAccessKey", { UserName: name }, false));
+    const id = xmlText(xml, "AccessKeyId");
+    const key = xmlText(xml, "SecretAccessKey");
+    if (!id || !key) throw new Error(`IAM CreateAccessKey for ${name} answered without a key`);
+    secret.set(this.idSecretRef(), id);
+    secret.set(this.keySecretRef(), key);
+    this.state.access_key_id = id;
+    this.state.access_keys_created = true;
+    cli.output(`made an access key for IAM user ${name}; it is in Monk secrets ${this.idSecretRef()} and ${this.keySecretRef()}`);
+  }
+  deleteKey(id) {
+    deleteIfExists(() => this.iam("DeleteAccessKey", { UserName: this.userName(), AccessKeyId: id }, true));
+  }
+  /** Forgets the access key: state and the Monk secrets. */
+  forgetKey() {
+    if (this.state.access_key_id || this.state.access_keys_created) {
+      for (const ref of [this.idSecretRef(), this.keySecretRef()]) {
         try {
-          this.makeAWSRequest("POST", IAM_ACTIONS.DELETE_ACCESS_KEY, {
-            UserName: userName,
-            AccessKeyId: this.state.access_key_id
-          });
-          this.removeCredentialsFromSecrets();
-        } catch (knownKeyError) {
-          const knownKeyErrorMsg = knownKeyError instanceof Error ? knownKeyError.message : "Unknown error";
-          throw new Error(`Failed to delete access keys: ${knownKeyErrorMsg}`);
+          secret.remove(ref);
+        } catch (_e) {
         }
       }
-      this.state.access_key_id = void 0;
-      this.state.access_keys_created = void 0;
     }
+    this.state.access_key_id = void 0;
+    this.state.access_keys_created = void 0;
   }
-  storeCredentialsInSecrets(accessKeyId, secretAccessKey) {
-    const accessKeyIdRef = this.getAccessKeyIdSecretRef();
-    const secretAccessKeyRef = this.getSecretAccessKeySecretRef();
+  accessKeyIds() {
+    return this.iamList("ListAccessKeys", { UserName: this.userName() }, "AccessKeyMetadata").map((m) => xmlText(m, "AccessKeyId") ?? "").filter((id) => id);
+  }
+  secretsSet() {
     try {
-      secret.set(accessKeyIdRef, accessKeyId);
-      secret.set(secretAccessKeyRef, secretAccessKey);
-    } catch (error) {
-      throw new Error(`Failed to store credentials in secrets: ${error instanceof Error ? error.message : "Unknown error"}`);
+      return !!secret.get(this.idSecretRef()) && !!secret.get(this.keySecretRef());
+    } catch (_e) {
+      return false;
     }
   }
-  removeCredentialsFromSecrets() {
-    const accessKeyIdRef = this.getAccessKeyIdSecretRef();
-    const secretAccessKeyRef = this.getSecretAccessKeySecretRef();
-    try {
-      secret.set(accessKeyIdRef, "");
-      secret.set(secretAccessKeyRef, "");
-      cli.output(`Cleared secrets: ${accessKeyIdRef}, ${secretAccessKeyRef}`);
-    } catch (error) {
-      cli.output(`Note: Could not clear secrets (may not exist): ${error instanceof Error ? error.message : "Unknown error"}`);
-    }
-  }
-  getAccessKeyIdSecretRef() {
+  idSecretRef() {
     return this.definition.access_key_id_secret_ref || `${this.definition.user_name}-access-key-id`;
   }
-  getSecretAccessKeySecretRef() {
+  keySecretRef() {
     return this.definition.secret_access_key_secret_ref || `${this.definition.user_name}-secret-access-key`;
-  }
-  // Override makeAWSRequest to handle user-specific XML parsing
-  makeAWSRequest(method, action2, body = {}) {
-    const response = super.makeAWSRequest(method, action2, body);
-    if (response.rawBody && typeof response.rawBody === "string") {
-      return this.parseUserXMLResponse(response.rawBody);
-    }
-    return response;
-  }
-  parseUserXMLResponse(xmlBody) {
-    if (xmlBody.indexOf("<CreateUserResponse") !== -1) {
-      return this.parseCreateUserResponse(xmlBody);
-    } else if (xmlBody.indexOf("<GetUserResponse") !== -1) {
-      return this.parseGetUserResponse(xmlBody);
-    } else if (xmlBody.indexOf("<CreateAccessKeyResponse") !== -1) {
-      return this.parseCreateAccessKeyResponse(xmlBody);
-    } else if (xmlBody.indexOf("<ListAccessKeysResponse") !== -1) {
-      return this.parseListAccessKeysResponse(xmlBody);
-    } else if (xmlBody.indexOf("<ListAttachedUserPoliciesResponse") !== -1) {
-      return this.parseListAttachedUserPoliciesResponse(xmlBody);
-    }
-    return { rawBody: xmlBody };
-  }
-  parseCreateUserResponse(xmlBody) {
-    let userMatch = xmlBody.match(/<User>(.*?)<\/User>/s);
-    if (!userMatch) {
-      const resultMatch = xmlBody.match(/<CreateUserResult>(.*?)<\/CreateUserResult>/s);
-      if (resultMatch) {
-        userMatch = resultMatch[1].match(/<User>(.*?)<\/User>/s);
-      }
-    }
-    if (!userMatch) {
-      return {};
-    }
-    const userContent = userMatch[1];
-    return {
-      User: {
-        UserName: this.extractUserXMLValue(userContent, "UserName"),
-        UserId: this.extractUserXMLValue(userContent, "UserId"),
-        Arn: this.extractUserXMLValue(userContent, "Arn"),
-        Path: this.extractUserXMLValue(userContent, "Path") || "/",
-        CreateDate: this.extractUserXMLValue(userContent, "CreateDate"),
-        PermissionsBoundary: this.extractUserXMLValue(userContent, "PermissionsBoundary")
-      }
-    };
-  }
-  parseGetUserResponse(xmlBody) {
-    let userMatch = xmlBody.match(/<User>(.*?)<\/User>/s);
-    if (!userMatch) {
-      const resultMatch = xmlBody.match(/<GetUserResult>(.*?)<\/GetUserResult>/s);
-      if (resultMatch) {
-        userMatch = resultMatch[1].match(/<User>(.*?)<\/User>/s);
-      }
-    }
-    if (!userMatch) {
-      return {};
-    }
-    const userContent = userMatch[1];
-    return {
-      User: {
-        UserName: this.extractUserXMLValue(userContent, "UserName"),
-        UserId: this.extractUserXMLValue(userContent, "UserId"),
-        Arn: this.extractUserXMLValue(userContent, "Arn"),
-        Path: this.extractUserXMLValue(userContent, "Path") || "/",
-        CreateDate: this.extractUserXMLValue(userContent, "CreateDate"),
-        PermissionsBoundary: this.extractUserXMLValue(userContent, "PermissionsBoundary")
-      }
-    };
-  }
-  parseCreateAccessKeyResponse(xmlBody) {
-    let accessKeyMatch = xmlBody.match(/<AccessKey>(.*?)<\/AccessKey>/s);
-    if (!accessKeyMatch) {
-      const resultMatch = xmlBody.match(/<CreateAccessKeyResult>(.*?)<\/CreateAccessKeyResult>/s);
-      if (resultMatch) {
-        accessKeyMatch = resultMatch[1].match(/<AccessKey>(.*?)<\/AccessKey>/s);
-      }
-    }
-    if (!accessKeyMatch) {
-      return {};
-    }
-    const accessKeyContent = accessKeyMatch[1];
-    return {
-      AccessKey: {
-        UserName: this.extractUserXMLValue(accessKeyContent, "UserName"),
-        AccessKeyId: this.extractUserXMLValue(accessKeyContent, "AccessKeyId"),
-        SecretAccessKey: this.extractUserXMLValue(accessKeyContent, "SecretAccessKey"),
-        Status: this.extractUserXMLValue(accessKeyContent, "Status") || "Active",
-        CreateDate: this.extractUserXMLValue(accessKeyContent, "CreateDate")
-      }
-    };
-  }
-  parseListAccessKeysResponse(xmlBody) {
-    const resultMatch = xmlBody.match(/<ListAccessKeysResult>(.*?)<\/ListAccessKeysResult>/s);
-    if (!resultMatch) {
-      return { AccessKeys: [] };
-    }
-    const accessKeys = [];
-    const memberMatches = resultMatch[1].match(/<member>(.*?)<\/member>/gs);
-    if (memberMatches) {
-      for (const memberMatch of memberMatches) {
-        const accessKey = {
-          UserName: this.extractUserXMLValue(memberMatch, "UserName"),
-          AccessKeyId: this.extractUserXMLValue(memberMatch, "AccessKeyId"),
-          Status: this.extractUserXMLValue(memberMatch, "Status") || "Active",
-          CreateDate: this.extractUserXMLValue(memberMatch, "CreateDate")
-        };
-        accessKeys.push(accessKey);
-      }
-    }
-    return { AccessKeys: accessKeys };
-  }
-  parseListAttachedUserPoliciesResponse(xmlBody) {
-    const resultMatch = xmlBody.match(/<ListAttachedUserPoliciesResult>(.*?)<\/ListAttachedUserPoliciesResult>/s);
-    if (!resultMatch) {
-      return { AttachedPolicies: [] };
-    }
-    const attachedPolicies = [];
-    const memberMatches = resultMatch[1].match(/<member>(.*?)<\/member>/gs);
-    if (memberMatches) {
-      for (const memberMatch of memberMatches) {
-        const policy = {
-          PolicyName: this.extractUserXMLValue(memberMatch, "PolicyName"),
-          PolicyArn: this.extractUserXMLValue(memberMatch, "PolicyArn")
-        };
-        attachedPolicies.push(policy);
-      }
-    }
-    return { AttachedPolicies: attachedPolicies };
-  }
-  extractUserXMLValue(xmlContent, tagName) {
-    const match = xmlContent.match(new RegExp(`<${tagName}>(.*?)</${tagName}>`, "s"));
-    return match ? match[1].trim() : "";
-  }
-  getUserInfo() {
-    const userName = formatIAMResourceName(this.definition.user_name);
-    try {
-      if (!this.state.user_arn) {
-        cli.output(`IAM User ${userName} not found in entity state`);
-        throw new Error(`IAM User ${userName} not found`);
-      }
-      const response = this.checkUserExists(userName);
-      if (!response?.User) {
-        cli.output(`IAM User ${userName} not found in AWS`);
-        throw new Error(`IAM User ${userName} not found`);
-      }
-      const user = response.User;
-      cli.output("=== IAM User Information ===");
-      cli.output(`User Name: ${user.UserName}`);
-      cli.output(`User ID: ${user.UserId}`);
-      cli.output(`ARN: ${user.Arn}`);
-      cli.output(`Path: ${user.Path}`);
-      cli.output(`Create Date: ${user.CreateDate}`);
-      const permissionsBoundary = user.PermissionsBoundary;
-      if (permissionsBoundary) {
-        cli.output(`Permissions Boundary: ${permissionsBoundary.PermissionsBoundaryArn}`);
-      }
-      if (this.state.access_key_id) {
-        cli.output(`Access Key ID: ${this.state.access_key_id}`);
-        cli.output(`Access Key Secret Reference: ${this.getAccessKeyIdSecretRef()}`);
-        cli.output(`Secret Access Key Reference: ${this.getSecretAccessKeySecretRef()}`);
-      } else {
-        cli.output("No access keys created");
-      }
-      if (this.state.attached_policies && this.state.attached_policies.length > 0) {
-        cli.output("\nAttached Policies:");
-        for (const policyArn of this.state.attached_policies) {
-          cli.output(`  - ${policyArn}`);
-        }
-      }
-    } catch (error) {
-      const errorMsg = `Failed to get user information: ${error instanceof Error ? error.message : "Unknown error"}`;
-      cli.output(errorMsg);
-      throw new Error(errorMsg);
-    }
-  }
-  listAccessKeys() {
-    const userName = formatIAMResourceName(this.definition.user_name);
-    try {
-      const response = this.makeAWSRequest("POST", IAM_ACTIONS.LIST_ACCESS_KEYS, {
-        UserName: userName
-      });
-      cli.output("=== Access Keys ===");
-      if (response?.AccessKeyMetadata && response.AccessKeyMetadata.length > 0) {
-        for (const keyMetadata of response.AccessKeyMetadata) {
-          cli.output(`Access Key ID: ${keyMetadata.AccessKeyId}`);
-          cli.output(`Status: ${keyMetadata.Status}`);
-          cli.output(`Create Date: ${keyMetadata.CreateDate}`);
-          cli.output("---");
-        }
-      } else {
-        cli.output("No access keys found");
-      }
-    } catch (error) {
-      const errorMsg = `Failed to list access keys: ${error instanceof Error ? error.message : "Unknown error"}`;
-      cli.output(errorMsg);
-      throw new Error(errorMsg);
-    }
-  }
-  getCredentials() {
-    const userName = formatIAMResourceName(this.definition.user_name);
-    try {
-      if (!this.state.access_key_id) {
-        cli.output(`No access keys created for user ${userName}`);
-        return;
-      }
-      cli.output("=== AWS Credentials ===");
-      cli.output(`Access Key ID Secret: ${this.getAccessKeyIdSecretRef()}`);
-      cli.output(`Secret Access Key Secret: ${this.getSecretAccessKeySecretRef()}`);
-      cli.output("\nTo use these credentials:");
-      cli.output(`export AWS_ACCESS_KEY_ID=$(monk get secret ${this.getAccessKeyIdSecretRef()})`);
-      cli.output(`export AWS_SECRET_ACCESS_KEY=$(monk get secret ${this.getSecretAccessKeySecretRef()})`);
-      cli.output(`export AWS_REGION=${this.region}`);
-    } catch (error) {
-      const errorMsg = `Failed to get credentials: ${error instanceof Error ? error.message : "Unknown error"}`;
-      cli.output(errorMsg);
-      throw new Error(errorMsg);
-    }
-  }
-  createAccessKeysAction() {
-    try {
-      if (this.state.access_key_id && this.state.access_keys_created) {
-        cli.output("Access keys already exist for this user");
-        return;
-      }
-      const originalValue = this.definition.create_access_keys;
-      this.definition.create_access_keys = true;
-      this.createAccessKeysIfRequested();
-      this.definition.create_access_keys = originalValue;
-    } catch (error) {
-      const errorMsg = `Failed to create access keys: ${error instanceof Error ? error.message : "Unknown error"}`;
-      cli.output(errorMsg);
-      throw new Error(errorMsg);
-    }
-  }
-  regenerateAccessKeys() {
-    const userName = formatIAMResourceName(this.definition.user_name);
-    try {
-      if (this.state.access_key_id) {
-        this.deleteAccessKeys();
-        cli.output("Deleted existing access keys");
-      }
-      const originalValue = this.definition.create_access_keys;
-      this.definition.create_access_keys = true;
-      this.createAccessKeysIfRequested();
-      this.definition.create_access_keys = originalValue;
-      cli.output(`Successfully regenerated access keys for user ${userName}`);
-    } catch (error) {
-      const errorMsg = `Failed to regenerate access keys: ${error instanceof Error ? error.message : "Unknown error"}`;
-      cli.output(errorMsg);
-      throw new Error(errorMsg);
-    }
   }
 };
 _init = __decoratorStart(_a);
@@ -663,8 +338,7 @@ __decorateElement(_init, 1, "createAccessKeysAction", _createAccessKeysAction_de
 __decorateElement(_init, 1, "regenerateAccessKeys", _regenerateAccessKeys_dec, _IAMUser);
 __decoratorMetadata(_init, _IAMUser);
 __name(_IAMUser, "IAMUser");
-// Customize readiness check parameters
-__publicField(_IAMUser, "readiness", { period: 5, initialDelay: 5, attempts: 12 });
+__publicField(_IAMUser, "readiness", { period: 5, initialDelay: 2, attempts: 24 });
 var IAMUser = _IAMUser;
 
 

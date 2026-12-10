@@ -1,0 +1,7 @@
+namespace: aws-ses
+
+ses-pricing:
+  defines: module
+  metadata:
+    version-hash: d883dfdf3a58
+  source: <<< ses-pricing.js

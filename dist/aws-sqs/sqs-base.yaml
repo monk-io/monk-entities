@@ -3,5 +3,5 @@ namespace: aws-sqs
 sqs-base:
   defines: module
   metadata:
-    version-hash: 4a75d5bae6d7
+    version-hash: 01b166491988
   source: <<< sqs-base.js

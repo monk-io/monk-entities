@@ -3,5 +3,5 @@ namespace: aws-glue-schema-registry
 common:
   defines: module
   metadata:
-    version-hash: e3a70da9d9fd
+    version-hash: ede5e1774c21
   source: <<< common.js

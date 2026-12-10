@@ -22,7 +22,7 @@ dynamo-db-table:
       Works with:
       - `aws-iam/role` - Grant table access to Lambda functions or other services
       - `aws-lambda/function` - Read/write data from serverless functions
-    version-hash: 1067f8dc9f2e
+    version-hash: cc1d8f671260
   schema:
     region:
       type: string
@@ -277,6 +277,9 @@ dynamo-db-table:
     ttl_attribute_name:
       type: string
       description: Attribute Time to Live reads expiry times from
+    point_in_time_recovery_status:
+      type: string
+      description: 'Point-in-time recovery status as DynamoDB reports it (ENABLED, DISABLED)'
   lifecycle:
     sync: <<< dynamo-db-table-sync.js
     get-table-details: ''

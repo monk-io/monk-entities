@@ -52,7 +52,17 @@ var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "acce
 // input/aws-neptune/clusterParameterGroup.ts
 const neptuneBase = require("aws-neptune/neptune-base");
 const AWSNeptuneEntity = neptuneBase.AWSNeptuneEntity;
-const action = neptuneBase.action;
+const child = neptuneBase.child;
+const flatStrings = neptuneBase.flatStrings;
+const isNotFound = neptuneBase.isNotFound;
+const listOf = neptuneBase.listOf;
+const tagParams = neptuneBase.tagParams;
+const textOf = neptuneBase.textOf;
+const base = require("monkec/base");
+const action = base.action;
+const resilience = require("monkec/resilience");
+const ensureCreated = resilience.ensureCreated;
+const deleteIfExists = resilience.deleteIfExists;
 const cli = require("cli");
 var _resetParameters_dec, _listParameters_dec, _getInfo_dec, _a, _init;
 var _ClusterParameterGroup = class _ClusterParameterGroup extends (_a = AWSNeptuneEntity, _getInfo_dec = [action("get-info")], _listParameters_dec = [action("list-parameters")], _resetParameters_dec = [action("reset-parameters")], _a) {
@@ -60,182 +70,164 @@ var _ClusterParameterGroup = class _ClusterParameterGroup extends (_a = AWSNeptu
     super(...arguments);
     __runInitializers(_init, 5, this);
   }
+  parseGroup(n) {
+    return {
+      arn: textOf(n, "DBClusterParameterGroupArn"),
+      name: textOf(n, "DBClusterParameterGroupName") ?? "",
+      family: textOf(n, "DBParameterGroupFamily")
+    };
+  }
   create() {
-    try {
-      const existing = this.getParameterGroupInfo(this.definition.db_cluster_parameter_group_name);
-      if (existing) {
-        this.state = {
-          db_cluster_parameter_group_arn: existing.db_cluster_parameter_group_arn,
-          db_cluster_parameter_group_name: existing.db_cluster_parameter_group_name,
-          db_parameter_group_family: existing.db_parameter_group_family,
-          existing: true
-        };
-        return;
-      }
-    } catch (error) {
-      if (!this.isNotFoundError(error)) {
-        throw error;
-      }
+    const name = this.definition.db_cluster_parameter_group_name;
+    const { resource: info, adopted } = ensureCreated({
+      find: /* @__PURE__ */ __name(() => this.describeGroup(name), "find"),
+      create: /* @__PURE__ */ __name(() => this.createGroup(name), "create"),
+      what: `Neptune cluster parameter group ${name}`
+    });
+    const owned = !adopted || this.ownerOf(info.arn) === this.path;
+    this.state.existing = !owned;
+    this.state.db_cluster_parameter_group_arn = info.arn;
+    this.state.db_cluster_parameter_group_name = info.name;
+    this.state.db_parameter_group_family = info.family;
+    if (!owned) {
+      cli.output(`Cluster parameter group ${name} already exists; adopting it, it is left in place on delete`);
     }
+    this.applyParameters();
+  }
+  createGroup(name) {
     const params = {
-      DBClusterParameterGroupName: this.definition.db_cluster_parameter_group_name,
+      DBClusterParameterGroupName: name,
       DBParameterGroupFamily: this.definition.db_parameter_group_family,
-      Description: this.definition.parameter_group_description || `Neptune cluster parameter group ${this.definition.db_cluster_parameter_group_name}`
+      Description: this.definition.parameter_group_description || `Neptune cluster parameter group ${name}`
     };
-    if (this.definition.tags && Object.keys(this.definition.tags).length > 0) {
-      params.Tags = Object.entries(this.definition.tags).map(([key, value]) => ({
-        Key: key,
-        Value: value
-      }));
-    }
-    const response = this.makeNeptuneRequest("CreateDBClusterParameterGroup", params);
-    const arn = this.extractXmlValue(response, "DBClusterParameterGroupArn");
-    this.state = {
-      db_cluster_parameter_group_arn: arn,
-      db_cluster_parameter_group_name: this.definition.db_cluster_parameter_group_name,
-      db_parameter_group_family: this.definition.db_parameter_group_family,
-      existing: false
-    };
-    if (this.definition.parameters && Object.keys(this.definition.parameters).length > 0) {
-      this.applyParameters(this.definition.parameters);
-    }
+    tagParams(params, this.createTags(this.definition.tags));
+    cli.output(`Creating cluster parameter group ${name}`);
+    const created = child(this.send("CreateDBClusterParameterGroup", params, false), "DBClusterParameterGroup");
+    if (!created) throw new Error("CreateDBClusterParameterGroup answered without a DBClusterParameterGroup");
+    return this.parseGroup(created);
   }
   checkReadiness() {
-    if (!this.state.db_cluster_parameter_group_name) {
-      return false;
-    }
-    try {
-      const info = this.getParameterGroupInfo(this.state.db_cluster_parameter_group_name);
-      return info !== null;
-    } catch (error) {
-      return false;
-    }
+    if (!this.state.db_cluster_parameter_group_name) return false;
+    return this.describeGroup(this.state.db_cluster_parameter_group_name) !== void 0;
   }
   checkLiveness() {
     return this.checkReadiness();
   }
   update() {
-    if (!this.state.db_cluster_parameter_group_name) {
-      throw new Error("Parameter group not created yet");
+    const name = this.state.db_cluster_parameter_group_name;
+    const live = name ? this.describeGroup(name) : void 0;
+    if (!live) {
+      cli.output("Cluster parameter group not found; creating it");
+      this.create();
+      return;
     }
-    if (this.definition.parameters && Object.keys(this.definition.parameters).length > 0) {
-      this.applyParameters(this.definition.parameters);
+    if (this.definition.db_parameter_group_family !== live.family) {
+      cli.output(`db_parameter_group_family changed to ${this.definition.db_parameter_group_family}; a parameter group's family can't change, ${live.name} stays ${live.family}`);
     }
+    this.applyParameters();
+    if (live.arn) this.syncTags(live.arn, this.definition.tags, this.state.existing === true);
   }
   delete() {
-    if (!this.state.db_cluster_parameter_group_name) {
+    const name = this.state.db_cluster_parameter_group_name;
+    if (!name) {
+      cli.output("Cluster parameter group was never created; nothing to delete");
       return;
     }
     if (this.state.existing) {
+      cli.output(`Cluster parameter group ${name} existed before; leaving it in place`);
       return;
     }
-    try {
-      this.makeNeptuneRequest("DeleteDBClusterParameterGroup", {
-        DBClusterParameterGroupName: this.state.db_cluster_parameter_group_name
+    const deleted = deleteIfExists(() => {
+      this.send("DeleteDBClusterParameterGroup", { DBClusterParameterGroupName: name }, true);
+    });
+    cli.output(deleted ? `Cluster parameter group ${name} deleted` : `Cluster parameter group ${name} is gone already`);
+  }
+  /** Sets the definition's parameters where the group's differ. */
+  applyParameters() {
+    const name = this.state.db_cluster_parameter_group_name;
+    const want = flatStrings(this.definition.parameters);
+    if (!name || Object.keys(want).length === 0) return;
+    const have = {};
+    for (const p of this.parameters(name)) have[p.name] = p.value;
+    const changes = Object.entries(want).filter(([k, v]) => have[k] !== v);
+    for (let i = 0; i < changes.length; i += 20) {
+      const params = { DBClusterParameterGroupName: name };
+      changes.slice(i, i + 20).forEach(([k, v], j) => {
+        params[`Parameters.Parameter.${j + 1}.ParameterName`] = k;
+        params[`Parameters.Parameter.${j + 1}.ParameterValue`] = v;
+        params[`Parameters.Parameter.${j + 1}.ApplyMethod`] = "pending-reboot";
       });
-    } catch (error) {
-      if (this.isNotFoundError(error)) {
-        return;
-      }
-      throw error;
+      this.send("ModifyDBClusterParameterGroup", params, true);
+    }
+    if (changes.length > 0) {
+      cli.output(`Set ${changes.map(([k]) => k).join(", ")} in ${name}; they take effect when the cluster's instances reboot`);
     }
   }
-  /**
-   * Apply parameters to the parameter group
-   */
-  applyParameters(parameters) {
-    const paramList = Object.entries(parameters).map(([name, value]) => ({
-      ParameterName: name,
-      ParameterValue: value,
-      ApplyMethod: "pending-reboot"
+  /** Every parameter of the group, with its value (none when it has the default). */
+  parameters(name) {
+    return this.describeAll("DescribeDBClusterParameters", { DBClusterParameterGroupName: name }, "Parameters").map((p) => ({
+      name: textOf(p, "ParameterName") ?? "",
+      value: textOf(p, "ParameterValue"),
+      source: textOf(p, "Source"),
+      modifiable: textOf(p, "IsModifiable") === "true"
     }));
-    this.makeNeptuneRequest("ModifyDBClusterParameterGroup", {
-      DBClusterParameterGroupName: this.state.db_cluster_parameter_group_name,
-      Parameters: paramList
-    });
   }
-  /**
-   * Get parameter group information from AWS
-   */
-  getParameterGroupInfo(groupName) {
+  /** The parameter group with this name, or undefined if there is none. */
+  describeGroup(name) {
     try {
-      const response = this.makeNeptuneRequest("DescribeDBClusterParameterGroups", {
-        DBClusterParameterGroupName: groupName
-      });
-      const name = this.extractXmlValue(response, "DBClusterParameterGroupName");
-      if (!name) {
-        return null;
-      }
-      return {
-        db_cluster_parameter_group_arn: this.extractXmlValue(response, "DBClusterParameterGroupArn"),
-        db_cluster_parameter_group_name: name,
-        db_parameter_group_family: this.extractXmlValue(response, "DBParameterGroupFamily")
-      };
-    } catch (error) {
-      if (this.isNotFoundError(error)) {
-        return null;
-      }
-      throw error;
+      const result = this.send("DescribeDBClusterParameterGroups", { DBClusterParameterGroupName: name }, true);
+      const n = listOf(result, "DBClusterParameterGroups")[0];
+      return n ? this.parseGroup(n) : void 0;
+    } catch (e) {
+      if (isNotFound(e)) return void 0;
+      throw e;
     }
   }
-  getInfo() {
-    if (!this.state.db_cluster_parameter_group_name) {
-      throw new Error("Parameter group not created yet");
-    }
-    const info = this.getParameterGroupInfo(this.state.db_cluster_parameter_group_name);
-    if (!info) {
-      throw new Error(`Parameter group ${this.state.db_cluster_parameter_group_name} not found`);
-    }
+  requireName() {
+    if (!this.state.db_cluster_parameter_group_name) throw new Error("Parameter group not created yet");
+    return this.state.db_cluster_parameter_group_name;
+  }
+  getInfo(_args) {
+    const name = this.requireName();
+    const info = this.describeGroup(name);
+    if (!info) throw new Error(`Parameter group ${name} not found`);
     cli.output("==================================================");
-    cli.output(`Cluster Parameter Group: ${info.db_cluster_parameter_group_name}`);
+    cli.output(`Cluster Parameter Group: ${info.name}`);
     cli.output("==================================================");
-    cli.output(`ARN: ${info.db_cluster_parameter_group_arn}`);
-    cli.output(`Family: ${info.db_parameter_group_family}`);
+    cli.output(`ARN: ${info.arn}`);
+    cli.output(`Family: ${info.family}`);
     cli.output("==================================================");
   }
-  listParameters() {
-    if (!this.state.db_cluster_parameter_group_name) {
-      throw new Error("Parameter group not created yet");
-    }
-    const response = this.makeNeptuneRequest("DescribeDBClusterParameters", {
-      DBClusterParameterGroupName: this.state.db_cluster_parameter_group_name
-    });
+  listParameters(_args) {
+    const name = this.requireName();
+    const params = this.parameters(name);
     cli.output("==================================================");
-    cli.output(`Parameters in: ${this.state.db_cluster_parameter_group_name}`);
+    cli.output(`Parameters in: ${name}`);
     cli.output("==================================================");
-    const names = this.extractXmlValues(response, "ParameterName");
-    const values = this.extractXmlValues(response, "ParameterValue");
-    const sources = this.extractXmlValues(response, "Source");
-    if (names.length > 0) {
-      for (let i = 0; i < names.length; i++) {
-        cli.output(`\u2699\uFE0F ${names[i]}`);
-        cli.output(`   Value: ${values[i] || "(default)"}`);
-        cli.output(`   Source: ${sources[i] || "unknown"}`);
-        cli.output("");
-      }
-    } else {
+    if (params.length === 0) {
       cli.output("No parameters found.");
+    }
+    for (const p of params) {
+      cli.output(`${p.name}`);
+      cli.output(`   Value: ${p.value ?? "(default)"}`);
+      cli.output(`   Source: ${p.source ?? "unknown"}${p.modifiable ? "" : ", not modifiable"}`);
+      cli.output("");
     }
     cli.output("==================================================");
   }
   resetParameters(args) {
-    if (!this.state.db_cluster_parameter_group_name) {
-      throw new Error("Parameter group not created yet");
-    }
-    const params = {
-      DBClusterParameterGroupName: this.state.db_cluster_parameter_group_name
-    };
+    const name = this.requireName();
+    const params = { DBClusterParameterGroupName: name };
     if (args?.parameter_names) {
-      const names = args.parameter_names.split(",").map((n) => n.trim());
-      params.Parameters = names.map((name) => ({
-        ParameterName: name,
-        ApplyMethod: "pending-reboot"
-      }));
+      args.parameter_names.split(",").map((n) => n.trim()).filter((n) => n).forEach((n, i) => {
+        params[`Parameters.Parameter.${i + 1}.ParameterName`] = n;
+        params[`Parameters.Parameter.${i + 1}.ApplyMethod`] = "pending-reboot";
+      });
     } else {
-      params.ResetAllParameters = true;
+      params.ResetAllParameters = "true";
     }
-    this.makeNeptuneRequest("ResetDBClusterParameterGroup", params);
-    cli.output(`\u2705 Parameters reset for ${this.state.db_cluster_parameter_group_name}`);
+    this.send("ResetDBClusterParameterGroup", params, true);
+    cli.output(`Parameters reset for ${name}`);
   }
 };
 _init = __decoratorStart(_a);

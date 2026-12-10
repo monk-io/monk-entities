@@ -34,7 +34,7 @@ user-pool:
       - `aws-cognito/user-pool-domain` - Configure hosted UI domain
       - `aws-cognito/identity-provider` - Add social or SAML identity providers
       - `aws-api-gateway/api-gateway` - Protect APIs with Cognito authorizers
-    version-hash: 86f10fbc36e8
+    version-hash: 47138384559d
   schema:
     region:
       type: string

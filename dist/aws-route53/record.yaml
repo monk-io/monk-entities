@@ -7,12 +7,14 @@ record:
       AWS Route 53 DNS Record entity.
       Creates and manages DNS record sets within a hosted zone. Supports all standard
       record types (A, AAAA, CNAME, MX, TXT, etc.), alias records, and routing policies
-      (weighted, latency, failover, geolocation, multi-value answer).
+      (weighted, latency, failover, multi-value answer). Writes use UPSERT; the record
+      is ready once Route 53 reports the change INSYNC. A record set found under the same
+      name, type and set identifier before creating one is used and left in place on delete.
 
       ## Required Permissions
       - `route53:ChangeResourceRecordSets` — create, update (UPSERT), and delete records
       - `route53:ListResourceRecordSets` — check if record exists, fetch for delete
-      - `route53:GetChange` — poll change propagation status
+      - `route53:GetChange` — wait for changes to reach INSYNC
 
       ## Secrets
       - Reads: none (authenticated via AWS provider)
@@ -29,28 +31,28 @@ record:
       Works with:
       - `aws-route53/hosted-zone` - Parent zone (wire zone_id via connection-target)
       - `aws-route53/health-check` - Associate health check for failover routing
-    version-hash: d7df84da8f83
+    version-hash: 8e02cfc7cbd2
   schema:
     region:
       type: string
-      description: AWS region (used for signing; Route 53 is a global service)
+      description: 'AWS region used to sign requests. Route 53 is a global service signed for us-east-1, so this has no effect and may be left out.'
     zone_id:
       type: string
-      description: Hosted zone ID (without /hostedzone/ prefix)
+      description: Hosted zone ID (with or without the /hostedzone/ prefix)
     record_name:
       type: string
-      description: 'Record name (FQDN, e.g., www.example.com)'
+      description: 'Record name (FQDN, e.g., www.example.com; *.example.com for a wildcard)'
     record_type:
       type: string
       description: 'DNS record type (A, AAAA, CNAME, MX, TXT, etc.)'
     ttl:
       type: number
-      description: TTL in seconds (required for non-alias records)
+      description: 'TTL in seconds for non-alias records (default: 300)'
     record_values:
       type: array
       items:
         type: string
-      description: 'Record values (e.g., IP addresses, CNAME targets)'
+      description: 'Record values (e.g., IP addresses, CNAME targets). TXT and SPF values are put in double quotes unless they already start with one'
     alias_dns_name:
       type: string
       description: Alias target DNS name (for alias records)
@@ -79,7 +81,6 @@ record:
       type: boolean
       description: Whether this is a multi-value answer record
     required:
-      - region
       - zone_id
       - record_name
       - record_type
@@ -110,8 +111,9 @@ record:
     is_alias:
       type: boolean
       description: Whether this is an alias record
-    required:
-      - existing
+    change_id:
+      type: string
+      description: ID of the last change this entity made; the record is ready once it is INSYNC
   lifecycle:
     sync: <<< record-sync.js
     get-record-info: ''
@@ -121,11 +123,12 @@ record:
     readiness:
       period: 10
       initialDelay: 2
-      attempts: 15
+      attempts: 30
     liveness:
       period: 300
   requires:
     - monkec/base
-    - aws-route53/route53-base
+    - monkec/resilience
     - cli
+    - aws-route53/route53-base
     - aws-route53/common

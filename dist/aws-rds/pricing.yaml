@@ -1,0 +1,7 @@
+namespace: aws-rds
+
+pricing:
+  defines: module
+  metadata:
+    version-hash: 8cc13cdf608f
+  source: <<< pricing.js

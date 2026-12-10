@@ -6,7 +6,8 @@ cluster:
     description: |-
       AWS Neptune Cluster entity.
       Creates and manages Amazon Neptune graph database clusters.
-      Neptune is a fully managed graph database service supporting Gremlin and SPARQL queries.
+      Neptune is a fully managed graph database service supporting Gremlin, openCypher and SPARQL queries.
+      A cluster holds the storage; add at least one `aws-neptune/instance` to query it.
 
       ## Secrets
       - Reads: none (authenticated via AWS provider)
@@ -19,37 +20,37 @@ cluster:
       - `state.reader_endpoint` - Reader endpoint for read-only queries
       - `state.port` - Connection port (default 8182)
       - `state.created_security_group_id` - ID of auto-created security group (for use with neptune-access-list)
-      - `state.vpc_id` - VPC ID where the cluster is deployed
+      - `state.vpc_id` - VPC ID where the cluster's security group is
 
       ## Composing with Other Entities
       Works with:
       - `aws-neptune/instance` - Add instances to this cluster
       - `aws-neptune/subnet-group` - VPC subnet configuration
       - `aws-neptune/cluster-parameter-group` - Cluster parameter configuration
-      - `aws-neptune/access-list` - Manage security group rules for client access
-      - `aws-iam/role` - Grant cluster access to Lambda or other services
-    version-hash: 9cba3aa33c11
+      - `aws-neptune/neptune-access-list` - Manage security group rules for client access
+      - `aws-iam/iam-role` - Grant cluster access to Lambda or other services
+    version-hash: a77c4016eb3a
   schema:
     region:
       type: string
-      description: AWS region for the Neptune resource
+      description: 'AWS region for the Neptune resource, e.g. us-east-1'
     db_cluster_identifier:
       type: string
       description: 'Unique identifier for the Neptune cluster (1-63 chars, starts with letter)'
     engine_version:
       type: string
-      description: 'Neptune engine version (e.g., 1.2.1.0)'
+      description: 'Neptune engine version (e.g., 1.4.8.0); the default version when left out'
     port:
       type: number
       description: 'Port number for the cluster (default: 8182)'
     db_subnet_group_name:
       type: string
-      description: DB subnet group name for VPC configuration
+      description: DB subnet group name for VPC configuration; the default VPC's subnets when left out
     vpc_security_group_ids:
       type: array
       items:
         type: string
-      description: VPC security group IDs to associate with the cluster
+      description: 'VPC security group IDs to associate with the cluster; when given, no security group is created'
     db_cluster_parameter_group_name:
       type: string
       description: DB cluster parameter group name
@@ -64,39 +65,44 @@ cluster:
       description: 'Preferred maintenance window (UTC, ddd:hh24:mi-ddd:hh24:mi)'
     storage_encrypted:
       type: boolean
-      description: Enable storage encryption
+      description: Enable storage encryption (set at creation)
     kms_key_id:
       type: string
-      description: KMS key ID for encryption
+      description: KMS key ID for encryption (set at creation)
+    storage_type:
+      type: string
+      description: 'Storage type: standard (pay per I/O) or iopt1 (I/O-Optimized, no I/O charges)'
     iam_database_authentication_enabled:
       type: boolean
       description: Enable IAM database authentication
     deletion_protection:
       type: boolean
-      description: Enable deletion protection
+      description: Enable deletion protection (Monk turns it off when it deletes the cluster)
     skip_final_snapshot:
       type: boolean
-      description: Skip final snapshot on delete
+      description: 'Skip the final snapshot on delete (default: true)'
     final_db_snapshot_identifier:
       type: string
-      description: Final snapshot identifier when not skipping
+      description: 'Final snapshot identifier when skip_final_snapshot is false (default: <cluster>-final-<time>)'
     enable_cloudwatch_logs_exports:
       type: array
       items:
         type: string
-      description: 'Enable CloudWatch logs exports (audit, slowquery)'
+      description: 'CloudWatch log exports to enable (audit, slowquery)'
     serverless_v2_scaling_configuration:
       type: object
       properties:
         min_capacity:
           type: number
+          description: 'Lowest capacity, in NCUs (from 1)'
         max_capacity:
           type: number
+          description: 'Highest capacity, in NCUs (up to 128)'
       required:
         - min_capacity
         - max_capacity
       additionalProperties: false
-      description: Enable serverless v2 scaling configuration
+      description: 'Neptune Serverless capacity range, in NCUs; for clusters with db.serverless instances'
     tags:
       type: object
       additionalProperties:
@@ -108,10 +114,10 @@ cluster:
       description: 'Auto-create a security group for the cluster (default: true if no vpc_security_group_ids provided)'
     security_group_name:
       type: string
-      description: Name for the auto-created security group
+      description: 'Name for the auto-created security group (default: neptune-<cluster>-sg)'
     vpc_id:
       type: string
-      description: VPC ID for the auto-created security group (uses default VPC if not specified)
+      description: 'VPC ID for the auto-created security group (default: the subnet group''s VPC, or the default VPC)'
     vpc_name:
       type: string
       description: 'VPC name (tag:Name) to look up VPC ID - alternative to vpc_id'
@@ -121,7 +127,7 @@ cluster:
   state-schema:
     existing:
       type: boolean
-      description: Indicates if the resource pre-existed before this entity managed it
+      description: Indicates if the resource pre-existed before this entity managed it; such resources are left in place on delete
     db_cluster_arn:
       type: string
       description: Full ARN of the cluster
@@ -149,7 +155,7 @@ cluster:
       description: Current status of the cluster
     endpoint:
       type: string
-      description: Cluster endpoint address
+      description: Cluster (writer) endpoint address
     reader_endpoint:
       type: string
       description: Reader endpoint address
@@ -162,6 +168,9 @@ cluster:
     storage_encrypted:
       type: boolean
       description: Whether storage is encrypted
+    storage_type:
+      type: string
+      description: 'Storage type: standard or iopt1 (I/O-Optimized)'
     cluster_create_time:
       type: string
       description: Cluster creation timestamp
@@ -176,12 +185,13 @@ cluster:
       description: ID of the auto-created security group (if any)
     created_security_group_existing:
       type: boolean
-      description: Whether the used security group pre-existed
+      description: Whether the used security group pre-existed (it is then left in place on delete)
     vpc_id:
       type: string
-      description: VPC ID where the cluster is deployed
+      description: VPC ID where the cluster's security group is
   lifecycle:
     sync: <<< cluster-sync.js
+    wait-status: ''
     get-info: ''
     list-instances: ''
     create-snapshot: ''
@@ -189,14 +199,19 @@ cluster:
     failover: ''
     start: ''
     stop: ''
+    get-cost-estimate: ''
+    costs: ''
   checks:
     readiness:
-      period: 10
+      period: 20
       initialDelay: 30
       attempts: 60
     liveness:
       period: 300
   requires:
     - aws-neptune/neptune-base
+    - monkec/base
+    - monkec/resilience
     - cli
     - aws-neptune/common
+    - aws-neptune/pricing

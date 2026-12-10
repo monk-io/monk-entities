@@ -5,50 +5,57 @@ ses-email-identity:
     name: SESEmailIdentity
     description: |-
       AWS SES Email Identity entity.
-      Creates and manages Amazon SES email identities for sending emails.
-      Sends verification email to the address and manages DKIM configuration.
+      Creates and manages an Amazon SES email address identity. Creating it makes
+      SES send a verification email to the address; the identity can send once
+      the owner clicks its link.
 
       ## Secrets
       - Reads: none (authenticated via AWS provider)
       - Writes: none
 
       ## Verification
-      After creation, the email address owner must click the verification link.
-      Check `state.verification_status` for current status (PENDING, SUCCESS, FAILED).
+      The identity is ready as soon as SES has it, verified or not: verification
+      needs a person and may never happen. `state.verification_status` is PENDING
+      until then and `state.verified` says whether it can send. SES marks it
+      FAILED after 72 hours unverified; it is then not ready.
+
+      ## Adoption
+      An address SES already has, not made by this entity, is adopted
+      (`state.existing`): read, never changed and never deleted.
 
       ## State Fields for Composition
-      - `state.email_address` - Verified email address for sending
+      - `state.email_address` - Email address for sending
       - `state.verified` - Whether the identity is verified and ready for sending
-      - `state.dkim_tokens` - DKIM tokens for DNS configuration
+      - `state.verification_status` - PENDING, SUCCESS, FAILED, ...
 
       ## Composing with Other Entities
       Works with:
-      - `aws-ses/configuration-set` - Associate with configuration set for tracking
-      - `aws-lambda/function` - Send emails from serverless functions
-    version-hash: ae264d3ba9a4
+      - `aws-ses/ses-configuration-set` - Default configuration set of the identity
+      - `aws-ses/ses-domain-identity` - DKIM signing for the address's domain
+    version-hash: d883dfdf3a58
   schema:
     region:
       type: string
-      description: AWS region for SES operations
+      description: 'AWS region for SES operations, e.g. us-east-1'
+    configuration_set_name:
+      type: string
+      description: 'Configuration set to send through by default; changed on update, left as is when removed from the definition'
+    estimated_monthly_messages:
+      type: number
+      description: 'Expected messages sent a month, for cost estimates'
     email_address:
       type: string
       description: Email address to verify and use for sending
     dkim_signing_enabled:
       type: boolean
-      description: Enable DKIM signing for this email identity
-    configuration_set_name:
-      type: string
-      description: Configuration set name to associate with this identity
+      description: 'Not used: an address is DKIM-signed by its domain''s identity, so set dkim_signing_enabled on aws-ses/ses-domain-identity instead'
     required:
       - region
       - email_address
   state-schema:
     existing:
       type: boolean
-      description: Indicates if the resource pre-existed before this entity managed it
-    email_address:
-      type: string
-      description: Email address identity
+      description: Indicates if the resource pre-existed before this entity managed it; such resources are left unchanged and in place on delete
     verification_status:
       type: string
       enum:
@@ -57,18 +64,24 @@ ses-email-identity:
         - FAILED
         - TEMPORARY_FAILURE
         - NOT_STARTED
-      description: Current verification status
+      description: 'Current verification status: PENDING until the owner verifies, then SUCCESS (FAILED after 72 hours without it)'
     verified:
       type: boolean
-      description: Whether the identity is verified
+      description: Whether the identity is verified and can send
     dkim_status:
       type: string
-      description: DKIM signing status
+      description: 'DKIM status: NOT_STARTED, PENDING, SUCCESS, FAILED or TEMPORARY_FAILURE'
     dkim_tokens:
       type: array
       items:
         type: string
       description: DKIM tokens for DNS configuration
+    configuration_set_name:
+      type: string
+      description: 'Default configuration set of the identity, as SES has it'
+    email_address:
+      type: string
+      description: Email address identity
     required:
       - existing
   lifecycle:
@@ -76,15 +89,18 @@ ses-email-identity:
     get-verification-status: ''
     send-test-email: ''
     get-dkim-tokens: ''
+    get-cost-estimate: ''
+    costs: ''
   checks:
     readiness:
       period: 10
-      initialDelay: 5
+      initialDelay: 2
       attempts: 30
     liveness:
       period: 300
   requires:
-    - aws-ses/ses-base
+    - aws-ses/identity-base
     - monkec/base
     - cli
     - aws-ses/common
+    - aws-ses/ses-pricing

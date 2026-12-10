@@ -22,7 +22,7 @@ stateful-set:
       - `state.name`, `state.namespace` - the StatefulSet and its Service
       - `state.pods_service` - the headless Service
       - `state.host`, `state.port`, `state.endpoint` - the best way in to the Service
-    version-hash: 3211c92939c9
+    version-hash: 83917135315e
   schema:
     kubeconfig_secret:
       type: string

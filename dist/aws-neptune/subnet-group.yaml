@@ -22,11 +22,11 @@ subnet-group:
       - `aws-neptune/cluster` - Apply this subnet group to clusters
       - `aws-ec2/subnet` - Subnets to include in the group
       - `aws-ec2/vpc` - VPC containing the subnets
-    version-hash: 9cba3aa33c11
+    version-hash: a77c4016eb3a
   schema:
     region:
       type: string
-      description: AWS region for the Neptune resource
+      description: 'AWS region for the Neptune resource, e.g. us-east-1'
     db_subnet_group_name:
       type: string
       description: Name for the subnet group (1-255 chars)
@@ -37,7 +37,7 @@ subnet-group:
       type: array
       items:
         type: string
-      description: List of subnet IDs to include in the group
+      description: 'Subnet IDs to include in the group: at least two, in different availability zones'
     tags:
       type: object
       additionalProperties:
@@ -51,7 +51,7 @@ subnet-group:
   state-schema:
     existing:
       type: boolean
-      description: Indicates if the resource pre-existed before this entity managed it
+      description: Indicates if the resource pre-existed before this entity managed it; such resources are left in place on delete
     db_subnet_group_arn:
       type: string
       description: Full ARN of the subnet group
@@ -82,4 +82,6 @@ subnet-group:
       period: 300
   requires:
     - aws-neptune/neptune-base
+    - monkec/base
+    - monkec/resilience
     - cli

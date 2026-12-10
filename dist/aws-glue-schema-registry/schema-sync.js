@@ -52,9 +52,17 @@ var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "acce
 // input/aws-glue-schema-registry/schema.ts
 const glueSchemaRegistryBase = require("aws-glue-schema-registry/glue-schema-registry-base");
 const AWSGlueSchemaRegistryEntity = glueSchemaRegistryBase.AWSGlueSchemaRegistryEntity;
+const OWNER_TAG = glueSchemaRegistryBase.OWNER_TAG;
+const flatTags = glueSchemaRegistryBase.flatTags;
+const isNotFound = glueSchemaRegistryBase.isNotFound;
 const action = glueSchemaRegistryBase.action;
+const resilience = require("monkec/resilience");
+const ensureCreated = resilience.ensureCreated;
 const cli = require("cli");
 const common = require("aws-glue-schema-registry/common");
+const COMPATIBILITY_MODES = common.COMPATIBILITY_MODES;
+const DATA_FORMATS = common.DATA_FORMATS;
+const intArg = common.intArg;
 const validateSchemaName = common.validateSchemaName;
 const validateRegistryName = common.validateRegistryName;
 var _getDefinition_dec, _getDiff_dec, _checkValidity_dec, _getVersion_dec, _listVersions_dec, _registerVersion_dec, _getInfo_dec, _a, _init;
@@ -63,241 +71,249 @@ var _Schema = class _Schema extends (_a = AWSGlueSchemaRegistryEntity, _getInfo_
     super(...arguments);
     __runInitializers(_init, 5, this);
   }
+  get dataFormat() {
+    return this.definition.data_format ?? "AVRO";
+  }
   validateDefinition() {
     if (!validateRegistryName(this.definition.registry_name)) {
       throw new Error(
-        `Invalid registry name: ${this.definition.registry_name}. Must be 1-255 characters and contain only letters, numbers, hyphens, and underscores.`
+        `Invalid registry name: ${this.definition.registry_name}. Must be 1-255 letters, digits or - _ $ # .`
       );
     }
     if (!validateSchemaName(this.definition.schema_name)) {
       throw new Error(
-        `Invalid schema name: ${this.definition.schema_name}. Must be 1-255 characters and contain only letters, numbers, hyphens, underscores, and dots.`
+        `Invalid schema name: ${this.definition.schema_name}. Must be 1-255 letters, digits or - _ $ # .`
       );
     }
     if (!this.definition.schema_definition || this.definition.schema_definition.trim() === "") {
       throw new Error("schema_definition is required and cannot be empty");
     }
-    const validFormats = ["AVRO", "JSON", "PROTOBUF"];
-    if (!validFormats.includes(this.definition.data_format)) {
-      throw new Error(`Invalid data_format: ${this.definition.data_format}. Must be one of: ${validFormats.join(", ")}`);
+    if (DATA_FORMATS.indexOf(this.dataFormat) < 0) {
+      throw new Error(`Invalid data_format: ${this.dataFormat}. Must be one of: ${DATA_FORMATS.join(", ")}`);
     }
-    if (this.definition.compatibility) {
-      const validCompatibility = [
-        "NONE",
-        "DISABLED",
-        "BACKWARD",
-        "BACKWARD_ALL",
-        "FORWARD",
-        "FORWARD_ALL",
-        "FULL",
-        "FULL_ALL"
-      ];
-      if (!validCompatibility.includes(this.definition.compatibility)) {
-        throw new Error(`Invalid compatibility: ${this.definition.compatibility}. Must be one of: ${validCompatibility.join(", ")}`);
-      }
+    const compatibility = this.definition.compatibility;
+    if (compatibility && COMPATIBILITY_MODES.indexOf(compatibility) < 0) {
+      throw new Error(`Invalid compatibility: ${compatibility}. Must be one of: ${COMPATIBILITY_MODES.join(", ")}`);
     }
+  }
+  schemaId() {
+    return {
+      SchemaName: this.state.schema_name ?? this.definition.schema_name,
+      RegistryName: this.state.registry_name ?? this.definition.registry_name
+    };
   }
   create() {
     this.validateDefinition();
-    try {
-      const existing = this.getSchemaInfo();
-      if (existing) {
-        this.state = {
-          schema_arn: existing.SchemaArn,
-          schema_name: existing.SchemaName,
-          registry_name: existing.RegistryName,
-          registry_arn: existing.RegistryArn,
-          status: existing.SchemaStatus,
-          data_format: existing.DataFormat,
-          compatibility: existing.Compatibility,
-          latest_schema_version: existing.LatestSchemaVersion,
-          schema_version_id: existing.LatestSchemaVersionId,
-          schema_version_status: existing.LatestSchemaVersionStatus,
-          created_time: existing.CreatedTime,
-          updated_time: existing.UpdatedTime,
-          existing: true
+    const name = this.definition.schema_name;
+    const registry = this.definition.registry_name;
+    const { resource: info, adopted } = ensureCreated({
+      find: /* @__PURE__ */ __name(() => this.schemaInfo(), "find"),
+      // A create that may have gone through is looked for, not sent again.
+      create: /* @__PURE__ */ __name(() => {
+        const params = {
+          RegistryId: { RegistryName: registry },
+          SchemaName: name,
+          DataFormat: this.dataFormat,
+          SchemaDefinition: this.definition.schema_definition,
+          Tags: { ...flatTags(this.definition.tags), [OWNER_TAG]: this.path }
         };
-        return;
+        if (this.definition.compatibility) params.Compatibility = this.definition.compatibility;
+        if (this.definition.schema_description) params.Description = this.definition.schema_description;
+        const res = this.send("CreateSchema", params, false);
+        if (typeof res.SchemaArn !== "string") throw new Error(`Glue CreateSchema for ${name} returned no SchemaArn`);
+        return res;
+      }, "create"),
+      what: `schema ${registry}/${name}`
+    });
+    const owned = !adopted || this.tagsOf(info.SchemaArn)[OWNER_TAG] === this.path;
+    this.state.existing = !owned;
+    this.record(info);
+    if (!adopted) {
+      if (info.SchemaVersionId) {
+        this.state.schema_version_id = info.SchemaVersionId;
+        this.state.schema_version_number = 1;
+        this.state.schema_version_status = info.SchemaVersionStatus;
+      } else {
+        const first = this.versionByDefinition(this.definition.schema_definition);
+        if (first) this.recordVersion(first);
       }
-    } catch (error) {
-      if (!this.isNotFoundError(error)) {
-        throw error;
-      }
+      cli.output(`created schema ${registry}/${name}`);
+    } else if (owned) {
+      this.apply(info);
+    } else {
+      const latest = this.versionInfo({ SchemaId: this.schemaId(), SchemaVersionNumber: { LatestVersion: true } });
+      if (latest) this.recordVersion(latest);
+      cli.output(`schema ${registry}/${name} already exists; adopting it as it is (it will not be deleted with this entity)`);
     }
-    const params = {
-      RegistryId: { RegistryName: this.definition.registry_name },
-      SchemaName: this.definition.schema_name,
-      DataFormat: this.definition.data_format,
-      SchemaDefinition: this.definition.schema_definition
-    };
-    if (this.definition.compatibility) {
-      params.Compatibility = this.definition.compatibility;
-    }
-    if (this.definition.schema_description) {
-      params.Description = this.definition.schema_description;
-    }
-    if (this.definition.tags && Object.keys(this.definition.tags).length > 0) {
-      params.Tags = this.definition.tags;
-    }
-    const response = this.makeGlueRequest("CreateSchema", params);
-    this.state = {
-      schema_arn: response.SchemaArn,
-      schema_name: response.SchemaName,
-      registry_name: response.RegistryName,
-      registry_arn: response.RegistryArn,
-      status: response.SchemaStatus,
-      data_format: response.DataFormat,
-      compatibility: response.Compatibility,
-      latest_schema_version: response.LatestSchemaVersion,
-      schema_version_id: response.SchemaVersionId,
-      schema_version_status: response.SchemaVersionStatus,
-      existing: false
-    };
   }
   checkReadiness() {
-    if (!this.state.schema_name || !this.state.registry_name) {
-      return false;
+    if (!this.state.schema_name || !this.state.registry_name) return false;
+    const info = this.schemaInfo();
+    if (!info) return false;
+    this.record(info);
+    if (info.SchemaStatus !== "AVAILABLE") return false;
+    if (!this.state.schema_version_id) return true;
+    const version = this.versionInfo({ SchemaVersionId: this.state.schema_version_id });
+    if (!version) return false;
+    this.recordVersion(version);
+    if (version.Status === "FAILURE") {
+      throw new Error(`schema version ${version.VersionNumber} of ${this.state.schema_name} failed: it breaks the schema's ${info.Compatibility} compatibility`);
     }
-    try {
-      const info = this.getSchemaInfo();
-      if (!info) {
-        return false;
-      }
-      this.state.status = info.SchemaStatus;
-      this.state.latest_schema_version = info.LatestSchemaVersion;
-      this.state.schema_version_id = info.LatestSchemaVersionId;
-      this.state.schema_version_status = info.LatestSchemaVersionStatus;
-      return info.SchemaStatus === "AVAILABLE";
-    } catch (error) {
-      return false;
-    }
+    return version.Status === "AVAILABLE";
   }
   checkLiveness() {
     return this.checkReadiness();
   }
   update() {
     if (!this.state.schema_name || !this.state.registry_name) {
-      throw new Error("Schema not created yet");
+      this.create();
+      return;
     }
     this.validateDefinition();
-    const compatibilityChanged = this.definition.compatibility && this.definition.compatibility !== this.state.compatibility;
-    const currentInfo = this.getSchemaInfo();
-    const descriptionChanged = this.definition.schema_description !== void 0 && this.definition.schema_description !== (currentInfo?.Description || "");
-    if (compatibilityChanged || descriptionChanged) {
-      const params = {
-        SchemaId: {
-          SchemaName: this.state.schema_name,
-          RegistryName: this.state.registry_name
-        }
-      };
-      if (this.definition.compatibility) {
-        params.Compatibility = this.definition.compatibility;
-      } else if (this.state.compatibility) {
-        params.Compatibility = this.state.compatibility;
-      }
-      if (this.definition.schema_description !== void 0) {
-        params.Description = this.definition.schema_description;
-      }
-      this.makeGlueRequest("UpdateSchema", params);
-      if (this.definition.compatibility) {
-        this.state.compatibility = this.definition.compatibility;
-      }
+    if (this.definition.schema_name !== this.state.schema_name || this.definition.registry_name !== this.state.registry_name) {
+      throw new Error(
+        `schema_name and registry_name cannot change (${this.state.registry_name}/${this.state.schema_name} -> ${this.definition.registry_name}/${this.definition.schema_name}); delete this entity and create a new one`
+      );
     }
-    if (this.definition.tags) {
-      this.updateTags();
+    if (this.state.existing) {
+      cli.output(`schema ${this.state.schema_name} was adopted; leaving its settings as they are`);
+      return;
+    }
+    const info = this.schemaInfo();
+    if (!info) {
+      cli.output(`schema ${this.state.schema_name} is gone; creating it again`);
+      this.state.schema_name = void 0;
+      this.state.schema_arn = void 0;
+      this.state.schema_version_id = void 0;
+      this.create();
+      return;
+    }
+    this.apply(info);
+  }
+  /** Brings the schema's settings, tags and definition to the entity's definition. */
+  apply(info) {
+    if (info.DataFormat && info.DataFormat !== this.dataFormat) {
+      throw new Error(`schema ${info.SchemaName} has data_format ${info.DataFormat}, and that cannot be changed`);
+    }
+    const params = { SchemaId: this.schemaId() };
+    const changed = [];
+    const compatibility = this.definition.compatibility;
+    if (compatibility && compatibility !== info.Compatibility) {
+      params.Compatibility = compatibility;
+      params.SchemaVersionNumber = { LatestVersion: true };
+      changed.push("compatibility");
+    }
+    const description = this.definition.schema_description;
+    if (description !== void 0 && description !== (info.Description ?? "")) {
+      params.Description = description;
+      changed.push("description");
+    }
+    if (changed.length > 0) {
+      this.send("UpdateSchema", params);
+      if (params.Compatibility) this.state.compatibility = compatibility;
+      cli.output(`updated ${changed.join(" and ")} of schema ${info.SchemaName}`);
+    }
+    this.syncTags(info.SchemaArn, flatTags(this.definition.tags));
+    this.registerDefinition();
+  }
+  /**
+   * Makes schema_definition a version of the schema, registering it if no
+   * version holds it yet. Glue checks compatibility as it registers: a
+   * version it refuses is removed again and the step fails with the reason.
+   */
+  registerDefinition() {
+    const definition = this.definition.schema_definition;
+    const { resource: version, adopted } = ensureCreated({
+      find: /* @__PURE__ */ __name(() => this.versionByDefinition(definition), "find"),
+      create: /* @__PURE__ */ __name(() => {
+        const res = this.send("RegisterSchemaVersion", { SchemaId: this.schemaId(), SchemaDefinition: definition }, false);
+        if (typeof res.SchemaVersionId !== "string") throw new Error("Glue RegisterSchemaVersion returned no SchemaVersionId");
+        return res;
+      }, "create"),
+      what: `a version of schema ${this.state.schema_name} with this definition`
+    });
+    if (version.Status === "FAILURE") {
+      const number = version.VersionNumber ?? "";
+      const mode = this.state.compatibility ?? this.definition.compatibility ?? "BACKWARD";
+      if (!adopted && number !== "") this.removeVersion(number);
+      throw new Error(`Glue refused the new schema_definition of ${this.state.schema_name}: it is not ${mode}-compatible with the schema's versions${!adopted ? `; the failed version ${number} was removed` : ""}`);
+    }
+    if (!adopted) cli.output(`registered version ${version.VersionNumber} of schema ${this.state.schema_name}`);
+    this.state.schema_version_id = version.SchemaVersionId;
+    this.state.schema_version_status = version.Status;
+    if (version.VersionNumber !== void 0) this.state.schema_version_number = version.VersionNumber;
+    if (!adopted && version.VersionNumber !== void 0) this.state.latest_schema_version = version.VersionNumber;
+  }
+  /** Deletes version number of this schema, reporting rather than failing if it can't. */
+  removeVersion(number) {
+    try {
+      this.send("DeleteSchemaVersions", { SchemaId: this.schemaId(), Versions: String(number) });
+    } catch (e) {
+      cli.output(`could not remove failed version ${number}: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
   delete() {
     if (!this.state.schema_name || !this.state.registry_name) {
+      cli.output("schema was never created; nothing to delete");
       return;
     }
     if (this.state.existing) {
+      cli.output(`schema ${this.state.schema_name} was adopted; leaving it in place`);
       return;
     }
     try {
-      this.makeGlueRequest("DeleteSchema", {
-        SchemaId: {
-          SchemaName: this.state.schema_name,
-          RegistryName: this.state.registry_name
-        }
-      });
+      this.send("DeleteSchema", { SchemaId: this.schemaId() });
       this.state.status = "DELETING";
-    } catch (error) {
-      if (this.isNotFoundError(error)) {
-        return;
-      }
-      throw error;
+      cli.output(`deleting schema ${this.state.registry_name}/${this.state.schema_name}`);
+    } catch (e) {
+      if (!isNotFound(e)) throw e;
+      cli.output(`schema ${this.state.schema_name} is gone already`);
     }
   }
-  /**
-   * Get schema information from AWS
-   * @param schemaName - Schema name to query (defaults to state.schema_name for post-creation operations)
-   * @param registryName - Registry name to query (defaults to state.registry_name for post-creation operations)
-   */
-  getSchemaInfo(schemaName, registryName) {
-    const targetSchemaName = schemaName || this.state.schema_name || this.definition.schema_name;
-    const targetRegistryName = registryName || this.state.registry_name || this.definition.registry_name;
-    try {
-      return this.makeGlueRequest("GetSchema", {
-        SchemaId: {
-          SchemaName: targetSchemaName,
-          RegistryName: targetRegistryName
-        }
-      });
-    } catch (error) {
-      if (this.isNotFoundError(error)) {
-        return null;
-      }
-      throw error;
-    }
+  checkDeleted() {
+    if (!this.state.schema_name || this.state.existing) return true;
+    return this.schemaInfo() === void 0;
   }
-  /**
-   * Update tags on the schema
-   */
-  updateTags() {
-    if (!this.state.schema_arn || !this.definition.tags) {
-      return;
-    }
-    const currentTags = this.getTags();
-    const newTags = this.definition.tags;
-    const tagsToRemove = Object.keys(currentTags).filter((key) => !(key in newTags));
-    if (tagsToRemove.length > 0) {
-      this.makeGlueRequest("UntagResource", {
-        ResourceArn: this.state.schema_arn,
-        TagsToRemove: tagsToRemove
-      });
-    }
-    if (Object.keys(newTags).length > 0) {
-      this.makeGlueRequest("TagResource", {
-        ResourceArn: this.state.schema_arn,
-        TagsToAdd: newTags
-      });
-    }
+  record(info) {
+    this.state.schema_arn = info.SchemaArn;
+    this.state.schema_name = info.SchemaName;
+    this.state.registry_name = info.RegistryName;
+    this.state.registry_arn = info.RegistryArn;
+    this.state.status = info.SchemaStatus ?? "AVAILABLE";
+    this.state.data_format = info.DataFormat;
+    this.state.compatibility = info.Compatibility;
+    if (info.LatestSchemaVersion !== void 0) this.state.latest_schema_version = info.LatestSchemaVersion;
+    if (info.CreatedTime) this.state.created_time = info.CreatedTime;
+    if (info.UpdatedTime) this.state.updated_time = info.UpdatedTime;
   }
-  /**
-   * Get current tags on the schema
-   */
-  getTags() {
-    if (!this.state.schema_arn) {
-      return {};
-    }
-    try {
-      const response = this.makeGlueRequest("GetTags", {
-        ResourceArn: this.state.schema_arn
-      });
-      return response.Tags || {};
-    } catch (error) {
-      return {};
-    }
+  recordVersion(version) {
+    this.state.schema_version_id = version.SchemaVersionId;
+    this.state.schema_version_status = version.Status;
+    if (version.VersionNumber !== void 0) this.state.schema_version_number = version.VersionNumber;
+  }
+  /** The schema, or undefined if there is none. */
+  schemaInfo() {
+    return this.getOrNone("GetSchema", { SchemaId: this.schemaId() });
+  }
+  /** A schema version, or undefined if there is none. */
+  versionInfo(params) {
+    return this.getOrNone("GetSchemaVersion", params);
+  }
+  /** The version of this schema holding definition, or undefined. */
+  versionByDefinition(definition) {
+    const found = this.getOrNone("GetSchemaByDefinition", { SchemaId: this.schemaId(), SchemaDefinition: definition });
+    if (!found) return void 0;
+    const full = this.versionInfo({ SchemaVersionId: found.SchemaVersionId });
+    return full ?? found;
+  }
+  requireSchema() {
+    if (!this.state.schema_name || !this.state.registry_name) throw new Error("Schema not created yet");
   }
   getInfo() {
-    if (!this.state.schema_name || !this.state.registry_name) {
-      throw new Error("Schema not created yet");
-    }
-    const info = this.getSchemaInfo();
-    if (!info) {
-      throw new Error(`Schema ${this.state.schema_name} not found`);
-    }
+    this.requireSchema();
+    const info = this.schemaInfo();
+    if (!info) throw new Error(`Schema ${this.state.schema_name} not found`);
+    const latest = this.versionInfo({ SchemaId: this.schemaId(), SchemaVersionNumber: { LatestVersion: true } });
     cli.output("==================================================");
     cli.output(`Schema: ${info.SchemaName}`);
     cli.output("==================================================");
@@ -306,114 +322,69 @@ var _Schema = class _Schema extends (_a = AWSGlueSchemaRegistryEntity, _getInfo_
     cli.output(`Status: ${info.SchemaStatus}`);
     cli.output(`Data Format: ${info.DataFormat}`);
     cli.output(`Compatibility: ${info.Compatibility}`);
-    if (info.Description) {
-      cli.output(`Description: ${info.Description}`);
-    }
+    if (info.Description) cli.output(`Description: ${info.Description}`);
     cli.output("");
     cli.output("Version Info:");
     cli.output(`  Latest Version: ${info.LatestSchemaVersion}`);
-    cli.output(`  Version ID: ${info.LatestSchemaVersionId}`);
-    cli.output(`  Version Status: ${info.LatestSchemaVersionStatus}`);
+    if (latest) {
+      cli.output(`  Version ID: ${latest.SchemaVersionId}`);
+      cli.output(`  Version Status: ${latest.Status}`);
+    }
+    if (this.state.schema_version_number !== void 0) cli.output(`  This entity's definition: version ${this.state.schema_version_number}`);
     cli.output("");
     cli.output(`Created: ${info.CreatedTime}`);
-    if (info.UpdatedTime) {
-      cli.output(`Updated: ${info.UpdatedTime}`);
-    }
-    const tags = this.getTags();
+    if (info.UpdatedTime) cli.output(`Updated: ${info.UpdatedTime}`);
+    const tags = this.tagsOf(info.SchemaArn);
     if (Object.keys(tags).length > 0) {
       cli.output("");
       cli.output("Tags:");
-      for (const [key, value] of Object.entries(tags)) {
-        cli.output(`  ${key}: ${value}`);
-      }
+      for (const [key, value] of Object.entries(tags)) cli.output(`  ${key}: ${value}`);
     }
     cli.output("==================================================");
   }
   registerVersion(args) {
-    if (!this.state.schema_name || !this.state.registry_name) {
-      throw new Error("Schema not created yet");
-    }
+    this.requireSchema();
     const schemaDefinition = args?.schema_definition || this.definition.schema_definition;
-    if (!schemaDefinition) {
-      throw new Error("schema_definition is required");
+    if (!schemaDefinition) throw new Error("schema_definition is required");
+    cli.output(`Registering a version of schema '${this.state.schema_name}'...`);
+    const response = this.send("RegisterSchemaVersion", { SchemaId: this.schemaId(), SchemaDefinition: schemaDefinition });
+    if (response.Status === "FAILURE") {
+      this.removeVersion(response.VersionNumber);
+      throw new Error(`Glue refused the schema version: it is not ${this.state.compatibility ?? "BACKWARD"}-compatible with the schema's versions; the failed version ${response.VersionNumber} was removed`);
     }
-    cli.output(`Registering new version for schema '${this.state.schema_name}'...`);
-    const response = this.makeGlueRequest("RegisterSchemaVersion", {
-      SchemaId: {
-        SchemaName: this.state.schema_name,
-        RegistryName: this.state.registry_name
-      },
-      SchemaDefinition: schemaDefinition
-    });
-    cli.output("");
-    cli.output("\u2705 Schema version registered!");
-    cli.output(`   Version Number: ${response.VersionNumber}`);
-    cli.output(`   Version ID: ${response.SchemaVersionId}`);
-    cli.output(`   Status: ${response.Status}`);
-    this.state.latest_schema_version = response.VersionNumber;
-    this.state.schema_version_id = response.SchemaVersionId;
-    this.state.schema_version_status = response.Status;
+    cli.output(`Schema version registered: version ${response.VersionNumber} (${response.SchemaVersionId}), ${response.Status}`);
+    this.state.latest_schema_version = Math.max(this.state.latest_schema_version ?? 0, response.VersionNumber ?? 0);
   }
   listVersions(args) {
-    if (!this.state.schema_name || !this.state.registry_name) {
-      throw new Error("Schema not created yet");
-    }
-    const params = {
-      SchemaId: {
-        SchemaName: this.state.schema_name,
-        RegistryName: this.state.registry_name
-      }
-    };
-    if (args?.max_results) {
-      params.MaxResults = parseInt(args.max_results, 10);
-    }
-    if (args?.next_token) {
-      params.NextToken = args.next_token;
-    }
-    const response = this.makeGlueRequest("ListSchemaVersions", params);
+    this.requireSchema();
+    const params = { SchemaId: this.schemaId() };
+    if (args?.max_results) params.MaxResults = intArg(args.max_results, "max_results");
+    if (args?.next_token) params.NextToken = args.next_token;
+    const response = this.send("ListSchemaVersions", params);
+    const versions = (response.Schemas ?? []).slice().sort((a, b) => (a.VersionNumber ?? 0) - (b.VersionNumber ?? 0));
     cli.output("==================================================");
     cli.output(`Versions of Schema: ${this.state.schema_name}`);
     cli.output("==================================================");
-    if (response.Schemas && response.Schemas.length > 0) {
-      cli.output(`Total: ${response.Schemas.length} version(s)`);
+    if (versions.length === 0) {
+      cli.output("No versions found.");
+    } else {
+      cli.output(`Total: ${versions.length} version(s)`);
       cli.output("");
-      for (const version of response.Schemas) {
+      for (const version of versions) {
         const isLatest = version.VersionNumber === this.state.latest_schema_version ? " (latest)" : "";
-        cli.output(`\u{1F4CB} Version ${version.VersionNumber}${isLatest}`);
+        cli.output(`Version ${version.VersionNumber}${isLatest}`);
         cli.output(`   Version ID: ${version.SchemaVersionId}`);
         cli.output(`   Status: ${version.Status}`);
         cli.output(`   Created: ${version.CreatedTime}`);
         cli.output("");
       }
-      if (response.NextToken) {
-        cli.output(`\u{1F4DD} More versions available. Use next_token="${response.NextToken}" to see more.`);
-      }
-    } else {
-      cli.output("No versions found.");
+      if (response.NextToken) cli.output(`More versions available. Use next_token="${response.NextToken}" to see more.`);
     }
     cli.output("==================================================");
   }
   getVersion(args) {
-    if (!this.state.schema_name || !this.state.registry_name) {
-      throw new Error("Schema not created yet");
-    }
-    const params = {};
-    if (args?.version_id) {
-      params.SchemaVersionId = args.version_id;
-    } else {
-      params.SchemaId = {
-        SchemaName: this.state.schema_name,
-        RegistryName: this.state.registry_name
-      };
-      if (args?.version_number) {
-        params.SchemaVersionNumber = {
-          VersionNumber: parseInt(args.version_number, 10)
-        };
-      } else {
-        params.SchemaVersionNumber = { LatestVersion: true };
-      }
-    }
-    const response = this.makeGlueRequest("GetSchemaVersion", params);
+    this.requireSchema();
+    const response = this.send("GetSchemaVersion", this.versionParams(args));
     cli.output("==================================================");
     cli.output(`Schema Version Details`);
     cli.output("==================================================");
@@ -430,80 +401,46 @@ var _Schema = class _Schema extends (_a = AWSGlueSchemaRegistryEntity, _getInfo_
     cli.output("==================================================");
   }
   checkValidity(args) {
-    if (!this.state.schema_name || !this.state.registry_name) {
-      throw new Error("Schema not created yet");
-    }
-    const schemaDefinition = args?.schema_definition;
-    if (!schemaDefinition) {
-      throw new Error("schema_definition is required");
-    }
-    cli.output(`Checking schema validity for '${this.state.schema_name}'...`);
-    cli.output(`Data format: ${this.state.data_format}`);
-    cli.output("");
-    const response = this.makeGlueRequest("CheckSchemaVersionValidity", {
-      DataFormat: this.state.data_format,
-      SchemaDefinition: schemaDefinition
-    });
-    cli.output("");
+    this.requireSchema();
+    const schemaDefinition = args?.schema_definition || this.definition.schema_definition;
+    if (!schemaDefinition) throw new Error("schema_definition is required");
+    const format = this.state.data_format ?? this.dataFormat;
+    const response = this.send("CheckSchemaVersionValidity", { DataFormat: format, SchemaDefinition: schemaDefinition });
     if (response.Valid) {
-      cli.output("\u2705 Schema definition is syntactically VALID!");
-      cli.output("");
-      cli.output("\u26A0\uFE0F  NOTE: This only validates syntax, not compatibility.");
-      cli.output("   To check compatibility with previous versions, use 'register-version'.");
-      cli.output(`   Current compatibility mode: ${this.state.compatibility || "NONE"}`);
+      cli.output(`The schema definition is valid ${format}.`);
+      cli.output(`This checks syntax only, not ${this.state.compatibility ?? "BACKWARD"} compatibility with earlier versions.`);
     } else {
-      cli.output("\u274C Schema definition is INVALID (syntax error).");
-      if (response.Error) {
-        cli.output(`   Error: ${response.Error}`);
-      }
+      cli.output(`The schema definition is not valid ${format}.`);
+      if (response.Error) cli.output(`Error: ${response.Error}`);
     }
   }
   getDiff(args) {
-    if (!this.state.schema_name || !this.state.registry_name) {
-      throw new Error("Schema not created yet");
-    }
-    const firstVersion = args?.first_version ? parseInt(args.first_version, 10) : 1;
-    const secondVersion = args?.second_version ? parseInt(args.second_version, 10) : this.state.latest_schema_version || 1;
-    cli.output(`Getting diff between version ${firstVersion} and ${secondVersion}...`);
-    const response = this.makeGlueRequest("GetSchemaVersionsDiff", {
-      SchemaId: {
-        SchemaName: this.state.schema_name,
-        RegistryName: this.state.registry_name
-      },
+    this.requireSchema();
+    const firstVersion = args?.first_version ? intArg(args.first_version, "first_version") : 1;
+    const secondVersion = args?.second_version ? intArg(args.second_version, "second_version") : this.state.latest_schema_version || 1;
+    const response = this.send("GetSchemaVersionsDiff", {
+      SchemaId: this.schemaId(),
       FirstSchemaVersionNumber: { VersionNumber: firstVersion },
       SecondSchemaVersionNumber: { VersionNumber: secondVersion },
       SchemaDiffType: "SYNTAX_DIFF"
     });
-    cli.output("");
     cli.output("==================================================");
-    cli.output(`Schema Diff: v${firstVersion} \u2192 v${secondVersion}`);
+    cli.output(`Schema Diff: v${firstVersion} -> v${secondVersion}`);
     cli.output("==================================================");
-    if (response.Diff) {
-      cli.output(response.Diff);
-    } else {
-      cli.output("No differences found or diff not available.");
-    }
+    cli.output(response.Diff ? response.Diff : "No differences found or diff not available.");
     cli.output("==================================================");
   }
   getDefinition(args) {
-    if (!this.state.schema_name || !this.state.registry_name) {
-      throw new Error("Schema not created yet");
-    }
-    const params = {
-      SchemaId: {
-        SchemaName: this.state.schema_name,
-        RegistryName: this.state.registry_name
-      }
-    };
-    if (args?.version_number) {
-      params.SchemaVersionNumber = {
-        VersionNumber: parseInt(args.version_number, 10)
-      };
-    } else {
-      params.SchemaVersionNumber = { LatestVersion: true };
-    }
-    const response = this.makeGlueRequest("GetSchemaVersion", params);
+    this.requireSchema();
+    const response = this.send("GetSchemaVersion", this.versionParams(args));
     cli.output(response.SchemaDefinition);
+  }
+  versionParams(args) {
+    if (args?.version_id) return { SchemaVersionId: args.version_id };
+    return {
+      SchemaId: this.schemaId(),
+      SchemaVersionNumber: args?.version_number ? { VersionNumber: intArg(args.version_number, "version_number") } : { LatestVersion: true }
+    };
   }
 };
 _init = __decoratorStart(_a);
@@ -516,7 +453,7 @@ __decorateElement(_init, 1, "getDiff", _getDiff_dec, _Schema);
 __decorateElement(_init, 1, "getDefinition", _getDefinition_dec, _Schema);
 __decoratorMetadata(_init, _Schema);
 __name(_Schema, "Schema");
-__publicField(_Schema, "readiness", { period: 5, initialDelay: 2, attempts: 12 });
+__publicField(_Schema, "readiness", { period: 5, initialDelay: 2, attempts: 24 });
 var Schema = _Schema;
 
 

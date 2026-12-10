@@ -5,8 +5,11 @@ iam-policy:
     name: IAMPolicy
     description: |-
       AWS IAM Policy entity.
-      Creates and manages IAM policies for fine-grained permissions.
-      Policies define what actions are allowed or denied on AWS resources.
+      Creates a customer managed IAM policy, writes a new default version when
+      the document changes (removing the oldest when IAM's limit of five is
+      reached), and on delete detaches it from everything and deletes it with
+      all its versions. A policy of that name that this entity did not make is
+      used but left alone.
 
       ## Secrets
       - Reads: none (authenticated via AWS provider)
@@ -18,37 +21,38 @@ iam-policy:
 
       ## Composing with Other Entities
       Works with:
-      - `aws-iam/role` - Attach policy to roles
-      - `aws-iam/user` - Attach policy to users
-    version-hash: a636063f7aa3
+      - `aws-iam/iam-role` - Attach through `attached_policies`
+      - `aws-iam/iam-user` - Attach through `attached_policy_arns`
+    version-hash: b83c6c8e7f29
   schema:
     region:
       type: string
-      description: AWS region for IAM operations (signing region)
+      description: 'AWS region; IAM is global, so this only matters to actions that print it'
     policy_name:
       type: string
+      minLength: 1
+      maxLength: 128
       description: IAM policy name
     policy_document:
-      description: Policy document (JSON object or string)
+      description: 'Policy document, as YAML or a JSON string'
     path:
       type: string
-      description: Optional path for the policy (defaults to "/")
+      description: Path for the policy ("/" when left out); fixed once the policy exists
     policy_description:
       type: string
-      description: Human-readable description for the policy
+      description: Description of the policy; fixed once the policy exists
     tags:
       type: object
       additionalProperties:
         type: string
-        description: Resource tags for the policy
-      description: Resource tags for the policy
+        description: Tags for the policy
+      description: Tags for the policy
     required:
-      - region
       - policy_name
   state-schema:
     existing:
       type: boolean
-      description: Indicates if the resource pre-existed before this entity managed it
+      description: The resource existed before this entity and was not made by it; it is left alone
     policy_arn:
       type: string
       description: Policy ARN
@@ -57,19 +61,28 @@ iam-policy:
       description: Policy ID
     default_version_id:
       type: string
-      description: Default version identifier
+      description: ID of the version in force
     attachment_count:
       type: number
-      description: Number of attachments to principals
+      description: 'Number of users, groups and roles it is attached to, when last read'
     create_date:
       type: string
-      description: Creation timestamp
+      description: When the policy was created
     update_date:
       type: string
-      description: Last update timestamp
+      description: When the policy last changed
   lifecycle:
     sync: <<< iam-policy-sync.js
+    get-info: ''
+  checks:
+    readiness:
+      period: 5
+      initialDelay: 2
+      attempts: 24
+    liveness:
+      period: 300
   requires:
-    - aws-iam/iam-base
-    - aws-iam/common
     - cli
+    - monkec/base
+    - monkec/resilience
+    - aws-iam/iam-base

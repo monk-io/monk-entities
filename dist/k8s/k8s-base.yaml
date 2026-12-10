@@ -2,5 +2,5 @@ namespace: k8s
 k8s-base:
   defines: module
   metadata:
-    version-hash: 3211c92939c9
+    version-hash: 83917135315e
   source: <<< k8s-base.ts

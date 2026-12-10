@@ -153,6 +153,8 @@ function buildLifecycleConfigXml(rules) {
         });
       }
       ruleXml += "</Filter>";
+    } else {
+      ruleXml += "<Filter></Filter>";
     }
     if (rule.expiration) {
       ruleXml += "<Expiration>";

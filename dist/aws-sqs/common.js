@@ -22,27 +22,25 @@ var common_exports = {};
 __export(common_exports, {
   DEFAULT_FIFO_QUEUE_ATTRIBUTES: () => DEFAULT_FIFO_QUEUE_ATTRIBUTES,
   DEFAULT_STANDARD_QUEUE_ATTRIBUTES: () => DEFAULT_STANDARD_QUEUE_ATTRIBUTES,
-  buildQueueArn: () => buildQueueArn,
-  calculateMD5: () => calculateMD5,
-  convertAttributesFromApiFormat: () => convertAttributesFromApiFormat,
+  FALLBACK_PRICES: () => FALLBACK_PRICES,
+  QUEUE_TYPE_FIFO: () => QUEUE_TYPE_FIFO,
+  QUEUE_TYPE_STANDARD: () => QUEUE_TYPE_STANDARD,
   convertAttributesToApiFormat: () => convertAttributesToApiFormat,
-  createBasicQueuePolicy: () => createBasicQueuePolicy,
-  exponentialBackoffWait: () => exponentialBackoffWait,
-  extractAccountIdFromArn: () => extractAccountIdFromArn,
   extractQueueNameFromUrl: () => extractQueueNameFromUrl,
+  flatStrings: () => flatStrings,
   generateMessageDeduplicationId: () => generateMessageDeduplicationId,
   isFifoQueue: () => isFifoQueue,
-  parseSQSError: () => parseSQSError,
-  validateMessageBodySize: () => validateMessageBodySize,
+  parsePriceTiers: () => parsePriceTiers,
+  partitionOf: () => partitionOf,
+  queueArnFromUrl: () => queueArnFromUrl,
+  sameAttribute: () => sameAttribute,
+  tieredCost: () => tieredCost,
   validateQueueName: () => validateQueueName
 });
 module.exports = __toCommonJS(common_exports);
 function validateQueueName(name) {
-  if (!name || name.length < 1 || name.length > 80) {
-    return false;
-  }
-  const validPattern = /^[a-zA-Z0-9_-]+(\.fifo)?$/;
-  return validPattern.test(name);
+  if (!name || name.length > 80) return false;
+  return /^[a-zA-Z0-9_-]+(\.fifo)?$/.test(name);
 }
 function isFifoQueue(queueName) {
   return queueName.endsWith(".fifo");
@@ -51,163 +49,63 @@ function extractQueueNameFromUrl(queueUrl) {
   const parts = queueUrl.split("/");
   return parts[parts.length - 1];
 }
-function extractAccountIdFromArn(arn) {
-  const parts = arn.split(":");
-  return parts.length >= 5 ? parts[4] : "";
+function partitionOf(region) {
+  if (region.startsWith("cn-")) return "aws-cn";
+  if (region.startsWith("us-gov-")) return "aws-us-gov";
+  return "aws";
 }
-function buildQueueArn(region, accountId, queueName) {
-  return `arn:aws:sqs:${region}:${accountId}:${queueName}`;
+function queueArnFromUrl(queueUrl, region) {
+  const m = /^https?:\/\/[^/]+\/(\d{12})\/([^/?#]+)$/.exec(queueUrl);
+  if (!m) return void 0;
+  return `arn:${partitionOf(region)}:sqs:${region}:${m[1]}:${m[2]}`;
 }
 function convertAttributesToApiFormat(attributes) {
-  const apiAttributes = {};
-  if (attributes.DelaySeconds !== void 0) {
-    apiAttributes.DelaySeconds = attributes.DelaySeconds.toString();
+  const api = {};
+  for (const [name, value] of Object.entries(attributes)) {
+    if (value === void 0 || value === null) continue;
+    if (name === "RedrivePolicy" || name === "RedriveAllowPolicy") {
+      const v = {};
+      for (const [k, x] of Object.entries(value)) if (x !== void 0) v[k] = x;
+      api[name] = JSON.stringify(v);
+    } else {
+      api[name] = String(value);
+    }
   }
-  if (attributes.MaximumMessageSize !== void 0) {
-    apiAttributes.MaximumMessageSize = attributes.MaximumMessageSize.toString();
-  }
-  if (attributes.MessageRetentionPeriod !== void 0) {
-    apiAttributes.MessageRetentionPeriod = attributes.MessageRetentionPeriod.toString();
-  }
-  if (attributes.Policy !== void 0) {
-    apiAttributes.Policy = attributes.Policy;
-  }
-  if (attributes.ReceiveMessageWaitTimeSeconds !== void 0) {
-    apiAttributes.ReceiveMessageWaitTimeSeconds = attributes.ReceiveMessageWaitTimeSeconds.toString();
-  }
-  if (attributes.VisibilityTimeout !== void 0) {
-    apiAttributes.VisibilityTimeout = attributes.VisibilityTimeout.toString();
-  }
-  if (attributes.FifoQueue !== void 0) {
-    apiAttributes.FifoQueue = attributes.FifoQueue.toString();
-  }
-  if (attributes.ContentBasedDeduplication !== void 0) {
-    apiAttributes.ContentBasedDeduplication = attributes.ContentBasedDeduplication.toString();
-  }
-  if (attributes.KmsMasterKeyId !== void 0) {
-    apiAttributes.KmsMasterKeyId = attributes.KmsMasterKeyId;
-  }
-  if (attributes.KmsDataKeyReusePeriodSeconds !== void 0) {
-    apiAttributes.KmsDataKeyReusePeriodSeconds = attributes.KmsDataKeyReusePeriodSeconds.toString();
-  }
-  if (attributes.RedrivePolicy !== void 0) {
-    apiAttributes.RedrivePolicy = JSON.stringify(attributes.RedrivePolicy);
-  }
-  if (attributes.RedriveAllowPolicy !== void 0) {
-    apiAttributes.RedriveAllowPolicy = JSON.stringify(attributes.RedriveAllowPolicy);
-  }
-  if (attributes.SqsManagedSseEnabled !== void 0) {
-    apiAttributes.SqsManagedSseEnabled = attributes.SqsManagedSseEnabled.toString();
-  }
-  return apiAttributes;
+  return api;
 }
-function convertAttributesFromApiFormat(apiAttributes) {
-  const attributes = {};
-  if (apiAttributes.DelaySeconds) {
-    attributes.DelaySeconds = parseInt(apiAttributes.DelaySeconds, 10);
-  }
-  if (apiAttributes.MaximumMessageSize) {
-    attributes.MaximumMessageSize = parseInt(apiAttributes.MaximumMessageSize, 10);
-  }
-  if (apiAttributes.MessageRetentionPeriod) {
-    attributes.MessageRetentionPeriod = parseInt(apiAttributes.MessageRetentionPeriod, 10);
-  }
-  if (apiAttributes.Policy) {
-    attributes.Policy = apiAttributes.Policy;
-  }
-  if (apiAttributes.ReceiveMessageWaitTimeSeconds) {
-    attributes.ReceiveMessageWaitTimeSeconds = parseInt(apiAttributes.ReceiveMessageWaitTimeSeconds, 10);
-  }
-  if (apiAttributes.VisibilityTimeout) {
-    attributes.VisibilityTimeout = parseInt(apiAttributes.VisibilityTimeout, 10);
-  }
-  if (apiAttributes.FifoQueue) {
-    attributes.FifoQueue = apiAttributes.FifoQueue === "true";
-  }
-  if (apiAttributes.ContentBasedDeduplication) {
-    attributes.ContentBasedDeduplication = apiAttributes.ContentBasedDeduplication === "true";
-  }
-  if (apiAttributes.KmsMasterKeyId) {
-    attributes.KmsMasterKeyId = apiAttributes.KmsMasterKeyId;
-  }
-  if (apiAttributes.KmsDataKeyReusePeriodSeconds) {
-    attributes.KmsDataKeyReusePeriodSeconds = parseInt(apiAttributes.KmsDataKeyReusePeriodSeconds, 10);
-  }
-  if (apiAttributes.RedrivePolicy) {
+function sameAttribute(name, want, have) {
+  if (have === void 0) return false;
+  if (want === have) return true;
+  if (name === "RedrivePolicy" || name === "RedriveAllowPolicy" || name === "Policy") {
     try {
-      attributes.RedrivePolicy = JSON.parse(apiAttributes.RedrivePolicy);
-    } catch (error) {
+      return canonical(JSON.parse(want)) === canonical(JSON.parse(have));
+    } catch (_e) {
+      return false;
     }
   }
-  if (apiAttributes.RedriveAllowPolicy) {
-    try {
-      attributes.RedriveAllowPolicy = JSON.parse(apiAttributes.RedriveAllowPolicy);
-    } catch (error) {
-    }
+  return false;
+}
+function canonical(v) {
+  if (Array.isArray(v)) return `[${v.map(canonical).join(",")}]`;
+  if (v !== null && typeof v === "object") {
+    const o = v;
+    return `{${Object.keys(o).sort().map((k) => `${JSON.stringify(k)}:${canonical(o[k])}`).join(",")}}`;
   }
-  if (apiAttributes.SqsManagedSseEnabled) {
-    attributes.SqsManagedSseEnabled = apiAttributes.SqsManagedSseEnabled === "true";
+  if (typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v)) return v;
+  return JSON.stringify(v);
+}
+function flatStrings(m, prefix = "") {
+  const out = {};
+  for (const [k, v] of Object.entries(m ?? {})) {
+    const key = prefix ? `${prefix}/${k}` : k;
+    if (v !== null && typeof v === "object" && !Array.isArray(v)) Object.assign(out, flatStrings(v, key));
+    else if (v !== void 0 && v !== null) out[key] = String(v);
   }
-  return attributes;
+  return out;
 }
 function generateMessageDeduplicationId() {
-  const timestamp = Date.now().toString();
-  const random = Math.random().toString(36).substring(2, 15);
-  return `${timestamp}-${random}`;
-}
-function validateMessageBodySize(body, maxSize = 262144) {
-  let byteLength = 0;
-  for (let i = 0; i < body.length; i++) {
-    const code = body.charCodeAt(i);
-    if (code < 128) {
-      byteLength += 1;
-    } else if (code < 2048) {
-      byteLength += 2;
-    } else if (code < 65536) {
-      byteLength += 3;
-    } else {
-      byteLength += 4;
-    }
-  }
-  return byteLength <= maxSize;
-}
-function calculateMD5(content) {
-  return `md5-${content.length}-${Date.now()}`;
-}
-function parseSQSError(responseBody) {
-  try {
-    const parsed = JSON.parse(responseBody);
-    return {
-      code: parsed.Error?.Code || "UnknownError",
-      message: parsed.Error?.Message || "Unknown error occurred"
-    };
-  } catch (error) {
-    return {
-      code: "ParseError",
-      message: `Failed to parse error response: ${responseBody}`
-    };
-  }
-}
-function createBasicQueuePolicy(queueArn, allowedActions = ["sqs:*"]) {
-  const policy = {
-    Version: "2012-10-17",
-    Statement: [
-      {
-        Sid: "DefaultPolicy",
-        Effect: "Allow",
-        Principal: {
-          AWS: "*"
-        },
-        Action: allowedActions,
-        Resource: queueArn
-      }
-    ]
-  };
-  return JSON.stringify(policy, null, 2);
-}
-function exponentialBackoffWait(attempt, baseDelay = 1e3, maxDelay = 3e4) {
-  const delay = Math.min(baseDelay * Math.pow(2, attempt - 1), maxDelay);
-  sleep(delay);
+  const random = Math.floor(Math.random() * 4294967296).toString(16).padStart(8, "0");
+  return `monk-${Date.now()}-${random}`;
 }
 var DEFAULT_STANDARD_QUEUE_ATTRIBUTES = {
   DelaySeconds: 0,
@@ -217,28 +115,69 @@ var DEFAULT_STANDARD_QUEUE_ATTRIBUTES = {
   // 4 days
   ReceiveMessageWaitTimeSeconds: 0,
   VisibilityTimeout: 30
-  // Note: FifoQueue is not included as AWS rejects this attribute for standard queues
 };
 var DEFAULT_FIFO_QUEUE_ATTRIBUTES = {
   ...DEFAULT_STANDARD_QUEUE_ATTRIBUTES,
   FifoQueue: true,
   ContentBasedDeduplication: false
 };
+var QUEUE_TYPE_STANDARD = "Standard";
+var QUEUE_TYPE_FIFO = "FIFO (first-in, first-out)";
+var FALLBACK_PRICES = {
+  [QUEUE_TYPE_STANDARD]: [
+    { begin: 0, end: 1e11, price: 4e-7 },
+    { begin: 1e11, end: 2e11, price: 3e-7 },
+    { begin: 2e11, end: Infinity, price: 24e-8 }
+  ],
+  [QUEUE_TYPE_FIFO]: [
+    { begin: 0, end: 1e11, price: 5e-7 },
+    { begin: 1e11, end: 2e11, price: 4e-7 },
+    { begin: 2e11, end: Infinity, price: 35e-8 }
+  ]
+};
+function tieredCost(units, tiers) {
+  let cost = 0;
+  for (const t of tiers) {
+    if (units <= t.begin) break;
+    cost += (Math.min(units, t.end) - t.begin) * t.price;
+  }
+  return cost;
+}
+function parsePriceTiers(body) {
+  const data = JSON.parse(body);
+  const tiers = [];
+  for (const item of data.PriceList ?? []) {
+    const product = typeof item === "string" ? JSON.parse(item) : item;
+    const terms = product?.terms?.OnDemand ?? {};
+    for (const term of Object.values(terms)) {
+      for (const dim of Object.values(term.priceDimensions ?? {})) {
+        const price = parseFloat(dim.pricePerUnit?.USD ?? "");
+        const begin = parseFloat(dim.beginRange ?? "0");
+        const end = dim.endRange === "Inf" || dim.endRange === void 0 ? Infinity : parseFloat(dim.endRange);
+        if (isNaN(price) || isNaN(begin) || isNaN(end)) continue;
+        tiers.push({ begin, end, price });
+      }
+    }
+  }
+  tiers.sort((a, b) => a.begin - b.begin);
+  return tiers;
+}
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   DEFAULT_FIFO_QUEUE_ATTRIBUTES,
   DEFAULT_STANDARD_QUEUE_ATTRIBUTES,
-  buildQueueArn,
-  calculateMD5,
-  convertAttributesFromApiFormat,
+  FALLBACK_PRICES,
+  QUEUE_TYPE_FIFO,
+  QUEUE_TYPE_STANDARD,
   convertAttributesToApiFormat,
-  createBasicQueuePolicy,
-  exponentialBackoffWait,
-  extractAccountIdFromArn,
   extractQueueNameFromUrl,
+  flatStrings,
   generateMessageDeduplicationId,
   isFifoQueue,
-  parseSQSError,
-  validateMessageBodySize,
+  parsePriceTiers,
+  partitionOf,
+  queueArnFromUrl,
+  sameAttribute,
+  tieredCost,
   validateQueueName
 });

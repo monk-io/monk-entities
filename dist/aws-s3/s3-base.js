@@ -39,6 +39,7 @@ var import_resilience2 = require("monkec/resilience");
 
 // input/aws-s3/s3Objects.ts
 var import_aws = __toESM(require("cloud/aws"));
+var import_crypto = __toESM(require("crypto"));
 var import_resilience = require("monkec/resilience");
 function requestFailure(message, kind, status, method, url, body, headers) {
   const err = new Error(message);
@@ -49,6 +50,12 @@ function requestFailure(message, kind, status, method, url, body, headers) {
   err.body = body;
   err.headers = headers;
   return err;
+}
+function checksumHeader(body) {
+  const hex = import_crypto.default.sha256(body);
+  let bin = "";
+  for (let i = 0; i < hex.length; i += 2) bin += String.fromCharCode(parseInt(hex.slice(i, i + 2), 16));
+  return { "x-amz-checksum-sha256": btoa(bin) };
 }
 
 // input/aws-s3/common.ts
@@ -135,7 +142,7 @@ var AWSS3Entity = class extends import_base.MonkEntity {
    */
   putBucketConfig(url, contentType, body, what) {
     return (0, import_resilience2.retry)(() => {
-      const response = import_aws2.default.put(url, { service: "s3", region: this.region, headers: { "Content-Type": contentType }, body });
+      const response = import_aws2.default.put(url, { service: "s3", region: this.region, headers: { "Content-Type": contentType, ...checksumHeader(body) }, body });
       if (!response || !response.statusCode) {
         throw requestFailure(`Failed to ${what}: ${response?.error ?? "no response"}`, "transport", 0, "PUT", url, "", {});
       }
@@ -183,10 +190,11 @@ var AWSS3Entity = class extends import_base.MonkEntity {
   }
   setBucketTags(bucketName, tags) {
     const url = this.getBucketUrl(bucketName, "?tagging");
+    const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     const tagsXml = Object.entries(tags).map(([key, value]) => `
             <Tag>
-                <Key>${key}</Key>
-                <Value>${value}</Value>
+                <Key>${esc(key)}</Key>
+                <Value>${esc(value)}</Value>
             </Tag>
         `).join("");
     const taggingConfig = `<Tagging xmlns="http://s3.amazonaws.com/doc/2006-03-01/">

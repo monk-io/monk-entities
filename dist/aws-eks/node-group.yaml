@@ -23,7 +23,7 @@ node-group:
       - `aws-eks/cluster` - the cluster the nodes join
       - `aws-iam/iam-role` - the node role
       - k8s entities - depend on the node group so pods have nodes to run on
-    version-hash: 5549f64a1d99
+    version-hash: 8ae8aed61584
   schema:
     region:
       type: string
@@ -125,6 +125,8 @@ node-group:
   lifecycle:
     sync: <<< node-group.ts
     status: ""
+    get-cost-estimate: ""
+    costs: ""
   checks:
     readiness:
       period: 15

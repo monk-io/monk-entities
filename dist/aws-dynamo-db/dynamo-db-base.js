@@ -38,6 +38,7 @@ __export(dynamo_db_base_exports, {
 module.exports = __toCommonJS(dynamo_db_base_exports);
 var import_base = require("monkec/base");
 var import_aws = __toESM(require("cloud/aws"));
+var import_resilience = require("monkec/resilience");
 var AWSDynamoDBEntity = class extends import_base.MonkEntity {
   constructor() {
     super(...arguments);
@@ -146,9 +147,9 @@ var AWSDynamoDBEntity = class extends import_base.MonkEntity {
   }
   getTableInfo(tableName) {
     try {
-      const response = this.makeDynamoDBRequest("DescribeTable", {
+      const response = (0, import_resilience.retry)(() => this.makeDynamoDBRequest("DescribeTable", {
         TableName: tableName
-      });
+      }), { when: (e) => (0, import_resilience.isRetryable)(e, "GET"), what: `describing DynamoDB table ${tableName}`, budgetMs: 3e4 });
       return response.Table;
     } catch (error) {
       if (error instanceof Error && error.message.includes("ResourceNotFoundException")) {

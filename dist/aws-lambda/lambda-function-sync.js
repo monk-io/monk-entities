@@ -60,6 +60,15 @@ const lambdaApi = require("aws-lambda/lambda-api");
 const invokeFunction = lambdaApi.invokeFunction;
 const resilience = require("monkec/resilience");
 const ensureCreated = resilience.ensureCreated;
+const retry = resilience.retry;
+const httpFailure = resilience.httpFailure;
+function roleNotYetAssumable(err) {
+  const f = httpFailure(err);
+  if (f === void 0 || f.status !== 400) return false;
+  const text = `${f.body ?? ""} ${err instanceof Error ? err.message : ""}`;
+  return text.includes("cannot be assumed by Lambda");
+}
+__name(roleNotYetAssumable, "roleNotYetAssumable");
 var OWNER_TAG = "monk.io/owner";
 var _costs_dec, _getCostEstimate_dec, _updateCode_dec, _getLogs_dec, _invoke_dec, _a, _init;
 var _LambdaFunction = class _LambdaFunction extends (_a = AWSLambdaEntity, _invoke_dec = [action("invoke")], _getLogs_dec = [action("get-logs")], _updateCode_dec = [action("update-code")], _getCostEstimate_dec = [action("get-cost-estimate")], _costs_dec = [action("costs")], _a) {
@@ -309,7 +318,17 @@ The ECR repository must be in the same region as the Lambda function`
     try {
       result = ensureCreated({
         find: /* @__PURE__ */ __name(() => this.checkFunctionExists(this.definition.function_name), "find"),
-        create: /* @__PURE__ */ __name(() => this.makeAWSRequest("POST", "/2015-03-31/functions", this.buildCreateFunctionRequest()), "create"),
+        create: /* @__PURE__ */ __name(() => {
+          const request = this.buildCreateFunctionRequest();
+          return retry(() => this.makeAWSRequest("POST", "/2015-03-31/functions", request), {
+            when: roleNotYetAssumable,
+            what: `Creating Lambda function ${this.definition.function_name} (waiting for its role)`,
+            attempts: 8,
+            delayMs: 2e3,
+            maxDelayMs: 15e3,
+            budgetMs: 9e4
+          });
+        }, "create"),
         what: `Lambda function ${this.definition.function_name}`
       });
     } catch (error) {

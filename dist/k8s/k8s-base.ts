@@ -1,5 +1,5 @@
 import { MonkEntity } from "monkec/base";
-import { retry, isRetryable } from "monkec/resilience";
+import { retry, isRetryable } from "monkec-ts/resilience";
 import k8s, { Cluster } from "k8s";
 import secret from "secret";
 

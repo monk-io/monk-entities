@@ -119,9 +119,7 @@ var AWSCloudFrontEntity = class extends import_base.MonkEntity {
     if (distributionConfig.Comment !== void 0) {
       xmlParts.push(`  <Comment>${this.escapeXml(distributionConfig.Comment || "")}</Comment>`);
     }
-    if (distributionConfig.DefaultRootObject) {
-      xmlParts.push(`  <DefaultRootObject>${this.escapeXml(distributionConfig.DefaultRootObject)}</DefaultRootObject>`);
-    }
+    xmlParts.push(`  <DefaultRootObject>${this.escapeXml(distributionConfig.DefaultRootObject || "")}</DefaultRootObject>`);
     xmlParts.push(`  <Enabled>${distributionConfig.Enabled ? "true" : "false"}</Enabled>`);
     if (distributionConfig.Origins) {
       xmlParts.push("  <Origins>");
@@ -230,12 +228,8 @@ var AWSCloudFrontEntity = class extends import_base.MonkEntity {
       errorResponses.forEach((er) => {
         xmlParts.push("      <CustomErrorResponse>");
         xmlParts.push(`        <ErrorCode>${er.ErrorCode}</ErrorCode>`);
-        if (er.ResponsePagePath) {
-          xmlParts.push(`        <ResponsePagePath>${this.escapeXml(er.ResponsePagePath)}</ResponsePagePath>`);
-        }
-        if (er.ResponseCode !== void 0) {
-          xmlParts.push(`        <ResponseCode>${er.ResponseCode}</ResponseCode>`);
-        }
+        xmlParts.push(`        <ResponsePagePath>${this.escapeXml(er.ResponsePagePath || "")}</ResponsePagePath>`);
+        xmlParts.push(`        <ResponseCode>${er.ResponseCode !== void 0 ? er.ResponseCode : ""}</ResponseCode>`);
         if (er.ErrorCachingMinTTL !== void 0) {
           xmlParts.push(`        <ErrorCachingMinTTL>${er.ErrorCachingMinTTL}</ErrorCachingMinTTL>`);
         }
@@ -289,12 +283,8 @@ var AWSCloudFrontEntity = class extends import_base.MonkEntity {
       xmlParts.push("  </Restrictions>");
     }
     xmlParts.push(`  <WebACLId>${distributionConfig.WebACLId || ""}</WebACLId>`);
-    if (distributionConfig.HttpVersion) {
-      xmlParts.push(`  <HttpVersion>${distributionConfig.HttpVersion}</HttpVersion>`);
-    }
-    if (distributionConfig.IsIPV6Enabled !== void 0) {
-      xmlParts.push(`  <IsIPV6Enabled>${distributionConfig.IsIPV6Enabled ? "true" : "false"}</IsIPV6Enabled>`);
-    }
+    xmlParts.push(`  <HttpVersion>${distributionConfig.HttpVersion || "http2"}</HttpVersion>`);
+    xmlParts.push(`  <IsIPV6Enabled>${distributionConfig.IsIPV6Enabled === false ? "false" : "true"}</IsIPV6Enabled>`);
     xmlParts.push("  <OriginGroups>");
     xmlParts.push("    <Quantity>0</Quantity>");
     xmlParts.push("  </OriginGroups>");

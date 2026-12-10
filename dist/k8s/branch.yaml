@@ -26,7 +26,7 @@ branch:
 
       Deleting the branch deletes its namespace, then its volumes and disks.
       The source namespace is only read, apart from the before_clone Job.
-    version-hash: 3211c92939c9
+    version-hash: 83917135315e
   schema:
     kubeconfig_secret:
       type: string
@@ -232,7 +232,7 @@ branch:
     - cloud/gcp
     - cli
     - crypto
-    - monkec/resilience
+    - monkec-ts/resilience
     - k8s/k8s-base
     - k8s/readiness
     - k8s/branch-copy

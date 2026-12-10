@@ -3,5 +3,5 @@ namespace: aws-ses
 common:
   defines: module
   metadata:
-    version-hash: ae264d3ba9a4
+    version-hash: d883dfdf3a58
   source: <<< common.js

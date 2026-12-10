@@ -20,7 +20,7 @@ origin-access-control:
       Works with:
       - `aws-cloudfront/cloud-front-distribution` - set `origin_access_control_id` on an S3 origin
       - `aws-s3/bucket-policy` - allow `cloudfront.amazonaws.com` to read the bucket for that distribution
-    version-hash: a62c60b0b280
+    version-hash: d7705b86803d
   schema:
     name:
       type: string

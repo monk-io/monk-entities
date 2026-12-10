@@ -20,83 +20,123 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // input/aws-route53/common.ts
 var common_exports = {};
 __export(common_exports, {
-  ROUTE53_API_BASE: () => ROUTE53_API_BASE,
-  ROUTE53_API_VERSION: () => ROUTE53_API_VERSION,
+  ROUTE53_API: () => ROUTE53_API,
+  ROUTE53_XMLNS: () => ROUTE53_XMLNS,
   ensureTrailingDot: () => ensureTrailingDot,
   escapeXml: () => escapeXml,
-  extractXMLBlocks: () => extractXMLBlocks,
-  extractXMLValue: () => extractXMLValue,
-  extractXMLValues: () => extractXMLValues,
-  parseRoute53Error: () => parseRoute53Error,
+  flatTags: () => flatTags,
+  normalizeName: () => normalizeName,
+  quoteTxt: () => quoteTxt,
+  shortHash: () => shortHash,
+  stripChangeIdPrefix: () => stripChangeIdPrefix,
   stripZoneIdPrefix: () => stripZoneIdPrefix,
-  validateDomainName: () => validateDomainName
+  unescapeXml: () => unescapeXml,
+  validateDomainName: () => validateDomainName,
+  xmlBlock: () => xmlBlock,
+  xmlBlocks: () => xmlBlocks,
+  xmlText: () => xmlText,
+  xmlTexts: () => xmlTexts
 });
 module.exports = __toCommonJS(common_exports);
-function parseRoute53Error(response) {
-  if (response.body) {
-    const messageMatch = response.body.match(/<Message>(.*?)<\/Message>/);
-    if (messageMatch) {
-      const codeMatch = response.body.match(/<Code>(.*?)<\/Code>/);
-      if (codeMatch) {
-        return `${codeMatch[1]}: ${messageMatch[1]}`;
-      }
-      return messageMatch[1];
-    }
-    const errorMatch = response.body.match(/<Error>(.*?)<\/Error>/s);
-    if (errorMatch) {
-      return errorMatch[1].replace(/<[^>]+>/g, " ").trim();
-    }
-  }
-  return `HTTP ${response.statusCode}: ${response.status || "Unknown error"}`;
+var ROUTE53_API = "https://route53.amazonaws.com/2013-04-01";
+var ROUTE53_XMLNS = "https://route53.amazonaws.com/doc/2013-04-01/";
+function xmlText(xml, tag) {
+  const m = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`).exec(xml);
+  if (m) return unescapeXml(m[1]);
+  if (new RegExp(`<${tag}(?:\\s[^>]*)?/>`).test(xml)) return "";
+  return void 0;
 }
-function extractXMLValue(xml, tagName) {
-  const regex = new RegExp(`<${tagName}>([^<]*)</${tagName}>`, "i");
-  const match = xml.match(regex);
-  return match ? match[1] : void 0;
+function xmlTexts(xml, tag) {
+  return xmlBlocks(xml, tag).map(unescapeXml);
 }
-function extractXMLValues(xml, tagName) {
-  const regex = new RegExp(`<${tagName}>([^<]*)</${tagName}>`, "gi");
-  const matches = [];
-  let match;
-  while ((match = regex.exec(xml)) !== null) {
-    matches.push(match[1]);
-  }
-  return matches;
+function xmlBlocks(xml, tag) {
+  const out = [];
+  const re = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, "g");
+  let m;
+  while ((m = re.exec(xml)) !== null) out.push(m[1]);
+  return out;
 }
-function extractXMLBlocks(xml, tagName) {
-  const regex = new RegExp(`<${tagName}>[\\s\\S]*?</${tagName}>`, "gi");
-  const matches = [];
-  let match;
-  while ((match = regex.exec(xml)) !== null) {
-    matches.push(match[0]);
-  }
-  return matches;
+function xmlBlock(xml, tag) {
+  return xmlBlocks(xml, tag)[0] ?? "";
 }
 function escapeXml(unsafe) {
-  return unsafe.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+  return String(unsafe).replace(/[<>&'"]/g, (c) => {
+    switch (c) {
+      case "<":
+        return "&lt;";
+      case ">":
+        return "&gt;";
+      case "&":
+        return "&amp;";
+      case "'":
+        return "&apos;";
+      default:
+        return "&quot;";
+    }
+  });
+}
+function unescapeXml(s) {
+  return s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
 }
 function validateDomainName(domain) {
-  const domainRegex = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\.?$/i;
+  const domainRegex = /^(\*\.)?[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?(\.[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?)*\.?$/i;
   return domainRegex.test(domain);
 }
 function ensureTrailingDot(domain) {
   return domain.endsWith(".") ? domain : `${domain}.`;
 }
+function normalizeName(name) {
+  const n = name.trim().toLowerCase().replace(/\\(\d{3})/g, (_m, o) => String.fromCharCode(parseInt(o, 8)));
+  return ensureTrailingDot(n);
+}
 function stripZoneIdPrefix(zoneId) {
   return zoneId.replace(/^\/hostedzone\//, "");
 }
-var ROUTE53_API_BASE = "https://route53.amazonaws.com";
-var ROUTE53_API_VERSION = "2013-04-01";
+function stripChangeIdPrefix(changeId) {
+  return changeId.replace(/^\/change\//, "");
+}
+function quoteTxt(value) {
+  if (value.startsWith('"')) return value;
+  const escaped = value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  const parts = [];
+  for (let i = 0; i < escaped.length || parts.length === 0; i += 255) parts.push(`"${escaped.slice(i, i + 255)}"`);
+  return parts.join(" ");
+}
+function shortHash(s) {
+  let h1 = 2166136261;
+  let h2 = 16777619;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 16777619) >>> 0;
+    h2 = Math.imul(h2 ^ c, 2166136261) >>> 0;
+  }
+  return h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0");
+}
+function flatTags(m, prefix = "") {
+  const out = {};
+  for (const [k, v] of Object.entries(m ?? {})) {
+    const key = prefix ? `${prefix}/${k}` : k;
+    if (v !== null && typeof v === "object" && !Array.isArray(v)) Object.assign(out, flatTags(v, key));
+    else if (v !== void 0 && v !== null) out[key] = String(v);
+  }
+  return out;
+}
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
-  ROUTE53_API_BASE,
-  ROUTE53_API_VERSION,
+  ROUTE53_API,
+  ROUTE53_XMLNS,
   ensureTrailingDot,
   escapeXml,
-  extractXMLBlocks,
-  extractXMLValue,
-  extractXMLValues,
-  parseRoute53Error,
+  flatTags,
+  normalizeName,
+  quoteTxt,
+  shortHash,
+  stripChangeIdPrefix,
   stripZoneIdPrefix,
-  validateDomainName
+  unescapeXml,
+  validateDomainName,
+  xmlBlock,
+  xmlBlocks,
+  xmlText,
+  xmlTexts
 });

@@ -24,7 +24,7 @@ addon:
 
       ## State Fields for Composition
       - `state.status`, `state.version`
-    version-hash: 5549f64a1d99
+    version-hash: 8ae8aed61584
   schema:
     region:
       type: string

@@ -5,57 +5,68 @@ ses-domain-identity:
     name: SESDomainIdentity
     description: |-
       AWS SES Domain Identity entity.
-      Creates and manages SES domain identities for sending emails from a domain.
-      Provides DKIM and verification tokens for DNS configuration.
+      Creates and manages an SES domain identity for sending email from any
+      address at the domain, with Easy DKIM.
 
       ## Secrets
       - Reads: none (authenticated via AWS provider)
       - Writes: none
 
       ## DNS Configuration
-      After creation, configure DNS records:
-      - TXT record for domain verification: `state.verification_token`
-      - CNAME records for DKIM: `state.dkim_tokens`
+      SES verifies the domain once the DKIM CNAME records in `state.dkim_records`
+      (also `state.dkim_zone_records`, as zone file lines) are published in its
+      DNS. The identity is ready before that: verification may take up to 72
+      hours, or never come. `state.verified` says whether it can send.
+
+      ## Adoption
+      A domain SES already has, not made by this entity, is adopted
+      (`state.existing`): read, never changed and never deleted.
 
       ## State Fields for Composition
       - `state.domain_name` - Domain for sending emails
       - `state.verified` - Whether domain verification is complete
-      - `state.dkim_tokens` - DKIM CNAME records for DNS
+      - `state.dkim_tokens` - DKIM tokens
+      - `state.dkim_records`, `state.dkim_zone_records` - DKIM CNAME records for DNS
 
       ## Composing with Other Entities
       Works with:
-      - `aws-ses/configuration-set` - Associate with a configuration set
-      - `cloudflare/dns-record` - Create required DNS records
-    version-hash: ae264d3ba9a4
+      - `aws-ses/ses-configuration-set` - Default configuration set of the domain
+      - `aws-route53` or `cloudflare` DNS records - publish the DKIM records
+    version-hash: d883dfdf3a58
   schema:
     region:
       type: string
-      description: AWS region for SES operations
+      description: 'AWS region for SES operations, e.g. us-east-1'
+    configuration_set_name:
+      type: string
+      description: 'Configuration set to send through by default; changed on update, left as is when removed from the definition'
+    estimated_monthly_messages:
+      type: number
+      description: 'Expected messages sent a month, for cost estimates'
     domain_name:
       type: string
       description: Domain name to verify and use for sending
     dkim_signing_enabled:
       type: boolean
-      description: Enable DKIM signing for this domain
+      description: 'DKIM signing of mail from the domain; SES enables it on new domains, so leave out to keep that'
     mail_from_domain:
       type: string
-      description: Custom MAIL FROM domain (subdomain of main domain)
+      description: 'Custom MAIL FROM domain, a subdomain of domain_name, e.g. mail.example.com'
     mail_from_behavior_on_mx_failure:
       type: string
       enum:
+        - USE_DEFAULT_VALUE
+        - REJECT_MESSAGE
         - UseDefaultValue
         - RejectMessage
-      description: Behavior when MX record not found (UseDefaultValue or RejectMessage)
+      description: 'What SES does when the MAIL FROM domain has no MX record: USE_DEFAULT_VALUE or REJECT_MESSAGE (UseDefaultValue and RejectMessage work too)'
     required:
       - region
       - domain_name
   state-schema:
     existing:
       type: boolean
-      description: Indicates if the resource pre-existed before this entity managed it
-    domain_name:
-      type: string
-      description: Domain name identity
+      description: Indicates if the resource pre-existed before this entity managed it; such resources are left unchanged and in place on delete
     verification_status:
       type: string
       enum:
@@ -64,21 +75,56 @@ ses-domain-identity:
         - FAILED
         - TEMPORARY_FAILURE
         - NOT_STARTED
-      description: Current verification status
+      description: 'Current verification status: PENDING until the owner verifies, then SUCCESS (FAILED after 72 hours without it)'
     verified:
       type: boolean
-      description: Whether the domain is verified
+      description: Whether the identity is verified and can send
     dkim_status:
       type: string
-      description: DKIM signing status
+      description: 'DKIM status: NOT_STARTED, PENDING, SUCCESS, FAILED or TEMPORARY_FAILURE'
     dkim_tokens:
       type: array
       items:
         type: string
       description: DKIM tokens for DNS configuration
+    configuration_set_name:
+      type: string
+      description: 'Default configuration set of the identity, as SES has it'
+    domain_name:
+      type: string
+      description: Domain name identity
+    dkim_records:
+      type: array
+      items:
+        type: object
+        properties:
+          name:
+            type: string
+            description: 'Record name, e.g. abc._domainkey.example.com'
+          record_type:
+            type: string
+            description: 'Record type, e.g. CNAME'
+          value:
+            type: string
+            description: 'Record value, e.g. abc.dkim.amazonses.com'
+        required:
+          - name
+          - record_type
+          - value
+        additionalProperties: false
+      description: DKIM CNAME records to publish in the domain's DNS; SES verifies the domain by them
+    dkim_zone_records:
+      type: string
+      description: 'The DKIM CNAME records as zone file lines, one per line'
+    mail_from_domain:
+      type: string
+      description: 'Custom MAIL FROM domain, as SES has it'
+    mail_from_domain_status:
+      type: string
+      description: 'Status of the MAIL FROM domain: PENDING, SUCCESS, FAILED or TEMPORARY_FAILURE'
     verification_token:
       type: string
-      description: Domain verification token for DNS TXT record
+      description: 'Not used: SES verifies domains by their DKIM records (dkim_records), not a TXT token'
     required:
       - existing
   lifecycle:
@@ -86,15 +132,18 @@ ses-domain-identity:
     get-verification-status: ''
     get-dns-records: ''
     send-test-email: ''
+    get-cost-estimate: ''
+    costs: ''
   checks:
     readiness:
-      period: 15
-      initialDelay: 10
-      attempts: 40
+      period: 10
+      initialDelay: 2
+      attempts: 30
     liveness:
       period: 300
   requires:
-    - aws-ses/ses-base
+    - aws-ses/identity-base
     - monkec/base
     - cli
     - aws-ses/common
+    - aws-ses/ses-pricing

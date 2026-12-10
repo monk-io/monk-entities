@@ -36,6 +36,7 @@ __export(cognito_base_exports, {
   FALLBACK_PRICES: () => FALLBACK_PRICES,
   cognitoErrorType: () => cognitoErrorType,
   isNotFound: () => isNotFound,
+  isoDate: () => isoDate,
   parsePriceTiers: () => parsePriceTiers,
   tieredCost: () => tieredCost
 });
@@ -46,6 +47,11 @@ var import_aws = __toESM(require("cloud/aws"));
 function cognitoErrorType(err) {
   const code = err?.code;
   return typeof code === "string" ? code : void 0;
+}
+function isoDate(v) {
+  if (typeof v === "number") return new Date(v * 1e3).toISOString();
+  if (typeof v === "string") return v;
+  return void 0;
 }
 function isNotFound(err) {
   return cognitoErrorType(err) === "ResourceNotFoundException" || (0, import_resilience.httpFailure)(err)?.status === 404;
@@ -316,6 +322,7 @@ var AWSCognitoEntity = class extends import_base.MonkEntity {
   FALLBACK_PRICES,
   cognitoErrorType,
   isNotFound,
+  isoDate,
   parsePriceTiers,
   tieredCost
 });

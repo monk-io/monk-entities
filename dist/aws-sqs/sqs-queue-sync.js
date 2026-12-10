@@ -42,6 +42,7 @@ var __decorateElement = (array, flags, name, decorators, target, extra) => {
   }
   return k || __decoratorMetadata(array, target), desc && __defProp(target, name, desc), p ? k ^ 4 ? extra : desc : target;
 };
+var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
 var __accessCheck = (obj, member, msg) => member.has(obj) || __typeError("Cannot " + msg);
 var __privateIn = (member, obj) => Object(obj) !== obj ? __typeError('Cannot use the "in" operator on this value') : member.has(obj);
 var __privateGet = (obj, member, getter) => (__accessCheck(obj, member, "read from private field"), getter ? getter.call(obj) : member.get(obj));
@@ -51,495 +52,418 @@ var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "acce
 // input/aws-sqs/queue.ts
 const sqsBase = require("aws-sqs/sqs-base");
 const AWSSQSEntity = sqsBase.AWSSQSEntity;
+const awsErrorType = sqsBase.awsErrorType;
+const isQueueMissing = sqsBase.isQueueMissing;
 const base = require("monkec/base");
 const action = base.action;
+const resilience = require("monkec/resilience");
+const ensureCreated = resilience.ensureCreated;
+const retry = resilience.retry;
+const isRetryable = resilience.isRetryable;
 const cli = require("cli");
 const aws = require("cloud/aws");
 const common = require("aws-sqs/common");
 const validateQueueName = common.validateQueueName;
+const isFifoQueue = common.isFifoQueue;
+const queueArnFromUrl = common.queueArnFromUrl;
 const convertAttributesToApiFormat = common.convertAttributesToApiFormat;
-const validateMessageBodySize = common.validateMessageBodySize;
+const sameAttribute = common.sameAttribute;
+const flatStrings = common.flatStrings;
+const generateMessageDeduplicationId = common.generateMessageDeduplicationId;
+const tieredCost = common.tieredCost;
+const parsePriceTiers = common.parsePriceTiers;
+const FALLBACK_PRICES = common.FALLBACK_PRICES;
+const QUEUE_TYPE_STANDARD = common.QUEUE_TYPE_STANDARD;
+const QUEUE_TYPE_FIFO = common.QUEUE_TYPE_FIFO;
 const DEFAULT_STANDARD_QUEUE_ATTRIBUTES = common.DEFAULT_STANDARD_QUEUE_ATTRIBUTES;
 const DEFAULT_FIFO_QUEUE_ATTRIBUTES = common.DEFAULT_FIFO_QUEUE_ATTRIBUTES;
-var _costs_dec, _getCostEstimate_dec, _getQueueStatistics_dec, _purgeQueue_dec, _receiveMessagesAction_dec, _sendMessageAction_dec, _a, _init;
-var _SQSQueue = class _SQSQueue extends (_a = AWSSQSEntity, _sendMessageAction_dec = [action("send-message")], _receiveMessagesAction_dec = [action("receive-messages")], _purgeQueue_dec = [action("purge-messages")], _getQueueStatistics_dec = [action("get-statistics")], _getCostEstimate_dec = [action("get-cost-estimate")], _costs_dec = [action("costs")], _a) {
+var OWNER_TAG = "monk.io/owner";
+var IMMUTABLE_ATTRIBUTES = ["FifoQueue"];
+var _costs_dec, _getCostEstimate_dec, _getAttributes_dec, _getQueueStatistics_dec, _purgeQueue_dec, _receiveMessagesAction_dec, _sendMessageAction_dec, _a, _init;
+var _SQSQueue = class _SQSQueue extends (_a = AWSSQSEntity, _sendMessageAction_dec = [action("send-message")], _receiveMessagesAction_dec = [action("receive-messages")], _purgeQueue_dec = [action("purge-messages")], _getQueueStatistics_dec = [action("get-statistics")], _getAttributes_dec = [action("get-attributes")], _getCostEstimate_dec = [action("get-cost-estimate")], _costs_dec = [action("costs")], _a) {
   constructor() {
     super(...arguments);
     __runInitializers(_init, 5, this);
   }
   getQueueName() {
     const baseName = this.definition.queue_name;
-    if (this.definition.fifo_queue && !baseName.endsWith(".fifo")) {
+    if (this.definition.fifo_queue && !isFifoQueue(baseName)) {
       return `${baseName}.fifo`;
     }
     return baseName;
   }
+  /** Whether the queue is FIFO: asked for, or named so. */
+  isFifo() {
+    return this.definition.fifo_queue === true || isFifoQueue(this.definition.queue_name);
+  }
   buildQueueAttributes() {
     const def = this.definition;
-    const baseAttributes = def.fifo_queue ? { ...DEFAULT_FIFO_QUEUE_ATTRIBUTES } : { ...DEFAULT_STANDARD_QUEUE_ATTRIBUTES };
-    const attributes = {
-      ...baseAttributes,
-      ...def.delay_seconds !== void 0 && { DelaySeconds: def.delay_seconds },
-      ...def.maximum_message_size !== void 0 && { MaximumMessageSize: def.maximum_message_size },
-      ...def.message_retention_period !== void 0 && { MessageRetentionPeriod: def.message_retention_period },
-      ...def.receive_message_wait_time_seconds !== void 0 && { ReceiveMessageWaitTimeSeconds: def.receive_message_wait_time_seconds },
-      ...def.visibility_timeout !== void 0 && { VisibilityTimeout: def.visibility_timeout },
-      // Include FifoQueue attribute only for FIFO queues (AWS rejects this attribute for standard queues)
-      ...def.fifo_queue === true && { FifoQueue: def.fifo_queue },
-      ...def.content_based_deduplication !== void 0 && def.fifo_queue && { ContentBasedDeduplication: def.content_based_deduplication },
-      ...def.kms_master_key_id !== void 0 && { KmsMasterKeyId: def.kms_master_key_id },
-      ...def.kms_data_key_reuse_period_seconds !== void 0 && { KmsDataKeyReusePeriodSeconds: def.kms_data_key_reuse_period_seconds },
-      ...def.redrive_policy !== void 0 && { RedrivePolicy: { deadLetterTargetArn: def.redrive_policy.dead_letter_target_arn, maxReceiveCount: def.redrive_policy.max_receive_count } },
-      ...def.redrive_allow_policy !== void 0 && { RedriveAllowPolicy: { redrivePermission: def.redrive_allow_policy.redrive_permission, sourceQueueArns: def.redrive_allow_policy.source_queue_arns ? [...def.redrive_allow_policy.source_queue_arns] : void 0 } },
-      ...def.sqs_managed_sse_enabled !== void 0 && { SqsManagedSseEnabled: def.sqs_managed_sse_enabled },
-      ...def.policy !== void 0 && { Policy: def.policy }
-    };
+    const fifo = this.isFifo();
+    const attributes = fifo ? { ...DEFAULT_FIFO_QUEUE_ATTRIBUTES } : { ...DEFAULT_STANDARD_QUEUE_ATTRIBUTES };
+    if (def.delay_seconds !== void 0) attributes.DelaySeconds = def.delay_seconds;
+    if (def.maximum_message_size !== void 0) attributes.MaximumMessageSize = def.maximum_message_size;
+    if (def.message_retention_period !== void 0) attributes.MessageRetentionPeriod = def.message_retention_period;
+    if (def.receive_message_wait_time_seconds !== void 0) attributes.ReceiveMessageWaitTimeSeconds = def.receive_message_wait_time_seconds;
+    if (def.visibility_timeout !== void 0) attributes.VisibilityTimeout = def.visibility_timeout;
+    if (fifo && def.content_based_deduplication !== void 0) attributes.ContentBasedDeduplication = def.content_based_deduplication;
+    if (def.kms_master_key_id !== void 0) attributes.KmsMasterKeyId = def.kms_master_key_id;
+    if (def.kms_data_key_reuse_period_seconds !== void 0) attributes.KmsDataKeyReusePeriodSeconds = def.kms_data_key_reuse_period_seconds;
+    if (def.redrive_policy !== void 0) {
+      attributes.RedrivePolicy = {
+        deadLetterTargetArn: def.redrive_policy.dead_letter_target_arn,
+        maxReceiveCount: Number(def.redrive_policy.max_receive_count)
+      };
+    }
+    if (def.redrive_allow_policy !== void 0) {
+      const arns = def.redrive_allow_policy.source_queue_arns;
+      attributes.RedriveAllowPolicy = {
+        redrivePermission: def.redrive_allow_policy.redrive_permission,
+        sourceQueueArns: arns && arns.length > 0 ? [...arns] : void 0
+      };
+    }
+    if (def.sqs_managed_sse_enabled !== void 0) attributes.SqsManagedSseEnabled = def.sqs_managed_sse_enabled;
+    if (def.policy !== void 0) attributes.Policy = def.policy;
     return convertAttributesToApiFormat(attributes);
   }
   create() {
-    if (!validateQueueName(this.getQueueName())) {
-      throw new Error(`Invalid queue name: ${this.getQueueName()}`);
+    const name = this.getQueueName();
+    if (!validateQueueName(name)) {
+      throw new Error(`Invalid queue name: ${name} (1-80 letters, digits, hyphens or underscores; FIFO queues end with .fifo)`);
     }
-    if (this.queueExists(this.getQueueName())) {
-      const queueUrl = this.getQueueUrl(this.getQueueName());
-      const attributes2 = this.getQueueAttributes(queueUrl, ["QueueArn"]);
-      const queueArn2 = attributes2.Attributes?.QueueArn;
-      this.state.existing = true;
-      this.state.queue_name = this.getQueueName();
-      this.state.queue_url = queueUrl;
-      this.state.queue_arn = queueArn2;
-      return;
+    const attributes = this.buildQueueAttributes();
+    const { resource: url, adopted } = ensureCreated({
+      find: /* @__PURE__ */ __name(() => this.findQueueUrl(name), "find"),
+      // A create that may have gone through is looked for, not sent again.
+      create: /* @__PURE__ */ __name(() => {
+        const res = this.send("CreateQueue", {
+          QueueName: name,
+          Attributes: attributes,
+          tags: { ...flatStrings(this.definition.tags), [OWNER_TAG]: this.path }
+        }, false);
+        if (typeof res.QueueUrl !== "string") throw new Error(`SQS CreateQueue for ${name} returned no QueueUrl`);
+        return res.QueueUrl;
+      }, "create"),
+      what: `queue ${name}`
+    });
+    const owned = !adopted || this.queueTags(url)[OWNER_TAG] === this.path;
+    this.state.existing = !owned;
+    this.state.queue_name = name;
+    this.state.queue_url = url;
+    this.state.queue_arn = queueArnFromUrl(url, this.region);
+    if (!adopted) {
+      cli.output(`created queue ${name}`);
+    } else if (owned) {
+      this.applyAttributes(url);
+      this.syncTags(url);
+    } else {
+      cli.output(`queue ${name} already exists; adopting it as it is (it will not be deleted with this entity)`);
     }
-    const apiAttributes = this.buildQueueAttributes();
-    const createResponse = this.createQueue(this.getQueueName(), apiAttributes);
-    if (!createResponse.QueueUrl) {
-      throw new Error(`Failed to create queue: No queue URL returned`);
-    }
-    const attributes = this.getQueueAttributes(createResponse.QueueUrl, ["QueueArn"]);
-    const queueArn = attributes.Attributes?.QueueArn;
-    this.state.existing = false;
-    this.state.queue_name = this.getQueueName();
-    this.state.queue_url = createResponse.QueueUrl;
-    this.state.queue_arn = queueArn;
   }
   start() {
-    this.checkReadiness();
   }
   stop() {
   }
   update() {
     if (!this.state.queue_url) {
-      throw new Error("Queue URL not available for update");
+      this.create();
+      return;
     }
-    const apiAttributes = this.buildQueueAttributes();
-    this.setQueueAttributes(this.state.queue_url, apiAttributes);
+    const name = this.getQueueName();
+    if (this.state.queue_name && this.state.queue_name !== name) {
+      throw new Error(`queue_name cannot change (${this.state.queue_name} -> ${name}); SQS queues cannot be renamed, delete this entity and create a new one`);
+    }
+    try {
+      this.applyAttributes(this.state.queue_url);
+      this.syncTags(this.state.queue_url);
+    } catch (e) {
+      if (!isQueueMissing(e)) throw e;
+      cli.output(`queue ${name} is gone; creating it again`);
+      this.state.queue_url = void 0;
+      this.state.queue_arn = void 0;
+      this.create();
+    }
   }
   delete() {
     if (!this.state.queue_url) {
-      try {
-        this.state.queue_url = this.getQueueUrl(this.getQueueName());
-      } catch (error) {
-        return;
-      }
+      cli.output("queue was never created; nothing to delete");
+      return;
+    }
+    if (this.state.existing) {
+      cli.output(`queue ${this.state.queue_name} was adopted; leaving it in place`);
+      return;
     }
     try {
-      this.deleteQueue(this.state.queue_url);
-    } catch (error) {
-      throw new Error(`Failed to delete queue: ${error.toString()}`);
+      this.send("DeleteQueue", { QueueUrl: this.state.queue_url }, true);
+      cli.output(`deleted queue ${this.state.queue_name}`);
+    } catch (e) {
+      if (!isQueueMissing(e)) throw e;
+      cli.output(`queue ${this.state.queue_name} is gone already`);
     }
     this.state.queue_url = void 0;
-    this.state.queue_name = void 0;
     this.state.queue_arn = void 0;
-    this.state.existing = false;
   }
   checkReadiness() {
-    if (!this.state.queue_url) {
-      return false;
-    }
+    if (!this.state.queue_url) return false;
     try {
-      const attributes = this.getQueueAttributes(this.state.queue_url, ["QueueArn"]);
-      const isReady = !!(attributes.Attributes && attributes.Attributes.QueueArn);
-      return isReady;
-    } catch (error) {
-      return false;
+      const attributes = this.queueAttributes(this.state.queue_url, ["QueueArn"]);
+      if (!attributes.QueueArn) return false;
+      this.state.queue_arn = attributes.QueueArn;
+      return true;
+    } catch (e) {
+      if (isQueueMissing(e)) return false;
+      throw e;
     }
   }
   checkLiveness() {
     return this.checkReadiness();
   }
+  /** Sets the attributes the definition asks for that differ from the queue's. */
+  applyAttributes(url) {
+    const want = this.buildQueueAttributes();
+    const have = this.queueAttributes(url);
+    if (have.FifoQueue === "true" !== this.isFifo()) {
+      throw new Error(`queue ${this.getQueueName()} is ${have.FifoQueue === "true" ? "" : "not "}a FIFO queue, and that cannot be changed`);
+    }
+    const changes = {};
+    for (const [name, value] of Object.entries(want)) {
+      if (IMMUTABLE_ATTRIBUTES.indexOf(name) >= 0) continue;
+      if (!sameAttribute(name, value, have[name])) changes[name] = value;
+    }
+    if (Object.keys(changes).length === 0) return;
+    this.send("SetQueueAttributes", { QueueUrl: url, Attributes: changes }, true);
+    cli.output(`updated ${Object.keys(changes).join(", ")} of queue ${this.getQueueName()}`);
+  }
+  /** Brings the queue's tags to the definition's, leaving the owner tag alone. */
+  syncTags(url) {
+    const want = flatStrings(this.definition.tags);
+    const have = this.queueTags(url);
+    const remove = Object.keys(have).filter((k) => k !== OWNER_TAG && !(k in want));
+    const set = {};
+    for (const k of Object.keys(want)) if (have[k] !== want[k]) set[k] = want[k];
+    if (remove.length > 0) this.send("UntagQueue", { QueueUrl: url, TagKeys: remove }, true);
+    if (Object.keys(set).length > 0) this.send("TagQueue", { QueueUrl: url, Tags: set }, true);
+  }
+  requireQueue() {
+    if (!this.state.queue_url) throw new Error("Queue not created yet");
+    return this.state.queue_url;
+  }
   sendMessageAction(args) {
-    const body = args?.body || args?.message;
-    if (!body) {
-      throw new Error("Message body is required");
+    const url = this.requireQueue();
+    const body = args?.body ?? args?.message;
+    if (!body) throw new Error("Message body is required (body=...)");
+    const req = { QueueUrl: url, MessageBody: String(body) };
+    const fifo = this.isFifo();
+    if (fifo) {
+      req.MessageGroupId = args?.group_id ?? args?.message_group_id ?? "default";
+      const dedup = args?.deduplication_id ?? args?.message_deduplication_id;
+      if (dedup) req.MessageDeduplicationId = dedup;
+      else if (!this.definition.content_based_deduplication) req.MessageDeduplicationId = generateMessageDeduplicationId();
+    } else if (args?.delay_seconds !== void 0) {
+      req.DelaySeconds = intArg(args.delay_seconds, "delay_seconds");
     }
-    if (!this.state.queue_url) {
-      return;
-    }
-    try {
-      if (!validateMessageBodySize(body)) {
-        return;
-      }
-      const response = this.sendMessage(this.state.queue_url, body);
-      cli.output(`Message sent: ${response.MessageId}`);
-    } catch (error) {
-      throw new Error(`Failed to send message: ${error instanceof Error ? error.message : "Unknown error"}`);
-    }
+    const res = this.send("SendMessage", req, fifo);
+    cli.output(`Message sent: ${res.MessageId}${res.SequenceNumber ? ` (sequence ${res.SequenceNumber})` : ""}`);
   }
   receiveMessagesAction(args) {
-    const maxMessages = args?.maxMessages ? Math.min(parseInt(args.maxMessages), 10) : 1;
-    const waitTimeSeconds = args?.waitTimeSeconds ? parseInt(args.waitTimeSeconds) : 0;
-    if (!this.state.queue_url) {
-      return;
-    }
-    try {
-      const response = this.receiveMessage(this.state.queue_url, maxMessages, waitTimeSeconds);
-      const messages = (response.Messages || []).map((msg) => ({
-        MessageId: msg.MessageId || "",
-        ReceiptHandle: msg.ReceiptHandle || "",
-        MD5OfBody: "",
-        // Will be empty since our receiveMessage implementation is simplified
-        Body: msg.Body || "",
-        Attributes: msg.Attributes || {},
-        MD5OfMessageAttributes: void 0,
-        MessageAttributes: msg.MessageAttributes || {}
-      }));
-      cli.output(`Received ${messages.length} messages`);
-      cli.output(JSON.stringify(messages, null, 2));
-    } catch (error) {
-      throw new Error(`Failed to receive messages: ${error instanceof Error ? error.message : "Unknown error"}`);
-    }
-  }
-  purgeQueue() {
-    if (!this.state.queue_url) {
-      return;
-    }
-    try {
-      let totalPurged = 0;
-      const maxIterations = 100;
-      for (let i = 0; i < maxIterations; i++) {
-        const response = this.receiveMessage(this.state.queue_url, 10, 0);
-        if (!response.Messages || response.Messages.length === 0) {
-          break;
-        }
-        for (const message of response.Messages) {
-          if (message.ReceiptHandle) {
-            try {
-              this.deleteMessage(this.state.queue_url, message.ReceiptHandle);
-              totalPurged++;
-            } catch (error) {
-              cli.output(`Failed to delete message: ${error instanceof Error ? error.message : "Unknown error"}`);
-            }
-          }
+    const url = this.requireQueue();
+    const max = clamp(intArg(args?.max_messages ?? args?.maxMessages ?? "1", "max_messages"), 1, 10);
+    const wait = clamp(intArg(args?.wait_time_seconds ?? args?.waitTimeSeconds ?? "0", "wait_time_seconds"), 0, 20);
+    const req = {
+      QueueUrl: url,
+      MaxNumberOfMessages: max,
+      WaitTimeSeconds: wait,
+      MessageSystemAttributeNames: ["All"],
+      MessageAttributeNames: ["All"]
+    };
+    if (args?.visibility_timeout !== void 0) req.VisibilityTimeout = intArg(args.visibility_timeout, "visibility_timeout");
+    const res = this.send("ReceiveMessage", req, false);
+    const messages = (res.Messages ?? []).map((m) => ({
+      MessageId: m.MessageId ?? "",
+      ReceiptHandle: m.ReceiptHandle ?? "",
+      MD5OfBody: m.MD5OfBody,
+      Body: m.Body ?? "",
+      Attributes: m.Attributes ?? {},
+      MessageAttributes: m.MessageAttributes ?? {}
+    }));
+    cli.output(`Received ${messages.length} messages`);
+    cli.output(JSON.stringify(messages, null, 2));
+    if (args?.delete === "true" || args?.delete === true) {
+      for (const m of messages) {
+        try {
+          this.send("DeleteMessage", { QueueUrl: url, ReceiptHandle: m.ReceiptHandle }, true);
+        } catch (e) {
+          if (awsErrorType(e) !== "ReceiptHandleIsInvalid") throw e;
         }
       }
-      cli.output(`Purged ${totalPurged} messages`);
-    } catch (error) {
-      throw new Error(`Failed to purge messages: ${error instanceof Error ? error.message : "Unknown error"}`);
+      cli.output(`Deleted ${messages.length} messages`);
     }
   }
-  getQueueStatistics() {
-    if (!this.state.queue_url) {
-      return { success: false, error: "Queue URL not available" };
-    }
+  purgeQueue(_args) {
+    const url = this.requireQueue();
     try {
-      const attributes = this.getQueueAttributes(this.state.queue_url, [
-        "ApproximateNumberOfMessages",
-        "ApproximateNumberOfMessagesNotVisible",
-        "ApproximateNumberOfMessagesDelayed",
-        "CreatedTimestamp",
-        "LastModifiedTimestamp"
-      ]);
-      if (!attributes.Attributes) {
-        return { success: false, error: "No attributes returned" };
-      }
-      const statistics = {
-        approximateNumberOfMessages: parseInt(attributes.Attributes.ApproximateNumberOfMessages || "0"),
-        approximateNumberOfMessagesNotVisible: parseInt(attributes.Attributes.ApproximateNumberOfMessagesNotVisible || "0"),
-        approximateNumberOfMessagesDelayed: parseInt(attributes.Attributes.ApproximateNumberOfMessagesDelayed || "0"),
-        createdTimestamp: parseInt(attributes.Attributes.CreatedTimestamp || "0"),
-        lastModifiedTimestamp: parseInt(attributes.Attributes.LastModifiedTimestamp || "0"),
-        queueArn: this.state.queue_arn
-        // Use stored ARN from state
-      };
-      return statistics;
-    } catch (error) {
-      throw new Error(`Failed to get queue statistics: ${error instanceof Error ? error.message : "Unknown error"}`);
+      this.send("PurgeQueue", { QueueUrl: url }, true);
+      cli.output(`Purging queue ${this.state.queue_name}; it takes up to 60 seconds`);
+    } catch (e) {
+      if (awsErrorType(e) !== "PurgeQueueInProgress") throw e;
+      cli.output(`Queue ${this.state.queue_name} is being purged already (one purge per 60 seconds)`);
     }
+  }
+  getQueueStatistics(_args) {
+    const url = this.requireQueue();
+    const a = this.queueAttributes(url, [
+      "ApproximateNumberOfMessages",
+      "ApproximateNumberOfMessagesNotVisible",
+      "ApproximateNumberOfMessagesDelayed",
+      "CreatedTimestamp",
+      "LastModifiedTimestamp",
+      "QueueArn"
+    ]);
+    const statistics = {
+      approximateNumberOfMessages: parseInt(a.ApproximateNumberOfMessages || "0", 10),
+      approximateNumberOfMessagesNotVisible: parseInt(a.ApproximateNumberOfMessagesNotVisible || "0", 10),
+      approximateNumberOfMessagesDelayed: parseInt(a.ApproximateNumberOfMessagesDelayed || "0", 10),
+      createdTimestamp: parseInt(a.CreatedTimestamp || "0", 10),
+      lastModifiedTimestamp: parseInt(a.LastModifiedTimestamp || "0", 10),
+      queueArn: a.QueueArn ?? this.state.queue_arn
+    };
+    cli.output(JSON.stringify(statistics, null, 2));
+  }
+  getAttributes(_args) {
+    const url = this.requireQueue();
+    cli.output(JSON.stringify(this.queueAttributes(url), null, 2));
   }
   // ==================== COST ESTIMATION ====================
   /**
-   * Get CloudWatch metrics for SQS queue (last 30 days)
+   * Requests the queue was billed for in the last 30 days, from CloudWatch:
+   * messages sent, received and deleted, and empty receives. Undefined if
+   * CloudWatch cannot be read.
    */
-  getSQSCloudWatchMetrics() {
-    if (!this.state.queue_name) return null;
+  monthlyRequests() {
+    const name = this.state.queue_name;
+    if (!name) return "queue not created";
+    const region = this.region;
+    const now = Date.now();
+    const end = new Date(now - now % 36e5).toISOString();
+    const start = new Date(Date.parse(end) - 30 * 864e5).toISOString();
+    const metric = /* @__PURE__ */ __name((metricName) => {
+      const query = [
+        "Action=GetMetricStatistics",
+        "Version=2010-08-01",
+        "Namespace=AWS%2FSQS",
+        `MetricName=${encodeURIComponent(metricName)}`,
+        `StartTime=${encodeURIComponent(start)}`,
+        `EndTime=${encodeURIComponent(end)}`,
+        "Period=2592000",
+        "Statistics.member.1=Sum",
+        "Dimensions.member.1.Name=QueueName",
+        `Dimensions.member.1.Value=${encodeURIComponent(name)}`
+      ];
+      const url = `https://monitoring.${region}.amazonaws.com/?${query.join("&")}`;
+      const body = retry(() => {
+        const resp = aws.get(url, { service: "monitoring", region });
+        if (!resp || !resp.statusCode) throw cwFailure(`CloudWatch ${metricName}: ${resp?.error ?? "no response"}`, "transport", 0, url);
+        if (resp.statusCode !== 200) throw cwFailure(`CloudWatch ${metricName}: ${resp.statusCode}`, "status", resp.statusCode, url);
+        if ((resp.body ?? "").indexOf("GetMetricStatisticsResponse") < 0) throw cwFailure(`CloudWatch ${metricName}: unexpected answer`, "malformed", 200, url);
+        return resp.body;
+      }, { when: /* @__PURE__ */ __name((e) => isRetryable(e, "GET"), "when"), what: `CloudWatch ${metricName}`, budgetMs: 1e4 });
+      let sum = 0;
+      const re = /<Sum>([^<]+)<\/Sum>/g;
+      let m;
+      while ((m = re.exec(body)) !== null) sum += parseFloat(m[1]) || 0;
+      return sum;
+    }, "metric");
     try {
-      const endTime = (/* @__PURE__ */ new Date()).toISOString();
-      const startTime = new Date(Date.now() - 30 * 24 * 60 * 60 * 1e3).toISOString();
-      const period = 2592e3;
-      const getMetric = /* @__PURE__ */ __name((metricName) => {
-        const queryParams = [
-          "Action=GetMetricStatistics",
-          "Version=2010-08-01",
-          "Namespace=AWS%2FSQS",
-          `MetricName=${encodeURIComponent(metricName)}`,
-          `StartTime=${encodeURIComponent(startTime)}`,
-          `EndTime=${encodeURIComponent(endTime)}`,
-          `Period=${period.toString()}`,
-          "Statistics.member.1=Sum",
-          "Dimensions.member.1.Name=QueueName",
-          `Dimensions.member.1.Value=${encodeURIComponent(this.state.queue_name)}`
-        ];
-        const url = `https://monitoring.${this.definition.region}.amazonaws.com/?${queryParams.join("&")}`;
-        const response = aws.get(url, {
-          service: "monitoring",
-          region: this.definition.region
-        });
-        if (response.statusCode === 200) {
-          const sumMatch = response.body.match(/<Sum>([\d.]+)<\/Sum>/);
-          return sumMatch ? parseFloat(sumMatch[1]) : 0;
-        }
-        return 0;
-      }, "getMetric");
       return {
-        numberOfMessagesSent: getMetric("NumberOfMessagesSent"),
-        numberOfMessagesReceived: getMetric("NumberOfMessagesReceived"),
-        numberOfMessagesDeleted: getMetric("NumberOfMessagesDeleted")
+        sent: metric("NumberOfMessagesSent"),
+        received: metric("NumberOfMessagesReceived"),
+        deleted: metric("NumberOfMessagesDeleted"),
+        empty: metric("NumberOfEmptyReceives")
       };
-    } catch (error) {
-      return null;
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
     }
   }
   /**
-   * Parse pricing response from AWS Price List API.
-   * Returns the first non-zero USD price together with its unit string.
-   * The unit is used by callers to detect whether the API already expresses
-   * the price per-bulk-quantity (e.g. "per 1 million requests") so they can
-   * avoid applying a redundant multiplier.
+   * The request price bands for this queue's type in its region, from the
+   * AWS Price List API; FALLBACK_PRICES (us-east-1) when it cannot be read.
    */
-  parsePricingResponse(responseBody) {
+  priceTiers() {
+    const queueType = this.isFifo() ? QUEUE_TYPE_FIFO : QUEUE_TYPE_STANDARD;
+    const fallback = /* @__PURE__ */ __name((why) => ({
+      tiers: FALLBACK_PRICES[queueType],
+      source: `built-in us-east-1 prices from the AWS Price List, 2026-12-10 (${why})`
+    }), "fallback");
     try {
-      const data = JSON.parse(responseBody);
-      if (!data.PriceList || data.PriceList.length === 0) {
-        return { price: 0, unit: "" };
-      }
-      for (const priceItem of data.PriceList) {
-        const product = typeof priceItem === "string" ? JSON.parse(priceItem) : priceItem;
-        const terms = product.terms?.OnDemand;
-        if (!terms) continue;
-        for (const termKey of Object.keys(terms)) {
-          const priceDimensions = terms[termKey].priceDimensions;
-          for (const dimKey of Object.keys(priceDimensions)) {
-            const dim = priceDimensions[dimKey];
-            const price = parseFloat(dim.pricePerUnit?.USD || "0");
-            if (price > 0) {
-              return { price, unit: (dim.unit || "").toLowerCase() };
-            }
-          }
-        }
-      }
-    } catch (error) {
-      cli.output(`Warning: Failed to parse pricing: ${error.message}`);
+      const resp = aws.post("https://api.pricing.usEast-1.amazonaws.com/", {
+        service: "pricing",
+        region: "us-east-1",
+        headers: {
+          "Content-Type": "application/x-amz-json-1.1",
+          "X-Amz-Target": "AWSPriceListService.GetProducts"
+        },
+        body: JSON.stringify({
+          ServiceCode: "AWSQueueService",
+          Filters: [
+            { Type: "TERM_MATCH", Field: "regionCode", Value: this.region },
+            { Type: "TERM_MATCH", Field: "queueType", Value: queueType },
+            { Type: "TERM_MATCH", Field: "group", Value: "SQS-APIRequest-Tier1" }
+          ],
+          MaxResults: 10
+        })
+      });
+      if (!resp || resp.statusCode !== 200) return fallback(`Price List API answered ${resp?.statusCode || resp?.error || "nothing"}`);
+      const tiers = parsePriceTiers(resp.body || "{}");
+      if (tiers.length === 0 || !tiers.some((t) => t.price > 0)) return fallback(`Price List API has no ${queueType} request price for ${this.region}`);
+      return { tiers, source: "AWS Price List API" };
+    } catch (_e) {
+      return fallback("Price List API answer could not be read");
     }
-    return { price: 0, unit: "" };
   }
-  /**
-   * Normalize a price to "per 1 million requests" using the unit string
-   * from the pricing dimension.  If the API already returns a per-million
-   * price, use it as-is; otherwise scale up from per-request.
-   */
-  normalizePriceToPerMillion(price, unit) {
-    if (unit.includes("million") || unit.includes("1,000,000") || unit.includes("1000000")) {
-      return price;
-    }
-    if (unit.includes("100,000") || unit.includes("100000")) {
-      return price * 10;
-    }
-    if (unit.includes("10,000") || unit.includes("10000")) {
-      return price * 100;
-    }
-    if (unit.includes("1,000") || unit.includes("1000")) {
-      return price * 1e3;
-    }
-    return price * 1e6;
+  /** The queue's estimated monthly cost and what it is made of. */
+  estimate() {
+    const prices = this.priceTiers();
+    const got = this.monthlyRequests();
+    const usage = typeof got === "string" ? void 0 : got;
+    const requests = usage ? usage.sent + usage.received + usage.deleted + usage.empty : 0;
+    return { prices, usage, why: typeof got === "string" ? got : "", requests, monthly: tieredCost(requests, prices.tiers) };
   }
-  /**
-   * Map AWS region codes to location names for Pricing API
-   */
-  getRegionToLocationMap() {
-    return {
-      "us-east-1": "US East (N. Virginia)",
-      "us-east-2": "US East (Ohio)",
-      "us-west-1": "US West (N. California)",
-      "us-west-2": "US West (Oregon)",
-      "af-south-1": "Africa (Cape Town)",
-      "ap-east-1": "Asia Pacific (Hong Kong)",
-      "ap-south-1": "Asia Pacific (Mumbai)",
-      "ap-south-2": "Asia Pacific (Hyderabad)",
-      "ap-southeast-1": "Asia Pacific (Singapore)",
-      "ap-southeast-2": "Asia Pacific (Sydney)",
-      "ap-southeast-3": "Asia Pacific (Jakarta)",
-      "ap-southeast-4": "Asia Pacific (Melbourne)",
-      "ap-northeast-1": "Asia Pacific (Tokyo)",
-      "ap-northeast-2": "Asia Pacific (Seoul)",
-      "ap-northeast-3": "Asia Pacific (Osaka)",
-      "ca-central-1": "Canada (Central)",
-      "eu-central-1": "EU (Frankfurt)",
-      "eu-central-2": "EU (Zurich)",
-      "eu-west-1": "EU (Ireland)",
-      "eu-west-2": "EU (London)",
-      "eu-west-3": "EU (Paris)",
-      "eu-south-1": "EU (Milan)",
-      "eu-south-2": "EU (Spain)",
-      "eu-north-1": "EU (Stockholm)",
-      "il-central-1": "Israel (Tel Aviv)",
-      "me-south-1": "Middle East (Bahrain)",
-      "me-central-1": "Middle East (UAE)",
-      "sa-east-1": "South America (Sao Paulo)"
-    };
-  }
-  /**
-   * Fetch SQS pricing from AWS Price List API
-   */
-  fetchSQSPricing() {
-    const pricingRegion = "us-east-1";
-    const url = `https://api.pricing.${pricingRegion}.amazonaws.com/`;
-    const location = this.getRegionToLocationMap()[this.definition.region];
-    if (!location) {
-      throw new Error(`Unsupported region for SQS pricing: ${this.definition.region}`);
-    }
-    const standardFilters = [
-      { Type: "TERM_MATCH", Field: "serviceCode", Value: "AWSQueueService" },
-      { Type: "TERM_MATCH", Field: "location", Value: location },
-      { Type: "TERM_MATCH", Field: "queueType", Value: "Standard" }
-    ];
-    const standardResponse = aws.post(url, {
-      service: "pricing",
-      region: pricingRegion,
-      headers: {
-        "Content-Type": "application/x-amz-json-1.1",
-        "X-Amz-Target": "AWSPriceListService.GetProducts"
-      },
-      body: JSON.stringify({
-        ServiceCode: "AWSQueueService",
-        Filters: standardFilters,
-        MaxResults: 10
-      })
-    });
-    const fifoFilters = [
-      { Type: "TERM_MATCH", Field: "serviceCode", Value: "AWSQueueService" },
-      { Type: "TERM_MATCH", Field: "location", Value: location },
-      { Type: "TERM_MATCH", Field: "queueType", Value: "FIFO" }
-    ];
-    const fifoResponse = aws.post(url, {
-      service: "pricing",
-      region: pricingRegion,
-      headers: {
-        "Content-Type": "application/x-amz-json-1.1",
-        "X-Amz-Target": "AWSPriceListService.GetProducts"
-      },
-      body: JSON.stringify({
-        ServiceCode: "AWSQueueService",
-        Filters: fifoFilters,
-        MaxResults: 10
-      })
-    });
-    if (standardResponse.statusCode !== 200) {
-      throw new Error(`AWS Pricing API returned status ${standardResponse.statusCode} for SQS standard queue pricing`);
-    }
-    const { price: standardPrice, unit: standardUnit } = this.parsePricingResponse(standardResponse.body);
-    if (standardPrice <= 0) {
-      throw new Error("Could not parse SQS standard queue pricing from AWS Price List API response");
-    }
-    if (fifoResponse.statusCode !== 200) {
-      throw new Error(`AWS Pricing API returned status ${fifoResponse.statusCode} for SQS FIFO queue pricing`);
-    }
-    const { price: fifoPrice, unit: fifoUnit } = this.parsePricingResponse(fifoResponse.body);
-    if (fifoPrice <= 0) {
-      throw new Error("Could not parse SQS FIFO queue pricing from AWS Price List API response");
-    }
-    return {
-      standardPerMillion: this.normalizePriceToPerMillion(standardPrice, standardUnit),
-      fifoPerMillion: this.normalizePriceToPerMillion(fifoPrice, fifoUnit),
-      source: "AWS Price List API"
-    };
-  }
-  getCostEstimate() {
-    if (!this.state.queue_url) {
-      throw new Error("Queue not created yet");
-    }
-    const isFifo = this.definition.fifo_queue === true;
-    const pricing = this.fetchSQSPricing();
-    const pricePerMillion = isFifo ? pricing.fifoPerMillion : pricing.standardPerMillion;
-    cli.output(`
-\u{1F4B0} Cost Estimate for SQS Queue: ${this.state.queue_name}`);
-    cli.output(`${"=".repeat(60)}`);
-    cli.output(`
-\u{1F4CA} Queue Configuration:`);
-    cli.output(`   Queue Name: ${this.state.queue_name}`);
-    cli.output(`   Queue Type: ${isFifo ? "FIFO" : "Standard"}`);
-    cli.output(`   Region: ${this.definition.region}`);
-    cli.output(`
-\u{1F4B5} Pricing (${pricing.source}):`);
-    cli.output(`   ${isFifo ? "FIFO" : "Standard"} Requests: $${pricePerMillion.toFixed(2)} per million`);
-    cli.output(`   First 1 million requests/month: Free (free tier)`);
-    const metrics = this.getSQSCloudWatchMetrics();
-    let totalMonthlyCost = 0;
-    if (metrics) {
-      const totalRequests = metrics.numberOfMessagesSent + metrics.numberOfMessagesReceived + metrics.numberOfMessagesDeleted;
-      totalMonthlyCost = totalRequests / 1e6 * pricePerMillion;
-      cli.output(`
-\u{1F4C8} Usage (Last 30 Days from CloudWatch):`);
-      cli.output(`   Messages Sent: ${metrics.numberOfMessagesSent.toLocaleString()}`);
-      cli.output(`   Messages Received: ${metrics.numberOfMessagesReceived.toLocaleString()}`);
-      cli.output(`   Messages Deleted: ${metrics.numberOfMessagesDeleted.toLocaleString()}`);
-      cli.output(`   Total API Requests: ${totalRequests.toLocaleString()}`);
-      cli.output(`
-\u{1F4B5} Cost Breakdown:`);
-      cli.output(`   Request Costs: $${totalMonthlyCost.toFixed(4)}`);
+  getCostEstimate(_args) {
+    this.requireQueue();
+    const fifo = this.isFifo();
+    const e = this.estimate();
+    const first = e.prices.tiers[0]?.price ?? 0;
+    cli.output(`Cost estimate for SQS queue ${this.state.queue_name}`);
+    cli.output(`Queue type: ${fifo ? "FIFO" : "Standard"}`);
+    cli.output(`Region: ${this.region}`);
+    cli.output(`Prices: ${e.prices.source}`);
+    cli.output(`  ${fifo ? "FIFO" : "Standard"} requests: $${(first * 1e6).toFixed(2)} per million`);
+    if (e.usage) {
+      cli.output(`Usage in the last 30 days (CloudWatch):`);
+      cli.output(`  Messages sent: ${e.usage.sent}`);
+      cli.output(`  Messages received: ${e.usage.received}`);
+      cli.output(`  Messages deleted: ${e.usage.deleted}`);
+      cli.output(`  Empty receives: ${e.usage.empty}`);
+      cli.output(`  Requests: ${e.requests}`);
     } else {
-      cli.output(`
-\u26A0\uFE0F CloudWatch metrics unavailable - usage costs not included`);
+      cli.output(`Usage: CloudWatch metrics unavailable (${e.why}); usage costs not included`);
     }
-    cli.output(`
-${"=".repeat(60)}`);
-    cli.output(`\u{1F4B0} ESTIMATED MONTHLY COST: $${totalMonthlyCost.toFixed(2)}`);
-    cli.output(`${"=".repeat(60)}`);
-    cli.output(`
-\u{1F4DD} Notes:`);
-    cli.output(`   - SQS is purely usage-based (no fixed monthly cost)`);
-    cli.output(`   - Each 64KB chunk of a message counts as one request`);
-    cli.output(`   - Free tier: 1 million requests/month (not deducted above)`);
+    cli.output(`ESTIMATED MONTHLY COST: $${e.monthly.toFixed(2)}`);
+    cli.output(`Notes:`);
+    cli.output(`  - SQS is billed per request; a queue has no fixed monthly cost`);
+    cli.output(`  - Each 64 KiB chunk of a payload is billed as one request; batched calls count once per call, so this is an approximation`);
+    cli.output(`  - The free tier (1 million requests a month per account) is not deducted`);
+    cli.output(`  - KMS requests for queues encrypted with a customer key, and data transfer, are not included`);
   }
-  costs() {
+  costs(_args) {
     if (!this.state.queue_url) {
-      const result = {
-        type: "aws-sqs-queue",
-        costs: { month: { amount: "0", currency: "USD" } }
-      };
-      cli.output(JSON.stringify(result));
+      cli.output(JSON.stringify({ type: "aws-sqs-queue", costs: { month: { amount: "0", currency: "USD" } } }));
       return;
     }
     try {
-      const isFifo = this.definition.fifo_queue === true;
-      const pricing = this.fetchSQSPricing();
-      const pricePerMillion = isFifo ? pricing.fifoPerMillion : pricing.standardPerMillion;
-      let totalMonthlyCost = 0;
-      const metrics = this.getSQSCloudWatchMetrics();
-      if (metrics) {
-        const totalRequests = metrics.numberOfMessagesSent + metrics.numberOfMessagesReceived + metrics.numberOfMessagesDeleted;
-        totalMonthlyCost = totalRequests / 1e6 * pricePerMillion;
-      }
-      const result = {
-        type: "aws-sqs-queue",
-        costs: { month: { amount: totalMonthlyCost.toFixed(2), currency: "USD" } }
-      };
-      cli.output(JSON.stringify(result));
-    } catch (error) {
-      const result = {
-        type: "aws-sqs-queue",
-        costs: { month: { amount: "0", currency: "USD", error: error.message } }
-      };
-      cli.output(JSON.stringify(result));
+      const e = this.estimate();
+      cli.output(JSON.stringify({ type: "aws-sqs-queue", costs: { month: { amount: e.monthly.toFixed(2), currency: "USD" } } }));
+    } catch (err) {
+      cli.output(JSON.stringify({ type: "aws-sqs-queue", costs: { month: { amount: "0", currency: "USD", error: err.message } } }));
     }
   }
 };
@@ -548,11 +472,34 @@ __decorateElement(_init, 1, "sendMessageAction", _sendMessageAction_dec, _SQSQue
 __decorateElement(_init, 1, "receiveMessagesAction", _receiveMessagesAction_dec, _SQSQueue);
 __decorateElement(_init, 1, "purgeQueue", _purgeQueue_dec, _SQSQueue);
 __decorateElement(_init, 1, "getQueueStatistics", _getQueueStatistics_dec, _SQSQueue);
+__decorateElement(_init, 1, "getAttributes", _getAttributes_dec, _SQSQueue);
 __decorateElement(_init, 1, "getCostEstimate", _getCostEstimate_dec, _SQSQueue);
 __decorateElement(_init, 1, "costs", _costs_dec, _SQSQueue);
 __decoratorMetadata(_init, _SQSQueue);
 __name(_SQSQueue, "SQSQueue");
+__publicField(_SQSQueue, "readiness", { period: 5, initialDelay: 1, attempts: 24 });
 var SQSQueue = _SQSQueue;
+function intArg(v, name) {
+  const n = typeof v === "number" ? v : parseInt(String(v), 10);
+  if (isNaN(n)) throw new Error(`${name} must be a number, not ${v}`);
+  return n;
+}
+__name(intArg, "intArg");
+function clamp(n, lo, hi) {
+  return Math.min(Math.max(n, lo), hi);
+}
+__name(clamp, "clamp");
+function cwFailure(message, kind, status, url) {
+  const err = new Error(message);
+  err.kind = kind;
+  err.status = status;
+  err.method = "GET";
+  err.url = url;
+  err.body = "";
+  err.headers = {};
+  return err;
+}
+__name(cwFailure, "cwFailure");
 
 
 

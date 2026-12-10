@@ -20,24 +20,55 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // input/aws-glue-schema-registry/common.ts
 var common_exports = {};
 __export(common_exports, {
+  COMPATIBILITY_MODES: () => COMPATIBILITY_MODES,
+  DATA_FORMATS: () => DATA_FORMATS,
+  MAX_METADATA: () => MAX_METADATA,
+  intArg: () => intArg,
+  metadataProblem: () => metadataProblem,
   validateRegistryName: () => validateRegistryName,
   validateSchemaName: () => validateSchemaName
 });
 module.exports = __toCommonJS(common_exports);
+var NAME = /^[a-zA-Z0-9\-_$#.]{1,255}$/;
 function validateRegistryName(name) {
-  if (!name || name.length < 1 || name.length > 255) {
-    return false;
-  }
-  return /^[a-zA-Z0-9_-]+$/.test(name);
+  return typeof name === "string" && NAME.test(name);
 }
 function validateSchemaName(name) {
-  if (!name || name.length < 1 || name.length > 255) {
-    return false;
-  }
-  return /^[a-zA-Z0-9._-]+$/.test(name);
+  return typeof name === "string" && NAME.test(name);
 }
+function metadataProblem(key, value) {
+  if (!key || key.length > 128 || /\s/.test(key)) {
+    return `metadata key '${key}' must be 1-128 characters without spaces`;
+  }
+  if (!value || value.length > 256 || /\s/.test(value)) {
+    return `metadata value '${value}' of key '${key}' must be 1-256 characters without spaces`;
+  }
+  return void 0;
+}
+var MAX_METADATA = 10;
+function intArg(value, name) {
+  const n = parseInt(String(value), 10);
+  if (isNaN(n)) throw new Error(`${name} must be a number, got ${value}`);
+  return n;
+}
+var COMPATIBILITY_MODES = [
+  "NONE",
+  "DISABLED",
+  "BACKWARD",
+  "BACKWARD_ALL",
+  "FORWARD",
+  "FORWARD_ALL",
+  "FULL",
+  "FULL_ALL"
+];
+var DATA_FORMATS = ["AVRO", "JSON", "PROTOBUF"];
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
+  COMPATIBILITY_MODES,
+  DATA_FORMATS,
+  MAX_METADATA,
+  intArg,
+  metadataProblem,
   validateRegistryName,
   validateSchemaName
 });
