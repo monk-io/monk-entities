@@ -92,7 +92,7 @@ function permissions(p: Record<string, string>): string[] {
         // EC2 ignores ports for "all protocols".
         const ports = proto === "-1" ? "-" : `${p[`IpPermissions.${i}.FromPort`] ?? ""}-${p[`IpPermissions.${i}.ToPort`] ?? ""}`;
         for (let j = 1; p[`IpPermissions.${i}.IpRanges.${j}.CidrIp`] !== undefined; j++) out.push(`${proto} ${ports} ${p[`IpPermissions.${i}.IpRanges.${j}.CidrIp`]}`);
-        if (p[`IpPermissions.${i}.UserIdGroupPairs.1.GroupId`]) out.push(`${proto} ${ports} ${p[`IpPermissions.${i}.UserIdGroupPairs.1.GroupId`]}`);
+        if (p[`IpPermissions.${i}.Groups.1.GroupId`]) out.push(`${proto} ${ports} ${p[`IpPermissions.${i}.Groups.1.GroupId`]}`);
     }
     return out;
 }
