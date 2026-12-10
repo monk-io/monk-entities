@@ -161,7 +161,11 @@ export const agents = fakeApi<AgentsState>(DO, () => {
             for (const k of ["name", "instruction", "description", "project_id", "tags", "k", "temperature", "top_p", "max_tokens", "provide_citations", "retrieval_method"]) {
                 if (b[k] !== undefined) a[k] = b[k];
             }
-            return json(200, { agent: a });
+            // DigitalOcean answers an update with the agent's own fields
+            // only: no model, API keys, knowledge bases or guardrails (seen
+            // live, and in recordings/lifecycle).
+            const { model: _m, knowledge_bases: _kb, guardrails: _g, ...own } = a;
+            return json(200, { agent: own });
         },
         "DELETE /gen-ai/agents/:uuid": (req) => {
             const a = agentOf(s, req);
