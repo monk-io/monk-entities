@@ -5,6 +5,8 @@ namespace: aws-acm-example
 # removes them when it is deleted.
 zone:
   defines: aws-route53/hosted-zone
+  permissions:
+    cloud: [aws]
   region: us-east-1
   zone_name: example.com
   services:
@@ -13,6 +15,8 @@ zone:
 
 site-cert:
   defines: aws-acm/certificate
+  permissions:
+    cloud: [aws]
   region: us-east-1  # CloudFront only takes certificates from us-east-1
   domain_name: example.com
   subject_alternative_names:
@@ -39,6 +43,8 @@ site-cert:
 # certificate: the certificate becomes ready only after the record exists.
 api-cert:
   defines: aws-acm/certificate
+  permissions:
+    cloud: [aws]
   region: us-east-1
   domain_name: api.example.com
   services:
@@ -47,6 +53,8 @@ api-cert:
 
 api-cert-validation:
   defines: aws-route53/record
+  permissions:
+    cloud: [aws]
   region: us-east-1
   zone_id: Z0123456789EXAMPLE
   record_name: <- connection-target("cert") entity-state get-member("validation_record_name")

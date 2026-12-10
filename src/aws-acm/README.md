@@ -106,4 +106,12 @@ names, add one record per entry in `validation_records`.
 ```bash
 monk entity test src/aws-acm            # offline tests
 monk entity test --explore src/aws-acm  # with faults injected
+monk entity test --e2e --socket <monkd socket> src/aws-acm  # on a Monk cluster
 ```
+
+The end-to-end tests (`test/*.e2e.ts`, with the monk YAML they run in
+`test/e2e/`) request a certificate for an unregistered name (so it stays
+PENDING_VALIDATION), check its validation records and what an app wired to
+it gets, retag it, on a Monk cluster with an AWS provider, and delete it
+when they end. `test/stack-template.yaml` is an example stack to load and
+run by hand.

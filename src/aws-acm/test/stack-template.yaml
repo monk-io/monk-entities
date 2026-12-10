@@ -1,15 +1,20 @@
 namespace: aws-acm-test
 
-# A certificate validated in a Route 53 zone you own: set ACM_TEST_DOMAIN
-# and ACM_TEST_ZONE_ID in test/.env (see env.example).
+# A certificate request. As it is, the name is in no zone the account holds
+# (the domain is unregistered), so it stays PENDING_VALIDATION: its
+# validation records are in its state and `monk do aws-acm-test/test-cert/get-validation-records`.
+# For an issued certificate, set domain_name to a name in a Route 53 zone
+# you own and add its zone ID:
+#   hosted_zone_id: Z0123456789ABCDEFGHIJ
 test-cert:
   defines: aws-acm/certificate
   region: us-east-1
-  domain_name: $ACM_TEST_DOMAIN
-  hosted_zone_id: $ACM_TEST_ZONE_ID
+  domain_name: monk-entities-test.monk-entities-test-zone.com
   tags:
     Environment: test
     Owner: integration-test
+  permissions:
+    cloud: [aws]
 
 stack:
   defines: group
