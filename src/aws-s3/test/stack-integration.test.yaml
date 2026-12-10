@@ -252,6 +252,57 @@ tests:
     expect:
       exitCode: 0
 
+  # Static site: bucket policy and site deployment
+  - name: "Wait for site policy readiness"
+    action: "wait"
+    target: "aws-s3-test/test-site-policy"
+    waitFor:
+      condition: "ready"
+      timeout: 60000
+
+  - name: "Verify the CloudFront read statement reached S3"
+    action: "do"
+    target: "aws-s3-test/test-site-policy/get-policy"
+    expect:
+      exitCode: 0
+      contains:
+        - "cloudfront.amazonaws.com"
+        - "AWS:SourceArn"
+        - "s3:GetObject"
+
+  - name: "Wait for site deployment readiness"
+    action: "wait"
+    target: "aws-s3-test/test-site"
+    waitFor:
+      condition: "ready"
+      timeout: 60000
+
+  - name: "Verify the site files were uploaded"
+    action: "do"
+    target: "aws-s3-test/test-site-bucket/list-objects"
+    expect:
+      exitCode: 0
+      contains:
+        - "index.html"
+        - "assets/app.js"
+        - "assets/style.css"
+
+  - name: "Test site deployment get-info"
+    action: "do"
+    target: "aws-s3-test/test-site/get-info"
+    expect:
+      exitCode: 0
+      contains:
+        - "\"files\": 3"
+
+  - name: "Test site redeploy"
+    action: "do"
+    target: "aws-s3-test/test-site/redeploy"
+    expect:
+      exitCode: 0
+      contains:
+        - "Deployed 3 files"
+
   # Final object listing to verify empty state
   - name: "Verify basic bucket is empty"
     action: "do"
@@ -272,6 +323,12 @@ tests:
       exitCode: 0
 
 cleanup:
+  - name: "Delete the site deployment first, which deletes its files"
+    action: "delete"
+    target: "aws-s3-test/test-site"
+    expect:
+      exitCode: 0
+
   - name: "Delete stack"
     action: "delete"
     target: "aws-s3-test/stack"

@@ -1,5 +1,5 @@
 REPO aws-s3
-DESCRIPTION Object storage on AWS.
+DESCRIPTION Object storage on AWS: buckets, bucket policies and static site deployments.
 HOSTING managed
-TAGS aws,storage,s3,object-storage
+TAGS aws,storage,s3,object-storage,static-site
 

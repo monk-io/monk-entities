@@ -28,6 +28,14 @@ The AWS S3 entity follows the established Monk entity pattern with three main co
   - XML configuration builders for lifecycle and encryption
   - Helper functions for bucket configuration
 
+- **`bucket-policy.ts`**: The `aws-s3/bucket-policy` entity: a bucket policy kept apart from the bucket, e.g. to let a CloudFront distribution read it
+
+- **`site-deployment.ts`**: The `aws-s3/site-deployment` entity: uploads a built static site and invalidates CloudFront on each change
+
+- **`site.ts`**: Reading a site from a blob (tar parsing, base64, UTF-8), Content-Types by extension, uploads, CloudFront invalidation
+
+- **`s3-objects.ts`**: Signed requests to one bucket (objects, policy, listing) with errors `monkec/resilience` understands, retried where safe
+
 - **`bucket.ts`**: Main S3 bucket entity implementation
   - Extends `AWSS3Entity` base class
   - Implements lifecycle methods: create, start, stop, update, delete, checkReadiness
@@ -187,6 +195,123 @@ server_side_encryption:
       bucket_key_enabled: true
 ```
 
+## Hosting a Static Site (SPA) behind CloudFront
+
+A private bucket served by CloudFront with origin access control takes four
+entities; `src/aws-cloudfront/example.yaml` (`spa-stack`) wires them together:
+
+1. `aws-s3/s3-bucket`: the bucket, with public access blocked (the default).
+2. `aws-cloudfront/origin-access-control` and `aws-cloudfront/cloud-front-distribution`
+   with the S3 origin's `origin_access_control_id`.
+3. `aws-s3/bucket-policy`: lets that distribution read the bucket.
+4. `aws-s3/site-deployment`: uploads the build and invalidates the distribution.
+
+### aws-s3/bucket-policy
+
+Sets a bucket's policy (PutBucketPolicy) and removes it on delete
+(DeleteBucketPolicy). Use it rather than the bucket's `bucket_policy` field
+when the policy names something that depends on the bucket, like the
+distribution that serves it: the bucket can't wait for the distribution's ARN
+while the distribution waits for the bucket.
+
+```yaml
+site-bucket-policy:
+  defines: aws-s3/bucket-policy
+  region: us-east-1
+  bucket_name: my-site-bucket
+  cloudfront_distribution_arn: <- connection-target("cdn") entity-state get-member("distribution_arn")
+  # cloudfront_key_pattern: "*"                                  # default: every object
+  # policy: '{"Version": "2012-10-17", "Statement": [...]}'      # statements of your own, kept alongside
+  connections:
+    cdn:
+      runnable: my-app/site-cdn
+      service: default
+  depends:
+    wait-for:
+      runnables: [my-app/site-cdn]
+      timeout: 1800
+```
+
+`cloudfront_distribution_arn` adds this statement (a service principal limited
+by `AWS:SourceArn` is not public, so Block Public Access can stay on):
+
+```json
+{
+  "Sid": "AllowCloudFrontServicePrincipalReadOnly",
+  "Effect": "Allow",
+  "Principal": { "Service": "cloudfront.amazonaws.com" },
+  "Action": "s3:GetObject",
+  "Resource": "arn:aws:s3:::my-site-bucket/*",
+  "Condition": { "StringEquals": { "AWS:SourceArn": "arn:aws:cloudfront::123456789012:distribution/E2QWRUHEXAMPLE" } }
+}
+```
+
+| Field | Default | Description |
+|-------|---------|-------------|
+| `region`, `bucket_name` | (required) | The bucket |
+| `policy` | | Policy JSON as a string; its statements are kept |
+| `cloudfront_distribution_arn` | | Adds the statement above |
+| `cloudfront_key_pattern` | `*` | Keys the distribution may read |
+
+Action: `get-policy`.
+
+### aws-s3/site-deployment
+
+Uploads a built site to a bucket and, if `cloudfront_distribution_id` is set,
+invalidates the distribution. It deploys on create and on every update whose
+blob content or settings changed (it compares the blob's hash, so it runs on
+each `monk update` even when the definition is the same):
+
+```bash
+npm run build
+monk blobs store ./dist --name my-site-build
+monk update my-app/site
+```
+
+```yaml
+site:
+  defines: aws-s3/site-deployment
+  region: us-east-1
+  bucket_name: my-site-bucket
+  blob_name: my-site-build
+  html_cache_control: no-cache                          # default
+  cache_control: "public, max-age=31536000, immutable"  # for hashed assets
+  files:                                                # generated files, e.g. runtime config
+    - path: config.json
+      content: '{"apiUrl": "https://api.example.com"}'
+  cloudfront_distribution_id: <- connection-target("cdn") entity-state get-member("distribution_id")
+  # invalidation_paths: ["/*"]                          # default
+  connections:
+    cdn:
+      runnable: my-app/site-cdn
+      service: default
+```
+
+| Field | Default | Description |
+|-------|---------|-------------|
+| `region`, `bucket_name` | (required) | The bucket |
+| `blob_name` | | Blob with the built site (`monk blobs store <dir> --name <blob>`); paths are relative to the directory |
+| `files` | | Text files to add or replace: `path`, `content`, optional `content_type` |
+| `prefix` | `""` | Key prefix to upload under |
+| `html_cache_control` | `no-cache` | Cache-Control of HTML files |
+| `cache_control` | | Cache-Control of the other files |
+| `prune` | `true` | Delete files the previous deployment uploaded that the new one doesn't have |
+| `delete_files_on_delete` | `true` | Delete the uploaded files when the entity is deleted |
+| `cloudfront_distribution_id` | | Distribution to invalidate after each deployment |
+| `invalidation_paths` | `["/*"]` | Paths to invalidate |
+
+- Every file gets the Content-Type of its extension (`text/html; charset=utf-8`,
+  `text/javascript`, `text/css`, `image/svg+xml`, `font/woff2`, `application/wasm`,
+  ...; `application/octet-stream` when unknown). Text is uploaded as is; binary
+  files are uploaded as binary and then given their Content-Type with a copy onto
+  themselves, as the Monk runtime only sends raw bytes with a binary Content-Type.
+- Only files the entity uploaded are pruned or deleted; other objects in the
+  bucket are left alone.
+- State: `deployed_hash`, `blob_hash`, `keys`, `file_count`, `total_bytes`,
+  `deployments`, `invalidation_id`, `deployed_at`.
+- Actions: `redeploy` (upload even when nothing changed), `invalidate`
+  (`paths="/index.html,/assets/*"`), `get-info`.
+
 ## Custom Actions
 
 The S3 bucket entity provides several custom actions for bucket management:
@@ -220,13 +345,28 @@ Generates a presigned URL for object access. Parameters:
 - `method`: HTTP method (default: GET)
 - `expires`: URL expiration time in seconds (default: 3600)
 
+### Sync Site
+
+Uploads a site from a blob once, with a Content-Type per file, and optionally
+invalidates a CloudFront distribution. For deploys that track what they
+uploaded, use `aws-s3/site-deployment`.
+
+```bash
+monk blobs store ./dist --name my-site-build
+monk do my-bucket/sync-site blob=my-site-build distribution_id=E2QWRUHEXAMPLE
+```
+
+Parameters: `blob` (required), `prefix`, `delete=true` (remove other objects
+under the prefix), `html_cache_control` (default `no-cache`), `cache_control`,
+`distribution_id`, `paths` (default `/*`).
+
 ### Empty Bucket
 
 ```bash
 monk do my-bucket/empty-bucket
 ```
 
-Shows what objects would be deleted from the bucket (placeholder implementation).
+Deletes every object in the bucket.
 
 ## Lifecycle Management
 
@@ -328,12 +468,32 @@ The entity requires the following AWS permissions:
                 "s3:PutBucketTagging",
                 "s3:GetBucketPublicAccessBlock",
                 "s3:PutBucketPublicAccessBlock",
-                "s3:ListBucket"
+                "s3:GetBucketPolicy",
+                "s3:PutBucketPolicy",
+                "s3:DeleteBucketPolicy",
+                "s3:ListBucket",
+                "s3:PutObject",
+                "s3:GetObject",
+                "s3:DeleteObject"
             ],
             "Resource": "arn:aws:s3:::*"
         }
     ]
 }
+```
+
+`aws-s3/site-deployment` also needs `cloudfront:CreateInvalidation` when it
+invalidates a distribution.
+
+## Offline tests
+
+`test/site.test.ts` runs site-deployment, bucket-policy and the bucket's
+`bucket_policy` field against a fake bucket (`test/fake-s3.ts`), and checks the
+tar, base64, UTF-8 and Content-Type helpers.
+
+```bash
+monk entity test src/aws-s3
+monk entity test --explore src/aws-s3   # with faults injected; see test/faults.snap
 ```
 
 ## Limitations
@@ -349,5 +509,4 @@ The entity requires the following AWS permissions:
 - Full implementation of encryption configuration API calls
 - Complete object listing with pagination support
 - Real presigned URL generation using aws.presign()
-- Bucket policy management
 - Object-level operations 

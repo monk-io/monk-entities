@@ -34,7 +34,8 @@ Seamlessly manage AWS S3 buckets, objects, and storage configurations directly t
 Monk handles the complete lifecycle of your S3 resources:
 
 - **Buckets**: Create, configure, update, and delete storage buckets
-- **Bucket policies**: Manage access permissions and security policies
+- **Bucket policies**: Manage access permissions and security policies, on the bucket or with the separate `aws-s3/bucket-policy` entity (e.g. to let only one CloudFront distribution read a private bucket)
+- **Static site deployments**: Upload a built site from a blob with the right Content-Type per file and invalidate CloudFront on each new build (`aws-s3/site-deployment`)
 - **Versioning**: Enable/disable object versioning for data protection
 - **Lifecycle rules**: Automate data transitions between storage classes
 - **CORS configuration**: Set up cross-origin resource sharing
@@ -265,11 +266,53 @@ Store user files, application data, and backups with encryption and compliance f
 ### Data Analytics
 Build data lakes with partitioned storage and analytics integration for business intelligence.
 
+## Hosting a Single Page App from a Private Bucket
+
+Keep the bucket private and let CloudFront read it through an origin access
+control (`aws-cloudfront/origin-access-control`). Two S3 entities complete it:
+
+```yaml
+namespace: my-app
+
+site-bucket-policy:
+  defines: aws-s3/bucket-policy
+  region: us-east-1
+  bucket_name: my-site-bucket
+  cloudfront_distribution_arn: <- connection-target("cdn") entity-state get-member("distribution_arn")
+  connections:
+    cdn: { runnable: my-app/site-cdn, service: default }
+  depends:
+    wait-for: { runnables: [my-app/site-cdn], timeout: 1800 }
+
+site:
+  defines: aws-s3/site-deployment
+  region: us-east-1
+  bucket_name: my-site-bucket
+  blob_name: my-site-build
+  cache_control: "public, max-age=31536000, immutable"
+  cloudfront_distribution_id: <- connection-target("cdn") entity-state get-member("distribution_id")
+  connections:
+    cdn: { runnable: my-app/site-cdn, service: default }
+```
+
+The policy grants `cloudfront.amazonaws.com` `s3:GetObject` on the bucket's
+objects, on condition that `AWS:SourceArn` is the distribution's ARN. Ship a new
+build with:
+
+```bash
+monk blobs store ./dist --name my-site-build
+monk update my-app/site
+```
+
+The `spa-stack` in the aws-cloudfront package's `example.yaml` shows the whole
+stack: bucket, origin access control, distribution with a custom domain, policy
+and deployment.
+
 ## Integration with Other Services
 
 S3 works seamlessly with other AWS services:
 
-- **CloudFront**: Global content delivery network
+- **CloudFront**: Global content delivery network; serve a private bucket through an origin access control
 - **Lambda**: Serverless compute for data processing
 - **Athena**: Query data directly in S3
 - **Redshift**: Data warehousing with S3 as the data lake
