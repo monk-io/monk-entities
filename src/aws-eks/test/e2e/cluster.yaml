@@ -1,0 +1,47 @@
+# An EKS cluster whose kubeconfig goes to a Monk secret, and a namespace a
+# k8s entity makes in it with that kubeconfig. No node groups: a namespace
+# needs none. Used by cluster.e2e.ts, which fills in {{ id }}, the cluster's
+# IAM role and two subnets in AZs EKS takes.
+namespace: aws-eks-e2e
+
+cluster:
+  defines: aws-eks/cluster
+  region: us-east-1
+  name: monk-entities-test-eks-e2e-{{ id }}
+  role_arn: "{{ role_arn }}"
+  subnet_ids:
+    - "{{ subnet_a }}"
+    - "{{ subnet_b }}"
+  kubeconfig_secret: monk-entities-test-eks-kubeconfig-{{ id }}
+  tags:
+    purpose: monk-entities-test
+  permissions:
+    cloud: [aws]
+    secrets: [monk-entities-test-eks-kubeconfig-{{ id }}]
+  services:
+    cluster:
+      protocol: custom
+
+# The kubeconfig's user runs aws eks get-token, which Monk answers with the
+# cluster's AWS credentials: hence cloud: [aws] here too.
+ns:
+  defines: k8s/kube-namespace
+  name: monk-e2e-{{ id }}
+  kubeconfig_secret: <- connection-target("cluster") entity-state get-member("kubeconfig_secret")
+  permissions:
+    cloud: [aws]
+    secrets: [monk-entities-test-eks-kubeconfig-{{ id }}]
+  connections:
+    cluster:
+      runnable: aws-eks-e2e/cluster
+      service: cluster
+  depends:
+    wait-for:
+      runnables: [aws-eks-e2e/cluster]
+      timeout: 2400
+
+stack:
+  defines: group
+  members:
+    - aws-eks-e2e/cluster
+    - aws-eks-e2e/ns
