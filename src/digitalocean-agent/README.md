@@ -117,8 +117,17 @@ and asks for another name. A secret written by an earlier try of the same step
 (one whose key, with that name, is on the entity's own agent) is written again.
 A secret the entity can't read (not in `permitted-secrets`) counts as not there.
 
-Agents made by an older version kept the key in state as `endpoint_api_key`;
-the next readiness check or update moves it to the secret and clears it from state.
+Older versions kept the key only in state, as `endpoint_api_key`, and
+templates written for them read it from there
+(`entity-state get-member("endpoint_api_key")`). So that they keep working, a
+definition without `api_key_secret_ref` still gets the key in state as
+`endpoint_api_key`, as well as in its secret. Anyone who can read the entity's
+state can read the key then. Set `api_key_secret_ref` to keep it only in the
+secret: the next update clears it from state, and readers must then take it
+from the secret.
+
+An agent made by an older version gets its key written to the secret on the
+next readiness check or update; it is kept and not replaced.
 
 ### Actions
 
