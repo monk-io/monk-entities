@@ -1,330 +1,255 @@
-import { AWSIAMEntity, AWSIAMDefinition, AWSIAMState } from "./iam-base.ts";
-import { IAM_ACTIONS } from "./common.ts";
 import cli from "cli";
+import { action, Args } from "monkec/base";
+import { ensureCreated, deleteIfExists } from "monkec/resilience";
+import {
+    AWSIAMEntity, AWSIAMDefinition, AWSIAMState, OWNER_TAG,
+    xmlText, xmlMembers, decodeDocument, flatStrings, policyJson, canonicalJson, tagParams, isNoSuchEntity,
+} from "./iam-base.ts";
 
-// IAM Policy specific interfaces
+/** IAM keeps at most this many versions of a managed policy. */
+const MAX_VERSIONS = 5;
+
+/**
+ * A customer managed IAM policy.
+ * @interface IAMPolicyDefinition
+ */
 export interface IAMPolicyDefinition extends AWSIAMDefinition {
-    /** @description IAM policy name */
+    /**
+     * @description IAM policy name
+     * @minLength 1
+     * @maxLength 128
+     */
     policy_name: string;
-    /** @description Policy document (JSON object or string) */
-    policy_document: any; // JSON object representing the policy
-    /** @description Optional path for the policy (defaults to "/") */
+    /** @description Policy document, as YAML or a JSON string */
+    policy_document: any;
+    /** @description Path for the policy ("/" when left out); fixed once the policy exists */
     path?: string;
-    /** @description Human-readable description for the policy */
+    /** @description Description of the policy; fixed once the policy exists */
     policy_description?: string;
-    /** @description Resource tags for the policy */
+    /** @description Tags for the policy */
     tags?: Record<string, string>;
 }
 
+/**
+ * What a policy is in IAM.
+ * @interface IAMPolicyState
+ */
 export interface IAMPolicyState extends AWSIAMState {
     /** @description Policy ARN */
     policy_arn?: string;
     /** @description Policy ID */
     policy_id?: string;
-    /** @description Default version identifier */
+    /** @description ID of the version in force */
     default_version_id?: string;
-    /** @description Number of attachments to principals */
+    /** @description Number of users, groups and roles it is attached to, when last read */
     attachment_count?: number;
-    /** @description Creation timestamp */
+    /** @description When the policy was created */
     create_date?: string;
-    /** @description Last update timestamp */
+    /** @description When the policy last changed */
     update_date?: string;
 }
 
 /**
  * @description AWS IAM Policy entity.
- * Creates and manages IAM policies for fine-grained permissions.
- * Policies define what actions are allowed or denied on AWS resources.
- * 
+ * Creates a customer managed IAM policy, writes a new default version when
+ * the document changes (removing the oldest when IAM's limit of five is
+ * reached), and on delete detaches it from everything and deletes it with
+ * all its versions. A policy of that name that this entity did not make is
+ * used but left alone.
+ *
  * ## Secrets
  * - Reads: none (authenticated via AWS provider)
  * - Writes: none
- * 
+ *
  * ## State Fields for Composition
  * - `state.policy_arn` - Policy ARN for attaching to roles/users
  * - `state.policy_id` - Policy ID
- * 
+ *
  * ## Composing with Other Entities
  * Works with:
- * - `aws-iam/role` - Attach policy to roles
- * - `aws-iam/user` - Attach policy to users
+ * - `aws-iam/iam-role` - Attach through `attached_policies`
+ * - `aws-iam/iam-user` - Attach through `attached_policy_arns`
  */
 export class IAMPolicy extends AWSIAMEntity<IAMPolicyDefinition, IAMPolicyState> {
-    
-    // Customize readiness check parameters - IAM policies can take longer to propagate
-    static readonly readiness = { period: 10, initialDelay: 5, attempts: 18 };
-    
-    protected getPolicyName(): string {
-        return this.definition.policy_name;
-    }
+    static readonly readiness = { period: 5, initialDelay: 2, attempts: 24 };
 
-    private customJSONStringify(obj: any): string {
-        // Custom JSON stringifier to handle Goja runtime indexed arrays (! notation) and convert to proper JSON
-        if (obj === null) return "null";
-        if (typeof obj === "undefined") return "undefined";
-        if (typeof obj === "string") return '"' + obj.replace(/"/g, '\\"') + '"';
-        if (typeof obj === "number" || typeof obj === "boolean") return String(obj);
-        
-        if (Array.isArray(obj)) {
-            const items = obj.map(item => this.customJSONStringify(item));
-            return "[" + items.join(",") + "]";
-        }
-        
-        if (typeof obj === "object") {
-            // Convert indexed object notation back to proper arrays
-            const normalized = this.normalizeIndexedObject(obj);
-            const keys = Object.keys(normalized);
-            const pairs = keys.map(key => '"' + key + '":' + this.customJSONStringify(normalized[key]));
-            return "{" + pairs.join(",") + "}";
-        }
-        
-        return String(obj);
-    }
-
-    private normalizeIndexedObject(obj: any): any {
-        // Convert indexed notation (key!0, key!1) back to arrays
-        const result: any = {};
-        const arrayGroups: { [key: string]: any[] } = {};
-        
-        for (const key of Object.keys(obj)) {
-            if (key.includes('!')) {
-                const [baseKey, indexStr] = key.split('!');
-                const index = parseInt(indexStr, 10);
-                
-                if (!arrayGroups[baseKey]) {
-                    arrayGroups[baseKey] = [];
-                }
-                arrayGroups[baseKey][index] = obj[key];
-            } else {
-                result[key] = obj[key];
-            }
-        }
-        
-        // Add converted arrays to result
-        for (const [baseKey, array] of Object.entries(arrayGroups)) {
-            result[baseKey] = array.filter(item => item !== undefined);
-        }
-        
-        return result;
-    }
-
-    override create(): void {        
-        // Check if policy already exists
-        const existing = this.checkPolicyExists(this.definition.policy_name);
-        
-        if (existing?.Policy) {
-            this.state = {
-                policy_arn: existing.Policy.Arn,
-                policy_id: existing.Policy.PolicyId,
-                default_version_id: existing.Policy.DefaultVersionId,
-                attachment_count: existing.Policy.AttachmentCount,
-                create_date: existing.Policy.CreateDate,
-                update_date: existing.Policy.UpdateDate,
-                existing: true
-            };
+    override create(): void {
+        const d = this.definition;
+        const arn = this.policyArn();
+        const { resource: xml, adopted } = ensureCreated<string>({
+            find: () => this.iamGet("GetPolicy", { PolicyArn: arn }),
+            create: () => this.iam("CreatePolicy", {
+                PolicyName: d.policy_name,
+                PolicyDocument: policyJson(d.policy_document),
+                Path: d.path,
+                Description: d.policy_description,
+                ...tagParams({ ...flatStrings(d.tags), [OWNER_TAG]: this.path }),
+            }, false),
+            what: `IAM policy ${d.policy_name}`,
+            verifyAttempts: 5,
+        });
+        // A policy found first is this entity's only if it carries its owner tag:
+        // one made on an earlier run whose answer was lost.
+        const owned = !adopted || this.ownerOf("Policy", "PolicyArn", arn) === this.path;
+        this.record(xml);
+        this.state.existing = !owned;
+        if (!owned) {
+            cli.output(`IAM policy ${d.policy_name} existed before; using it as it is and leaving it in place`);
             return;
         }
-
-        // Create new policy - use custom JSON serialization to avoid Goja runtime issues
-        const policyDocument = typeof this.definition.policy_document === 'string' 
-            ? this.definition.policy_document 
-            : this.customJSONStringify(this.definition.policy_document);
-
-        const params: any = {
-            PolicyName: this.definition.policy_name,
-            PolicyDocument: policyDocument,
-        };
-
-        if (this.definition.path) {
-            params.Path = this.definition.path;
-        }
-
-        if (this.definition.policy_description) {
-            params.Description = this.definition.policy_description;
-        }
-
-        // Add tags if provided
-        if (this.definition.tags) {
-            let tagIndex = 1;
-            for (const [key, value] of Object.entries(this.definition.tags)) {
-                params[`Tags.member.${tagIndex}.Key`] = key;
-                params[`Tags.member.${tagIndex}.Value`] = value;
-                tagIndex++;
-            }
-        }
-        
-        try {
-            const response = this.makeAWSRequest("POST", IAM_ACTIONS.CREATE_POLICY, params);
-            
-            if (response.Policy) {
-                this.state = {
-                    policy_arn: response.Policy.Arn,
-                    policy_id: response.Policy.PolicyId,
-                    default_version_id: response.Policy.DefaultVersionId,
-                    create_date: response.Policy.CreateDate,
-                    update_date: response.Policy.UpdateDate,
-                };
-            } else {
-                throw new Error("No policy information in CreatePolicy response");
-            }
-        } catch (error) {
-            throw new Error(`Failed to create IAM Policy ${this.definition.policy_name}: ${error instanceof Error ? error.message : 'Unknown error'}`);
-        }
+        if (adopted) this.syncDocument();
+        cli.output(`${adopted ? "found" : "created"} IAM policy ${d.policy_name}`);
     }
 
     override update(): void {
-        if (!this.state.policy_arn) {
+        const d = this.definition;
+        if (this.state.existing) {
+            cli.output(`IAM policy ${d.policy_name} existed before; leaving it as it is`);
+            return;
+        }
+        const xml = this.state.policy_arn ? this.iamGet("GetPolicy", { PolicyArn: this.state.policy_arn }) : undefined;
+        if (!xml) {
             this.create();
             return;
         }
-
-        // IAM policies are updated by creating a new version and setting it as default
-        const policyDocument = typeof this.definition.policy_document === 'string' 
-            ? this.definition.policy_document 
-            : this.customJSONStringify(this.definition.policy_document);
-
-        const params = {
-            PolicyArn: this.state.policy_arn,
-            PolicyDocument: policyDocument,
-            SetAsDefault: true
-        };
-
-        try {
-            const response = this.makeAWSRequest("POST", IAM_ACTIONS.CREATE_POLICY_VERSION, params);
-            
-            if (response.PolicyVersion) {
-                this.state.default_version_id = response.PolicyVersion.VersionId;
-                this.state.update_date = response.PolicyVersion.CreateDate;
-            } else {
-                throw new Error("Unexpected response format from CreatePolicyVersion");
-            }
-        } catch (error) {
-            throw new Error(`Failed to update IAM Policy ${this.definition.policy_name}: ${error instanceof Error ? error.message : 'Unknown error'}`);
-        }
+        this.record(xml);
+        this.syncDocument();
+        this.syncTags("Policy", "PolicyArn", this.state.policy_arn!, flatStrings(d.tags));
     }
 
     override delete(): void {
-        if (!this.state.policy_arn) {
+        const d = this.definition;
+        const arn = this.state.policy_arn;
+        if (!arn) {
+            cli.output(`IAM policy ${d.policy_name} was never created; nothing to delete`);
             return;
         }
-        
-        // Don't delete pre-existing policies
         if (this.state.existing) {
+            cli.output(`IAM policy ${d.policy_name} existed before; leaving it in place`);
             return;
         }
-        
         try {
-            // Detach policy from all entities (users, roles, groups)
-            this.detachPolicyFromAllEntities();
-
-            // Delete all non-default versions first
-            this.deleteNonDefaultVersions();
-            
-            // Now delete the policy
-            this.deletePolicy(this.state.policy_arn, this.definition.policy_name);
-        } catch (error) {
-            throw new Error(`Failed to delete IAM Policy ${this.definition.policy_name}: ${error instanceof Error ? error.message : 'Unknown error'}`);
+            this.detachEverywhere(arn);
+            for (const v of this.versions(arn).filter((v) => !v.isDefault)) {
+                deleteIfExists(() => this.iam("DeletePolicyVersion", { PolicyArn: arn, VersionId: v.id }, true));
+            }
+            if (deleteIfExists(() => this.iam("DeletePolicy", { PolicyArn: arn }, true))) {
+                cli.output(`deleted IAM policy ${d.policy_name}`);
+            } else {
+                cli.output(`IAM policy ${d.policy_name} was already deleted`);
+            }
+        } catch (e) {
+            if (isNoSuchEntity(e)) {
+                cli.output(`IAM policy ${d.policy_name} was already deleted`);
+                return;
+            }
+            throw e;
         }
     }
 
-    private detachPolicyFromAllEntities(): void {
-        if (!this.state.policy_arn) {
+    /** Ready once IAM shows the policy; right after a create it may not yet. */
+    override checkReadiness(): boolean {
+        if (!this.state.policy_arn) return false;
+        return this.iamGet("GetPolicy", { PolicyArn: this.state.policy_arn }) !== undefined;
+    }
+
+    checkLiveness(): boolean { return this.checkReadiness(); }
+
+    @action("get-info")
+    getInfo(_args?: Args): void {
+        const arn = this.state.policy_arn ?? this.policyArn();
+        const xml = this.iamGet("GetPolicy", { PolicyArn: arn });
+        if (!xml) {
+            cli.output(`IAM policy ${this.definition.policy_name} not found`);
             return;
         }
-
-        try {
-            // List all entities that have this policy attached
-            const response = this.makeAWSRequest("POST", IAM_ACTIONS.LIST_ENTITIES_FOR_POLICY, {
-                PolicyArn: this.state.policy_arn
-            });
-
-            // Detach from users
-            if (response.PolicyUsers) {
-                const users = Array.isArray(response.PolicyUsers) ? response.PolicyUsers : [response.PolicyUsers];
-                for (const user of users) {
-                    const userName = typeof user === 'string' ? user : user.UserName;
-                    if (userName) {
-                        try {
-                            this.makeAWSRequest("POST", IAM_ACTIONS.DETACH_USER_POLICY, {
-                                UserName: userName,
-                                PolicyArn: this.state.policy_arn
-                            });
-                        } catch (error) {
-                            // Continue with other users if one fails
-                            cli.output(`Warning: Failed to detach policy from user ${userName}: ${error instanceof Error ? error.message : 'Unknown error'}`);
-                        }
-                    }
-                }
-            }
-
-            // Detach from roles
-            if (response.PolicyRoles) {
-                const roles = Array.isArray(response.PolicyRoles) ? response.PolicyRoles : [response.PolicyRoles];
-                for (const role of roles) {
-                    const roleName = typeof role === 'string' ? role : role.RoleName;
-                    if (roleName) {
-                        try {
-                            this.makeAWSRequest("POST", IAM_ACTIONS.DETACH_ROLE_POLICY, {
-                                RoleName: roleName,
-                                PolicyArn: this.state.policy_arn
-                            });
-                        } catch (error) {
-                            // Continue with other roles if one fails
-                            cli.output(`Warning: Failed to detach policy from role ${roleName}: ${error instanceof Error ? error.message : 'Unknown error'}`);
-                        }
-                    }
-                }
-            }
-
-            // Detach from groups
-            if (response.PolicyGroups) {
-                const groups = Array.isArray(response.PolicyGroups) ? response.PolicyGroups : [response.PolicyGroups];
-                for (const group of groups) {
-                    const groupName = typeof group === 'string' ? group : group.GroupName;
-                    if (groupName) {
-                        try {
-                            this.makeAWSRequest("POST", IAM_ACTIONS.DETACH_GROUP_POLICY, {
-                                GroupName: groupName,
-                                PolicyArn: this.state.policy_arn
-                            });
-                        } catch (error) {
-                            // Continue with other groups if one fails
-                            cli.output(`Warning: Failed to detach policy from group ${groupName}: ${error instanceof Error ? error.message : 'Unknown error'}`);
-                        }
-                    }
-                }
-            }
-
-        } catch (error) {
-            // If listing fails, continue with deletion attempt
-            // The AWS delete will fail with a clear error if attachments remain
-            cli.output(`Warning: Failed to list policy attachments: ${error instanceof Error ? error.message : 'Unknown error'}`);
-        }
+        const version = xmlText(xml, "DefaultVersionId") ?? "";
+        cli.output(JSON.stringify({
+            policy_name: xmlText(xml, "PolicyName"),
+            arn: xmlText(xml, "Arn"),
+            policy_id: xmlText(xml, "PolicyId"),
+            path: xmlText(xml, "Path"),
+            description: xmlText(xml, "Description"),
+            default_version: version,
+            attachment_count: Number(xmlText(xml, "AttachmentCount") ?? "0"),
+            created: xmlText(xml, "CreateDate"),
+            updated: xmlText(xml, "UpdateDate"),
+            existing: this.state.existing ?? false,
+            document: safeParse(this.document(arn, version)),
+        }, null, 2));
     }
 
-    private deleteNonDefaultVersions(): void {
-        try {
-            // Get all policy versions
-            const response = this.makeAWSRequest("POST", IAM_ACTIONS.LIST_POLICY_VERSIONS, {
-                PolicyArn: this.state.policy_arn
-            });
+    /** The policy's ARN as the definition names it. */
+    private policyArn(): string {
+        let path = this.definition.path || "/";
+        if (!path.startsWith("/")) path = `/${path}`;
+        if (!path.endsWith("/")) path = `${path}/`;
+        return `arn:aws:iam::${this.accountId()}:policy${path}${this.definition.policy_name}`;
+    }
 
-            if (response.Versions) {
-                const nonDefaultVersions = response.Versions.filter((v: any) => !v.IsDefaultVersion);
-                
-                for (const version of nonDefaultVersions) {
-                    try {
-                        this.makeAWSRequest("POST", IAM_ACTIONS.DELETE_POLICY_VERSION, {
-                            PolicyArn: this.state.policy_arn,
-                            VersionId: version.VersionId
-                        });
-                    } catch (error) {
-                        // Continue with other versions if one fails
-                    }
-                }
+    private record(xml: string): void {
+        this.state.policy_arn = xmlText(xml, "Arn");
+        this.state.policy_id = xmlText(xml, "PolicyId");
+        this.state.default_version_id = xmlText(xml, "DefaultVersionId");
+        this.state.attachment_count = Number(xmlText(xml, "AttachmentCount") ?? "0");
+        this.state.create_date = xmlText(xml, "CreateDate");
+        this.state.update_date = xmlText(xml, "UpdateDate");
+    }
+
+    private document(arn: string, version: string): string {
+        const xml = this.iam("GetPolicyVersion", { PolicyArn: arn, VersionId: version }, true);
+        return decodeDocument(xmlText(xml, "Document"));
+    }
+
+    private versions(arn: string): { id: string; isDefault: boolean; created: string }[] {
+        return this.iamList("ListPolicyVersions", { PolicyArn: arn }, "Versions").map((m) => ({
+            id: xmlText(m, "VersionId") ?? "",
+            isDefault: xmlText(m, "IsDefaultVersion") === "true",
+            created: xmlText(m, "CreateDate") ?? "",
+        }));
+    }
+
+    /** Writes the definition's document as the new default version if the one in force differs. */
+    private syncDocument(): void {
+        const arn = this.state.policy_arn!;
+        const want = policyJson(this.definition.policy_document);
+        const current = this.state.default_version_id ?? "";
+        if (current && canonicalJson(this.document(arn, current)) === canonicalJson(want)) return;
+        const versions = this.versions(arn);
+        if (versions.length >= MAX_VERSIONS) {
+            const oldest = versions.filter((v) => !v.isDefault).sort((a, b) => (a.created < b.created ? -1 : 1))[0];
+            if (oldest) deleteIfExists(() => this.iam("DeletePolicyVersion", { PolicyArn: arn, VersionId: oldest.id }, true));
+        }
+        // Not retried when it may have gone through: the next run compares documents again.
+        const xml = this.iam("CreatePolicyVersion", { PolicyArn: arn, PolicyDocument: want, SetAsDefault: true }, false);
+        this.state.default_version_id = xmlText(xml, "VersionId");
+        this.state.update_date = xmlText(xml, "CreateDate");
+        cli.output(`IAM policy ${this.definition.policy_name} now has version ${this.state.default_version_id}`);
+    }
+
+    /** Detaches the policy from every user, group and role it is attached to. */
+    private detachEverywhere(arn: string): void {
+        const kinds: [string, string, string, string][] = [
+            ["PolicyUsers", "UserName", "DetachUserPolicy", "user"],
+            ["PolicyGroups", "GroupName", "DetachGroupPolicy", "group"],
+            ["PolicyRoles", "RoleName", "DetachRolePolicy", "role"],
+        ];
+        const xml = this.iam("ListEntitiesForPolicy", { PolicyArn: arn, MaxItems: 1000 }, true);
+        for (const [list, field, detach, what] of kinds) {
+            for (const m of xmlMembers(xml, list)) {
+                const name = xmlText(m, field);
+                if (!name) continue;
+                deleteIfExists(() => this.iam(detach, { [field]: name, PolicyArn: arn }, true));
+                cli.output(`detached IAM policy ${this.definition.policy_name} from ${what} ${name}`);
             }
-        } catch (error) {
-            // Log warning but don't fail the operation
         }
     }
-} 
+}
+
+function safeParse(s: string): unknown {
+    try {
+        return JSON.parse(s);
+    } catch (_e) {
+        return s;
+    }
+}
