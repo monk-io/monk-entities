@@ -2,7 +2,7 @@
 // `monk entity test src/digitalocean-agent`, against the fake Agent
 // Platform API in fake-do-agents.ts.
 import { test, expect, Test } from "monk/test";
-import { Agent, DOAgentDefinition } from "../agent.ts";
+import { Agent, DOAgentDefinition, olderVersionKey } from "../agent.ts";
 import { agents, addAgent, MODELS, AgentsState } from "./fake-do-agents.ts";
 
 function fake(t: Test) {
@@ -436,3 +436,11 @@ test("a secret an earlier try wrote is written again", (t) => {
     expect(api.state.keys.get(made.uuid)).toHaveLength(1);
     expect(a.state.api_key_uuid).toBe(api.state.keys.get(made.uuid)![0].uuid);
 }, { explore: false }); // the test makes its own fault
+
+test("the API key an older version made is found as the entity's", (t) => {
+    // The test API can't seed state (an older version's endpoint_api_key),
+    // so the choice is checked on its own.
+    expect(olderVersionKey([{ uuid: "k1", name: "default-key" }, { uuid: "k2", name: "ci" }])).toBe("k1");
+    expect(olderVersionKey([{ uuid: "k1", name: "ci" }])).toBe(undefined);
+    expect(olderVersionKey([{ uuid: "k1", name: "default-key" }, { uuid: "k2", name: "default-key" }])).toBe(undefined);
+}, { explore: false }); // no requests
