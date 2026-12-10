@@ -1,0 +1,73 @@
+---
+title: AWS Glue Schema Registry
+description: Central registry for the schemas of streaming and ETL data, with compatibility checks.
+website_url: https://aws.amazon.com/glue/
+docs_url: https://docs.aws.amazon.com/glue/latest/dg/schema-registry.html
+primary_category: data
+tags: [aws, glue, schema, registry, avro, json, protobuf, streaming]
+hosting_models: [managed]
+---
+
+## What is this integration?
+AWS Glue Schema Registry stores Avro, JSON Schema and Protobuf schemas, versions
+them, and checks each new version against the schema's compatibility mode. Kafka
+(MSK), Kinesis and Glue jobs use it to validate and serialize data. It is free.
+
+## What Monk manages
+- Registry (`aws-glue-schema-registry/registry`): create, update description and tags, delete
+- Schema (`aws-glue-schema-registry/schema`): create, change compatibility, description and tags, evolve by changing `schema_definition`, delete
+- Schema version (`aws-glue-schema-registry/schema-version`): register, keep its metadata, delete
+
+## What the Agent can do and how to use it
+- **Registries and schemas**: Create them; ones that exist already are adopted and left in place on delete
+- **Schema evolution**: Change `schema_definition` and run `monk update`; a compatible change adds a version, a breaking one is refused with the reason
+- **Versions**: Register extra versions with metadata; list, show and diff versions (`list-versions`, `get-version`, `get-diff`)
+- **Validation**: `check-validity` checks a definition's syntax for the data format
+
+Steps:
+1) Ensure AWS provider is added: monk cluster provider add -p aws
+2) monk update \<namespace>/\<name>
+
+## Auth
+- Uses AWS provider credentials configured via monk cluster provider add -p aws; entities need `permissions: cloud: [aws]`
+
+## Getting Started
+
+1) Ensure AWS provider is added:
+```bash
+monk cluster provider add -p aws
+```
+
+2) Define a registry and a schema (save as schemas.yaml):
+```yaml
+namespace: glue-examples
+
+registry:
+  defines: aws-glue-schema-registry/registry
+  region: us-east-1
+  registry_name: example-registry
+  permissions:
+    cloud: [aws]
+
+events:
+  defines: aws-glue-schema-registry/schema
+  region: us-east-1
+  registry_name: example-registry
+  schema_name: events
+  data_format: AVRO
+  compatibility: BACKWARD
+  schema_definition: '{"type":"record","name":"Event","fields":[{"name":"id","type":"string"}]}'
+  permissions:
+    cloud: [aws]
+  depends:
+    wait-for:
+      runnables:
+        - glue-examples/registry
+```
+
+3) Create/update:
+```bash
+monk load schemas.yaml
+monk update glue-examples/registry glue-examples/events
+monk do glue-examples/events/list-versions
+```

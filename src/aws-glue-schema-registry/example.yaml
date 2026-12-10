@@ -9,6 +9,11 @@ my-registry:
   tags:
     environment: development
     managed-by: monk
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
 
 # AVRO Schema for user events
 user-events-schema:
@@ -21,6 +26,11 @@ user-events-schema:
     registry:
       runnable: aws-glue-schema-registry-example/my-registry
       service: data
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
   region: us-east-1
   registry_name: <- connection-target("registry") entity-state get-member("registry_name")
   schema_name: user-events
@@ -31,6 +41,27 @@ user-events-schema:
   tags:
     domain: analytics
     data-type: events
+
+# A second version of the user events schema, with metadata
+user-events-v2:
+  defines: aws-glue-schema-registry/schema-version
+  depends:
+    wait-for:
+      runnables:
+        - aws-glue-schema-registry-example/user-events-schema
+  connections:
+    schema:
+      runnable: aws-glue-schema-registry-example/user-events-schema
+      service: data
+  permissions:
+    cloud: [aws]
+  region: us-east-1
+  registry_name: <- connection-target("schema") entity-state get-member("registry_name")
+  schema_name: <- connection-target("schema") entity-state get-member("schema_name")
+  schema_definition: '{"type":"record","name":"UserEvent","namespace":"com.example.events","fields":[{"name":"event_id","type":"string"},{"name":"user_id","type":"string"},{"name":"timestamp","type":"long"},{"name":"session_id","type":["null","string"],"default":null}]}'
+  version_metadata:
+    author: data-team
+    change: added-optional-session_id
 
 # JSON Schema for orders
 order-schema:
@@ -43,6 +74,8 @@ order-schema:
     registry:
       runnable: aws-glue-schema-registry-example/my-registry
       service: data
+  permissions:
+    cloud: [aws]
   region: us-east-1
   registry_name: <- connection-target("registry") entity-state get-member("registry_name")
   schema_name: orders

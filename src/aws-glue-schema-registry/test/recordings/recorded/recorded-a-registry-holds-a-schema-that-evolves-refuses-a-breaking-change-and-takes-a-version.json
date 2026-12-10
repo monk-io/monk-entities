@@ -1,0 +1,1454 @@
+{
+  "interactions": [
+    {
+      "body": {
+        "RegistryId": {
+          "RegistryName": "monk-entities-test-glue-1796920216"
+        }
+      },
+      "call": "AWSGlue.GetRegistry",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Message": "Registry is not found. RegistryName: monk-entities-test-glue-1796920216, RegistryArn: null",
+        "__type": "EntityNotFoundException"
+      },
+      "status": 400,
+      "step": "registry-1 create",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "Description": "monk-entities test registry",
+        "RegistryName": "monk-entities-test-glue-1796920216",
+        "Tags": {
+          "monk.io/owner": "templates/local/enttest/registry-1",
+          "purpose": "monk-entities-test"
+        }
+      },
+      "call": "AWSGlue.CreateRegistry",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Description": "monk-entities test registry",
+        "RegistryArn": "arn:aws:glue:us-east-1:123456789012:registry/monk-entities-test-glue-1796920216",
+        "RegistryName": "monk-entities-test-glue-1796920216",
+        "Tags": {
+          "monk.io/owner": "templates/local/enttest/registry-1",
+          "purpose": "monk-entities-test"
+        }
+      },
+      "status": 200,
+      "step": "registry-1 create",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "RegistryId": {
+          "RegistryName": "monk-entities-test-glue-1796920216"
+        }
+      },
+      "call": "AWSGlue.GetRegistry",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "CreatedTime": "2026-12-10T16:30:18.281Z",
+        "Description": "monk-entities test registry",
+        "RegistryArn": "arn:aws:glue:us-east-1:123456789012:registry/monk-entities-test-glue-1796920216",
+        "RegistryName": "monk-entities-test-glue-1796920216",
+        "Status": "AVAILABLE",
+        "UpdatedTime": "2026-12-10T16:30:18.281Z"
+      },
+      "status": 200,
+      "step": "registry-1 check-readiness",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "RegistryId": {
+          "RegistryName": "monk-entities-test-glue-1796920216"
+        }
+      },
+      "call": "AWSGlue.GetRegistry",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "CreatedTime": "2026-12-10T16:30:18.281Z",
+        "Description": "monk-entities test registry",
+        "RegistryArn": "arn:aws:glue:us-east-1:123456789012:registry/monk-entities-test-glue-1796920216",
+        "RegistryName": "monk-entities-test-glue-1796920216",
+        "Status": "AVAILABLE",
+        "UpdatedTime": "2026-12-10T16:30:18.281Z"
+      },
+      "status": 200,
+      "step": "registry-1 update",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "Description": "updated",
+        "RegistryId": {
+          "RegistryName": "monk-entities-test-glue-1796920216"
+        }
+      },
+      "call": "AWSGlue.UpdateRegistry",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "RegistryName": "monk-entities-test-glue-1796920216"
+      },
+      "status": 200,
+      "step": "registry-1 update",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "ResourceArn": "arn:aws:glue:us-east-1:123456789012:registry/monk-entities-test-glue-1796920216"
+      },
+      "call": "AWSGlue.GetTags",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Tags": {
+          "monk.io/owner": "templates/local/enttest/registry-1",
+          "purpose": "monk-entities-test"
+        }
+      },
+      "status": 200,
+      "step": "registry-1 update",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "ResourceArn": "arn:aws:glue:us-east-1:123456789012:registry/monk-entities-test-glue-1796920216",
+        "TagsToAdd": {
+          "stage": "updated"
+        }
+      },
+      "call": "AWSGlue.TagResource",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {},
+      "status": 200,
+      "step": "registry-1 update",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaId": {
+          "RegistryName": "monk-entities-test-glue-1796920216",
+          "SchemaName": "events"
+        }
+      },
+      "call": "AWSGlue.GetSchema",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Message": "Schema is not found. RegistryName: monk-entities-test-glue-1796920216, SchemaName: events, SchemaArn: null",
+        "__type": "EntityNotFoundException"
+      },
+      "status": 400,
+      "step": "schema-2 create",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "Compatibility": "BACKWARD",
+        "DataFormat": "AVRO",
+        "Description": "test events",
+        "RegistryId": {
+          "RegistryName": "monk-entities-test-glue-1796920216"
+        },
+        "SchemaDefinition": "{\"type\":\"record\",\"name\":\"Event\",\"namespace\":\"t\",\"fields\":[{\"name\":\"id\",\"type\":\"string\"}]}",
+        "SchemaName": "events",
+        "Tags": {
+          "monk.io/owner": "templates/local/enttest/schema-2",
+          "purpose": "monk-entities-test"
+        }
+      },
+      "call": "AWSGlue.CreateSchema",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Compatibility": "BACKWARD",
+        "DataFormat": "AVRO",
+        "Description": "test events",
+        "LatestSchemaVersion": 1,
+        "NextSchemaVersion": 2,
+        "RegistryArn": "arn:aws:glue:us-east-1:123456789012:registry/monk-entities-test-glue-1796920216",
+        "RegistryName": "monk-entities-test-glue-1796920216",
+        "SchemaArn": "arn:aws:glue:us-east-1:123456789012:schema/monk-entities-test-glue-1796920216/events",
+        "SchemaCheckpoint": 1,
+        "SchemaName": "events",
+        "SchemaStatus": "AVAILABLE",
+        "SchemaVersionId": "4064bcb1-0c0d-4424-abc5-2b310447e8bd",
+        "SchemaVersionStatus": "AVAILABLE",
+        "Tags": {
+          "monk.io/owner": "templates/local/enttest/schema-2",
+          "purpose": "monk-entities-test"
+        }
+      },
+      "status": 200,
+      "step": "schema-2 create",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaId": {
+          "RegistryName": "monk-entities-test-glue-1796920216",
+          "SchemaName": "events"
+        }
+      },
+      "call": "AWSGlue.GetSchema",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Compatibility": "BACKWARD",
+        "CreatedTime": "2026-12-10T16:30:19.782Z",
+        "DataFormat": "AVRO",
+        "Description": "test events",
+        "LatestSchemaVersion": 1,
+        "NextSchemaVersion": 2,
+        "RegistryArn": "arn:aws:glue:us-east-1:123456789012:registry/monk-entities-test-glue-1796920216",
+        "RegistryName": "monk-entities-test-glue-1796920216",
+        "SchemaArn": "arn:aws:glue:us-east-1:123456789012:schema/monk-entities-test-glue-1796920216/events",
+        "SchemaCheckpoint": 1,
+        "SchemaName": "events",
+        "SchemaStatus": "AVAILABLE",
+        "UpdatedTime": "2026-12-10T16:30:19.782Z"
+      },
+      "status": 200,
+      "step": "schema-2 check-readiness",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaVersionId": "4064bcb1-0c0d-4424-abc5-2b310447e8bd"
+      },
+      "call": "AWSGlue.GetSchemaVersion",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "CreatedTime": "2026-12-10T16:30:19.782Z",
+        "DataFormat": "AVRO",
+        "SchemaArn": "arn:aws:glue:us-east-1:123456789012:schema/monk-entities-test-glue-1796920216/events",
+        "SchemaDefinition": "{\"type\":\"record\",\"name\":\"Event\",\"namespace\":\"t\",\"fields\":[{\"name\":\"id\",\"type\":\"string\"}]}",
+        "SchemaVersionId": "4064bcb1-0c0d-4424-abc5-2b310447e8bd",
+        "Status": "AVAILABLE",
+        "VersionNumber": 1
+      },
+      "status": 200,
+      "step": "schema-2 check-readiness",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaId": {
+          "RegistryName": "monk-entities-test-glue-1796920216",
+          "SchemaName": "events"
+        }
+      },
+      "call": "AWSGlue.GetSchema",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Compatibility": "BACKWARD",
+        "CreatedTime": "2026-12-10T16:30:19.782Z",
+        "DataFormat": "AVRO",
+        "Description": "test events",
+        "LatestSchemaVersion": 1,
+        "NextSchemaVersion": 2,
+        "RegistryArn": "arn:aws:glue:us-east-1:123456789012:registry/monk-entities-test-glue-1796920216",
+        "RegistryName": "monk-entities-test-glue-1796920216",
+        "SchemaArn": "arn:aws:glue:us-east-1:123456789012:schema/monk-entities-test-glue-1796920216/events",
+        "SchemaCheckpoint": 1,
+        "SchemaName": "events",
+        "SchemaStatus": "AVAILABLE",
+        "UpdatedTime": "2026-12-10T16:30:19.782Z"
+      },
+      "status": 200,
+      "step": "schema-2 update",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "ResourceArn": "arn:aws:glue:us-east-1:123456789012:schema/monk-entities-test-glue-1796920216/events"
+      },
+      "call": "AWSGlue.GetTags",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Tags": {
+          "monk.io/owner": "templates/local/enttest/schema-2",
+          "purpose": "monk-entities-test"
+        }
+      },
+      "status": 200,
+      "step": "schema-2 update",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaDefinition": "{\"type\":\"record\",\"name\":\"Event\",\"namespace\":\"t\",\"fields\":[{\"name\":\"id\",\"type\":\"string\"},{\"name\":\"source\",\"type\":[\"null\",\"string\"],\"default\":null}]}",
+        "SchemaId": {
+          "RegistryName": "monk-entities-test-glue-1796920216",
+          "SchemaName": "events"
+        }
+      },
+      "call": "AWSGlue.GetSchemaByDefinition",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Message": "Schema version is not found.",
+        "__type": "EntityNotFoundException"
+      },
+      "status": 400,
+      "step": "schema-2 update",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaDefinition": "{\"type\":\"record\",\"name\":\"Event\",\"namespace\":\"t\",\"fields\":[{\"name\":\"id\",\"type\":\"string\"},{\"name\":\"source\",\"type\":[\"null\",\"string\"],\"default\":null}]}",
+        "SchemaId": {
+          "RegistryName": "monk-entities-test-glue-1796920216",
+          "SchemaName": "events"
+        }
+      },
+      "call": "AWSGlue.RegisterSchemaVersion",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "SchemaVersionId": "f7da5e8a-6942-4c07-9b25-b95083e4cfb2",
+        "Status": "AVAILABLE",
+        "VersionNumber": 2
+      },
+      "status": 200,
+      "step": "schema-2 update",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaId": {
+          "RegistryName": "monk-entities-test-glue-1796920216",
+          "SchemaName": "events"
+        }
+      },
+      "call": "AWSGlue.GetSchema",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Compatibility": "BACKWARD",
+        "CreatedTime": "2026-12-10T16:30:19.782Z",
+        "DataFormat": "AVRO",
+        "Description": "test events",
+        "LatestSchemaVersion": 2,
+        "NextSchemaVersion": 3,
+        "RegistryArn": "arn:aws:glue:us-east-1:123456789012:registry/monk-entities-test-glue-1796920216",
+        "RegistryName": "monk-entities-test-glue-1796920216",
+        "SchemaArn": "arn:aws:glue:us-east-1:123456789012:schema/monk-entities-test-glue-1796920216/events",
+        "SchemaCheckpoint": 1,
+        "SchemaName": "events",
+        "SchemaStatus": "AVAILABLE",
+        "UpdatedTime": "2026-12-10T16:30:20.991Z"
+      },
+      "status": 200,
+      "step": "schema-2 check-readiness",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaVersionId": "f7da5e8a-6942-4c07-9b25-b95083e4cfb2"
+      },
+      "call": "AWSGlue.GetSchemaVersion",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "CreatedTime": "2026-12-10T16:30:20.956Z",
+        "DataFormat": "AVRO",
+        "SchemaArn": "arn:aws:glue:us-east-1:123456789012:schema/monk-entities-test-glue-1796920216/events",
+        "SchemaDefinition": "{\"type\":\"record\",\"name\":\"Event\",\"namespace\":\"t\",\"fields\":[{\"name\":\"id\",\"type\":\"string\"},{\"name\":\"source\",\"type\":[\"null\",\"string\"],\"default\":null}]}",
+        "SchemaVersionId": "f7da5e8a-6942-4c07-9b25-b95083e4cfb2",
+        "Status": "AVAILABLE",
+        "VersionNumber": 2
+      },
+      "status": 200,
+      "step": "schema-2 check-readiness",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaId": {
+          "RegistryName": "monk-entities-test-glue-1796920216",
+          "SchemaName": "events"
+        }
+      },
+      "call": "AWSGlue.GetSchema",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Compatibility": "BACKWARD",
+        "CreatedTime": "2026-12-10T16:30:19.782Z",
+        "DataFormat": "AVRO",
+        "Description": "test events",
+        "LatestSchemaVersion": 2,
+        "NextSchemaVersion": 3,
+        "RegistryArn": "arn:aws:glue:us-east-1:123456789012:registry/monk-entities-test-glue-1796920216",
+        "RegistryName": "monk-entities-test-glue-1796920216",
+        "SchemaArn": "arn:aws:glue:us-east-1:123456789012:schema/monk-entities-test-glue-1796920216/events",
+        "SchemaCheckpoint": 1,
+        "SchemaName": "events",
+        "SchemaStatus": "AVAILABLE",
+        "UpdatedTime": "2026-12-10T16:30:20.991Z"
+      },
+      "status": 200,
+      "step": "schema-2 update",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "ResourceArn": "arn:aws:glue:us-east-1:123456789012:schema/monk-entities-test-glue-1796920216/events"
+      },
+      "call": "AWSGlue.GetTags",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Tags": {
+          "monk.io/owner": "templates/local/enttest/schema-2",
+          "purpose": "monk-entities-test"
+        }
+      },
+      "status": 200,
+      "step": "schema-2 update",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaDefinition": "{\"type\":\"record\",\"name\":\"Event\",\"namespace\":\"t\",\"fields\":[{\"name\":\"id\",\"type\":\"string\"},{\"name\":\"must\",\"type\":\"string\"}]}",
+        "SchemaId": {
+          "RegistryName": "monk-entities-test-glue-1796920216",
+          "SchemaName": "events"
+        }
+      },
+      "call": "AWSGlue.GetSchemaByDefinition",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Message": "Schema version is not found.",
+        "__type": "EntityNotFoundException"
+      },
+      "status": 400,
+      "step": "schema-2 update",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaDefinition": "{\"type\":\"record\",\"name\":\"Event\",\"namespace\":\"t\",\"fields\":[{\"name\":\"id\",\"type\":\"string\"},{\"name\":\"must\",\"type\":\"string\"}]}",
+        "SchemaId": {
+          "RegistryName": "monk-entities-test-glue-1796920216",
+          "SchemaName": "events"
+        }
+      },
+      "call": "AWSGlue.RegisterSchemaVersion",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "SchemaVersionId": "e120f8bd-1b86-4c63-a978-e782d981387b",
+        "Status": "FAILURE",
+        "VersionNumber": 3
+      },
+      "status": 200,
+      "step": "schema-2 update",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaId": {
+          "RegistryName": "monk-entities-test-glue-1796920216",
+          "SchemaName": "events"
+        },
+        "Versions": "3"
+      },
+      "call": "AWSGlue.DeleteSchemaVersions",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "SchemaVersionErrors": []
+      },
+      "status": 200,
+      "step": "schema-2 update",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaId": {
+          "RegistryName": "monk-entities-test-glue-1796920216",
+          "SchemaName": "events"
+        }
+      },
+      "call": "AWSGlue.GetSchema",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Compatibility": "BACKWARD",
+        "CreatedTime": "2026-12-10T16:30:19.782Z",
+        "DataFormat": "AVRO",
+        "Description": "test events",
+        "LatestSchemaVersion": 2,
+        "NextSchemaVersion": 4,
+        "RegistryArn": "arn:aws:glue:us-east-1:123456789012:registry/monk-entities-test-glue-1796920216",
+        "RegistryName": "monk-entities-test-glue-1796920216",
+        "SchemaArn": "arn:aws:glue:us-east-1:123456789012:schema/monk-entities-test-glue-1796920216/events",
+        "SchemaCheckpoint": 1,
+        "SchemaName": "events",
+        "SchemaStatus": "AVAILABLE",
+        "UpdatedTime": "2026-12-10T16:30:22.846Z"
+      },
+      "status": 200,
+      "step": "schema-2 update",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "Compatibility": "FULL",
+        "SchemaId": {
+          "RegistryName": "monk-entities-test-glue-1796920216",
+          "SchemaName": "events"
+        },
+        "SchemaVersionNumber": {
+          "LatestVersion": true
+        }
+      },
+      "call": "AWSGlue.UpdateSchema",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "RegistryName": "monk-entities-test-glue-1796920216",
+        "SchemaName": "events"
+      },
+      "status": 200,
+      "step": "schema-2 update",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "ResourceArn": "arn:aws:glue:us-east-1:123456789012:schema/monk-entities-test-glue-1796920216/events"
+      },
+      "call": "AWSGlue.GetTags",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Tags": {
+          "monk.io/owner": "templates/local/enttest/schema-2",
+          "purpose": "monk-entities-test"
+        }
+      },
+      "status": 200,
+      "step": "schema-2 update",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaDefinition": "{\"type\":\"record\",\"name\":\"Event\",\"namespace\":\"t\",\"fields\":[{\"name\":\"id\",\"type\":\"string\"},{\"name\":\"source\",\"type\":[\"null\",\"string\"],\"default\":null}]}",
+        "SchemaId": {
+          "RegistryName": "monk-entities-test-glue-1796920216",
+          "SchemaName": "events"
+        }
+      },
+      "call": "AWSGlue.GetSchemaByDefinition",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "CreatedTime": "2026-12-10T16:30:20.956Z",
+        "DataFormat": "AVRO",
+        "SchemaArn": "arn:aws:glue:us-east-1:123456789012:schema/monk-entities-test-glue-1796920216/events",
+        "SchemaVersionId": "f7da5e8a-6942-4c07-9b25-b95083e4cfb2",
+        "Status": "AVAILABLE"
+      },
+      "status": 200,
+      "step": "schema-2 update",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaVersionId": "f7da5e8a-6942-4c07-9b25-b95083e4cfb2"
+      },
+      "call": "AWSGlue.GetSchemaVersion",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "CreatedTime": "2026-12-10T16:30:20.956Z",
+        "DataFormat": "AVRO",
+        "SchemaArn": "arn:aws:glue:us-east-1:123456789012:schema/monk-entities-test-glue-1796920216/events",
+        "SchemaDefinition": "{\"type\":\"record\",\"name\":\"Event\",\"namespace\":\"t\",\"fields\":[{\"name\":\"id\",\"type\":\"string\"},{\"name\":\"source\",\"type\":[\"null\",\"string\"],\"default\":null}]}",
+        "SchemaVersionId": "f7da5e8a-6942-4c07-9b25-b95083e4cfb2",
+        "Status": "AVAILABLE",
+        "VersionNumber": 2
+      },
+      "status": 200,
+      "step": "schema-2 update",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaId": {
+          "RegistryName": "monk-entities-test-glue-1796920216",
+          "SchemaName": "events"
+        }
+      },
+      "call": "AWSGlue.GetSchema",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Compatibility": "FULL",
+        "CreatedTime": "2026-12-10T16:30:19.782Z",
+        "DataFormat": "AVRO",
+        "Description": "test events",
+        "LatestSchemaVersion": 2,
+        "NextSchemaVersion": 4,
+        "RegistryArn": "arn:aws:glue:us-east-1:123456789012:registry/monk-entities-test-glue-1796920216",
+        "RegistryName": "monk-entities-test-glue-1796920216",
+        "SchemaArn": "arn:aws:glue:us-east-1:123456789012:schema/monk-entities-test-glue-1796920216/events",
+        "SchemaCheckpoint": 2,
+        "SchemaName": "events",
+        "SchemaStatus": "AVAILABLE",
+        "UpdatedTime": "2026-12-10T16:30:23.260Z"
+      },
+      "status": 200,
+      "step": "schema-2 check-readiness",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaVersionId": "f7da5e8a-6942-4c07-9b25-b95083e4cfb2"
+      },
+      "call": "AWSGlue.GetSchemaVersion",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "CreatedTime": "2026-12-10T16:30:20.956Z",
+        "DataFormat": "AVRO",
+        "SchemaArn": "arn:aws:glue:us-east-1:123456789012:schema/monk-entities-test-glue-1796920216/events",
+        "SchemaDefinition": "{\"type\":\"record\",\"name\":\"Event\",\"namespace\":\"t\",\"fields\":[{\"name\":\"id\",\"type\":\"string\"},{\"name\":\"source\",\"type\":[\"null\",\"string\"],\"default\":null}]}",
+        "SchemaVersionId": "f7da5e8a-6942-4c07-9b25-b95083e4cfb2",
+        "Status": "AVAILABLE",
+        "VersionNumber": 2
+      },
+      "status": 200,
+      "step": "schema-2 check-readiness",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaDefinition": "{\"type\":\"record\",\"name\":\"Event\",\"namespace\":\"t\",\"fields\":[{\"name\":\"id\",\"type\":\"string\"},{\"name\":\"source\",\"type\":[\"null\",\"string\"],\"default\":null},{\"name\":\"region\",\"type\":[\"null\",\"string\"],\"default\":null}]}",
+        "SchemaId": {
+          "RegistryName": "monk-entities-test-glue-1796920216",
+          "SchemaName": "events"
+        }
+      },
+      "call": "AWSGlue.GetSchemaByDefinition",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Message": "Schema version is not found.",
+        "__type": "EntityNotFoundException"
+      },
+      "status": 400,
+      "step": "schema-version-3 create",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaDefinition": "{\"type\":\"record\",\"name\":\"Event\",\"namespace\":\"t\",\"fields\":[{\"name\":\"id\",\"type\":\"string\"},{\"name\":\"source\",\"type\":[\"null\",\"string\"],\"default\":null},{\"name\":\"region\",\"type\":[\"null\",\"string\"],\"default\":null}]}",
+        "SchemaId": {
+          "RegistryName": "monk-entities-test-glue-1796920216",
+          "SchemaName": "events"
+        }
+      },
+      "call": "AWSGlue.RegisterSchemaVersion",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "SchemaVersionId": "e2b930db-ec1b-4ca4-bbb6-81259b8419bd",
+        "Status": "AVAILABLE",
+        "VersionNumber": 4
+      },
+      "status": 200,
+      "step": "schema-version-3 create",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "MetadataKeyValue": {
+          "MetadataKey": "monk.io/owner",
+          "MetadataValue": "templates/local/enttest/schema-version-3"
+        },
+        "SchemaVersionId": "e2b930db-ec1b-4ca4-bbb6-81259b8419bd"
+      },
+      "call": "AWSGlue.PutSchemaVersionMetadata",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "LatestVersion": false,
+        "MetadataKey": "monk.io/owner",
+        "MetadataValue": "templates/local/enttest/schema-version-3",
+        "SchemaVersionId": "e2b930db-ec1b-4ca4-bbb6-81259b8419bd",
+        "VersionNumber": 0
+      },
+      "status": 200,
+      "step": "schema-version-3 create",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaVersionId": "e2b930db-ec1b-4ca4-bbb6-81259b8419bd"
+      },
+      "call": "AWSGlue.QuerySchemaVersionMetadata",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "MetadataInfoMap": {
+          "monk.io/owner": {
+            "CreatedTime": "2026-12-10T16:30:25.044Z",
+            "MetadataValue": "templates/local/enttest/schema-version-3",
+            "OtherMetadataValueList": []
+          }
+        },
+        "SchemaVersionId": "e2b930db-ec1b-4ca4-bbb6-81259b8419bd"
+      },
+      "status": 200,
+      "step": "schema-version-3 create",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "MetadataKeyValue": {
+          "MetadataKey": "stage",
+          "MetadataValue": "monk-entities-test"
+        },
+        "SchemaVersionId": "e2b930db-ec1b-4ca4-bbb6-81259b8419bd"
+      },
+      "call": "AWSGlue.PutSchemaVersionMetadata",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "LatestVersion": false,
+        "MetadataKey": "stage",
+        "MetadataValue": "monk-entities-test",
+        "SchemaVersionId": "e2b930db-ec1b-4ca4-bbb6-81259b8419bd",
+        "VersionNumber": 0
+      },
+      "status": 200,
+      "step": "schema-version-3 create",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaVersionId": "e2b930db-ec1b-4ca4-bbb6-81259b8419bd"
+      },
+      "call": "AWSGlue.GetSchemaVersion",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "CreatedTime": "2026-12-10T16:30:24.759Z",
+        "DataFormat": "AVRO",
+        "SchemaArn": "arn:aws:glue:us-east-1:123456789012:schema/monk-entities-test-glue-1796920216/events",
+        "SchemaDefinition": "{\"type\":\"record\",\"name\":\"Event\",\"namespace\":\"t\",\"fields\":[{\"name\":\"id\",\"type\":\"string\"},{\"name\":\"source\",\"type\":[\"null\",\"string\"],\"default\":null},{\"name\":\"region\",\"type\":[\"null\",\"string\"],\"default\":null}]}",
+        "SchemaVersionId": "e2b930db-ec1b-4ca4-bbb6-81259b8419bd",
+        "Status": "AVAILABLE",
+        "VersionNumber": 4
+      },
+      "status": 200,
+      "step": "schema-version-3 check-readiness",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaDefinition": "{\"type\":\"record\",\"name\":\"Event\",\"namespace\":\"t\",\"fields\":[{\"name\":\"id\",\"type\":\"string\"},{\"name\":\"source\",\"type\":[\"null\",\"string\"],\"default\":null},{\"name\":\"region\",\"type\":[\"null\",\"string\"],\"default\":null}]}",
+        "SchemaId": {
+          "RegistryName": "monk-entities-test-glue-1796920216",
+          "SchemaName": "events"
+        }
+      },
+      "call": "AWSGlue.GetSchemaByDefinition",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "CreatedTime": "2026-12-10T16:30:24.759Z",
+        "DataFormat": "AVRO",
+        "SchemaArn": "arn:aws:glue:us-east-1:123456789012:schema/monk-entities-test-glue-1796920216/events",
+        "SchemaVersionId": "e2b930db-ec1b-4ca4-bbb6-81259b8419bd",
+        "Status": "AVAILABLE"
+      },
+      "status": 200,
+      "step": "schema-version-3 update",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaVersionId": "e2b930db-ec1b-4ca4-bbb6-81259b8419bd"
+      },
+      "call": "AWSGlue.GetSchemaVersion",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "CreatedTime": "2026-12-10T16:30:24.759Z",
+        "DataFormat": "AVRO",
+        "SchemaArn": "arn:aws:glue:us-east-1:123456789012:schema/monk-entities-test-glue-1796920216/events",
+        "SchemaDefinition": "{\"type\":\"record\",\"name\":\"Event\",\"namespace\":\"t\",\"fields\":[{\"name\":\"id\",\"type\":\"string\"},{\"name\":\"source\",\"type\":[\"null\",\"string\"],\"default\":null},{\"name\":\"region\",\"type\":[\"null\",\"string\"],\"default\":null}]}",
+        "SchemaVersionId": "e2b930db-ec1b-4ca4-bbb6-81259b8419bd",
+        "Status": "AVAILABLE",
+        "VersionNumber": 4
+      },
+      "status": 200,
+      "step": "schema-version-3 update",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaVersionId": "e2b930db-ec1b-4ca4-bbb6-81259b8419bd"
+      },
+      "call": "AWSGlue.QuerySchemaVersionMetadata",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "MetadataInfoMap": {
+          "monk.io/owner": {
+            "CreatedTime": "2026-12-10T16:30:25.044Z",
+            "MetadataValue": "templates/local/enttest/schema-version-3",
+            "OtherMetadataValueList": []
+          },
+          "stage": {
+            "CreatedTime": "2026-12-10T16:30:25.446Z",
+            "MetadataValue": "monk-entities-test",
+            "OtherMetadataValueList": []
+          }
+        },
+        "SchemaVersionId": "e2b930db-ec1b-4ca4-bbb6-81259b8419bd"
+      },
+      "status": 200,
+      "step": "schema-version-3 update",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "MetadataKeyValue": {
+          "MetadataKey": "stage",
+          "MetadataValue": "updated"
+        },
+        "SchemaVersionId": "e2b930db-ec1b-4ca4-bbb6-81259b8419bd"
+      },
+      "call": "AWSGlue.PutSchemaVersionMetadata",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "LatestVersion": false,
+        "MetadataKey": "stage",
+        "MetadataValue": "updated",
+        "SchemaVersionId": "e2b930db-ec1b-4ca4-bbb6-81259b8419bd",
+        "VersionNumber": 0
+      },
+      "status": 200,
+      "step": "schema-version-3 update",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "MetadataKeyValue": {
+          "MetadataKey": "stage",
+          "MetadataValue": "monk-entities-test"
+        },
+        "SchemaVersionId": "e2b930db-ec1b-4ca4-bbb6-81259b8419bd"
+      },
+      "call": "AWSGlue.RemoveSchemaVersionMetadata",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "LatestVersion": false,
+        "MetadataKey": "stage",
+        "MetadataValue": "monk-entities-test",
+        "SchemaVersionId": "e2b930db-ec1b-4ca4-bbb6-81259b8419bd",
+        "VersionNumber": 0
+      },
+      "status": 200,
+      "step": "schema-version-3 update",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "MetadataKeyValue": {
+          "MetadataKey": "ticket",
+          "MetadataValue": "GLUE-1"
+        },
+        "SchemaVersionId": "e2b930db-ec1b-4ca4-bbb6-81259b8419bd"
+      },
+      "call": "AWSGlue.PutSchemaVersionMetadata",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "LatestVersion": false,
+        "MetadataKey": "ticket",
+        "MetadataValue": "GLUE-1",
+        "SchemaVersionId": "e2b930db-ec1b-4ca4-bbb6-81259b8419bd",
+        "VersionNumber": 0
+      },
+      "status": 200,
+      "step": "schema-version-3 update",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaVersionId": "e2b930db-ec1b-4ca4-bbb6-81259b8419bd"
+      },
+      "call": "AWSGlue.QuerySchemaVersionMetadata",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "MetadataInfoMap": {
+          "monk.io/owner": {
+            "CreatedTime": "2026-12-10T16:30:25.044Z",
+            "MetadataValue": "templates/local/enttest/schema-version-3",
+            "OtherMetadataValueList": []
+          },
+          "stage": {
+            "CreatedTime": "2026-12-10T16:30:26.688Z",
+            "MetadataValue": "updated",
+            "OtherMetadataValueList": []
+          },
+          "ticket": {
+            "CreatedTime": "2026-12-10T16:30:27.105Z",
+            "MetadataValue": "GLUE-1",
+            "OtherMetadataValueList": []
+          }
+        },
+        "SchemaVersionId": "e2b930db-ec1b-4ca4-bbb6-81259b8419bd"
+      },
+      "status": 200,
+      "step": "schema-version-3 query-metadata",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaVersionId": "e2b930db-ec1b-4ca4-bbb6-81259b8419bd"
+      },
+      "call": "AWSGlue.GetSchemaVersion",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "CreatedTime": "2026-12-10T16:30:24.759Z",
+        "DataFormat": "AVRO",
+        "SchemaArn": "arn:aws:glue:us-east-1:123456789012:schema/monk-entities-test-glue-1796920216/events",
+        "SchemaDefinition": "{\"type\":\"record\",\"name\":\"Event\",\"namespace\":\"t\",\"fields\":[{\"name\":\"id\",\"type\":\"string\"},{\"name\":\"source\",\"type\":[\"null\",\"string\"],\"default\":null},{\"name\":\"region\",\"type\":[\"null\",\"string\"],\"default\":null}]}",
+        "SchemaVersionId": "e2b930db-ec1b-4ca4-bbb6-81259b8419bd",
+        "Status": "AVAILABLE",
+        "VersionNumber": 4
+      },
+      "status": 200,
+      "step": "schema-version-3 get-info",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaVersionId": "e2b930db-ec1b-4ca4-bbb6-81259b8419bd"
+      },
+      "call": "AWSGlue.QuerySchemaVersionMetadata",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "MetadataInfoMap": {
+          "monk.io/owner": {
+            "CreatedTime": "2026-12-10T16:30:25.044Z",
+            "MetadataValue": "templates/local/enttest/schema-version-3",
+            "OtherMetadataValueList": []
+          },
+          "stage": {
+            "CreatedTime": "2026-12-10T16:30:26.688Z",
+            "MetadataValue": "updated",
+            "OtherMetadataValueList": []
+          },
+          "ticket": {
+            "CreatedTime": "2026-12-10T16:30:27.105Z",
+            "MetadataValue": "GLUE-1",
+            "OtherMetadataValueList": []
+          }
+        },
+        "SchemaVersionId": "e2b930db-ec1b-4ca4-bbb6-81259b8419bd"
+      },
+      "status": 200,
+      "step": "schema-version-3 get-info",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaId": {
+          "RegistryName": "monk-entities-test-glue-1796920216",
+          "SchemaName": "events"
+        }
+      },
+      "call": "AWSGlue.ListSchemaVersions",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Schemas": [
+          {
+            "CreatedTime": "2026-12-10T16:30:24.759Z",
+            "SchemaArn": "arn:aws:glue:us-east-1:123456789012:schema/monk-entities-test-glue-1796920216/events",
+            "SchemaVersionId": "e2b930db-ec1b-4ca4-bbb6-81259b8419bd",
+            "Status": "AVAILABLE",
+            "VersionNumber": 4
+          },
+          {
+            "CreatedTime": "2026-12-10T16:30:20.956Z",
+            "SchemaArn": "arn:aws:glue:us-east-1:123456789012:schema/monk-entities-test-glue-1796920216/events",
+            "SchemaVersionId": "f7da5e8a-6942-4c07-9b25-b95083e4cfb2",
+            "Status": "AVAILABLE",
+            "VersionNumber": 2
+          },
+          {
+            "CreatedTime": "2026-12-10T16:30:19.782Z",
+            "SchemaArn": "arn:aws:glue:us-east-1:123456789012:schema/monk-entities-test-glue-1796920216/events",
+            "SchemaVersionId": "4064bcb1-0c0d-4424-abc5-2b310447e8bd",
+            "Status": "AVAILABLE",
+            "VersionNumber": 1
+          }
+        ]
+      },
+      "status": 200,
+      "step": "schema-2 list-versions",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "FirstSchemaVersionNumber": {
+          "VersionNumber": 1
+        },
+        "SchemaDiffType": "SYNTAX_DIFF",
+        "SchemaId": {
+          "RegistryName": "monk-entities-test-glue-1796920216",
+          "SchemaName": "events"
+        },
+        "SecondSchemaVersionNumber": {
+          "VersionNumber": 2
+        }
+      },
+      "call": "AWSGlue.GetSchemaVersionsDiff",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Diff": "[{\"op\":\"add\",\"path\":\"/fields/1\",\"value\":{\"name\":\"source\",\"type\":[\"null\",\"string\"],\"default\":null}}]"
+      },
+      "status": 200,
+      "step": "schema-2 get-diff",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "DataFormat": "AVRO",
+        "SchemaDefinition": "{\"type\":\"record\",\"name\":\"Event\",\"namespace\":\"t\",\"fields\":[{\"name\":\"id\",\"type\":\"string\"},{\"name\":\"source\",\"type\":[\"null\",\"string\"],\"default\":null},{\"name\":\"region\",\"type\":[\"null\",\"string\"],\"default\":null}]}"
+      },
+      "call": "AWSGlue.CheckSchemaVersionValidity",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Valid": true
+      },
+      "status": 200,
+      "step": "schema-2 check-validity",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaId": {
+          "RegistryName": "monk-entities-test-glue-1796920216",
+          "SchemaName": "events"
+        }
+      },
+      "call": "AWSGlue.GetSchema",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Compatibility": "FULL",
+        "CreatedTime": "2026-12-10T16:30:19.782Z",
+        "DataFormat": "AVRO",
+        "Description": "test events",
+        "LatestSchemaVersion": 4,
+        "NextSchemaVersion": 5,
+        "RegistryArn": "arn:aws:glue:us-east-1:123456789012:registry/monk-entities-test-glue-1796920216",
+        "RegistryName": "monk-entities-test-glue-1796920216",
+        "SchemaArn": "arn:aws:glue:us-east-1:123456789012:schema/monk-entities-test-glue-1796920216/events",
+        "SchemaCheckpoint": 2,
+        "SchemaName": "events",
+        "SchemaStatus": "AVAILABLE",
+        "UpdatedTime": "2026-12-10T16:30:24.793Z"
+      },
+      "status": 200,
+      "step": "schema-2 get-info",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaId": {
+          "RegistryName": "monk-entities-test-glue-1796920216",
+          "SchemaName": "events"
+        },
+        "SchemaVersionNumber": {
+          "LatestVersion": true
+        }
+      },
+      "call": "AWSGlue.GetSchemaVersion",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "CreatedTime": "2026-12-10T16:30:24.759Z",
+        "DataFormat": "AVRO",
+        "SchemaArn": "arn:aws:glue:us-east-1:123456789012:schema/monk-entities-test-glue-1796920216/events",
+        "SchemaDefinition": "{\"type\":\"record\",\"name\":\"Event\",\"namespace\":\"t\",\"fields\":[{\"name\":\"id\",\"type\":\"string\"},{\"name\":\"source\",\"type\":[\"null\",\"string\"],\"default\":null},{\"name\":\"region\",\"type\":[\"null\",\"string\"],\"default\":null}]}",
+        "SchemaVersionId": "e2b930db-ec1b-4ca4-bbb6-81259b8419bd",
+        "Status": "AVAILABLE",
+        "VersionNumber": 4
+      },
+      "status": 200,
+      "step": "schema-2 get-info",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "ResourceArn": "arn:aws:glue:us-east-1:123456789012:schema/monk-entities-test-glue-1796920216/events"
+      },
+      "call": "AWSGlue.GetTags",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Tags": {
+          "monk.io/owner": "templates/local/enttest/schema-2",
+          "purpose": "monk-entities-test"
+        }
+      },
+      "status": 200,
+      "step": "schema-2 get-info",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "RegistryId": {
+          "RegistryName": "monk-entities-test-glue-1796920216"
+        }
+      },
+      "call": "AWSGlue.GetRegistry",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "CreatedTime": "2026-12-10T16:30:18.281Z",
+        "Description": "updated",
+        "RegistryArn": "arn:aws:glue:us-east-1:123456789012:registry/monk-entities-test-glue-1796920216",
+        "RegistryName": "monk-entities-test-glue-1796920216",
+        "Status": "AVAILABLE",
+        "UpdatedTime": "2026-12-10T16:30:18.951Z"
+      },
+      "status": 200,
+      "step": "registry-1 get-info",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "ResourceArn": "arn:aws:glue:us-east-1:123456789012:registry/monk-entities-test-glue-1796920216"
+      },
+      "call": "AWSGlue.GetTags",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Tags": {
+          "monk.io/owner": "templates/local/enttest/registry-1",
+          "purpose": "monk-entities-test",
+          "stage": "updated"
+        }
+      },
+      "status": 200,
+      "step": "registry-1 get-info",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "RegistryId": {
+          "RegistryName": "monk-entities-test-glue-1796920216"
+        }
+      },
+      "call": "AWSGlue.ListSchemas",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Schemas": [
+          {
+            "CreatedTime": "2026-12-10T16:30:19.782Z",
+            "Description": "test events",
+            "RegistryName": "monk-entities-test-glue-1796920216",
+            "SchemaArn": "arn:aws:glue:us-east-1:123456789012:schema/monk-entities-test-glue-1796920216/events",
+            "SchemaName": "events",
+            "SchemaStatus": "AVAILABLE",
+            "UpdatedTime": "2026-12-10T16:30:24.793Z"
+          }
+        ]
+      },
+      "status": 200,
+      "step": "registry-1 list-schemas",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaId": {
+          "RegistryName": "monk-entities-test-glue-1796920216",
+          "SchemaName": "events"
+        },
+        "Versions": "4"
+      },
+      "call": "AWSGlue.DeleteSchemaVersions",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "SchemaVersionErrors": []
+      },
+      "status": 200,
+      "step": "schema-version-3 purge",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaVersionId": "e2b930db-ec1b-4ca4-bbb6-81259b8419bd"
+      },
+      "call": "AWSGlue.GetSchemaVersion",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Message": "Schema is not found",
+        "__type": "EntityNotFoundException"
+      },
+      "status": 400,
+      "step": "schema-version-3 check-deleted",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaId": {
+          "RegistryName": "monk-entities-test-glue-1796920216",
+          "SchemaName": "events"
+        }
+      },
+      "call": "AWSGlue.DeleteSchema",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "SchemaArn": "arn:aws:glue:us-east-1:123456789012:schema/monk-entities-test-glue-1796920216/events",
+        "SchemaName": "events",
+        "Status": "DELETING"
+      },
+      "status": 200,
+      "step": "schema-2 purge",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaId": {
+          "RegistryName": "monk-entities-test-glue-1796920216",
+          "SchemaName": "events"
+        }
+      },
+      "call": "AWSGlue.GetSchema",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Compatibility": "FULL",
+        "CreatedTime": "2026-12-10T16:30:19.782Z",
+        "DataFormat": "AVRO",
+        "Description": "test events",
+        "LatestSchemaVersion": 1,
+        "NextSchemaVersion": 5,
+        "RegistryArn": "arn:aws:glue:us-east-1:123456789012:registry/monk-entities-test-glue-1796920216",
+        "RegistryName": "monk-entities-test-glue-1796920216",
+        "SchemaArn": "arn:aws:glue:us-east-1:123456789012:schema/monk-entities-test-glue-1796920216/events",
+        "SchemaCheckpoint": 2,
+        "SchemaName": "events",
+        "SchemaStatus": "DELETING",
+        "UpdatedTime": "2026-12-10T16:30:30.946Z"
+      },
+      "status": 200,
+      "step": "schema-2 check-deleted",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "SchemaId": {
+          "RegistryName": "monk-entities-test-glue-1796920216",
+          "SchemaName": "events"
+        }
+      },
+      "call": "AWSGlue.GetSchema",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Message": "Schema is not found. RegistryName: monk-entities-test-glue-1796920216, SchemaName: events, SchemaArn: null",
+        "__type": "EntityNotFoundException"
+      },
+      "status": 400,
+      "step": "schema-2 check-deleted",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "RegistryId": {
+          "RegistryName": "monk-entities-test-glue-1796920216"
+        }
+      },
+      "call": "AWSGlue.DeleteRegistry",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "RegistryArn": "arn:aws:glue:us-east-1:123456789012:registry/monk-entities-test-glue-1796920216",
+        "RegistryName": "monk-entities-test-glue-1796920216",
+        "Status": "DELETING"
+      },
+      "status": 200,
+      "step": "registry-1 purge",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {
+        "RegistryId": {
+          "RegistryName": "monk-entities-test-glue-1796920216"
+        }
+      },
+      "call": "AWSGlue.GetRegistry",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "Message": "Registry is not found. RegistryName: monk-entities-test-glue-1796920216, RegistryArn: null",
+        "__type": "EntityNotFoundException"
+      },
+      "status": 400,
+      "step": "registry-1 check-deleted",
+      "url": "https://glue.us-east-1.amazonaws.com/"
+    }
+  ],
+  "recorded": "2026-12-10T16:30:17Z",
+  "vars": {
+    "GLUE_TEST_SUFFIX": "1796920216"
+  }
+}
