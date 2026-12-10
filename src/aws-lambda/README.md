@@ -468,15 +468,20 @@ role, passed as `LAMBDA_ROLE_ARN`). `t.blob` needs a monk CLI with blob support 
 `zip_file`, or `image_uri`, kept as `code_source` in state); configuration changes alone don't
 upload it again. The `update-code` action always uploads it.
 
-## Integration testing
+## End-to-end test
 
-See the `test/` directory for comprehensive integration tests that demonstrate:
+`test/function.e2e.ts` runs `test/e2e/function.yaml` on a Monk cluster: an execution role
+(`aws-iam/iam-role`), a Node.js function whose code is a Monk blob, a permission and an
+invocation; then it switches the function to another blob, updates the stack, and checks that the
+new code was uploaded and the invocation ran again. The two code versions are blobs stored on the
+cluster beforehand, and the aws-iam package must be loaded there too:
 
-- Function creation and lifecycle management
-- Code updates from blobs
-- Configuration changes
-- Custom actions (invoke, get-logs, update-code)
-- Error handling scenarios
+```bash
+monk entity build -o /tmp/build src/aws-iam && monk load /tmp/build/aws-iam/MANIFEST
+monk blobs store --name monk-entities-test-lambda-v1 src/aws-lambda/test/e2e/code-v1
+monk blobs store --name monk-entities-test-lambda-v2 src/aws-lambda/test/e2e/code-v2
+monk entity test --e2e src/aws-lambda
+```
 
 ## Troubleshooting
 
@@ -526,44 +531,21 @@ The AWS credentials need the following Lambda permissions:
 
 ## Manual testing
 
-1. Create cluster, add AWS provider
+`test/stack-template.yaml` is an example stack: an execution role, a function from the blob
+`lambda-test-code` (stored by `test/MANIFEST`), a permission and an invocation.
 
-2. Build test lambda code
-```
-cd ./src/aws-lambda/test/lambda-go-test-code
-GOOS=linux GOARCH=amd64 go build -tags lambda.norpc -o bootstrap main.go
-```
-
-2. Upload templates
-
-```
-monk load ./dist/aws-iam/MANIFEST 
-monk load ./dist/aws-lambda/MANIFEST 
-monk load ./src/aws-lambda/test/MANIFEST 
+```bash
+monk load ./src/aws-lambda/test/MANIFEST
+monk run -l aws-lambda-test/stack
+monk do aws-lambda-test/lambda-function/invoke payload='{"name":"World"}'
+monk delete --force aws-lambda-test/stack
 ```
 
-3. Run the test stack
+To ship new code, change `test/lambda-test-code/`, load the MANIFEST again (it stores the blob
+again) and run `monk update aws-lambda-test/stack`, or `monk do
+aws-lambda-test/lambda-function/update-code`.
 
-```
-monk run aws-lambda-test/stack
-```
-
-### Update lambda code
-
-1. Rebuild code
-
-2. Load template (update blob)
-```
-monk load ./src/aws-lambda/test/MANIFEST 
-```
-
-3. Update lambda function code
-```
-monk do aws-lambda-test/lambda-go-function/update-code
-```
-
-4. Invoke lambda function
-```
-monk do aws-lambda-test/lambda-function/invoke
-monk do aws-lambda-test/lambda-go-function/invoke
-```
+`test/lambda-go-test-code/` (a Go function for the `provided.al2023` runtime, built with
+`GOOS=linux GOARCH=amd64 go build -tags lambda.norpc -o bootstrap main.go`) and
+`test/lambda-container/` (a function shipped as a container image) are further examples to deploy
+by hand.

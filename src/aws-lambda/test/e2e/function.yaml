@@ -1,0 +1,104 @@
+namespace: aws-lambda-e2e
+
+# The function's execution role, from the aws-iam package.
+role:
+  defines: aws-iam/iam-role
+  region: us-east-1
+  role_name: monk-entities-test-lambda-{{ id }}
+  role_description: monk-entities e2e test of aws-lambda
+  assume_role_policy_document:
+    Version: "2012-10-17"
+    Statement:
+      - Effect: Allow
+        Principal:
+          Service: lambda.amazonaws.com
+        Action: sts:AssumeRole
+  attached_policies:
+    - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+  tags:
+    purpose: monk-entities-test
+  services:
+    role:
+      protocol: custom
+  permissions:
+    cloud: [aws]
+
+# A Node.js function whose code is a Monk blob.
+function:
+  defines: aws-lambda/lambda-function
+  region: us-east-1
+  function_name: monk-entities-test-lambda-{{ id }}
+  blob_name: {{ code_blob }}
+  runtime: nodejs20.x
+  handler: index.handler
+  role: <- connection-target("role") entity-state get-member("role_arn")
+  summary: monk-entities e2e test
+  timeout: 10
+  memory_size: 128
+  environment:
+    variables:
+      GREETING_SOURCE: monk
+  tags:
+    purpose: monk-entities-test
+  services:
+    function:
+      protocol: custom
+  connections:
+    role:
+      runnable: aws-lambda-e2e/role
+      service: role
+  depends:
+    wait-for:
+      runnables:
+        - aws-lambda-e2e/role
+      timeout: 120
+  permissions:
+    cloud: [aws]
+    blobs: [{{ code_blob }}]
+
+# Lets an S3 bucket's notifications invoke the function.
+permission:
+  defines: aws-lambda/permission
+  region: us-east-1
+  function_name: <- connection-target("function") entity-state get-member("function_name")
+  statement_id: monk-entities-test-s3
+  principal: s3.amazonaws.com
+  source_arn: arn:aws:s3:::monk-entities-test-{{ id }}
+  connections:
+    function:
+      runnable: aws-lambda-e2e/function
+      service: function
+  depends:
+    wait-for:
+      runnables:
+        - aws-lambda-e2e/function
+      timeout: 300
+  permissions:
+    cloud: [aws]
+
+# Invokes the function once, and again whenever its code changes.
+invocation:
+  defines: aws-lambda/invocation
+  region: us-east-1
+  function_name: <- connection-target("function") entity-state get-member("function_name")
+  payload: '{"name":"invocation"}'
+  trigger: <- connection-target("function") entity-state get-member("code_sha256")
+  connections:
+    function:
+      runnable: aws-lambda-e2e/function
+      service: function
+  depends:
+    wait-for:
+      runnables:
+        - aws-lambda-e2e/function
+      timeout: 300
+  permissions:
+    cloud: [aws]
+
+stack:
+  defines: group
+  members:
+    - aws-lambda-e2e/role
+    - aws-lambda-e2e/function
+    - aws-lambda-e2e/permission
+    - aws-lambda-e2e/invocation
