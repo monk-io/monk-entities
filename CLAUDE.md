@@ -61,10 +61,11 @@ Use these skills for the full integration development pipeline:
 ## Critical conventions
 
 - **Every package is built and published**: a new package under `src/` must be added to `build.sh` (`monkec_modules`, or `monk4_modules` if it builds only with `monk entity build`) and as `dist/<package>` to the top-level `MANIFEST`'s DIRS, in the same pull request. Otherwise it never reaches `dist/` or the catalog. `CHECK_ONLY=1 ./build.sh` checks this, and pull requests run it.
+- **Shared library in Monk 4 packages**: a `monk4_modules` package imports `monkec/base` and `monkec/http-client` (the runtime provides them) and every other library module from `monkec-ts/*`, never `monkec/<other>`. The catalog's `monkec/*` is CommonJS, and loading a TypeScript copy under that name breaks every monkec-compiled package on the cluster. `src/monkec-ts/` holds symlinks to the sources in `src/monkec/`, not copies. `CHECK_ONLY=1 ./build.sh` enforces this.
 - **MANIFEST REPO line**: must be just the package name (e.g., `REPO aws-route53`), not a URL
 - **Reserved property names**: never use `description` or `type` in Definition/State interfaces
 - **Offline tests**: every package should have `test/*.test.ts` (see `doc/entity-test.md`). Prefer a recorded live run (`t.recorded`) plus failure cases built on it with handlers; commit `test/faults.snap` from `--explore --update`. Pull requests type-check every package and run these tests.
-- **API failures**: use `monkec/resilience` (`doc/resilience.md`). `HttpClient` throws on every non-2xx; read `httpFailure(e)?.status` instead of checking `response.ok`. Never retry a POST that may have gone through; create with `ensureCreated`, delete with `deleteIfExists`, retry with `retry` + `isRetryable`, and set `expectJson: true` for JSON APIs.
+- **API failures**: use `monkec/resilience`, or `monkec-ts/resilience` in a `monk4_modules` package (`doc/resilience.md`). `HttpClient` throws on every non-2xx; read `httpFailure(e)?.status` instead of checking `response.ok`. Never retry a POST that may have gone through; create with `ensureCreated`, delete with `deleteIfExists`, retry with `retry` + `isRetryable`, and set `expectJson: true` for JSON APIs.
 - **Cloud builtins** (aws/azure/gcp): use `aws.get()`/`.post()`/etc., NOT `.do()` — `.do()` throws on errors losing the response body
 - **Monk commands need `sudo` on Linux**; `monk run` needs `-l` flag
 - **Integration tests**: use `run` action with `args: tag: "local"` (not `run` on groups)

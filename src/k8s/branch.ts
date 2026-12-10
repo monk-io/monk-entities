@@ -3,7 +3,7 @@ import k8s from "k8s";
 import gcp from "cloud/gcp";
 import cli from "cli";
 import crypto from "crypto";
-import { retry, isRetryable } from "monkec/resilience";
+import { retry, isRetryable } from "monkec-ts/resilience";
 import { K8sEntity, K8sConnection } from "./k8s-base.ts";
 import { readiness } from "./readiness.ts";
 import {

@@ -17,7 +17,7 @@ monkec_modules=(monkec monk-bridge monk-endpoints mongodb-atlas neon netlify ver
 # monk4_modules use what only Monk 4 has, so monkec can't compile them; they
 # build with `monk entity build`: templates with the TypeScript sources, which
 # Monk 4 compiles itself.
-monk4_modules=(aws-eks helm k8s)
+monk4_modules=(monkec-ts aws-eks helm k8s)
 
 is_monk4() {
     local m
@@ -58,6 +58,30 @@ if [ "$#" -eq 0 ]; then
         "$(comm -23 <(echo "$manifest_modules") <(echo "$all_modules"))"
     report "In build.sh but missing from MANIFEST DIRS (as 'dist/<name>'):" \
         "$(comm -13 <(echo "$manifest_modules") <(echo "$all_modules"))"
+    # Each package imports the shared library in the form its runtime runs.
+    # Monk 3 packages (monkec_modules, compiled to CommonJS) use monkec/*.
+    # Monk 4 packages (monk4_modules, TypeScript as written) get monkec/base
+    # and monkec/http-client from the runtime itself, and every other library
+    # module from monkec-ts/*: a catalog's monkec/* holds CommonJS, which
+    # TypeScript cannot import, and loading TypeScript in its place breaks
+    # every Monk 3 package on the cluster.
+    monk4_native='monkec/(base|http-client)'
+    lib_imports() { # lib_imports <package>: file:line:"monkec..." for each library import
+        grep -rnoE "[\"']monkec(-ts)?/[A-Za-z0-9_./-]+[\"']" "src/$1" --include='*.ts' 2>/dev/null || true
+    }
+    wrong=""
+    for m in "${monk4_modules[@]}"; do
+        [ "$m" = monkec-ts ] && continue
+        wrong+=$(lib_imports "$m" | grep -E "[\"']monkec/" | grep -vE "[\"']${monk4_native}[\"']" || true)$'\n'
+    done
+    report "Monk 4 packages importing a monkec/* module the runtime does not provide (import it from monkec-ts/* instead):" \
+        "$(echo "$wrong" | sed '/^$/d')"
+    wrong=""
+    for m in "${monkec_modules[@]}"; do
+        wrong+=$(lib_imports "$m" | grep -E "[\"']monkec-ts/" || true)$'\n'
+    done
+    report "monkec-compiled packages importing monkec-ts/* (that is for Monk 4 packages; use monkec/*):" \
+        "$(echo "$wrong" | sed '/^$/d')"
     [ "$failed" -eq 0 ] || exit 1
 fi
 

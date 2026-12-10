@@ -7,6 +7,16 @@ a second resource, fail forever on a 404, or crash on a garbled body?
 
 `monkec/resilience` has small, separate helpers for the common cases. Use the
 ones you need; none requires a particular client or base class.
+
+Which name to import it by depends on how the package is built. Packages in
+`build.sh`'s `monkec_modules` (compiled by monkec for Monk 3) import
+`monkec/resilience`. Packages in `monk4_modules` (built with `monk entity
+build`, run as TypeScript by Monk 4) import `monkec-ts/resilience`: the
+catalog's `monkec/*` modules are the compiled JavaScript, which TypeScript
+can't import. Both names are the same file, `src/monkec/resilience.ts`
+(`src/monkec-ts/resilience.ts` links to it). The examples below use
+`monkec/resilience`. `CHECK_ONLY=1 ./build.sh` fails on a package that uses
+the wrong one.
 `monk entity test --explore` (see `doc/entity-test.md`) shows which faults
 an entity handles.
 
