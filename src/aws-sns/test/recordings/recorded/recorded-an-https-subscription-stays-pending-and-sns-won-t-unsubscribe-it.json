@@ -1,0 +1,113 @@
+{
+  "interactions": [
+    {
+      "body": "Action=ListTopics\u0026Version=2010-03-31",
+      "call": "Action=ListTopics",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cListTopicsResponse xmlns=\"http://sns.amazonaws.com/doc/2010-03-31/\"\u003e\n  \u003cListTopicsResult\u003e\n    \u003cTopics/\u003e\n  \u003c/ListTopicsResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e7698ff9e-3242-52d5-961d-9c0affc37aa2\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/ListTopicsResponse\u003e\n",
+      "status": 200,
+      "step": "sns-topic-1 create",
+      "url": "https://sns.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=CreateTopic\u0026Version=2010-03-31\u0026Name=monk-entities-test-sns-http\u0026Tags.member.1.Key=purpose\u0026Tags.member.1.Value=monk-entities-test\u0026Tags.member.2.Key=monk.io%2Fowner\u0026Tags.member.2.Value=templates%2Flocal%2Fenttest%2Fsns-topic-1",
+      "call": "Action=CreateTopic",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cCreateTopicResponse xmlns=\"http://sns.amazonaws.com/doc/2010-03-31/\"\u003e\n  \u003cCreateTopicResult\u003e\n    \u003cTopicArn\u003earn:aws:sns:us-east-1:123456789012:monk-entities-test-sns-http\u003c/TopicArn\u003e\n  \u003c/CreateTopicResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e1f6d5503-24bc-5a7e-a197-3697e93d1209\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/CreateTopicResponse\u003e\n",
+      "status": 200,
+      "step": "sns-topic-1 create",
+      "url": "https://sns.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=ListSubscriptionsByTopic\u0026Version=2010-03-31\u0026TopicArn=arn%3Aaws%3Asns%3Aus-east-1%3A123456789012%3Amonk-entities-test-sns-http",
+      "call": "Action=ListSubscriptionsByTopic",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cListSubscriptionsByTopicResponse xmlns=\"http://sns.amazonaws.com/doc/2010-03-31/\"\u003e\n  \u003cListSubscriptionsByTopicResult\u003e\n    \u003cSubscriptions/\u003e\n  \u003c/ListSubscriptionsByTopicResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003ea7dc3026-a20a-55ae-8200-53b26f885dd9\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/ListSubscriptionsByTopicResponse\u003e\n",
+      "status": 200,
+      "step": "sns-subscription-2 create",
+      "url": "https://sns.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=Subscribe\u0026Version=2010-03-31\u0026TopicArn=arn%3Aaws%3Asns%3Aus-east-1%3A123456789012%3Amonk-entities-test-sns-http\u0026Protocol=https\u0026Endpoint=https%3A%2F%2Fexample.com%2Fmonk-entities-test-sns\u0026ReturnSubscriptionArn=true",
+      "call": "Action=Subscribe",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cSubscribeResponse xmlns=\"http://sns.amazonaws.com/doc/2010-03-31/\"\u003e\n  \u003cSubscribeResult\u003e\n    \u003cSubscriptionArn\u003earn:aws:sns:us-east-1:123456789012:monk-entities-test-sns-http:046a64d2-f932-4368-b3cb-67b7abaa440c\u003c/SubscriptionArn\u003e\n  \u003c/SubscribeResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e4921d213-77a4-51d3-a321-b187ba26d9a4\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/SubscribeResponse\u003e\n",
+      "status": 200,
+      "step": "sns-subscription-2 create",
+      "url": "https://sns.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=GetSubscriptionAttributes\u0026Version=2010-03-31\u0026SubscriptionArn=arn%3Aaws%3Asns%3Aus-east-1%3A123456789012%3Amonk-entities-test-sns-http%3A046a64d2-f932-4368-b3cb-67b7abaa440c",
+      "call": "Action=GetSubscriptionAttributes",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cGetSubscriptionAttributesResponse xmlns=\"http://sns.amazonaws.com/doc/2010-03-31/\"\u003e\n  \u003cGetSubscriptionAttributesResult\u003e\n    \u003cAttributes\u003e\n      \u003centry\u003e\n        \u003ckey\u003eSubscriptionPrincipal\u003c/key\u003e\n        \u003cvalue\u003earn:aws:iam::123456789012:user/monk\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eOwner\u003c/key\u003e\n        \u003cvalue\u003e123456789012\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eRawMessageDelivery\u003c/key\u003e\n        \u003cvalue\u003efalse\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eTopicArn\u003c/key\u003e\n        \u003cvalue\u003earn:aws:sns:us-east-1:123456789012:monk-entities-test-sns-http\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eEndpoint\u003c/key\u003e\n        \u003cvalue\u003ehttps://example.com/monk-entities-test-sns\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eEffectiveDeliveryPolicy\u003c/key\u003e\n        \u003cvalue\u003e{\u0026quot;healthyRetryPolicy\u0026quot;:{\u0026quot;minDelayTarget\u0026quot;:20,\u0026quot;maxDelayTarget\u0026quot;:20,\u0026quot;numRetries\u0026quot;:3,\u0026quot;numMaxDelayRetries\u0026quot;:0,\u0026quot;numNoDelayRetries\u0026quot;:0,\u0026quot;numMinDelayRetries\u0026quot;:0,\u0026quot;backoffFunction\u0026quot;:\u0026quot;linear\u0026quot;},\u0026quot;sicklyRetryPolicy\u0026quot;:null,\u0026quot;throttlePolicy\u0026quot;:null,\u0026quot;requestPolicy\u0026quot;:{\u0026quot;headerContentType\u0026quot;:\u0026quot;text/plain; charset=UTF-8\u0026quot;},\u0026quot;guaranteed\u0026quot;:false}\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eProtocol\u003c/key\u003e\n        \u003cvalue\u003ehttps\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003ePendingConfirmation\u003c/key\u003e\n        \u003cvalue\u003etrue\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eConfirmationWasAuthenticated\u003c/key\u003e\n        \u003cvalue\u003efalse\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eSubscriptionArn\u003c/key\u003e\n        \u003cvalue\u003earn:aws:sns:us-east-1:123456789012:monk-entities-test-sns-http:046a64d2-f932-4368-b3cb-67b7abaa440c\u003c/value\u003e\n      \u003c/entry\u003e\n    \u003c/Attributes\u003e\n  \u003c/GetSubscriptionAttributesResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e3724c198-90d3-5204-bed1-a20c5d51ea73\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/GetSubscriptionAttributesResponse\u003e\n",
+      "status": 200,
+      "step": "sns-subscription-2 create",
+      "url": "https://sns.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=GetSubscriptionAttributes\u0026Version=2010-03-31\u0026SubscriptionArn=arn%3Aaws%3Asns%3Aus-east-1%3A123456789012%3Amonk-entities-test-sns-http%3A046a64d2-f932-4368-b3cb-67b7abaa440c",
+      "call": "Action=GetSubscriptionAttributes",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cGetSubscriptionAttributesResponse xmlns=\"http://sns.amazonaws.com/doc/2010-03-31/\"\u003e\n  \u003cGetSubscriptionAttributesResult\u003e\n    \u003cAttributes\u003e\n      \u003centry\u003e\n        \u003ckey\u003eSubscriptionPrincipal\u003c/key\u003e\n        \u003cvalue\u003earn:aws:iam::123456789012:user/monk\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eOwner\u003c/key\u003e\n        \u003cvalue\u003e123456789012\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eRawMessageDelivery\u003c/key\u003e\n        \u003cvalue\u003efalse\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eTopicArn\u003c/key\u003e\n        \u003cvalue\u003earn:aws:sns:us-east-1:123456789012:monk-entities-test-sns-http\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eEndpoint\u003c/key\u003e\n        \u003cvalue\u003ehttps://example.com/monk-entities-test-sns\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eEffectiveDeliveryPolicy\u003c/key\u003e\n        \u003cvalue\u003e{\u0026quot;healthyRetryPolicy\u0026quot;:{\u0026quot;minDelayTarget\u0026quot;:20,\u0026quot;maxDelayTarget\u0026quot;:20,\u0026quot;numRetries\u0026quot;:3,\u0026quot;numMaxDelayRetries\u0026quot;:0,\u0026quot;numNoDelayRetries\u0026quot;:0,\u0026quot;numMinDelayRetries\u0026quot;:0,\u0026quot;backoffFunction\u0026quot;:\u0026quot;linear\u0026quot;},\u0026quot;sicklyRetryPolicy\u0026quot;:null,\u0026quot;throttlePolicy\u0026quot;:null,\u0026quot;requestPolicy\u0026quot;:{\u0026quot;headerContentType\u0026quot;:\u0026quot;text/plain; charset=UTF-8\u0026quot;},\u0026quot;guaranteed\u0026quot;:false}\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eProtocol\u003c/key\u003e\n        \u003cvalue\u003ehttps\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003ePendingConfirmation\u003c/key\u003e\n        \u003cvalue\u003etrue\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eConfirmationWasAuthenticated\u003c/key\u003e\n        \u003cvalue\u003efalse\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eSubscriptionArn\u003c/key\u003e\n        \u003cvalue\u003earn:aws:sns:us-east-1:123456789012:monk-entities-test-sns-http:046a64d2-f932-4368-b3cb-67b7abaa440c\u003c/value\u003e\n      \u003c/entry\u003e\n    \u003c/Attributes\u003e\n  \u003c/GetSubscriptionAttributesResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e55ea4725-9ebb-5fc1-bf28-24b1533947b6\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/GetSubscriptionAttributesResponse\u003e\n",
+      "status": 200,
+      "step": "sns-subscription-2 check-readiness",
+      "url": "https://sns.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=GetSubscriptionAttributes\u0026Version=2010-03-31\u0026SubscriptionArn=arn%3Aaws%3Asns%3Aus-east-1%3A123456789012%3Amonk-entities-test-sns-http%3A046a64d2-f932-4368-b3cb-67b7abaa440c",
+      "call": "Action=GetSubscriptionAttributes",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cGetSubscriptionAttributesResponse xmlns=\"http://sns.amazonaws.com/doc/2010-03-31/\"\u003e\n  \u003cGetSubscriptionAttributesResult\u003e\n    \u003cAttributes\u003e\n      \u003centry\u003e\n        \u003ckey\u003eSubscriptionPrincipal\u003c/key\u003e\n        \u003cvalue\u003earn:aws:iam::123456789012:user/monk\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eOwner\u003c/key\u003e\n        \u003cvalue\u003e123456789012\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eRawMessageDelivery\u003c/key\u003e\n        \u003cvalue\u003efalse\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eTopicArn\u003c/key\u003e\n        \u003cvalue\u003earn:aws:sns:us-east-1:123456789012:monk-entities-test-sns-http\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eEndpoint\u003c/key\u003e\n        \u003cvalue\u003ehttps://example.com/monk-entities-test-sns\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eEffectiveDeliveryPolicy\u003c/key\u003e\n        \u003cvalue\u003e{\u0026quot;healthyRetryPolicy\u0026quot;:{\u0026quot;minDelayTarget\u0026quot;:20,\u0026quot;maxDelayTarget\u0026quot;:20,\u0026quot;numRetries\u0026quot;:3,\u0026quot;numMaxDelayRetries\u0026quot;:0,\u0026quot;numNoDelayRetries\u0026quot;:0,\u0026quot;numMinDelayRetries\u0026quot;:0,\u0026quot;backoffFunction\u0026quot;:\u0026quot;linear\u0026quot;},\u0026quot;sicklyRetryPolicy\u0026quot;:null,\u0026quot;throttlePolicy\u0026quot;:null,\u0026quot;requestPolicy\u0026quot;:{\u0026quot;headerContentType\u0026quot;:\u0026quot;text/plain; charset=UTF-8\u0026quot;},\u0026quot;guaranteed\u0026quot;:false}\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eProtocol\u003c/key\u003e\n        \u003cvalue\u003ehttps\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003ePendingConfirmation\u003c/key\u003e\n        \u003cvalue\u003etrue\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eConfirmationWasAuthenticated\u003c/key\u003e\n        \u003cvalue\u003efalse\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eSubscriptionArn\u003c/key\u003e\n        \u003cvalue\u003earn:aws:sns:us-east-1:123456789012:monk-entities-test-sns-http:046a64d2-f932-4368-b3cb-67b7abaa440c\u003c/value\u003e\n      \u003c/entry\u003e\n    \u003c/Attributes\u003e\n  \u003c/GetSubscriptionAttributesResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e073b9259-2057-5ca2-a195-f1cdedd504d5\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/GetSubscriptionAttributesResponse\u003e\n",
+      "status": 200,
+      "step": "sns-subscription-2 get-attributes",
+      "url": "https://sns.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=Unsubscribe\u0026Version=2010-03-31\u0026SubscriptionArn=arn%3Aaws%3Asns%3Aus-east-1%3A123456789012%3Amonk-entities-test-sns-http%3A046a64d2-f932-4368-b3cb-67b7abaa440c",
+      "call": "Action=Unsubscribe",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cErrorResponse xmlns=\"http://sns.amazonaws.com/doc/2010-03-31/\"\u003e\n  \u003cError\u003e\n    \u003cType\u003eSender\u003c/Type\u003e\n    \u003cCode\u003eInvalidParameter\u003c/Code\u003e\n    \u003cMessage\u003eInvalid parameter: SubscriptionArn Reason: Cannot unsubscribe a subscription that is pending confirmation\u003c/Message\u003e\n  \u003c/Error\u003e\n  \u003cRequestId\u003eea74d0d6-e330-5ee2-af1c-b3422eb22695\u003c/RequestId\u003e\n\u003c/ErrorResponse\u003e\n",
+      "status": 400,
+      "step": "sns-subscription-2 purge",
+      "url": "https://sns.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=DeleteTopic\u0026Version=2010-03-31\u0026TopicArn=arn%3Aaws%3Asns%3Aus-east-1%3A123456789012%3Amonk-entities-test-sns-http",
+      "call": "Action=DeleteTopic",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cDeleteTopicResponse xmlns=\"http://sns.amazonaws.com/doc/2010-03-31/\"\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003edf6b1db4-e149-501b-b0d5-7e202cca486c\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/DeleteTopicResponse\u003e\n",
+      "status": 200,
+      "step": "sns-topic-1 purge",
+      "url": "https://sns.us-east-1.amazonaws.com/"
+    }
+  ],
+  "recorded": "2026-12-10T15:54:41Z"
+}

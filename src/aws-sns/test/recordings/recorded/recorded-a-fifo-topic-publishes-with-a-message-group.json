@@ -1,0 +1,65 @@
+{
+  "interactions": [
+    {
+      "body": "Action=ListTopics\u0026Version=2010-03-31",
+      "call": "Action=ListTopics",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cListTopicsResponse xmlns=\"http://sns.amazonaws.com/doc/2010-03-31/\"\u003e\n  \u003cListTopicsResult\u003e\n    \u003cTopics/\u003e\n  \u003c/ListTopicsResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e091725bb-8c0b-51dc-a1f9-462f418b19ab\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/ListTopicsResponse\u003e\n",
+      "status": 200,
+      "step": "sns-topic-1 create",
+      "url": "https://sns.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=CreateTopic\u0026Version=2010-03-31\u0026Name=monk-entities-test-sns-fifo.fifo\u0026Attributes.entry.1.key=FifoTopic\u0026Attributes.entry.1.value=true\u0026Attributes.entry.2.key=ContentBasedDeduplication\u0026Attributes.entry.2.value=true\u0026Tags.member.1.Key=purpose\u0026Tags.member.1.Value=monk-entities-test\u0026Tags.member.2.Key=monk.io%2Fowner\u0026Tags.member.2.Value=templates%2Flocal%2Fenttest%2Fsns-topic-1",
+      "call": "Action=CreateTopic",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cCreateTopicResponse xmlns=\"http://sns.amazonaws.com/doc/2010-03-31/\"\u003e\n  \u003cCreateTopicResult\u003e\n    \u003cTopicArn\u003earn:aws:sns:us-east-1:123456789012:monk-entities-test-sns-fifo.fifo\u003c/TopicArn\u003e\n  \u003c/CreateTopicResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003ef2cf02f7-96be-5834-8a11-61635b3ea043\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/CreateTopicResponse\u003e\n",
+      "status": 200,
+      "step": "sns-topic-1 create",
+      "url": "https://sns.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=GetTopicAttributes\u0026Version=2010-03-31\u0026TopicArn=arn%3Aaws%3Asns%3Aus-east-1%3A123456789012%3Amonk-entities-test-sns-fifo.fifo",
+      "call": "Action=GetTopicAttributes",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cGetTopicAttributesResponse xmlns=\"http://sns.amazonaws.com/doc/2010-03-31/\"\u003e\n  \u003cGetTopicAttributesResult\u003e\n    \u003cAttributes\u003e\n      \u003centry\u003e\n        \u003ckey\u003ePolicy\u003c/key\u003e\n        \u003cvalue\u003e{\u0026quot;Version\u0026quot;:\u0026quot;2008-10-17\u0026quot;,\u0026quot;Id\u0026quot;:\u0026quot;__default_policy_ID\u0026quot;,\u0026quot;Statement\u0026quot;:[{\u0026quot;Sid\u0026quot;:\u0026quot;__default_statement_ID\u0026quot;,\u0026quot;Effect\u0026quot;:\u0026quot;Allow\u0026quot;,\u0026quot;Principal\u0026quot;:{\u0026quot;AWS\u0026quot;:\u0026quot;*\u0026quot;},\u0026quot;Action\u0026quot;:[\u0026quot;SNS:GetTopicAttributes\u0026quot;,\u0026quot;SNS:SetTopicAttributes\u0026quot;,\u0026quot;SNS:AddPermission\u0026quot;,\u0026quot;SNS:RemovePermission\u0026quot;,\u0026quot;SNS:DeleteTopic\u0026quot;,\u0026quot;SNS:Subscribe\u0026quot;,\u0026quot;SNS:ListSubscriptionsByTopic\u0026quot;,\u0026quot;SNS:Publish\u0026quot;],\u0026quot;Resource\u0026quot;:\u0026quot;arn:aws:sns:us-east-1:123456789012:monk-entities-test-sns-fifo.fifo\u0026quot;,\u0026quot;Condition\u0026quot;:{\u0026quot;StringEquals\u0026quot;:{\u0026quot;AWS:SourceOwner\u0026quot;:\u0026quot;123456789012\u0026quot;}}}]}\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eOwner\u003c/key\u003e\n        \u003cvalue\u003e123456789012\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eSubscriptionsPending\u003c/key\u003e\n        \u003cvalue\u003e0\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eTopicArn\u003c/key\u003e\n        \u003cvalue\u003earn:aws:sns:us-east-1:123456789012:monk-entities-test-sns-fifo.fifo\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eEffectiveDeliveryPolicy\u003c/key\u003e\n        \u003cvalue\u003e{\u0026quot;http\u0026quot;:{\u0026quot;defaultHealthyRetryPolicy\u0026quot;:{\u0026quot;minDelayTarget\u0026quot;:20,\u0026quot;maxDelayTarget\u0026quot;:20,\u0026quot;numRetries\u0026quot;:3,\u0026quot;numMaxDelayRetries\u0026quot;:0,\u0026quot;numNoDelayRetries\u0026quot;:0,\u0026quot;numMinDelayRetries\u0026quot;:0,\u0026quot;backoffFunction\u0026quot;:\u0026quot;linear\u0026quot;},\u0026quot;disableSubscriptionOverrides\u0026quot;:false,\u0026quot;defaultRequestPolicy\u0026quot;:{\u0026quot;headerContentType\u0026quot;:\u0026quot;text/plain; charset=UTF-8\u0026quot;}}}\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eSubscriptionsConfirmed\u003c/key\u003e\n        \u003cvalue\u003e0\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eFifoTopic\u003c/key\u003e\n        \u003cvalue\u003etrue\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eDisplayName\u003c/key\u003e\n        \u003cvalue/\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eContentBasedDeduplication\u003c/key\u003e\n        \u003cvalue\u003etrue\u003c/value\u003e\n      \u003c/entry\u003e\n      \u003centry\u003e\n        \u003ckey\u003eSubscriptionsDeleted\u003c/key\u003e\n        \u003cvalue\u003e0\u003c/value\u003e\n      \u003c/entry\u003e\n    \u003c/Attributes\u003e\n  \u003c/GetTopicAttributesResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e668a890d-790c-513a-a79b-ea99b48c294d\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/GetTopicAttributesResponse\u003e\n",
+      "status": 200,
+      "step": "sns-topic-1 check-readiness",
+      "url": "https://sns.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=Publish\u0026Version=2010-03-31\u0026TopicArn=arn%3Aaws%3Asns%3Aus-east-1%3A123456789012%3Amonk-entities-test-sns-fifo.fifo\u0026Message=ordered\u0026Subject=SNS%20Message\u0026MessageGroupId=g1",
+      "call": "Action=Publish",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cPublishResponse xmlns=\"http://sns.amazonaws.com/doc/2010-03-31/\"\u003e\n  \u003cPublishResult\u003e\n    \u003cSequenceNumber\u003e10000000000000003000\u003c/SequenceNumber\u003e\n    \u003cMessageId\u003e4b24bc79-0e80-54c9-a119-dfedc3005cbe\u003c/MessageId\u003e\n  \u003c/PublishResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e3119ccde-67c2-5309-a2fe-af4aaa429b7e\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/PublishResponse\u003e\n",
+      "status": 200,
+      "step": "sns-topic-1 publish",
+      "url": "https://sns.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": "Action=DeleteTopic\u0026Version=2010-03-31\u0026TopicArn=arn%3Aaws%3Asns%3Aus-east-1%3A123456789012%3Amonk-entities-test-sns-fifo.fifo",
+      "call": "Action=DeleteTopic",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cDeleteTopicResponse xmlns=\"http://sns.amazonaws.com/doc/2010-03-31/\"\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003eea4e9b6d-a718-505a-8011-f8f96a99982d\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/DeleteTopicResponse\u003e\n",
+      "status": 200,
+      "step": "sns-topic-1 purge",
+      "url": "https://sns.us-east-1.amazonaws.com/"
+    }
+  ],
+  "recorded": "2026-12-10T15:54:40Z"
+}
