@@ -7,9 +7,9 @@
 The AWS RDS Access entity provides dedicated management of security group access rules for RDS instances. This entity focuses solely on managing inbound TCP rules for database access, allowing fine-grained control over which IP addresses and security groups can connect to your RDS instances.
 
 ## Architecture
-- `access.ts` - Complete RDS Access implementation with security group rule management
-- `access-example.yaml` - Usage examples and patterns
-- `ACCESS_README.md` - This comprehensive documentation
+- `access-list.ts` - the `aws-rds/rds-access-list` entity
+- `security-group.ts` - the EC2 security group calls it shares with `rds-instance`
+- `test/stack-template.yaml` - an instance with an access list
 
 ## Key Features
 - **Dedicated Access Management**: Manages only security group rules, no other RDS operations
@@ -30,11 +30,11 @@ The AWS RDS Access entity provides dedicated management of security group access
 ```yaml
 region: string                    # AWS region
 security_group_id: string         # Target security group ID to manage
+port: number                      # TCP port to manage
 ```
 
 ### Optional Parameters
 ```yaml
-port: number                      # TCP port to manage (default: 3306)
 allowed_cidr_blocks: string[]     # List of CIDR blocks allowed access
 allowed_security_group_names: string[]  # List of security group names allowed access
 vpc_id: string                    # VPC ID for security group name resolution
@@ -168,10 +168,10 @@ additional-access:
 
 The entity maintains minimal state:
 ```typescript
-interface AWSRDSAccessState {
-    existing: boolean;          // Always true (managing existing SG)
-    security_group_id?: string; // Security group being managed
-    managed_port?: number;      // Port being managed
+interface AWSRDSAccessListState {
+    existing: boolean;          // Always false: the rules are the entity's
+    security_group_id?: string; // Security group whose rules it keeps
+    port?: number;              // Port whose rules it keeps
 }
 ```
 
@@ -270,33 +270,19 @@ monk describe entity-name
 
 ## Testing
 
-### Integration Testing
-The entity includes comprehensive integration tests covering:
-- Basic rule management scenarios
-- CIDR block and security group combinations
-- Error conditions and edge cases
-- Integration with other AWS services
-
-Run tests:
-```bash
-sudo INPUT_DIR=./src/aws-rds/ ./monkec.sh test --test-file access-integration.test.yaml
-```
+### Offline and end-to-end tests
+`test/subnet-group.test.ts` and `test/instance.test.ts` cover the access list
+against a fake EC2 API (`monk entity test src/aws-rds`); `test/rds.e2e.ts`
+opens a real instance to a client container with it (see `test/README.md`).
 
 ### Manual Testing
 ```bash
-# Create access management
-monk load access-example.yaml
-monk run basic-rds-access
-
-# Verify rules
-monk do basic-rds-access/get-access-info
-
-# Test rule changes
-# Edit the YAML file and update
-monk update basic-rds-access
-
-# Cleanup
-monk purge --force basic-rds-access
+monk load dist/aws-rds/MANIFEST
+monk load src/aws-rds/test/stack-template.yaml
+monk run aws-rds-test/stack
+# Edit allowed_cidr_blocks of test-postgres-access, load the file again, then
+monk update aws-rds-test/test-postgres-access
+monk delete --force aws-rds-test/stack
 ```
 
 ## Limitations

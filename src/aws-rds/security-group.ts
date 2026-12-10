@@ -1,385 +1,206 @@
-import { makeEC2Request } from "./common.ts";
-import cli from "cli";
+import { ensureCreated } from "monkec/resilience";
+import { awsErrorCode, children, child, ec2Call, text, XNode, Params, OWNER_TAG } from "./rds-base.ts";
 
-/**
- * Converts a single IP address to CIDR notation if needed
- * Examples: "192.168.1.1" -> "192.168.1.1/32", "10.0.0.0/16" -> "10.0.0.0/16"
- */
-function normalizeToCidr(ipOrCidr: string): string {
-    if (ipOrCidr.includes('/')) {
-        return ipOrCidr; // Already CIDR notation
-    }
-    
-    // Check if it's a valid IP address
-    const ipPattern = /^(\d{1,3}\.){3}\d{1,3}$/;
-    if (ipPattern.test(ipOrCidr)) {
-        return `${ipOrCidr}/32`; // Convert single IP to /32 CIDR
-    }
-    
-    return ipOrCidr; // Return as-is if not recognizable
+/** A VPC security group, as DescribeSecurityGroups gives it. */
+export interface SecurityGroupInfo {
+    id: string;
+    name: string;
+    vpcId?: string;
+    tags: Record<string, string>;
+    /** Ingress rules: protocol, ports, CIDR blocks and source group IDs. */
+    ingress: { protocol: string; fromPort?: number; toPort?: number; cidrs: string[]; groupIds: string[] }[];
 }
 
-/**
- * Normalizes an array of IP addresses and CIDR blocks to proper CIDR notation
- */
-function normalizeCidrArray(ipAddresses: string[]): string[] {
-    return ipAddresses.map(ip => normalizeToCidr(ip.trim()));
+/** "1.2.3.4" becomes "1.2.3.4/32"; CIDR blocks stay as they are. */
+export function normalizeToCidr(ipOrCidr: string): string {
+    const s = ipOrCidr.trim();
+    if (s.includes("/")) return s;
+    if (/^(\d{1,3}\.){3}\d{1,3}$/.test(s)) return `${s}/32`;
+    return s;
 }
 
-export function getDefaultVpc(region: string): string | null {
+function items(n: XNode | undefined, list: string): XNode[] {
+    return children(child(n, list), "item");
+}
+
+function parseGroup(item: XNode): SecurityGroupInfo {
+    const tags: Record<string, string> = {};
+    for (const t of items(item, "tagSet")) {
+        const k = text(t, "key");
+        if (k !== undefined) tags[k] = text(t, "value") ?? "";
+    }
+    return {
+        id: text(item, "groupId") ?? "",
+        name: text(item, "groupName") ?? "",
+        vpcId: text(item, "vpcId"),
+        tags,
+        ingress: items(item, "ipPermissions").map((p) => ({
+            protocol: text(p, "ipProtocol") ?? "",
+            fromPort: text(p, "fromPort") !== undefined ? Number(text(p, "fromPort")) : undefined,
+            toPort: text(p, "toPort") !== undefined ? Number(text(p, "toPort")) : undefined,
+            cidrs: items(p, "ipRanges").map((r) => text(r, "cidrIp") ?? "").filter((c) => c),
+            groupIds: items(p, "groups").map((g) => text(g, "groupId") ?? "").filter((g) => g),
+        })),
+    };
+}
+
+function describeGroups(region: string, params: Params): SecurityGroupInfo[] {
+    return items(ec2Call(region, "DescribeSecurityGroups", params, true), "securityGroupInfo").map(parseGroup);
+}
+
+/** The region's default VPC, if it has one. */
+export function getDefaultVpc(region: string): string | undefined {
+    const resp = ec2Call(region, "DescribeVpcs", { "Filter.1.Name": "isDefault", "Filter.1.Value.1": "true" }, true);
+    return text(items(resp, "vpcSet")[0], "vpcId");
+}
+
+/** A security group by ID; undefined if it doesn't exist. */
+export function describeSecurityGroup(region: string, groupId: string): SecurityGroupInfo | undefined {
     try {
-        const response = makeEC2Request(region, 'DescribeVpcs', {
-            'Filter.1.Name': 'isDefault',
-            'Filter.1.Value.1': 'true'
-        });
-        
-        // Check if the response has VpcId and IsDefault flag
-        if (response.VpcId && response.IsDefault) {
-
-            return response.VpcId;
-        }
-
-        return null;
-    } catch (error) {
-        console.log(`Warning: Could not retrieve default VPC: ${error instanceof Error ? error.message : 'Unknown error'}`);
-        return null;
+        return describeGroups(region, { "GroupId.1": groupId })[0];
+    } catch (e) {
+        if (awsErrorCode(e) === "InvalidGroup.NotFound" || awsErrorCode(e) === "InvalidGroupId.NotFound") return undefined;
+        throw e;
     }
 }
 
+/** A security group by name in vpcId (the default VPC when not given). */
+export function findSecurityGroupByName(region: string, groupName: string, vpcId?: string): SecurityGroupInfo | undefined {
+    const vpc = vpcId || getDefaultVpc(region);
+    const params: Params = { "Filter.1.Name": "group-name", "Filter.1.Value.1": groupName };
+    if (vpc) {
+        params["Filter.2.Name"] = "vpc-id";
+        params["Filter.2.Value.1"] = vpc;
+    }
+    return describeGroups(region, params)[0];
+}
+
+/**
+ * IDs of the security groups with these names, in vpcId (the default VPC
+ * when not given); if none is found there, in any VPC.
+ */
 export function resolveSecurityGroupNames(region: string, groupNames: string[], vpcId?: string): string[] {
-    if (groupNames.length === 0) {
-        return [];
+    if (groupNames.length === 0) return [];
+    const params: Params = { "Filter.1.Name": "group-name" };
+    groupNames.forEach((name, i) => { params[`Filter.1.Value.${i + 1}`] = name; });
+    const vpc = vpcId || getDefaultVpc(region);
+    if (vpc) {
+        const inVpc = describeGroups(region, { ...params, "Filter.2.Name": "vpc-id", "Filter.2.Value.1": vpc });
+        if (inVpc.length > 0) return inVpc.map((g) => g.id);
     }
-    
+    return describeGroups(region, params).map((g) => g.id);
+}
+
+/**
+ * Finds the security group named groupName, or creates it tagged with
+ * owner. A group found is this entity's own (owned) only if it carries
+ * that owner tag: one made by an earlier run whose answer was lost.
+ */
+export function ensureSecurityGroup(region: string, groupName: string, groupDescription: string, owner: string, vpcId?: string): { id: string; owned: boolean } {
+    const { resource, adopted } = ensureCreated<SecurityGroupInfo>({
+        find: () => findSecurityGroupByName(region, groupName, vpcId),
+        create: () => {
+            const resp = ec2Call(region, "CreateSecurityGroup", {
+                GroupName: groupName,
+                GroupDescription: groupDescription,
+                VpcId: vpcId,
+                "TagSpecification.1.ResourceType": "security-group",
+                "TagSpecification.1.Tag.1.Key": OWNER_TAG,
+                "TagSpecification.1.Tag.1.Value": owner,
+            }, false);
+            const id = text(resp, "groupId");
+            if (!id) throw new Error(`CreateSecurityGroup ${groupName} answered without a group ID`);
+            return { id, name: groupName, vpcId, tags: { [OWNER_TAG]: owner }, ingress: [] };
+        },
+        what: `security group ${groupName}`,
+    });
+    return { id: resource.id, owned: !adopted || resource.tags[OWNER_TAG] === owner };
+}
+
+function permissionParams(groupId: string, protocol: string, port: number, cidrs: string[], groupIds: string[]): Params {
+    const params: Params = { GroupId: groupId };
+    let i = 1;
+    for (const cidr of cidrs) {
+        params[`IpPermissions.${i}.IpProtocol`] = protocol;
+        params[`IpPermissions.${i}.FromPort`] = port;
+        params[`IpPermissions.${i}.ToPort`] = port;
+        params[`IpPermissions.${i}.IpRanges.1.CidrIp`] = normalizeToCidr(cidr);
+        i++;
+    }
+    for (const g of groupIds) {
+        params[`IpPermissions.${i}.IpProtocol`] = protocol;
+        params[`IpPermissions.${i}.FromPort`] = port;
+        params[`IpPermissions.${i}.ToPort`] = port;
+        params[`IpPermissions.${i}.Groups.1.GroupId`] = g;
+        i++;
+    }
+    return params;
+}
+
+/** Allows TCP on port from cidrs and groups; rules that exist already are fine. */
+export function authorizeIngress(region: string, groupId: string, port: number, cidrs: string[], groupIds: string[] = []): void {
+    if (cidrs.length === 0 && groupIds.length === 0) return;
     try {
-        const params: Record<string, any> = {};
-        
-        // Add group name filters (use single filter with multiple values)
-        params['Filter.1.Name'] = 'group-name';
-        groupNames.forEach((name, index) => {
-            params[`Filter.1.Value.${index + 1}`] = name;
-        });
-        
-        // If VPC ID is specified, filter by VPC
-        if (vpcId) {
-            params['Filter.2.Name'] = 'vpc-id';
-            params['Filter.2.Value.1'] = vpcId;
-        } else {
-            // Try to get the default VPC if no VPC ID is specified
-            const defaultVpcId = getDefaultVpc(region);
-            if (defaultVpcId) {
-                params['Filter.2.Name'] = 'vpc-id';
-                params['Filter.2.Value.1'] = defaultVpcId;
-            } else {
-            }
-        }
-        const response = makeEC2Request(region, 'DescribeSecurityGroups', params);
-        // Parse security groups from response
-        const sgIds: string[] = [];
-        const sgMatches = response.SecurityGroups || [];
-        
-        if (Array.isArray(sgMatches)) {
-            sgMatches.forEach((sg: any) => {
-                if (sg.GroupId) {
-                    sgIds.push(sg.GroupId);
-                }
-            });
-        } else {
-            // Fallback to XML parsing if structured response not available
-            const xmlMatches = response.match ? response.match(/<groupId>(.*?)<\/groupId>/g) : [];
-            if (xmlMatches) {
-                xmlMatches.forEach((match: string) => {
-                    const idMatch = /<groupId>(.*?)<\/groupId>/.exec(match);
-                    if (idMatch) {
-                        sgIds.push(idMatch[1]);
-                    }
-                });
-            } else {
-            }
-        }
-        
-        // If we didn't find any security groups and we were using a VPC filter, try without VPC filter
-        if (sgIds.length === 0 && (vpcId || getDefaultVpc(region))) {
-            // Also list all security groups for debugging
-            try {
-                const allSgsResponse = makeEC2Request(region, 'DescribeSecurityGroups', {});
-                if (allSgsResponse.SecurityGroups && Array.isArray(allSgsResponse.SecurityGroups)) {
-                    // Removed debug logging
-                } else {
-                }
-            } catch (_listError) {
-                // Ignore error - this was for debugging
-            }
-            
-            // Create new parameters without VPC filter
-            const noVpcParams: Record<string, any> = {};
-            noVpcParams['Filter.1.Name'] = 'group-name';
-            groupNames.forEach((name, index) => {
-                noVpcParams[`Filter.1.Value.${index + 1}`] = name;
-            });
-            const noVpcResponse = makeEC2Request(region, 'DescribeSecurityGroups', noVpcParams);
-            // Parse the no-VPC response
-            const noVpcMatches = noVpcResponse.SecurityGroups || [];
-            if (Array.isArray(noVpcMatches)) {
-                noVpcMatches.forEach((sg: any) => {
-                    if (sg.GroupId) {
-                        sgIds.push(sg.GroupId);
-                    }
-                });
-            }
-        }
-        
-        // Return the found security group IDs
-        
-        return sgIds;
-    } catch (error) {
-        throw new Error(`Failed to resolve security group names: ${error instanceof Error ? error.message : 'Unknown error'}`);
+        ec2Call(region, "AuthorizeSecurityGroupIngress", permissionParams(groupId, "tcp", port, cidrs, groupIds), true);
+    } catch (e) {
+        if (awsErrorCode(e) !== "InvalidPermission.Duplicate") throw e;
     }
 }
 
-export function createSecurityGroup(region: string, groupName: string, description: string, vpcId?: string): string {
-    const params: Record<string, any> = {
-        GroupName: groupName,
-        GroupDescription: description
-    };
-    
-    // If vpcId is provided, use it; otherwise, let AWS use the default VPC
-    if (vpcId) {
-        params.VpcId = vpcId;
+/** Removes TCP rules on port from cidrs and groups; rules already gone are fine. */
+export function revokeIngress(region: string, groupId: string, port: number, cidrs: string[], groupIds: string[] = []): void {
+    if (cidrs.length === 0 && groupIds.length === 0) return;
+    try {
+        ec2Call(region, "RevokeSecurityGroupIngress", permissionParams(groupId, "tcp", port, cidrs, groupIds), true);
+    } catch (e) {
+        if (awsErrorCode(e) !== "InvalidPermission.NotFound") throw e;
     }
-    
-    const response = makeEC2Request(region, 'CreateSecurityGroup', params);
-    if (!response.GroupId) {
-        throw new Error('Failed to create security group: No GroupId in response');
-    }
-    
-    return response.GroupId;
 }
 
-export function checkSecurityGroupExists(region: string, groupId: string): boolean {
+/** The CIDR blocks and source groups a group lets in on TCP port. */
+export function currentIngress(group: SecurityGroupInfo, port: number): { cidrs: string[]; groupIds: string[] } {
+    const cidrs: string[] = [];
+    const groupIds: string[] = [];
+    for (const p of group.ingress) {
+        if (p.protocol !== "tcp" || p.fromPort !== port || p.toPort !== port) continue;
+        cidrs.push(...p.cidrs);
+        groupIds.push(...p.groupIds);
+    }
+    return { cidrs, groupIds };
+}
+
+/**
+ * Brings a group's TCP rules on port to exactly the given CIDR blocks and
+ * security groups (by name): rules on that port not asked for are removed.
+ */
+export function syncIngress(region: string, groupId: string, port: number, allowedCidrs: string[], allowedGroupNames: string[], vpcId?: string): { added: number; removed: number } {
+    const group = describeSecurityGroup(region, groupId);
+    if (!group) throw new Error(`security group ${groupId} not found`);
+    const have = currentIngress(group, port);
+    const wantCidrs = allowedCidrs.map(normalizeToCidr);
+    const wantGroups = resolveSecurityGroupNames(region, allowedGroupNames, vpcId);
+    const addCidrs = wantCidrs.filter((c) => have.cidrs.indexOf(c) < 0);
+    const removeCidrs = have.cidrs.filter((c) => wantCidrs.indexOf(c) < 0);
+    const addGroups = wantGroups.filter((g) => have.groupIds.indexOf(g) < 0);
+    const removeGroups = have.groupIds.filter((g) => wantGroups.indexOf(g) < 0);
+    revokeIngress(region, groupId, port, removeCidrs, removeGroups);
+    authorizeIngress(region, groupId, port, addCidrs, addGroups);
+    return { added: addCidrs.length + addGroups.length, removed: removeCidrs.length + removeGroups.length };
+}
+
+/**
+ * Deletes a security group. Returns false while something (a database's
+ * network interface, for a while after the database is gone) still uses
+ * it; a group already gone counts as deleted.
+ */
+export function deleteSecurityGroup(region: string, groupId: string): boolean {
     try {
-        makeEC2Request(region, 'DescribeSecurityGroups', {
-            'GroupId.1': groupId
-        });
+        ec2Call(region, "DeleteSecurityGroup", { GroupId: groupId }, true);
         return true;
-    } catch (error) {
-        // Security group doesn't exist if we get a InvalidGroupId.NotFound error
-        if (error instanceof Error && error.message.includes('InvalidGroupId.NotFound')) {
-            return false;
-        }
-        throw error;
+    } catch (e) {
+        const code = awsErrorCode(e);
+        if (code === "InvalidGroup.NotFound" || code === "InvalidGroupId.NotFound") return true;
+        if (code === "DependencyViolation") return false;
+        throw e;
     }
 }
-
-export function findSecurityGroupByName(region: string, groupName: string, vpcId?: string): string | null {
-    try {
-        const params: Record<string, any> = {
-            'Filter.1.Name': 'group-name',
-            'Filter.1.Value.1': groupName
-        };
-        
-        // If VPC ID is not provided, try to get the default VPC
-        const targetVpcId = vpcId || getDefaultVpc(region);
-        
-        // Filter by VPC ID (either provided or default)
-        if (targetVpcId) {
-            params['Filter.2.Name'] = 'vpc-id';
-            params['Filter.2.Value.1'] = targetVpcId;
-        }
-
-        const response = makeEC2Request(region, 'DescribeSecurityGroups', params);
-        
-        // Check if we have any security groups in the response
-        // AWS EC2 API returns SecurityGroups (plural) array
-        if (response.SecurityGroups && response.SecurityGroups.length > 0) {
-            const securityGroups = Array.isArray(response.SecurityGroups) ? 
-                response.SecurityGroups : [response.SecurityGroups];
-            
-            if (securityGroups.length > 0) {
-                return securityGroups[0].GroupId;
-            }
-        }
-        
-        return null; // No security group found with this name
-    } catch (error) {
-        // If there's an error describing security groups, return null
-        console.log(`Error finding security group by name: ${error instanceof Error ? error.message : 'Unknown error'}`);
-        return null;
-    }
-}
-
-export function authorizeSecurityGroupIngress(region: string, groupId: string, protocol: string, fromPort: number, toPort: number, cidrBlocks: string[], sourceSecurityGroupIds: string[] = []): void {
-    // Normalize CIDR blocks to ensure proper format
-    const normalizedCidrs = normalizeCidrArray(cidrBlocks);
-    const params: Record<string, any> = {
-        GroupId: groupId
-    };
-    
-    let permissionIndex = 1;
-    
-    // Add IP permissions for each CIDR block
-    normalizedCidrs.forEach((cidr) => {
-        const permissionBase = `IpPermissions.${permissionIndex}`;
-        params[`${permissionBase}.IpProtocol`] = protocol;
-        params[`${permissionBase}.FromPort`] = fromPort.toString();
-        params[`${permissionBase}.ToPort`] = toPort.toString();
-        params[`${permissionBase}.IpRanges.1.CidrIp`] = cidr;
-        permissionIndex++;
-    });
-    
-    // Add permissions for each source security group
-    sourceSecurityGroupIds.forEach((sgId) => {
-        const permissionBase = `IpPermissions.${permissionIndex}`;
-        params[`${permissionBase}.IpProtocol`] = protocol;
-        params[`${permissionBase}.FromPort`] = fromPort.toString();
-        params[`${permissionBase}.ToPort`] = toPort.toString();
-        params[`${permissionBase}.Groups.1.GroupId`] = sgId;
-        permissionIndex++;
-    });
-    try {
-        makeEC2Request(region, 'AuthorizeSecurityGroupIngress', params);
-    } catch (error) {
-        // Ignore errors for rules that already exist (duplicate rules)
-        if (error instanceof Error && !error.message.includes('InvalidPermission.Duplicate')) {
-            cli.output(`[ERROR] AuthorizeSecurityGroupIngress failed: ${error.message}`);
-            throw error;
-        }
-    }
-}
-
-export function revokeSecurityGroupIngress(region: string, groupId: string, protocol: string, fromPort: number, toPort: number, cidrBlocks: string[], sourceSecurityGroupIds: string[] = []): void {
-    // Normalize CIDR blocks to ensure proper format
-    const normalizedCidrs = normalizeCidrArray(cidrBlocks);
-    const params: Record<string, any> = {
-        GroupId: groupId
-    };
-    
-    let permissionIndex = 1;
-    
-    // Add IP permissions for each CIDR block to revoke
-    normalizedCidrs.forEach((cidr) => {
-        const permissionBase = `IpPermissions.${permissionIndex}`;
-        params[`${permissionBase}.IpProtocol`] = protocol;
-        params[`${permissionBase}.FromPort`] = fromPort.toString();
-        params[`${permissionBase}.ToPort`] = toPort.toString();
-        params[`${permissionBase}.IpRanges.1.CidrIp`] = cidr;
-        permissionIndex++;
-    });
-    
-    // Add permissions for each source security group to revoke
-    sourceSecurityGroupIds.forEach((sgId) => {
-        const permissionBase = `IpPermissions.${permissionIndex}`;
-        params[`${permissionBase}.IpProtocol`] = protocol;
-        params[`${permissionBase}.FromPort`] = fromPort.toString();
-        params[`${permissionBase}.ToPort`] = toPort.toString();
-        params[`${permissionBase}.Groups.1.GroupId`] = sgId;
-        permissionIndex++;
-    });
-    try {
-        makeEC2Request(region, 'RevokeSecurityGroupIngress', params);
-    } catch (error) {
-        // Ignore errors for rules that don't exist (already removed)
-        if (error instanceof Error && !error.message.includes('InvalidPermission.NotFound')) {
-            cli.output(`[ERROR] RevokeSecurityGroupIngress failed: ${error.message}`);
-            throw error;
-        }
-    }
-}
-
-export function updateSecurityGroupRules(region: string, groupId: string, port: number, allowedCidrs: string[], allowedSgNames: string[], vpcId?: string): void {
-    try {
-        // Normalize IP addresses to proper CIDR format (e.g., "192.168.1.1" -> "192.168.1.1/32")
-        const normalizedCidrs = normalizeCidrArray(allowedCidrs);
-        
-        // API-ONLY APPROACH: Query current AWS rules directly
-        const currentAwsRules = getCurrentSecurityGroupRules(region, groupId, port);
-        
-        // Resolve template security group names to IDs
-        const allowedSgIds = allowedSgNames.length > 0 ?
-            resolveSecurityGroupNames(region, [...allowedSgNames], vpcId) : [];
-        // Compare template vs AWS reality
-        const cidrsToAdd = normalizedCidrs.filter(cidr => !currentAwsRules.cidrs.includes(cidr));
-        const cidrsToRemove = currentAwsRules.cidrs.filter(cidr => !normalizedCidrs.includes(cidr));
-        const sgIdsToAdd = allowedSgIds.filter(sgId => !currentAwsRules.sgIds.includes(sgId));
-        const sgIdsToRemove = currentAwsRules.sgIds.filter(sgId => !allowedSgIds.includes(sgId));
-        // Check if there are actually changes to make
-        if (cidrsToAdd.length === 0 && cidrsToRemove.length === 0 &&
-            sgIdsToAdd.length === 0 && sgIdsToRemove.length === 0) {
-            return;
-        }
-
-        // Remove old rules first
-        if (cidrsToRemove.length > 0 || sgIdsToRemove.length > 0) {
-            revokeSecurityGroupIngress(region, groupId, 'tcp', port, port, cidrsToRemove, sgIdsToRemove);
-        }
-
-        // Add new rules
-        if (cidrsToAdd.length > 0 || sgIdsToAdd.length > 0) {
-            authorizeSecurityGroupIngress(region, groupId, 'tcp', port, port, cidrsToAdd, sgIdsToAdd);
-        }
-    } catch (error) {
-        throw new Error(`Failed to update security group rules: ${error instanceof Error ? error.message : 'Unknown error'}`);
-    }
-}
-
-export function getCurrentSecurityGroupRules(region: string, groupId: string, port: number): { cidrs: string[]; sgIds: string[] } {
-    try {
-        // Get actual rules from AWS
-        const response = makeEC2Request(region, 'DescribeSecurityGroups', {
-            'GroupId.1': groupId
-        });
-        const actualCidrs: string[] = [];
-        const actualSgIds: string[] = [];
-
-        // Parse ingress rules from the response
-        if (response.SecurityGroups && response.SecurityGroups.length > 0) {
-            const securityGroup = response.SecurityGroups[0];
-            // Look for rules on our specific port
-            if (securityGroup.IpPermissions) {
-                const permissions = Array.isArray(securityGroup.IpPermissions) ?
-                    securityGroup.IpPermissions : [securityGroup.IpPermissions];
-
-                permissions.forEach((permission: any) => {
-                    if (permission.IpProtocol === 'tcp' &&
-                        parseInt(permission.FromPort) === port &&
-                        parseInt(permission.ToPort) === port) {
-
-                        // Collect CIDR blocks
-                        if (permission.IpRanges) {
-                            const ipRanges = Array.isArray(permission.IpRanges) ?
-                                permission.IpRanges : [permission.IpRanges];
-                            ipRanges.forEach((range: any) => {
-                                if (range.CidrIp) {
-                                    actualCidrs.push(range.CidrIp);
-                                }
-                            });
-                        }
-
-                        // Collect security group IDs
-                        if (permission.UserIdGroupPairs) {
-                            const groups = Array.isArray(permission.UserIdGroupPairs) ?
-                                permission.UserIdGroupPairs : [permission.UserIdGroupPairs];
-                            groups.forEach((group: any) => {
-                                if (group.GroupId) {
-                                    actualSgIds.push(group.GroupId);
-                                }
-                            });
-                        }
-                    }
-                });
-            }
-        }
-        return { cidrs: actualCidrs, sgIds: actualSgIds };
-        
-    } catch (error) {
-        // Return empty arrays as fallback
-        return { cidrs: [], sgIds: [] };
-    }
-}
-
-export function deleteSecurityGroup(region: string, groupId: string): void {
-    makeEC2Request(region, 'DeleteSecurityGroup', {
-        GroupId: groupId
-    });
-}
-
