@@ -1,0 +1,32 @@
+namespace: aws-secrets-manager-example
+
+# A secret whose value is the Monk secret app-db-password.
+# Set it first: monk secrets add -g app-db-password='...'
+db-password:
+  defines: aws-secrets-manager/secret
+  region: us-east-1
+  name: example/app/db-password
+  secret_ref: app-db-password
+  secret_description: Database password for the example app
+  recovery_window_in_days: 7
+  tags:
+    Environment: example
+    ManagedBy: monk
+  permitted-secrets:
+    app-db-password: true
+  services:
+    data:
+      protocol: custom
+
+# A secret with a generated value: if the Monk secret app-api-key is empty,
+# a random 48-character value is generated and stored there first.
+api-key:
+  defines: aws-secrets-manager/secret
+  region: us-east-1
+  name: example/app/api-key
+  secret_ref: app-api-key
+  generate_if_missing: true
+  generated_length: 48
+  force_delete: true
+  permitted-secrets:
+    app-api-key: true

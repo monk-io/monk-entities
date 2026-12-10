@@ -1,0 +1,68 @@
+name: "AWS Secrets Manager Secret Integration Test"
+description: "Creates a secret with a generated value, checks it, reads its cost, and deletes it"
+timeout: 300000
+
+setup:
+  - name: "Load AWS Secrets Manager entity manifest"
+    action: "load"
+    target: "dist/input/aws-secrets-manager/MANIFEST"
+    expect:
+      exitCode: 0
+
+  - name: "Load test stack template"
+    action: "load"
+    target: "stack-template.yaml"
+    expect:
+      exitCode: 0
+
+tests:
+  - name: "Create the secret"
+    action: "run"
+    target: "aws-secrets-manager-test/test-secret"
+    args:
+      tag: "local"
+    expect:
+      exitCode: 0
+
+  - name: "Wait for the secret"
+    action: "wait"
+    target: "aws-secrets-manager-test/test-secret"
+    waitFor:
+      condition: "ready"
+      timeout: 60000
+
+  - name: "Describe the secret"
+    action: "describe"
+    target: "aws-secrets-manager-test/test-secret"
+    expect:
+      exitCode: 0
+
+  - name: "Get secret info"
+    action: "action"
+    target: "aws-secrets-manager-test/test-secret"
+    actionName: "get-info"
+    expect:
+      exitCode: 0
+
+  - name: "Get cost estimate"
+    action: "action"
+    target: "aws-secrets-manager-test/test-secret"
+    actionName: "get-cost-estimate"
+    expect:
+      exitCode: 0
+
+  - name: "Get costs"
+    action: "action"
+    target: "aws-secrets-manager-test/test-secret"
+    actionName: "costs"
+    expect:
+      exitCode: 0
+      output:
+        - "aws-secrets-manager-secret"
+
+cleanup:
+  - name: "Delete the secret"
+    action: "delete"
+    target: "aws-secrets-manager-test/test-secret"
+    expect:
+      exitCode: 0

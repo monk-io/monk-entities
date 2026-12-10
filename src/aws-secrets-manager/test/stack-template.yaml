@@ -1,0 +1,20 @@
+namespace: aws-secrets-manager-test
+
+test-secret:
+  defines: aws-secrets-manager/secret
+  region: us-east-1
+  name: monk-integration-test/secret
+  secret_ref: aws-secrets-manager-test-value
+  generate_if_missing: true
+  secret_description: Monk integration test secret
+  force_delete: true
+  tags:
+    Environment: test
+    Owner: integration-test
+  permitted-secrets:
+    aws-secrets-manager-test-value: true
+
+stack:
+  defines: group
+  members:
+    - aws-secrets-manager-test/test-secret

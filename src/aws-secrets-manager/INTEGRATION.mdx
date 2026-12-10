@@ -1,0 +1,59 @@
+---
+title: AWS Secrets Manager
+description: Managed storage of secrets such as passwords and API keys.
+website_url: https://aws.amazon.com/secrets-manager/
+docs_url: https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html
+primary_category: security
+tags: [aws, secrets, secrets-manager, security, credentials]
+hosting_models: [managed]
+---
+
+## What is this integration?
+AWS Secrets Manager stores secrets encrypted with KMS and serves them to
+applications and AWS services through IAM-controlled API calls.
+
+## What Monk manages
+- Secret: create, update (value, description, KMS key, tags), delete (with a recovery window or at once)
+
+## What the Agent can do and how to use it
+- **Secrets from Monk secrets**: Keep the value in a Monk secret; Monk copies it into Secrets Manager
+- **Rotation by update**: Change the Monk secret and run `monk update` to write a new version
+- **Generated values**: Generate a random value when the Monk secret is empty
+- **Encryption**: Use the default key or your own KMS key
+- **Costs**: Report the monthly cost of each secret
+
+Steps:
+1) Ensure AWS provider is added: monk cluster provider add -p aws
+2) Set the Monk secret: monk secrets add -g app-db-password='...'
+3) monk update \<namespace>/\<name>
+
+## Auth
+- Uses AWS provider credentials configured via monk cluster provider add -p aws
+
+## Getting Started
+
+1) Ensure AWS provider is added:
+```bash
+monk cluster provider add -p aws
+```
+
+2) Define a secret (save as secret.yaml):
+```yaml
+namespace: aws-secrets-manager-examples
+
+db-password:
+  defines: aws-secrets-manager/secret
+  region: us-east-1
+  name: examples/db-password
+  secret_ref: app-db-password
+  permitted-secrets:
+    app-db-password: true
+```
+
+3) Create/update:
+```bash
+monk secrets add -g app-db-password='s3cret-value'
+monk load secret.yaml
+monk update aws-secrets-manager-examples/db-password
+monk describe aws-secrets-manager-examples/db-password
+```
