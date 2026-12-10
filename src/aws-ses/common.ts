@@ -1,46 +1,5 @@
 // Common types and utilities for AWS SES entities
-
-/**
- * Parse SES API error from XML response
- */
-export function parseSESError(response: { body?: string; statusCode?: number; status?: string }): string {
-    if (response.body) {
-        // Try to extract error message from XML
-        const messageMatch = response.body.match(/<Message>(.*?)<\/Message>/);
-        if (messageMatch) {
-            return messageMatch[1];
-        }
-        
-        const errorMatch = response.body.match(/<Error>(.*?)<\/Error>/s);
-        if (errorMatch) {
-            return errorMatch[1].replace(/<[^>]+>/g, ' ').trim();
-        }
-    }
-    
-    return `HTTP ${response.statusCode}: ${response.status || 'Unknown error'}`;
-}
-
-/**
- * Extract value from XML by tag name
- */
-export function extractXMLValue(xml: string, tagName: string): string | undefined {
-    const regex = new RegExp(`<${tagName}>([^<]*)<\/${tagName}>`, 'i');
-    const match = xml.match(regex);
-    return match ? match[1] : undefined;
-}
-
-/**
- * Extract all values from XML by tag name
- */
-export function extractXMLValues(xml: string, tagName: string): string[] {
-    const regex = new RegExp(`<${tagName}>([^<]*)<\/${tagName}>`, 'gi');
-    const matches: string[] = [];
-    let match;
-    while ((match = regex.exec(xml)) !== null) {
-        matches.push(match[1]);
-    }
-    return matches;
-}
+import type { SESTag } from "./ses-base.ts";
 
 /**
  * Validate email address format
@@ -63,16 +22,6 @@ export function validateDomainName(domain: string): boolean {
  */
 export type VerificationStatus = "PENDING" | "SUCCESS" | "FAILED" | "TEMPORARY_FAILURE" | "NOT_STARTED";
 
-/**
- * SES v2 API response types
- */
-export interface SESIdentityInfo {
-    IdentityType?: string;
-    IdentityName?: string;
-    SendingEnabled?: boolean;
-    VerificationStatus?: VerificationStatus;
-}
-
 export interface SESDkimAttributes {
     SigningEnabled?: boolean;
     Status?: string;
@@ -82,10 +31,14 @@ export interface SESDkimAttributes {
     CurrentSigningKeyLength?: string;
 }
 
+/**
+ * GetConfigurationSet response
+ */
 export interface SESConfigurationSet {
     ConfigurationSetName?: string;
     TrackingOptions?: {
         CustomRedirectDomain?: string;
+        HttpsPolicy?: string;
     };
     DeliveryOptions?: {
         TlsPolicy?: string;
@@ -101,13 +54,16 @@ export interface SESConfigurationSet {
     SuppressionOptions?: {
         SuppressedReasons?: string[];
     };
+    Tags?: SESTag[];
 }
 
 /**
- * Email identity API response
+ * GetEmailIdentity response
  */
 export interface SESEmailIdentityResponse {
+    IdentityType?: string;
     VerificationStatus?: VerificationStatus;
+    VerifiedForSendingStatus?: boolean;
     SendingEnabled?: boolean;
     DkimAttributes?: SESDkimAttributes;
     MailFromAttributes?: {
@@ -115,5 +71,36 @@ export interface SESEmailIdentityResponse {
         MailFromDomainStatus?: string;
         BehaviorOnMxFailure?: string;
     };
+    ConfigurationSetName?: string;
+    Tags?: SESTag[];
 }
 
+/**
+ * A DNS record to publish for an identity.
+ */
+export interface DnsRecord {
+    /** @description Record name, e.g. abc._domainkey.example.com */
+    name: string;
+    /** @description Record type, e.g. CNAME */
+    record_type: string;
+    /** @description Record value, e.g. abc.dkim.amazonses.com */
+    value: string;
+}
+
+/**
+ * The Easy DKIM CNAME records for a domain's DKIM tokens.
+ */
+export function dkimRecords(domain: string, tokens: string[] | undefined): DnsRecord[] {
+    return (tokens ?? []).map((token) => ({
+        name: `${token}._domainkey.${domain}`,
+        record_type: "CNAME",
+        value: `${token}.dkim.amazonses.com`,
+    }));
+}
+
+/**
+ * DNS records as zone file lines, one per line.
+ */
+export function zoneLines(records: DnsRecord[]): string {
+    return records.map((r) => `${r.name}. ${r.record_type} ${r.value}.`).join("\n");
+}

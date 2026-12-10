@@ -1,236 +1,177 @@
-# AWS SES Entities
+# AWS SES
 
-Monk entities for managing Amazon Simple Email Service (SES) resources.
+Amazon Simple Email Service identities and configuration sets, managed by Monk through the SES v2
+API.
 
-## Overview
+| Entity | What it manages |
+|--------|-----------------|
+| `aws-ses/ses-email-identity` | An email address SES may send from, once its owner verifies it |
+| `aws-ses/ses-domain-identity` | A domain SES may send from, with Easy DKIM and an optional MAIL FROM domain |
+| `aws-ses/ses-configuration-set` | A configuration set: sending, reputation, delivery, tracking and suppression options |
 
-AWS SES is a cloud-based email sending service. This module provides entities to manage:
+All use the AWS credentials of the Monk cluster (`monk cluster provider add -p aws`); templates
+need `permissions: { cloud: [aws] }`.
 
-- **Email Identities**: Verify and manage individual email addresses
-- **Domain Identities**: Verify and manage entire email domains
-- **Configuration Sets**: Group rules for tracking and managing email sending
+Common to all three:
 
-## Prerequisites
+- Something SES already has, not made by this entity, is adopted (`existing: true`): it is read,
+  never changed, and left in place on delete. What Monk makes carries a `monk.io/owner` tag, so a
+  create retried after a lost answer finds its own identity or set instead of adopting it.
+- Every `monk update` compares with SES: what was deleted outside Monk is made again and settings
+  that differ from the definition are set. A setting left out of the definition is left as SES has
+  it.
 
-- AWS Account with SES access
-- AWS credentials configured (Access Key ID and Secret Access Key)
-- Domain DNS access (for domain verification)
-
-## AWS Credentials
-
-AWS credentials are automatically available through the built-in `aws` module. No explicit secret configuration is required in templates - credentials should be provided through environment variables:
-
-- `AWS_ACCESS_KEY_ID`
-- `AWS_SECRET_ACCESS_KEY`
-- `AWS_REGION` (optional, can be specified in entity definition)
-
-## Entities
-
-### Email Identity (`email-identity`)
-
-Verifies and manages individual email addresses for sending.
-
-**Configuration:**
-
-| Property | Type | Required | Description |
-|----------|------|----------|-------------|
-| `region` | string | Yes | AWS region (e.g., us-east-1) |
-| `email_address` | string | Yes | Email address to verify |
-| `dkim_signing_enabled` | boolean | No | Enable DKIM signing |
-| `configuration_set_name` | string | No | Configuration set to use |
-
-**State:**
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `email_address` | string | Email address identity |
-| `verification_status` | string | Current verification status |
-| `verified` | boolean | Whether verified |
-| `dkim_status` | string | DKIM signing status |
-| `dkim_tokens` | string[] | DKIM tokens for DNS |
-
-**Actions:**
-
-- `get-verification-status`: Check verification status
-- `send-test-email`: Send a test email (args: to, subject, body)
-- `get-dkim-tokens`: Display DKIM DNS records
-
-**Example:**
+## Email identity
 
 ```yaml
-my-email:
-  defines: aws-ses/email-identity
+sender:
+  defines: aws-ses/ses-email-identity
   region: us-east-1
   email_address: noreply@example.com
-  dkim_signing_enabled: true
+  configuration_set_name: transactional
+  permissions:
+    cloud: [aws]
 ```
 
----
+| Field | Required | Description |
+|-------|----------|-------------|
+| `region` | yes | AWS region |
+| `email_address` | yes | Address to verify and send from |
+| `configuration_set_name` | no | Default configuration set of the identity |
+| `estimated_monthly_messages` | no | Messages sent a month, for cost estimates |
+| `dkim_signing_enabled` | no | Not used: an address is DKIM-signed by its domain's identity |
 
-### Domain Identity (`domain-identity`)
+State: `email_address`, `verification_status`, `verified`, `dkim_status`, `dkim_tokens`,
+`configuration_set_name`, `existing`.
 
-Verifies and manages entire domains for email sending.
+Creating the identity makes SES email a verification link to the address. The identity is ready as
+soon as SES has it: verification needs a person and may never come, so `verification_status` stays
+`PENDING` until then and `verified` says whether it can send. SES marks an identity `FAILED` after
+72 hours unverified; it is then not ready.
 
-**Configuration:**
+Actions:
 
-| Property | Type | Required | Description |
-|----------|------|----------|-------------|
-| `region` | string | Yes | AWS region |
-| `domain_name` | string | Yes | Domain to verify |
-| `dkim_signing_enabled` | boolean | No | Enable DKIM signing |
-| `mail_from_domain` | string | No | Custom MAIL FROM domain |
-| `mail_from_behavior_on_mx_failure` | string | No | UseDefaultValue or RejectMessage |
+| Action | Arguments | |
+|--------|-----------|---|
+| `get-verification-status` | | Verification, DKIM and configuration set |
+| `send-test-email` | `to` (default: the address), `subject`, `body` | Send one email; needs a verified identity. Never resent after a failure that may have gone through |
+| `get-dkim-tokens` | | DKIM records, when SES has any for the address |
+| `get-cost-estimate` | | Monthly cost, explained |
+| `costs` | | Monthly cost as JSON, for Monk's billing |
 
-**State:**
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `domain_name` | string | Domain identity |
-| `verification_status` | string | Verification status |
-| `verified` | boolean | Whether verified |
-| `dkim_status` | string | DKIM status |
-| `dkim_tokens` | string[] | DKIM DNS records |
-
-**Actions:**
-
-- `get-verification-status`: Check verification status
-- `get-dns-records`: Display all required DNS records
-- `send-test-email`: Send test email (args: to, from, subject, body)
-
-**Example:**
+## Domain identity
 
 ```yaml
-my-domain:
-  defines: aws-ses/domain-identity
-  region: us-east-1
-  domain_name: example.com
-  dkim_signing_enabled: true
-  mail_from_domain: mail.example.com
-  mail_from_behavior_on_mx_failure: UseDefaultValue
-```
-
----
-
-### Configuration Set (`configuration-set`)
-
-Manages configuration sets for email tracking and management.
-
-**Configuration:**
-
-| Property | Type | Required | Description |
-|----------|------|----------|-------------|
-| `region` | string | Yes | AWS region |
-| `configuration_set_name` | string | Yes | Configuration set name |
-| `reputation_metrics_enabled` | boolean | No | Enable reputation tracking |
-| `sending_enabled` | boolean | No | Enable sending (default: true) |
-| `custom_redirect_domain` | string | No | Custom tracking domain |
-| `tls_policy` | string | No | REQUIRE or OPTIONAL |
-| `suppression_list_reasons` | string[] | No | BOUNCE and/or COMPLAINT |
-
-**State:**
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `configuration_set_name` | string | Configuration set name |
-| `sending_enabled` | boolean | Whether sending is enabled |
-
-**Actions:**
-
-- `get-info`: Display configuration details
-- `enable-sending`: Enable email sending
-- `disable-sending`: Disable email sending
-
-**Example:**
-
-```yaml
-my-config-set:
-  defines: aws-ses/configuration-set
-  region: us-east-1
-  configuration_set_name: production-emails
-  reputation_metrics_enabled: true
-  tls_policy: REQUIRE
-  suppression_list_reasons:
-    - BOUNCE
-    - COMPLAINT
-```
-
----
-
-## Complete Example
-
-```yaml
-namespace: email-service
-
-# Domain identity
 domain:
-  defines: aws-ses/domain-identity
+  defines: aws-ses/ses-domain-identity
   region: us-east-1
   domain_name: example.com
-  dkim_signing_enabled: true
   mail_from_domain: mail.example.com
-
-# Configuration set
-config:
-  defines: aws-ses/configuration-set
-  depends:
-    wait-for:
-      runnables:
-        - email-service/domain
-  region: us-east-1
-  configuration_set_name: my-emails
-  reputation_metrics_enabled: true
-  tls_policy: REQUIRE
+  mail_from_behavior_on_mx_failure: USE_DEFAULT_VALUE
+  services:
+    domain:
+      protocol: custom
+  permissions:
+    cloud: [aws]
 ```
 
-## Verification Process
+| Field | Required | Description |
+|-------|----------|-------------|
+| `region` | yes | AWS region |
+| `domain_name` | yes | Domain to verify and send from |
+| `dkim_signing_enabled` | no | DKIM signing; SES enables it on new domains, so leave out to keep that |
+| `mail_from_domain` | no | Custom MAIL FROM domain, a subdomain of `domain_name` |
+| `mail_from_behavior_on_mx_failure` | no | `USE_DEFAULT_VALUE` (default) or `REJECT_MESSAGE`; `UseDefaultValue` and `RejectMessage` work too |
+| `configuration_set_name` | no | Default configuration set of the domain |
+| `estimated_monthly_messages` | no | Messages sent a month, for cost estimates |
 
-### Email Identity
+State: `domain_name`, `verification_status`, `verified`, `dkim_status`, `dkim_tokens`,
+`dkim_records` (`name`, `record_type`, `value`), `dkim_zone_records` (the same as zone file lines),
+`mail_from_domain`, `mail_from_domain_status`, `configuration_set_name`, `existing`.
+`verification_token` is no longer set: SES verifies domains by their DKIM records.
 
-1. Create the email identity
-2. AWS sends verification email to the address
-3. Click the link in the email to verify
-4. Wait for verification status to become "Success"
+SES verifies the domain once the three DKIM CNAME records are published in its DNS. The identity is
+ready before that, with `verification_status: PENDING`; wire `dkim_records` or `dkim_zone_records`
+to whatever publishes DNS records:
 
-### Domain Identity
+```yaml
+dns-publisher:
+  defines: runnable
+  connections:
+    domain:
+      runnable: my-app/domain
+      service: domain
+  variables:
+    dkim-records:
+      env: DKIM_RECORDS
+      value: <- connection-target("domain") entity-state get-member("dkim_zone_records")
+      type: string
+```
 
-1. Create the domain identity
-2. Get DNS records using `get-dns-records` action
-3. Add the records to your domain's DNS:
-   - TXT record for domain verification
-   - CNAME records for DKIM (3 records)
-   - MX and TXT records for MAIL FROM (if configured)
-4. Wait for DNS propagation (can take 24-48 hours)
-5. Wait for verification status to become "Success"
+Actions: `get-verification-status`, `get-dns-records` (DKIM, SPF, DMARC and MAIL FROM records),
+`send-test-email` (`to` required, `from` default `noreply@<domain>`, `subject`, `body`),
+`get-cost-estimate`, `costs`.
 
-## Sandbox Mode
+## Configuration set
 
-New AWS SES accounts start in sandbox mode with restrictions:
+```yaml
+transactional:
+  defines: aws-ses/ses-configuration-set
+  region: us-east-1
+  configuration_set_name: transactional
+  reputation_metrics_enabled: true
+  tls_policy: REQUIRE
+  suppression_list_reasons: [BOUNCE, COMPLAINT]
+  services:
+    config-set:
+      protocol: custom
+  permissions:
+    cloud: [aws]
+```
 
-- Can only send to verified email addresses
-- Limited to 200 emails per day
-- 1 email per second sending rate
+| Field | Required | Description |
+|-------|----------|-------------|
+| `region` | yes | AWS region |
+| `configuration_set_name` | yes | 1-64 letters, digits, `_` and `-` |
+| `reputation_metrics_enabled` | no | Bounce and complaint metrics in CloudWatch |
+| `sending_enabled` | no | Sending through the set (default true) |
+| `custom_redirect_domain` | no | Domain for open and click tracking links |
+| `tls_policy` | no | `REQUIRE` or `OPTIONAL` |
+| `suppression_list_reasons` | no | `BOUNCE`, `COMPLAINT`; `[]` for none, leave out for the account's setting |
+| `estimated_monthly_messages` | no | Messages sent a month through the set, for cost estimates |
 
-To move to production:
-1. Open AWS SES Console
-2. Request production access
-3. Provide use case details
-4. Wait for AWS approval
+State: `configuration_set_name`, `sending_enabled`, `reputation_metrics_enabled`, `tls_policy`,
+`existing`.
 
-## Related Resources
+Actions: `get-info`, `enable-sending`, `disable-sending` (a definition with `sending_enabled` sets
+it back on the next update), `get-cost-estimate`, `costs`.
 
-- [AWS SES Documentation](https://docs.aws.amazon.com/ses/)
-- [SES API v2 Reference](https://docs.aws.amazon.com/ses/latest/APIReference-V2/)
-- [Email Sending Best Practices](https://docs.aws.amazon.com/ses/latest/dg/send-email-concepts-process.html)
+## Costs
+
+Identities and configuration sets cost nothing by themselves; SES bills each message sent ($0.10
+per 1,000 recipients in us-east-1), and counts sending per account, not per identity or set. So
+`get-cost-estimate` and `costs` price `estimated_monthly_messages` (one recipient each) at the
+region's price from the AWS Price List API; without it the cost is $0. The estimate also shows the
+account's sending of the last 24 hours, for reference. When the Price List API can't be reached,
+us-east-1 list prices (December 2026) are used and the estimate says so. The free tier, attachments
+($0.12/GB) and dedicated IPs (not managed here) are not included. Set `estimated_monthly_messages`
+on one entity per sending stream, so the same messages aren't counted twice.
+
+## Sandbox
+
+New accounts are in the SES sandbox: they send only from verified identities, only to verified
+addresses or the [mailbox simulator](https://docs.aws.amazon.com/ses/latest/dg/send-an-email-from-console.html)
+(e.g. `success@simulator.amazonses.com`), 200 messages a day. Request production access in the SES
+console.
 
 ## Testing
 
-See `test/` directory for integration tests.
-
-```bash
-# Compile
-INPUT_DIR=./src/aws-ses/ OUTPUT_DIR=./dist/aws-ses/ ./monkec.sh compile
-
-# Test (requires AWS credentials)
-sudo INPUT_DIR=./src/aws-ses/ ./monkec.sh test --verbose
-```
-
+- Offline: `monk entity test src/aws-ses` runs `test/identity.test.ts` and
+  `test/configuration-set.test.ts` against the fake SES in `test/fake-ses.ts`, and
+  `test/recorded.test.ts` from recordings of real SES; `monk entity test --explore src/aws-ses`
+  reruns them with faults injected (accepted outcomes in `test/faults.snap`). The comment at the top
+  of `test/recorded.test.ts` says how to record again.
+- End-to-end: `test/ses.e2e.ts` runs `test/e2e/ses.yaml` on a Monk cluster: a configuration set,
+  an email and a domain identity given it by connections, and an app given the domain's DKIM
+  records: `monk entity test --e2e src/aws-ses`.
+- `test/stack-template.yaml` is an example stack to run by hand.
