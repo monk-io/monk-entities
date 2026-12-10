@@ -3,6 +3,7 @@ LOAD user-pool.yaml
 LOAD identity-pool.yaml
 LOAD user-pool-client.yaml
 LOAD resource-server.yaml
+LOAD user-group.yaml
 LOAD identity-provider.yaml
 LOAD user-pool-domain.yaml
 DESCRIPTION Identity and access management on AWS.

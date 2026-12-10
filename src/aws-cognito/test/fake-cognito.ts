@@ -1,5 +1,6 @@
 // A fake Cognito Identity Provider API (cognito-idp) for the aws-cognito
-// package's tests: user pools, app clients and resource servers. Like the
+// package's tests: user pools, app clients, resource servers, groups and
+// users. Like the
 // real one it is a JSON API that takes every call on one path, told apart
 // by the X-Amz-Target header, and answers errors with HTTP 400 and an
 // __type. UpdateUserPool and UpdateUserPoolClient reset what they are not
@@ -13,6 +14,8 @@ export interface CognitoState {
     pools: Map<string, any>;
     clients: Map<string, any>; // client ID -> client
     servers: Map<string, any>; // pool ID/identifier -> resource server
+    groups: Map<string, any>; // pool ID/group name -> group
+    users: Map<string, any>; // pool ID/username -> user, with Password and Groups
     next: number;
     /** The actions called, in order. */
     actions: string[];
@@ -173,12 +176,88 @@ function handle(s: CognitoState, req: Request): Response {
             s.servers.delete(key);
             return json(200, {});
         }
+
+        case "CreateGroup": {
+            if (!s.pools.has(b.UserPoolId)) return poolNotFound(b.UserPoolId);
+            const key = `${b.UserPoolId}/${b.GroupName}`;
+            if (s.groups.has(key)) return error("GroupExistsException", `A group with the name ${b.GroupName} already exists.`);
+            const group: any = { GroupName: b.GroupName, UserPoolId: b.UserPoolId, CreationDate: now, LastModifiedDate: now };
+            if (b.Description !== undefined) group.Description = b.Description;
+            if (b.Precedence !== undefined) group.Precedence = b.Precedence;
+            if (b.RoleArn !== undefined) group.RoleArn = b.RoleArn;
+            s.groups.set(key, group);
+            return json(200, { Group: group });
+        }
+        case "GetGroup": {
+            if (!s.pools.has(b.UserPoolId)) return poolNotFound(b.UserPoolId);
+            const group = s.groups.get(`${b.UserPoolId}/${b.GroupName}`);
+            return group ? json(200, { Group: group }) : error("ResourceNotFoundException", "Group not found.");
+        }
+        case "UpdateGroup": {
+            const group = s.groups.get(`${b.UserPoolId}/${b.GroupName}`);
+            if (!group) return error("ResourceNotFoundException", "Group not found.");
+            // Like AWS, only what is sent changes.
+            if (b.Description !== undefined) group.Description = b.Description;
+            if (b.Precedence !== undefined) group.Precedence = b.Precedence;
+            if (b.RoleArn !== undefined) group.RoleArn = b.RoleArn;
+            group.LastModifiedDate = now;
+            return json(200, { Group: group });
+        }
+        case "DeleteGroup": {
+            const key = `${b.UserPoolId}/${b.GroupName}`;
+            if (!s.groups.has(key)) return error("ResourceNotFoundException", "Group not found.");
+            s.groups.delete(key);
+            for (const u of s.users.values()) u.Groups = u.Groups.filter((g: string) => g !== b.GroupName || u.UserPoolId !== b.UserPoolId);
+            return json(200, {});
+        }
+        case "AdminCreateUser": {
+            if (!s.pools.has(b.UserPoolId)) return poolNotFound(b.UserPoolId);
+            const key = `${b.UserPoolId}/${b.Username}`;
+            if (s.users.has(key)) return error("UsernameExistsException", "User account already exists.");
+            const user: any = { Username: b.Username, UserPoolId: b.UserPoolId, UserStatus: "FORCE_CHANGE_PASSWORD", Enabled: true, UserCreateDate: now, Attributes: b.UserAttributes ?? [], Groups: [] };
+            s.users.set(key, user);
+            const { Password: _p, Groups: _g, UserPoolId: _id, ...shown } = user;
+            return json(200, { User: shown });
+        }
+        case "AdminGetUser": {
+            const user = s.users.get(`${b.UserPoolId}/${b.Username}`);
+            if (!user) return error("UserNotFoundException", "User does not exist.");
+            return json(200, { Username: user.Username, UserStatus: user.UserStatus, Enabled: user.Enabled, UserAttributes: user.Attributes });
+        }
+        case "AdminSetUserPassword": {
+            const user = s.users.get(`${b.UserPoolId}/${b.Username}`);
+            if (!user) return error("UserNotFoundException", "User does not exist.");
+            if (typeof b.Password !== "string" || b.Password.length < 8) return error("InvalidPasswordException", "Password did not conform with policy: Password not long enough");
+            user.Password = b.Password;
+            if (b.Permanent) user.UserStatus = "CONFIRMED";
+            return json(200, {});
+        }
+        case "AdminAddUserToGroup": {
+            const user = s.users.get(`${b.UserPoolId}/${b.Username}`);
+            if (!user) return error("UserNotFoundException", "User does not exist.");
+            if (!s.groups.has(`${b.UserPoolId}/${b.GroupName}`)) return error("ResourceNotFoundException", "Group not found.");
+            if (user.Groups.indexOf(b.GroupName) < 0) user.Groups.push(b.GroupName);
+            return json(200, {});
+        }
+        case "AdminRemoveUserFromGroup": {
+            const user = s.users.get(`${b.UserPoolId}/${b.Username}`);
+            if (!user) return error("UserNotFoundException", "User does not exist.");
+            user.Groups = user.Groups.filter((g: string) => g !== b.GroupName);
+            return json(200, {});
+        }
+        case "ListUsersInGroup": {
+            if (!s.groups.has(`${b.UserPoolId}/${b.GroupName}`)) return error("ResourceNotFoundException", "Group not found.");
+            const users = [...s.users.values()]
+                .filter((u) => u.UserPoolId === b.UserPoolId && u.Groups.indexOf(b.GroupName) >= 0)
+                .map((u) => ({ Username: u.Username, UserStatus: u.UserStatus, Enabled: u.Enabled }));
+            return json(200, { Users: users });
+        }
     }
     return error("UnknownOperationException", `unknown action ${action}`);
 }
 
 export const cognito = fakeApi(IDP, () => {
-    const state: CognitoState = { pools: new Map(), clients: new Map(), servers: new Map(), next: 0, actions: [] };
+    const state: CognitoState = { pools: new Map(), clients: new Map(), servers: new Map(), groups: new Map(), users: new Map(), next: 0, actions: [] };
     return {
         state,
         routes: {
