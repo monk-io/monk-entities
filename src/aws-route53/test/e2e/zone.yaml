@@ -1,0 +1,130 @@
+# A public hosted zone for a name no one has registered (nothing is delegated
+# to it; the test checks Route 53, not resolution), with A, CNAME and TXT
+# records wired to it by connection-target, a health check, and a weighted
+# record that uses the health check. Used by zone.e2e.ts; {{ id }} and
+# {{ www_ip }} are filled in when it is loaded.
+namespace: aws-route53-e2e
+
+zone:
+  defines: aws-route53/hosted-zone
+  zone_name: monk-entities-test-e2e-{{ id }}.com
+  zone_comment: monk-entities e2e test
+  tags:
+    purpose: monk-entities-test
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
+
+www:
+  defines: aws-route53/record
+  zone_id: <- connection-target("zone") entity-state get-member("zone_id")
+  record_name: www.monk-entities-test-e2e-{{ id }}.com
+  record_type: A
+  ttl: 60
+  record_values:
+    - "{{ www_ip }}"
+  permissions:
+    cloud: [aws]
+  connections:
+    zone:
+      runnable: aws-route53-e2e/zone
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - aws-route53-e2e/zone
+      timeout: 600
+
+api:
+  defines: aws-route53/record
+  zone_id: <- connection-target("zone") entity-state get-member("zone_id")
+  record_name: api.monk-entities-test-e2e-{{ id }}.com
+  record_type: CNAME
+  ttl: 300
+  record_values:
+    - www.monk-entities-test-e2e-{{ id }}.com
+  permissions:
+    cloud: [aws]
+  connections:
+    zone:
+      runnable: aws-route53-e2e/zone
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - aws-route53-e2e/zone
+      timeout: 600
+
+spf:
+  defines: aws-route53/record
+  zone_id: <- connection-target("zone") entity-state get-member("zone_id")
+  record_name: monk-entities-test-e2e-{{ id }}.com
+  record_type: TXT
+  ttl: 300
+  record_values:
+    - v=spf1 -all
+  permissions:
+    cloud: [aws]
+  connections:
+    zone:
+      runnable: aws-route53-e2e/zone
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - aws-route53-e2e/zone
+      timeout: 600
+
+check:
+  defines: aws-route53/health-check
+  check_type: HTTP
+  fqdn: example.com
+  port: 80
+  resource_path: /
+  failure_threshold: 3
+  tags:
+    purpose: monk-entities-test
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
+
+lb:
+  defines: aws-route53/record
+  zone_id: <- connection-target("zone") entity-state get-member("zone_id")
+  record_name: lb.monk-entities-test-e2e-{{ id }}.com
+  record_type: A
+  ttl: 60
+  record_values:
+    - 192.0.2.30
+  set_identifier: primary
+  weight: 100
+  health_check_id: <- connection-target("check") entity-state get-member("health_check_id")
+  permissions:
+    cloud: [aws]
+  connections:
+    zone:
+      runnable: aws-route53-e2e/zone
+      service: data
+    check:
+      runnable: aws-route53-e2e/check
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - aws-route53-e2e/zone
+        - aws-route53-e2e/check
+      timeout: 600
+
+stack:
+  defines: group
+  members:
+    - aws-route53-e2e/zone
+    - aws-route53-e2e/www
+    - aws-route53-e2e/api
+    - aws-route53-e2e/spf
+    - aws-route53-e2e/check
+    - aws-route53-e2e/lb
