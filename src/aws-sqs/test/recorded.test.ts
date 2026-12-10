@@ -4,7 +4,7 @@
 //   monk entity test --record --run recorded src/aws-sqs
 // A deleted queue's name can't be used again for 60 seconds, so the names
 // carry the time of the recording.
-import { test, expect, json, Test } from "monk/test";
+import { test, expect, json, text, Test } from "monk/test";
 import { SQSQueue } from "../queue.ts";
 
 const API = "https://sqs.us-east-1.amazonaws.com";
@@ -20,6 +20,26 @@ function live(t: Test) {
         Secret: t.env("AWS_SECRET_ACCESS_KEY", "secret", { secret: true }),
     });
     rememberCreated(t);
+    metricsAnyTime(t);
+}
+
+/**
+ * get-cost-estimate asks CloudWatch for the last 30 days up to the current
+ * hour, and the times are in the URL. A replay asks with today's times, which
+ * the recording can't match. Replays answer as the recording did: no
+ * datapoints for a fresh queue.
+ */
+function metricsAnyTime(t: Test): void {
+    t.http.use(`GET ${CLOUDWATCH}/`, (req, next) => {
+        if (t.live || req.query.Action !== "GetMetricStatistics") return next();
+        return text(200, `<GetMetricStatisticsResponse xmlns="http://monitoring.amazonaws.com/doc/2010-08-01/">
+  <GetMetricStatisticsResult>
+    <Datapoints/>
+    <Label>${req.query.MetricName}</Label>
+  </GetMetricStatisticsResult>
+</GetMetricStatisticsResponse>
+`, { "Content-Type": "text/xml" });
+    });
 }
 
 /** The JSON object an action printed, among retry messages. */
