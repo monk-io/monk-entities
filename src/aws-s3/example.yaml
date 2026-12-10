@@ -103,3 +103,50 @@ my-website-hosting-bucket:
     Environment: production
     Purpose: static-website
     Owner: frontend-team
+
+# A private bucket for a site served by CloudFront (see the aws-cloudfront
+# example for the whole stack with an origin access control)
+private-site-bucket:
+  defines: aws-s3/s3-bucket
+  region: us-east-1
+  bucket_name: my-private-site-bucket
+
+# Lets one CloudFront distribution read the bucket's objects (OAC). This is
+# the policy it sets:
+#   {"Version": "2012-10-17", "Statement": [{
+#     "Sid": "AllowCloudFrontServicePrincipalReadOnly",
+#     "Effect": "Allow",
+#     "Principal": {"Service": "cloudfront.amazonaws.com"},
+#     "Action": "s3:GetObject",
+#     "Resource": "arn:aws:s3:::my-private-site-bucket/*",
+#     "Condition": {"StringEquals": {"AWS:SourceArn": "arn:aws:cloudfront::123456789012:distribution/E2QWRUHEXAMPLE"}}}]}
+# In a stack, take the ARN from the distribution:
+#   cloudfront_distribution_arn: <- connection-target("cdn") entity-state get-member("distribution_arn")
+private-site-policy:
+  defines: aws-s3/bucket-policy
+  region: us-east-1
+  bucket_name: my-private-site-bucket
+  cloudfront_distribution_arn: arn:aws:cloudfront::123456789012:distribution/E2QWRUHEXAMPLE
+  # policy: '{"Version": "2012-10-17", "Statement": [...]}'   # statements of your own, kept alongside
+  depends:
+    wait-for:
+      runnables:
+        - aws-s3-example/private-site-bucket
+      timeout: 120
+
+# Uploads a built site from a blob and invalidates the distribution whenever
+# the build changes:
+#   monk blobs store ./dist --name my-site-build
+#   monk update aws-s3-example/private-site
+private-site:
+  defines: aws-s3/site-deployment
+  region: us-east-1
+  bucket_name: my-private-site-bucket
+  blob_name: my-site-build
+  cache_control: "public, max-age=31536000, immutable"
+  cloudfront_distribution_id: E2QWRUHEXAMPLE
+  depends:
+    wait-for:
+      runnables:
+        - aws-s3-example/private-site-bucket
+      timeout: 120

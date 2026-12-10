@@ -9,6 +9,8 @@ import {
     buildEncryptionConfigXml,
     parseS3Error
 } from "./common.ts";
+import { BucketClient } from "./s3-objects.ts";
+import { deleteStale, invalidateDistribution, readBlobFiles, uploadFiles } from "./site.ts";
 
 /**
  * Definition interface for AWS S3 Bucket entity.
@@ -109,10 +111,10 @@ export interface S3BucketDefinition extends AWSS3Definition {
         error_document?: string;
     };
     /**
-     * Bucket policy configuration for public access
+     * Bucket policy, set with PutBucketPolicy and removed (DeleteBucketPolicy) when this field is removed. For a policy that names the CloudFront distribution serving the bucket, use aws-s3/bucket-policy instead to avoid a dependency cycle
      */
     bucket_policy?: {
-        /** @description JSON policy document as string, or 'public-read' for standard public read policy */
+        /** @description JSON policy document as a string, or 'public-read' for the standard public read policy */
         policy: string | "public-read";
     };
     /** @description Resource tags for the bucket */
@@ -127,6 +129,8 @@ export interface S3BucketDefinition extends AWSS3Definition {
  * @interface S3BucketState
  */
 export interface S3BucketState extends AWSS3State {
+    /** @description Whether bucket_policy was set by this entity, so removing the field removes the policy */
+    bucket_policy_applied?: boolean;
 }
 
 interface S3ObjectInfo {
@@ -242,9 +246,22 @@ export class S3Bucket extends AWSS3Entity<S3BucketDefinition, S3BucketState> {
 
         // Configure bucket policy if specified
         if (this.definition.bucket_policy) {
-            cli.output(`Configuring bucket policy: ${this.definition.bucket_policy.policy}`);
-            this.setBucketPolicy(bucketName, this.definition.bucket_policy.policy);
+            const policy = this.definition.bucket_policy.policy;
+            if (policy !== "public-read") {
+                try {
+                    JSON.parse(policy);
+                } catch (e) {
+                    throw new Error(`bucket_policy.policy is not valid JSON: ${(e as Error).message}`);
+                }
+            }
+            cli.output(`Configuring bucket policy: ${policy}`);
+            this.setBucketPolicy(bucketName, policy);
+            this.state.bucket_policy_applied = true;
             cli.output(`Bucket policy configured successfully`);
+        } else if (this.state.bucket_policy_applied) {
+            new BucketClient(this.region, bucketName).deletePolicy();
+            this.state.bucket_policy_applied = false;
+            cli.output(`Removed the bucket policy this entity had set`);
         }
 
         // Set tags if specified (skip if fails due to checksum requirement)
@@ -488,6 +505,49 @@ export class S3Bucket extends AWSS3Entity<S3BucketDefinition, S3BucketState> {
             
         } catch (error) {
             throw new Error(`Failed to get bucket statistics: ${(error as Error).message}`);
+        }
+    }
+
+    /**
+     * Uploads a static site from a blob (stored with `monk blobs store <dir> --name <blob>`)
+     * with the right Content-Type per file, and optionally invalidates a CloudFront distribution.
+     * Args: blob (required), prefix, delete=true (remove other objects under prefix),
+     * html_cache_control (default no-cache), cache_control, distribution_id, paths (default /*).
+     * For deploys that track what they uploaded, use aws-s3/site-deployment.
+     */
+    @action("sync-site")
+    syncSite(args?: Args): void {
+        if (!this.state.bucket_name) {
+            throw new Error('Bucket not created yet');
+        }
+        const blobName = args?.blob as string;
+        if (!blobName) {
+            throw new Error('blob parameter is required (a blob stored with: monk blobs store <dir> --name <blob>)');
+        }
+        const prefix = (args?.prefix as string) || '';
+        const bucket = new BucketClient(this.region, this.getBucketName());
+        const { files } = readBlobFiles(blobName);
+        if (files.length === 0) {
+            throw new Error(`blob ${blobName} holds no files`);
+        }
+        const before = String(args?.delete) === 'true' ? bucket.listKeys(prefix) : [];
+        cli.output(`Uploading ${files.length} files from blob ${blobName} to s3://${this.getBucketName()}/${prefix}`);
+        const uploaded = uploadFiles(bucket, files, {
+            prefix,
+            html_cache_control: (args?.html_cache_control as string) ?? 'no-cache',
+            cache_control: args?.cache_control as string | undefined,
+        });
+        cli.output(`Uploaded ${uploaded.keys.length} files (${uploaded.bytes} bytes)`);
+        if (before.length > 0) {
+            const deleted = deleteStale(bucket, before, uploaded.keys);
+            cli.output(`Deleted ${deleted} objects that are not in the blob`);
+        }
+        const distributionId = args?.distribution_id as string;
+        if (distributionId) {
+            const paths = typeof args?.paths === 'string' && args.paths
+                ? (args.paths as string).split(',').map((p) => p.trim()).filter((p) => p).map((p) => (p.startsWith('/') ? p : `/${p}`))
+                : ['/*'];
+            invalidateDistribution(distributionId, paths, `monk-sync-${Date.now()}`);
         }
     }
 

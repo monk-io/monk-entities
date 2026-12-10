@@ -68,9 +68,49 @@ test-advanced-bucket:
     Owner: integration-test
     Purpose: advanced-features-testing
 
+# Private bucket for a static site, with a policy for a CloudFront
+# distribution (the ARN need not exist for S3 to accept the policy) and a
+# site deployment from inline files
+test-site-bucket:
+  defines: aws-s3/s3-bucket
+  region: us-east-1
+  bucket_name: test-s3-site-bucket-monk-integration
+
+test-site-policy:
+  defines: aws-s3/bucket-policy
+  region: us-east-1
+  bucket_name: test-s3-site-bucket-monk-integration
+  cloudfront_distribution_arn: arn:aws:cloudfront::123456789012:distribution/E2QWRUHEXAMPLE
+  depends:
+    wait-for:
+      runnables:
+        - aws-s3-test/test-site-bucket
+      timeout: 60
+
+test-site:
+  defines: aws-s3/site-deployment
+  region: us-east-1
+  bucket_name: test-s3-site-bucket-monk-integration
+  files:
+    - path: index.html
+      content: "<!doctype html><title>monk</title><p>hello</p>"
+    - path: assets/app.js
+      content: "console.log('hello');"
+    - path: assets/style.css
+      content: "body { margin: 0 }"
+  cache_control: "public, max-age=60"
+  depends:
+    wait-for:
+      runnables:
+        - aws-s3-test/test-site-bucket
+      timeout: 60
+
 stack:
   defines: group
   members:
     - aws-s3-test/test-basic-bucket
     - aws-s3-test/test-versioned-bucket
     - aws-s3-test/test-advanced-bucket
+    - aws-s3-test/test-site-bucket
+    - aws-s3-test/test-site-policy
+    - aws-s3-test/test-site
