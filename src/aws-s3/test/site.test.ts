@@ -183,6 +183,107 @@ test("removing bucket_policy from a bucket removes the policy it set", (t) => {
     expect(b.state.bucket_policy_applied).toBe(false);
 }, { explore: false });
 
+// ---- sites from blobs ----
+
+/** A 1x1 PNG: binary, not valid UTF-8. */
+const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+
+/** Stores a build as the blob name: text files, and binary files as base64. */
+function build(t: Test, name: string, text: Record<string, string>, binary: Record<string, string> = {}) {
+    const files: Record<string, string> = {};
+    for (const [path, content] of Object.entries(text)) files[path] = bytesToBase64(utf8Bytes(content));
+    for (const [path, b64] of Object.entries(binary)) files[path] = b64;
+    t.blob(name, files, { base64: true });
+}
+
+test("a site from a blob is uploaded, and a new build replaces it", (t) => {
+    aws(t);
+    const bucket = t.use(s3);
+    const cdn = t.use(cloudfront);
+    build(t, "shop-build",
+        { "index.html": "<!doctype html><script src=\"/assets/app-1.js\"></script>", "assets/app-1.js": "console.log('v1 – ünïcödé');" },
+        { "img/logo.png": PNG });
+    const def: SiteDeploymentDefinition = {
+        region: "us-east-1",
+        bucket_name: BUCKET,
+        blob_name: "shop-build",
+        files: [{ path: "config.json", content: "{\"api\":\"https://api.example.com\"}" }],
+        cloudfront_distribution_id: "E2QWRUHEXAMPLE",
+    };
+    const d = t.entity(SiteDeployment, def);
+    d.create();
+    expect(d.state.file_count).toBe(4);
+    expect(d.state.blob_hash?.length).toBe(64);
+    const firstHash = d.state.blob_hash;
+    expect(bucket.state.objects.get("index.html")!.contentType).toBe("text/html; charset=utf-8");
+    expect(bucket.state.objects.get("assets/app-1.js")!.body).toBe("console.log('v1 – ünïcödé');");
+    expect(bucket.state.objects.get("config.json")!.contentType).toBe("application/json; charset=utf-8");
+    const logo = bucket.state.objects.get("img/logo.png")!;
+    expect(logo.contentType).toBe("image/png");
+    expect(bucket.state.writes.includes("COPY img/logo.png")).toBe(true);
+    expect(cdn.state.invalidations.length).toBe(1);
+
+    // The same blob deploys nothing.
+    const writes = bucket.state.writes.length;
+    d.update();
+    expect(bucket.state.writes.length).toBe(writes);
+    expect(cdn.state.invalidations.length).toBe(1);
+
+    // A new build under the same name: the definition is unchanged, the blob is not.
+    build(t, "shop-build",
+        { "index.html": "<!doctype html><script src=\"/assets/app-2.js\"></script>", "assets/app-2.js": "console.log('v2');" });
+    d.update();
+    expect(d.state.blob_hash === firstHash).toBe(false);
+    expect(bucket.state.objects.get("index.html")!.body).toContain("app-2.js");
+    expect(bucket.state.objects.get("assets/app-2.js")!.body).toBe("console.log('v2');");
+    expect(bucket.state.objects.has("config.json")).toBe(true);
+    if (!t.exploring) {
+        expect(bucket.state.objects.has("assets/app-1.js")).toBe(false);
+        expect(bucket.state.objects.has("img/logo.png")).toBe(false);
+        expect(cdn.state.invalidations.length).toBe(2);
+    }
+    expect(d.state.file_count).toBe(3);
+    expect(d.state.deployments).toBe(2);
+
+    d.waitDeleted();
+    expect(bucket.state.objects.size).toBe(0);
+});
+
+test("a deployment from a missing blob says how to store it", (t) => {
+    aws(t);
+    t.use(s3);
+    const d = t.entity(SiteDeployment, { region: "us-east-1", bucket_name: BUCKET, blob_name: "no-such-build" });
+    expect(() => d.create()).toThrow(/blob no-such-build not found.*monk blobs store <dir> --name no-such-build/);
+}, { explore: false });
+
+test("sync-site uploads a blob to the bucket, removes other objects and invalidates", (t) => {
+    aws(t);
+    const bucket = t.use(s3);
+    const cdn = t.use(cloudfront);
+    bucket.state.exists = false;
+    const b = t.entity(S3Bucket, { region: "us-east-1", bucket_name: BUCKET });
+    b.create();
+    bucket.state.objects.set("site/old.js", { body: "old", contentType: "text/javascript" });
+    bucket.state.objects.set("other/keep.txt", { body: "keep", contentType: "text/plain" });
+    build(t, "shop-build", { "index.html": "<p>synced</p>", "app.js": "console.log(1)" }, { "logo.png": PNG });
+
+    b.do("sync-site", { blob: "shop-build", prefix: "site/", delete: "true", cache_control: "public, max-age=60", distribution_id: "E2QWRUHEXAMPLE", paths: "/site/*" });
+    const index = bucket.state.objects.get("site/index.html")!;
+    expect(index.body).toBe("<p>synced</p>");
+    expect(index.contentType).toBe("text/html; charset=utf-8");
+    expect(index.cacheControl).toBe("no-cache");
+    expect(bucket.state.objects.get("site/app.js")!.cacheControl).toBe("public, max-age=60");
+    expect(bucket.state.objects.get("site/logo.png")!.contentType).toBe("image/png");
+    expect(bucket.state.objects.has("other/keep.txt")).toBe(true);
+    if (!t.exploring) {
+        expect(bucket.state.objects.has("site/old.js")).toBe(false);
+        expect(cdn.state.invalidations.length).toBe(1);
+        expect(cdn.state.invalidations[0].paths).toEqual(["/site/*"]);
+    }
+
+    expect(() => b.do("sync-site", {})).toThrow(/blob parameter is required/);
+});
+
 // ---- reading a site from a blob's tar archive ----
 
 function octalField(n: number, width: number): string {

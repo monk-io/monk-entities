@@ -1,5 +1,7 @@
 import { MonkEntity } from "monkec/base";
 import aws from "cloud/aws";
+import { isRetryable, retry } from "monkec/resilience";
+import { requestFailure } from "./s3-objects.ts";
 
 import {
     parseS3Error
@@ -197,34 +199,6 @@ export abstract class AWSS3Entity<TDefinition extends AWSS3Definition, TState ex
         return response;
     }
 
-    protected createBucket(bucketName: string): any {
-        const url = this.getBucketUrl(bucketName);
-        
-        let body = "";
-        // Only include location constraint if not us-east-1
-        if (this.region !== "us-east-1") {
-            body = `<CreateBucketConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
-                <LocationConstraint>${this.region}</LocationConstraint>
-            </CreateBucketConfiguration>`;
-        }
-
-        const response = aws.put(url, {
-            service: 's3',
-            region: this.region,
-            headers: {
-                'Content-Type': 'application/xml'
-            },
-            body: body
-        });
-
-        if (response.statusCode !== 200) {
-            const error = parseS3Error(response);
-            throw new Error(`Failed to create bucket: ${error}`);
-        }
-        
-        return response;
-    }
-
     protected deleteBucket(bucketName: string): any {
         const url = this.getBucketUrl(bucketName);
         
@@ -261,6 +235,26 @@ export abstract class AWSS3Entity<TDefinition extends AWSS3Definition, TState ex
         };
     }
 
+    /**
+     * PUTs a bucket configuration (?versioning, ?cors, ...), retrying the
+     * failures that allow it: the same PUT again sets the same thing.
+     */
+    protected putBucketConfig(url: string, contentType: string, body: string, what: string): any {
+        return retry(() => {
+            const response = aws.put(url, { service: 's3', region: this.region, headers: { 'Content-Type': contentType }, body });
+            if (!response || !response.statusCode) {
+                throw requestFailure(`Failed to ${what}: ${response?.error ?? 'no response'}`, "transport", 0, "PUT", url, "", {});
+            }
+            if (response.statusCode >= 300) {
+                const err = requestFailure(`Failed to ${what}: ${parseS3Error(response)}`, "status", response.statusCode, "PUT", url, response.body ?? "", response.headers ?? {});
+                const code = /<Code>([^<]*)<\/Code>/.exec(response.body ?? "")?.[1];
+                if (code) err.code = code;
+                throw err;
+            }
+            return response;
+        }, { when: (e) => isRetryable(e, "PUT"), what, budgetMs: 30000 });
+    }
+
     protected setBucketVersioning(bucketName: string, enabled: boolean): any {
         const url = this.getBucketUrl(bucketName, "?versioning");
         
@@ -268,21 +262,7 @@ export abstract class AWSS3Entity<TDefinition extends AWSS3Definition, TState ex
             <Status>${enabled ? 'Enabled' : 'Suspended'}</Status>
         </VersioningConfiguration>`;
         
-        const response = aws.put(url, {
-            service: 's3',
-            region: this.region,
-            headers: {
-                'Content-Type': 'application/xml'
-            },
-            body: versioningConfig
-        });
-
-        if (response.statusCode !== 200) {
-            const error = parseS3Error(response);
-            throw new Error(`Failed to set bucket versioning: ${error}`);
-        }
-        
-        return response;
+        return this.putBucketConfig(url, 'application/xml', versioningConfig, 'set bucket versioning');
     }
 
     protected setBucketPublicAccessBlock(bucketName: string, publicReadAccess: boolean, publicWriteAccess: boolean): any {
@@ -295,21 +275,7 @@ export abstract class AWSS3Entity<TDefinition extends AWSS3Definition, TState ex
             <RestrictPublicBuckets>${!publicReadAccess}</RestrictPublicBuckets>
         </PublicAccessBlockConfiguration>`;
         
-        const response = aws.put(url, {
-            service: 's3',
-            region: this.region,
-            headers: {
-                'Content-Type': 'application/xml'
-            },
-            body: publicAccessBlockConfig
-        });
-
-        if (response.statusCode !== 200) {
-            const error = parseS3Error(response);
-            throw new Error(`Failed to set bucket public access block: ${error}`);
-        }
-        
-        return response;
+        return this.putBucketConfig(url, 'application/xml', publicAccessBlockConfig, 'set bucket public access block');
     }
 
     protected setBucketCors(bucketName: string, corsRules: any[]): any {
@@ -329,21 +295,7 @@ export abstract class AWSS3Entity<TDefinition extends AWSS3Definition, TState ex
             ${corsRulesXml}
         </CORSConfiguration>`;
         
-        const response = aws.put(url, {
-            service: 's3',
-            region: this.region,
-            headers: {
-                'Content-Type': 'application/xml'
-            },
-            body: corsConfig
-        });
-
-        if (response.statusCode !== 200) {
-            const error = parseS3Error(response);
-            throw new Error(`Failed to set bucket CORS: ${error}`);
-        }
-        
-        return response;
+        return this.putBucketConfig(url, 'application/xml', corsConfig, 'set bucket CORS');
     }
 
     protected setBucketTags(bucketName: string, tags: Record<string, string>): any {
@@ -362,21 +314,7 @@ export abstract class AWSS3Entity<TDefinition extends AWSS3Definition, TState ex
             </TagSet>
         </Tagging>`;
         
-        const response = aws.put(url, {
-            service: 's3',
-            region: this.region,
-            headers: {
-                'Content-Type': 'application/xml'
-            },
-            body: taggingConfig
-        });
-
-        if (response.statusCode !== 200) {
-            const error = parseS3Error(response);
-            throw new Error(`Failed to set bucket tags: ${error}`);
-        }
-        
-        return response;
+        return this.putBucketConfig(url, 'application/xml', taggingConfig, 'set bucket tags');
     }
 
     protected setBucketWebsite(bucketName: string, indexDocument: string, errorDocument?: string): any {
@@ -389,21 +327,7 @@ export abstract class AWSS3Entity<TDefinition extends AWSS3Definition, TState ex
             ${errorDocument ? `<ErrorDocument><Key>${errorDocument}</Key></ErrorDocument>` : ''}
         </WebsiteConfiguration>`;
         
-        const response = aws.put(url, {
-            service: 's3',
-            region: this.region,
-            headers: {
-                'Content-Type': 'application/xml'
-            },
-            body: websiteConfig
-        });
-
-        if (response.statusCode !== 200) {
-            const error = parseS3Error(response);
-            throw new Error(`Failed to set bucket website configuration: ${error}`);
-        }
-        
-        return response;
+        return this.putBucketConfig(url, 'application/xml', websiteConfig, 'set bucket website configuration');
     }
 
     protected setBucketPolicy(bucketName: string, policy: string | "public-read"): any {
@@ -428,21 +352,7 @@ export abstract class AWSS3Entity<TDefinition extends AWSS3Definition, TState ex
             policyDocument = policy;
         }
         
-        const response = aws.put(url, {
-            service: 's3',
-            region: this.region,
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: policyDocument
-        });
-
-        if (response.statusCode !== 204) {
-            const error = parseS3Error(response);
-            throw new Error(`Failed to set bucket policy: ${error}`);
-        }
-        
-        return response;
+        return this.putBucketConfig(url, 'application/json', policyDocument, 'set bucket policy');
     }
 
     protected getBucketWebsite(bucketName: string): any {
