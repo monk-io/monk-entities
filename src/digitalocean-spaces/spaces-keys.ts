@@ -118,7 +118,12 @@ export class SpacesKeys extends MonkEntity<DOSpacesKeysDefinition, DOSpacesKeysS
                 throw new Error(`grant permission must be read, readwrite or fullaccess, not ${x.permission}`);
             }
         }
-        return g.map((x) => ({ bucket: x.bucket || "", permission: x.permission }));
+        const all = g.map((x) => ({ bucket: x.bucket || "", permission: x.permission }));
+        // Full access to all buckets covers every other grant, and
+        // DigitalOcean keeps only it: compared with what it answers, the
+        // others would replace the key on every update.
+        const full = all.find((x) => x.bucket === "" && x.permission === "fullaccess");
+        return full ? [full] : all;
     }
 
     private accessSecret(): string {

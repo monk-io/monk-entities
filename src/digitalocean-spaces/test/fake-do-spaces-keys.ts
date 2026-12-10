@@ -34,7 +34,10 @@ export const spacesKeys = fakeApi<KeysState>(DO, () => {
                 if (!["read", "readwrite", "fullaccess", ""].includes(g.permission)) return json(400, { id: "bad_request", message: "invalid permission" });
             }
             const n = s.next++;
-            const k = { name: b.name, grants: b.grants || [], access_key: `DOFAKEACCESS${n}`, secret_key: `fake-spaces-secret-${n}`, created_at: new Date().toISOString() };
+            // A key with full access to all buckets has only that grant:
+            // DigitalOcean drops the others ([{ permission: "fullaccess" }]).
+            const all = (b.grants || []).find((g: any) => !g.bucket && g.permission === "fullaccess");
+            const k = { name: b.name, grants: all ? [all] : (b.grants || []), access_key: `DOFAKEACCESS${n}`, secret_key: `fake-spaces-secret-${n}`, created_at: new Date().toISOString() };
             s.keys.set(k.access_key, k);
             return json(201, { key: { ...shown(k), secret_key: k.secret_key } });
         },
