@@ -139,3 +139,10 @@ Notes:
 - AWS stores CORS headers lowercased; they are compared without case.
 - Offline tests: `monk entity test src/aws-api-gateway` (fakes in `test/fake-apigw.ts`). `test/recorded.test.ts`
   replays a recorded run against real AWS; the comment at its top says how to record it again.
+- End-to-end: `test/http-api.e2e.ts` runs `test/e2e/http-api.yaml` on a Monk cluster (a role, a
+  function, an HTTP API with a public route, a JWT route and CORS, and a container that calls the
+  API over HTTPS); the comment at its top says what the cluster needs first. Then:
+  `monk entity test --e2e src/aws-api-gateway`.
+- `test/stack-template.yaml` (loaded with `monk load src/aws-api-gateway/test/MANIFEST`, which also
+  stores `test/hello-code/` as a blob) is an example stack to run by hand; it needs the aws-iam and
+  aws-lambda packages loaded.
