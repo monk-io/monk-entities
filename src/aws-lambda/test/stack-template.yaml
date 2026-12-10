@@ -70,6 +70,9 @@ lambda-function:
       NODE_ENV: "test"
   tags:
     Owner: integration-test
+  services:
+    function:
+      protocol: custom
   connections:
     execution-role:
       runnable: aws-lambda-test/lambda-execution-role
@@ -79,6 +82,39 @@ lambda-function:
       runnables:
         - aws-lambda-test/lambda-execution-role
       timeout: 60
+
+lambda-permission:
+  defines: aws-lambda/permission
+  region: us-east-1
+  function_name: <- connection-target("fn") entity-state get-member("function_name")
+  statement_id: monk-test-allow-cognito
+  principal: cognito-idp.amazonaws.com
+  source_arn: arn:aws:cognito-idp:us-east-1:123456789012:userpool/us-east-1_MonkTest
+  connections:
+    fn:
+      runnable: aws-lambda-test/lambda-function
+      service: function
+  depends:
+    wait-for:
+      runnables:
+        - aws-lambda-test/lambda-function
+      timeout: 120
+
+lambda-invocation:
+  defines: aws-lambda/invocation
+  region: us-east-1
+  function_name: <- connection-target("fn") entity-state get-member("function_name")
+  payload: '{"name":"World","source":"invocation-entity"}'
+  trigger: <- connection-target("fn") entity-state get-member("code_sha256")
+  connections:
+    fn:
+      runnable: aws-lambda-test/lambda-function
+      service: function
+  depends:
+    wait-for:
+      runnables:
+        - aws-lambda-test/lambda-function
+      timeout: 120
 
 lambda-go-function:
   defines: aws-lambda/lambda-function
@@ -147,5 +183,7 @@ stack:
     - aws-lambda-test/lambda-execution-policy
     - aws-lambda-test/lambda-execution-role
     - aws-lambda-test/lambda-function
+    - aws-lambda-test/lambda-permission
+    - aws-lambda-test/lambda-invocation
     - aws-lambda-test/lambda-go-function
     - aws-lambda-test/lambda-container-function

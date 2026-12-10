@@ -12,7 +12,9 @@ hosting_models: [managed]
 AWS Lambda lets you run code without provisioning or managing servers.
 
 ## What Monk manages
-- Lambda Function and related configuration
+- Lambda Function and related configuration (`aws-lambda/lambda-function`)
+- Resource-policy permissions that let services such as Cognito, API Gateway or S3 invoke a function (`aws-lambda/permission`)
+- One-off invocations per deploy, e.g. migrations or seeding, with the result kept in state (`aws-lambda/invocation`)
 
 ## What the Agent can do and how to use it
 - **Function Management**: Create, update, and delete Lambda functions
@@ -50,6 +52,23 @@ hello-world:
   runtime: nodejs20.x
   role: arn:aws:iam::123456789012:role/lambda-execution-role
   handler: index.handler
+```
+
+Optionally let Cognito invoke it, and invoke it once per deploy:
+```yaml
+hello-world-cognito-permission:
+  defines: aws-lambda/permission
+  region: us-east-1
+  function_name: hello-world-function
+  statement_id: allow-cognito
+  principal: cognito-idp.amazonaws.com
+  source_arn: arn:aws:cognito-idp:us-east-1:123456789012:userpool/us-east-1_AbCdEf123
+
+hello-world-once:
+  defines: aws-lambda/invocation
+  region: us-east-1
+  function_name: hello-world-function
+  payload: '{"name": "Monk"}'
 ```
 
 3) Create/update:

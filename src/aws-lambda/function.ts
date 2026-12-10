@@ -6,6 +6,7 @@ import { AWSLambdaEntity, AWSLambdaDefinition, AWSLambdaState } from "./lambda-b
 import { action, Args } from "monkec/base";
 import cli from "cli";
 import aws from "cloud/aws";
+import { invokeFunction } from "./lambda-api.ts";
 
 // AWS Lambda API interfaces (internal to this file)
 interface LambdaFunctionConfig {
@@ -665,20 +666,35 @@ export class LambdaFunction extends AWSLambdaEntity<LambdaFunctionDefinition, La
         }
 
         const payload = args?.payload || "{}";
-        const invocationType = args?.invocationType || "RequestResponse";
-
+        const invocationType = args?.invocation_type || args?.invocationType || "RequestResponse";
         try {
-            const response = this.makeAWSRequest(
-                "POST",
-                `/2015-03-31/functions/${encodeURIComponent(this.definition.function_name)}/invocations?InvocationType=${invocationType}`,
-                payload
-            );
+            JSON.parse(payload);
+        } catch (e) {
+            throw new Error(`payload is not valid JSON: ${(e as Error).message}`);
+        }
 
-            if (response && typeof response === 'object') {
-                cli.output(`Response: ${JSON.stringify(response, null, 2)}`);
-            }
+        let result;
+        try {
+            // The payload is sent as given, so the function gets the JSON
+            // object as its event.
+            result = invokeFunction(this.region, this.definition.function_name, payload, {
+                invocationType,
+                qualifier: args?.qualifier || undefined,
+            });
         } catch (error) {
             throw new Error(`Failed to invoke function: ${error instanceof Error ? error.message : 'Unknown error'}`);
+        }
+
+        cli.output(`Status: ${result.status_code}${result.executed_version ? `, version ${result.executed_version}` : ""}`);
+        let shown = result.payload;
+        try {
+            shown = JSON.stringify(JSON.parse(result.payload), null, 2);
+        } catch (_e) {
+            // not JSON: show it as it came
+        }
+        if (result.payload) cli.output(`Response: ${shown}`);
+        if (result.function_error) {
+            throw new Error(`Function returned an error (${result.function_error}): ${result.payload}`);
         }
     }
 
