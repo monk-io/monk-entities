@@ -131,12 +131,21 @@ test("a Slack webhook secret that is set but empty fails clearly, naming the sec
     expect(api.state.policies.size).toBe(0);
 }, { explore: false }); // fails before any change
 
-test("the removed test mode and a policy watching nothing fail clearly", (t) => {
+test("the removed test mode fails clearly", (t) => {
     const api = fake(t);
     expect(() => alert(t, { create_when_missing: false }).create()).toThrow(/create_when_missing: false is gone/);
-    expect(() => alert(t, { name: "b", tags: undefined }).create()).toThrow(/set entities or tags/);
     expect(api.state.policies.size).toBe(0);
 });
+
+test("a policy with no entities or tags is made, as DigitalOcean and the older version allow, with a note", (t) => {
+    const api = fake(t);
+    const a = alert(t, { name: "b", tags: undefined });
+    a.create();
+    expect(api.state.policies.size).toBe(1);
+    expect(a.output.join("\n")).toContain("names no entities or tags");
+    a.delete();
+    expect(api.state.policies.size).toBe(0);
+}, { explore: false }); // the lifecycle test explores the same requests
 
 test("a policy deleted outside is made again on update", (t) => {
     const api = fake(t);
