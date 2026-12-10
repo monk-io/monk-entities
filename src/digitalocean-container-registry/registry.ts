@@ -348,10 +348,25 @@ export class Registry extends MonkEntity<RegistryDefinition, RegistryState> {
         cli.output(`Docker credentials for ${this.state.name} written to secret ${target}`);
     }
 
+    /**
+     * The tier the account is billed for: the account's, as DigitalOcean
+     * says (the definition's is only compared with it); if it can't be
+     * read, the last one read, then the definition's.
+     */
+    private billedTier(): string {
+        let tier: string | undefined;
+        try {
+            tier = this.accountTier();
+        } catch (_e) {
+            tier = undefined;
+        }
+        return tier || this.state.subscription_tier || this.definition.subscription_tier || "basic";
+    }
+
     /** Prints the monthly price of the tier, which covers all of the account's registries. */
     @action()
     getCostEstimate(_args?: Args): void {
-        const tier = this.definition.subscription_tier || this.state.subscription_tier || "basic";
+        const tier = this.billedTier();
         const p = PRICES[tier] ?? PRICES.basic;
         cli.output(`Registry ${this.definition.name}: tier ${tier}, $${p.month.toFixed(2)}/month, ${p.storage} storage included.`);
         cli.output("The tier is the account's: one price covers all of its registries.");
@@ -365,7 +380,7 @@ export class Registry extends MonkEntity<RegistryDefinition, RegistryState> {
      */
     @action()
     costs(_args?: Args): void {
-        const tier = this.definition.subscription_tier || this.state.subscription_tier || "basic";
+        const tier = this.billedTier();
         const p = PRICES[tier] ?? PRICES.basic;
         cli.output(JSON.stringify({
             type: "digitalocean-container-registry",
