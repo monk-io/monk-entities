@@ -12,8 +12,9 @@ db-password:
   tags:
     Environment: example
     ManagedBy: monk
-  permitted-secrets:
-    app-db-password: true
+  permissions:
+    cloud: [aws]
+    secrets: [app-db-password]
   services:
     data:
       protocol: custom
@@ -28,5 +29,6 @@ api-key:
   generate_if_missing: true
   generated_length: 48
   force_delete: true
-  permitted-secrets:
-    app-api-key: true
+  permissions:
+    cloud: [aws]
+    secrets: [app-api-key]

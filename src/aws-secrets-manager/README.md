@@ -27,7 +27,7 @@ you set one.
 |----------|------|----------|-------------|
 | `region` | string | yes | AWS region, e.g. `us-east-1` |
 | `name` | string | yes | Secret name, e.g. `prod/app/db-password` |
-| `secret_ref` | string | yes | Monk secret that holds the value; list it in `permitted-secrets` |
+| `secret_ref` | string | yes | Monk secret that holds the value; list it in `permissions: secrets` |
 | `generate_if_missing` | boolean | no | Generate a random value into `secret_ref` when it is empty (default `false`: fail instead) |
 | `generated_length` | number | no | Length of a generated value (default `32`) |
 | `kms_key_id` | string | no | KMS key ID, ARN or alias (default: `aws/secretsmanager`) |
@@ -94,8 +94,9 @@ db-password:
   region: us-east-1
   name: example/app/db-password
   secret_ref: app-db-password
-  permitted-secrets:
-    app-db-password: true
+  permissions:
+    cloud: [aws]
+    secrets: [app-db-password]
 ```
 
 Wire the ARN into other entities with
@@ -106,4 +107,12 @@ Wire the ARN into other entities with
 ```bash
 monk entity test src/aws-secrets-manager            # offline tests
 monk entity test --explore src/aws-secrets-manager  # with faults injected
+monk entity test --e2e --socket <monkd socket> src/aws-secrets-manager  # on a Monk cluster
 ```
+
+The end-to-end tests (`test/*.e2e.ts`, with the monk YAML they run in
+`test/e2e/`) create secrets from a generated and from a set Monk secret,
+write a new version when the value changes, check what an app wired to a
+secret gets, on a Monk cluster with an AWS provider, and delete it
+when they end. `test/stack-template.yaml` is an example stack to load and
+run by hand.

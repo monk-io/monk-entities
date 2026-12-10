@@ -46,8 +46,9 @@ db-password:
   region: us-east-1
   name: examples/db-password
   secret_ref: app-db-password
-  permitted-secrets:
-    app-db-password: true
+  permissions:
+    cloud: [aws]
+    secrets: [app-db-password]
 ```
 
 3) Create/update:

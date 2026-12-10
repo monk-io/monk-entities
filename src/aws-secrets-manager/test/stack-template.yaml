@@ -11,8 +11,9 @@ test-secret:
   tags:
     Environment: test
     Owner: integration-test
-  permitted-secrets:
-    aws-secrets-manager-test-value: true
+  permissions:
+    cloud: [aws]
+    secrets: [aws-secrets-manager-test-value]
 
 stack:
   defines: group

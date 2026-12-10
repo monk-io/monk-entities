@@ -25,7 +25,7 @@ export interface SecretDefinition extends SecretsManagerDefinition {
     name: string;
 
     /**
-     * @description Monk secret that holds the value; list it in permitted-secrets
+     * @description Monk secret that holds the value; list it in permissions: secrets
      */
     secret_ref: string;
 
