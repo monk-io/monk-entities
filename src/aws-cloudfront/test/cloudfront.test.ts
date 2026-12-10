@@ -188,6 +188,10 @@ test("a bad certificate or alias setup is refused before anything is made", (t) 
     both.origins![0].s3_origin_config = { origin_access_identity: "origin-access-identity/cloudfront/E1OAI" };
     const mixed = t.entity(CloudFrontDistribution, both);
     expect(() => mixed.create()).toThrow(/either origin_access_control_id or s3_origin_config.origin_access_identity/);
+
+    // CloudFront answers 400 for a response code without a page (found on a real run).
+    const codeOnly = t.entity(CloudFrontDistribution, { ...spa("EOAC1"), custom_error_responses: [{ error_code: 404, response_code: 404, error_caching_min_ttl: 300 }] });
+    expect(() => codeOnly.create()).toThrow(/response_page_path and response_code together/);
     expect(api.state.distributions.size).toBe(0);
 }, { explore: false });
 
