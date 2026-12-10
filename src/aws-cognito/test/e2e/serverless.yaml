@@ -1,0 +1,561 @@
+# A serverless customers API, the way an app would run it on Monk:
+#
+#   Cognito user pool, an admin group, a web client users sign in with, and
+#   a machine-to-machine client with the customers/write scope
+#   -> HTTP API with a JWT authorizer that trusts the pool, and CORS
+#   -> two Lambda functions running the same TypeScript handler
+#      (serverless/handler.ts): one from a zip in a Monk blob, one from a
+#      container image in ECR
+#   -> DynamoDB: a customers table, and an idempotency table with a TTL
+#
+# The probe signs in as an admin, a user who isn't one and the M2M client,
+# and checks what each may do, against both functions.
+#
+# Only aws-cognito is loaded by the test; aws-iam, aws-lambda,
+# aws-api-gateway and aws-dynamo-db come from the catalog.
+# Used by serverless.e2e.ts; {{ id }}, {{ image_uri }} and the password
+# secrets' names are filled in when it is loaded.
+namespace: aws-cognito-serverless-e2e
+
+user-pool:
+  defines: aws-cognito/user-pool
+  region: us-east-1
+  pool_name: monk-entities-test-serverless-{{ id }}
+  mfa_configuration: "OFF"
+  password_policy:
+    MinimumLength: 12
+    RequireUppercase: true
+    RequireLowercase: true
+    RequireNumbers: true
+    RequireSymbols: false
+  tags:
+    purpose: monk-entities-test
+  services:
+    pool:
+      protocol: custom
+  permissions:
+    cloud: [aws]
+    secrets: [{{ admin_password_secret }}, {{ user_password_secret }}]
+
+admins:
+  defines: aws-cognito/user-group
+  region: us-east-1
+  user_pool_id: <- connection-target("pool") entity-state get-member("user_pool_id")
+  group_name: admin
+  group_description: May create customers
+  precedence: 0
+  services:
+    group:
+      protocol: custom
+  connections:
+    pool:
+      runnable: aws-cognito-serverless-e2e/user-pool
+      service: pool
+  depends:
+    wait-for:
+      runnables:
+        - aws-cognito-serverless-e2e/user-pool
+      timeout: 300
+  permissions:
+    cloud: [aws]
+
+customers-scope:
+  defines: aws-cognito/resource-server
+  region: us-east-1
+  user_pool_id: <- connection-target("pool") entity-state get-member("user_pool_id")
+  identifier: customers
+  name: Customers API
+  scopes:
+    - scope_name: write
+      scope_description: Create customers
+  services:
+    api:
+      protocol: custom
+  connections:
+    pool:
+      runnable: aws-cognito-serverless-e2e/user-pool
+      service: pool
+  depends:
+    wait-for:
+      runnables:
+        - aws-cognito-serverless-e2e/user-pool
+      timeout: 300
+  permissions:
+    cloud: [aws]
+
+domain:
+  defines: aws-cognito/user-pool-domain
+  region: us-east-1
+  user_pool_id: <- connection-target("pool") entity-state get-member("user_pool_id")
+  domain: monk-entities-test-sls-{{ id }}
+  services:
+    domain:
+      protocol: custom
+  connections:
+    pool:
+      runnable: aws-cognito-serverless-e2e/user-pool
+      service: pool
+  depends:
+    wait-for:
+      runnables:
+        - aws-cognito-serverless-e2e/user-pool
+      timeout: 300
+  permissions:
+    cloud: [aws]
+
+# What a browser app signs users in with.
+web-client:
+  defines: aws-cognito/user-pool-client
+  region: us-east-1
+  user_pool_id: <- connection-target("pool") entity-state get-member("user_pool_id")
+  client_name: monk-entities-test-serverless-web
+  generate_secret: false
+  explicit_auth_flows:
+    - ALLOW_USER_PASSWORD_AUTH
+    - ALLOW_USER_SRP_AUTH
+    - ALLOW_REFRESH_TOKEN_AUTH
+  prevent_user_existence_errors: ENABLED
+  services:
+    client:
+      protocol: custom
+  connections:
+    pool:
+      runnable: aws-cognito-serverless-e2e/user-pool
+      service: pool
+  depends:
+    wait-for:
+      runnables:
+        - aws-cognito-serverless-e2e/user-pool
+      timeout: 300
+  permissions:
+    cloud: [aws]
+
+# What another backend calls the API with.
+m2m-client:
+  defines: aws-cognito/user-pool-client
+  region: us-east-1
+  user_pool_id: <- connection-target("pool") entity-state get-member("user_pool_id")
+  client_name: monk-entities-test-serverless-m2m
+  generate_secret: true
+  client_secret_ref: monk-entities-test-sls-m2m-{{ id }}
+  allowed_oauth_flows:
+    - client_credentials
+  allowed_oauth_scopes:
+    - customers/write
+  supported_identity_providers:
+    - COGNITO
+  services:
+    client:
+      protocol: custom
+  connections:
+    pool:
+      runnable: aws-cognito-serverless-e2e/user-pool
+      service: pool
+  depends:
+    wait-for:
+      runnables:
+        - aws-cognito-serverless-e2e/user-pool
+        - aws-cognito-serverless-e2e/customers-scope
+      timeout: 300
+  permissions:
+    cloud: [aws]
+    secrets: [monk-entities-test-sls-m2m-{{ id }}]
+
+customers-table:
+  defines: aws-dynamo-db/dynamo-db-table
+  region: us-east-1
+  table_name: monk-entities-test-customers-{{ id }}
+  billing_mode: PAY_PER_REQUEST
+  attribute_definitions:
+    - AttributeName: id
+      AttributeType: S
+  key_schema:
+    - AttributeName: id
+      KeyType: HASH
+  tags:
+    purpose: monk-entities-test
+  services:
+    table:
+      protocol: custom
+  permissions:
+    cloud: [aws]
+
+idempotency-table:
+  defines: aws-dynamo-db/dynamo-db-table
+  region: us-east-1
+  table_name: monk-entities-test-idempotency-{{ id }}
+  billing_mode: PAY_PER_REQUEST
+  attribute_definitions:
+    - AttributeName: id
+      AttributeType: S
+  key_schema:
+    - AttributeName: id
+      KeyType: HASH
+  time_to_live:
+    attribute_name: expires_at
+  tags:
+    purpose: monk-entities-test
+  services:
+    table:
+      protocol: custom
+  permissions:
+    cloud: [aws]
+
+# What the functions may do with the tables.
+tables-policy:
+  defines: aws-iam/iam-policy
+  region: us-east-1
+  policy_name: monk-entities-test-serverless-{{ id }}
+  policy_description: monk-entities e2e test of a serverless API
+  policy_document:
+    Version: "2012-10-17"
+    Statement:
+      - Effect: Allow
+        Action:
+          - dynamodb:PutItem
+          - dynamodb:GetItem
+          - dynamodb:UpdateItem
+          - dynamodb:DeleteItem
+          - dynamodb:Scan
+        Resource:
+          - <- connection-target("customers") entity-state get-member("table_arn")
+          - <- connection-target("idempotency") entity-state get-member("table_arn")
+  tags:
+    purpose: monk-entities-test
+  services:
+    policy:
+      protocol: custom
+  connections:
+    customers:
+      runnable: aws-cognito-serverless-e2e/customers-table
+      service: table
+    idempotency:
+      runnable: aws-cognito-serverless-e2e/idempotency-table
+      service: table
+  depends:
+    wait-for:
+      runnables:
+        - aws-cognito-serverless-e2e/customers-table
+        - aws-cognito-serverless-e2e/idempotency-table
+      timeout: 300
+  permissions:
+    cloud: [aws]
+
+role:
+  defines: aws-iam/iam-role
+  region: us-east-1
+  role_name: monk-entities-test-serverless-{{ id }}
+  role_description: monk-entities e2e test of a serverless API
+  assume_role_policy_document:
+    Version: "2012-10-17"
+    Statement:
+      - Effect: Allow
+        Principal:
+          Service: lambda.amazonaws.com
+        Action: sts:AssumeRole
+  attached_policies:
+    - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+    - <- connection-target("policy") entity-state get-member("policy_arn")
+  tags:
+    purpose: monk-entities-test
+  services:
+    role:
+      protocol: custom
+  connections:
+    policy:
+      runnable: aws-cognito-serverless-e2e/tables-policy
+      service: policy
+  depends:
+    wait-for:
+      runnables:
+        - aws-cognito-serverless-e2e/tables-policy
+      timeout: 300
+  permissions:
+    cloud: [aws]
+
+# The handler from a zip: serverless/dist, stored as a Monk blob.
+zip-function:
+  defines: aws-lambda/lambda-function
+  region: us-east-1
+  function_name: monk-entities-test-customers-zip-{{ id }}
+  blob_name: monk-entities-test-customers-api
+  runtime: nodejs20.x
+  handler: index.handler
+  architectures:
+    - arm64
+  role: <- connection-target("role") entity-state get-member("role_arn")
+  timeout: 15
+  memory_size: 256
+  environment:
+    variables:
+      FLAVOR: zip
+      CUSTOMERS_TABLE: monk-entities-test-customers-{{ id }}
+      IDEMPOTENCY_TABLE: monk-entities-test-idempotency-{{ id }}
+  tags:
+    purpose: monk-entities-test
+  services:
+    function:
+      protocol: custom
+  connections:
+    role:
+      runnable: aws-cognito-serverless-e2e/role
+      service: role
+  depends:
+    wait-for:
+      runnables:
+        - aws-cognito-serverless-e2e/role
+      timeout: 300
+  permissions:
+    cloud: [aws]
+    blobs: [monk-entities-test-customers-api]
+
+# The same handler from a container image in ECR.
+container-function:
+  defines: aws-lambda/lambda-function
+  region: us-east-1
+  function_name: monk-entities-test-customers-image-{{ id }}
+  package_type: Image
+  image_uri: {{ image_uri }}
+  architectures:
+    - arm64
+  role: <- connection-target("role") entity-state get-member("role_arn")
+  timeout: 15
+  memory_size: 256
+  environment:
+    variables:
+      FLAVOR: container
+      CUSTOMERS_TABLE: monk-entities-test-customers-{{ id }}
+      IDEMPOTENCY_TABLE: monk-entities-test-idempotency-{{ id }}
+  tags:
+    purpose: monk-entities-test
+  services:
+    function:
+      protocol: custom
+  connections:
+    role:
+      runnable: aws-cognito-serverless-e2e/role
+      service: role
+  depends:
+    wait-for:
+      runnables:
+        - aws-cognito-serverless-e2e/role
+      timeout: 300
+  permissions:
+    cloud: [aws]
+
+api:
+  defines: aws-api-gateway/api-gateway
+  region: us-east-1
+  name: monk-entities-test-serverless-{{ id }}
+  protocol_type: HTTP
+  tags:
+    purpose: monk-entities-test
+  authorizers:
+    - name: cognito
+      issuer: <- connection-target("pool") entity-state get-member("issuer_url")
+      audience:
+        - <- connection-target("web") entity-state get-member("client_id")
+        - <- connection-target("m2m") entity-state get-member("client_id")
+  cors:
+    allow_origins:
+      - https://app.example.com
+    allow_methods:
+      - GET
+      - POST
+    allow_headers:
+      - Authorization
+      - Content-Type
+      - Idempotency-Key
+      - X-Correlation-Id
+    expose_headers:
+      - X-Correlation-Id
+      - Idempotent-Replay
+    max_age: 300
+  routes:
+    - path: /api/customers
+      method: POST
+      integration:
+        type: lambda
+        function: <- connection-target("zip") entity-state get-member("function_arn")
+      authorizer: cognito
+    - path: /api/customers
+      method: GET
+      integration:
+        type: lambda
+        function: <- connection-target("zip") entity-state get-member("function_arn")
+      authorizer: cognito
+    - path: /container/api/customers
+      method: POST
+      integration:
+        type: lambda
+        function: <- connection-target("container") entity-state get-member("function_arn")
+      authorizer: cognito
+    - path: /container/api/customers
+      method: GET
+      integration:
+        type: lambda
+        function: <- connection-target("container") entity-state get-member("function_arn")
+      authorizer: cognito
+  services:
+    api:
+      protocol: custom
+  connections:
+    pool:
+      runnable: aws-cognito-serverless-e2e/user-pool
+      service: pool
+    web:
+      runnable: aws-cognito-serverless-e2e/web-client
+      service: client
+    m2m:
+      runnable: aws-cognito-serverless-e2e/m2m-client
+      service: client
+    zip:
+      runnable: aws-cognito-serverless-e2e/zip-function
+      service: function
+    container:
+      runnable: aws-cognito-serverless-e2e/container-function
+      service: function
+  depends:
+    wait-for:
+      runnables:
+        - aws-cognito-serverless-e2e/web-client
+        - aws-cognito-serverless-e2e/m2m-client
+        - aws-cognito-serverless-e2e/zip-function
+        - aws-cognito-serverless-e2e/container-function
+      timeout: 600
+  permissions:
+    cloud: [aws]
+
+# Calls the API as the three kinds of caller would, against both functions.
+# It keeps trying until it has signed in (the users are made by the test
+# once the pool is ready), then prints one line per function.
+probe:
+  defines: runnable
+  connections:
+    api:
+      runnable: aws-cognito-serverless-e2e/api
+      service: api
+    web:
+      runnable: aws-cognito-serverless-e2e/web-client
+      service: client
+    m2m:
+      runnable: aws-cognito-serverless-e2e/m2m-client
+      service: client
+    domain:
+      runnable: aws-cognito-serverless-e2e/domain
+      service: domain
+  depends:
+    wait-for:
+      runnables:
+        - aws-cognito-serverless-e2e/api
+        - aws-cognito-serverless-e2e/domain
+      timeout: 900
+  permissions:
+    secrets: [{{ admin_password_secret }}, {{ user_password_secret }}, monk-entities-test-sls-m2m-{{ id }}]
+  variables:
+    endpoint:
+      env: ENDPOINT
+      value: <- connection-target("api") entity-state get-member("api_endpoint")
+      type: string
+    web_client_id:
+      env: WEB_CLIENT_ID
+      value: <- connection-target("web") entity-state get-member("client_id")
+      type: string
+    m2m_client_id:
+      env: M2M_CLIENT_ID
+      value: <- connection-target("m2m") entity-state get-member("client_id")
+      type: string
+    m2m_client_secret:
+      env: M2M_CLIENT_SECRET
+      value: <- secret("monk-entities-test-sls-m2m-{{ id }}")
+      type: string
+    token_url:
+      env: TOKEN_URL
+      value: <- connection-target("domain") entity-state get-member("token_endpoint")
+      type: string
+    admin_password:
+      env: ADMIN_PASSWORD
+      value: <- secret("{{ admin_password_secret }}")
+      type: string
+    user_password:
+      env: USER_PASSWORD
+      value: <- secret("{{ user_password_secret }}")
+      type: string
+  containers:
+    probe:
+      image: curlimages/curl:8.11.1
+      restart: always
+      bash: |
+        IDP=https://cognito-idp.us-east-1.amazonaws.com/
+        # An access token for a user of the web client.
+        user_token() {
+          curl -s -X POST "$IDP" -H 'Content-Type: application/x-amz-json-1.1' \
+            -H 'X-Amz-Target: AWSCognitoIdentityProviderService.InitiateAuth' \
+            -d "{\"AuthFlow\":\"USER_PASSWORD_AUTH\",\"ClientId\":\"$WEB_CLIENT_ID\",\"AuthParameters\":{\"USERNAME\":\"$1\",\"PASSWORD\":\"$2\"}}" \
+            | sed -n 's/.*"AccessToken":"\([^"]*\)".*/\1/p'
+        }
+        # POST /api/customers: prints the status; the body goes to /tmp/body, headers to /tmp/headers.
+        post() {
+          prefix=$1; token=$2; key=$3; body=$4
+          set -- -s -o /tmp/body -D /tmp/headers -w '%{http_code}' -X POST "$ENDPOINT$prefix/api/customers" -H 'Content-Type: application/json' -d "$body"
+          [ -n "$token" ] && set -- "$@" -H "Authorization: Bearer $token"
+          [ -n "$key" ] && set -- "$@" -H "Idempotency-Key: $key"
+          curl "$@"
+        }
+        count() {
+          curl -s -H "Authorization: Bearer $2" "$ENDPOINT$1/api/customers" | sed -n 's/.*"count":\([0-9]*\).*/\1/p'
+        }
+        hdr() { tr -d '\r' < /tmp/headers | grep -i "^$1:" | cut -d' ' -f2; }
+        check() {
+          prefix=$1; flavor=$2; n=$(date +%s)-$$
+          none=$(post "$prefix" "" "" '{"name":"Nobody","email":"no@example.com"}')
+          user=$(post "$prefix" "$USER_TOKEN" "u-$n" '{"name":"Plain","email":"plain@example.com"}')
+          before=$(count "$prefix" "$ADMIN_TOKEN")
+          admin=$(post "$prefix" "$ADMIN_TOKEN" "a-$n" '{"name":"Ada","email":"ada@example.com"}')
+          first=$(cat /tmp/body); ran=$(hdr x-handler-flavor); corr=$(hdr x-correlation-id)
+          again=$(post "$prefix" "$ADMIN_TOKEN" "a-$n" '{"name":"Ada","email":"ada@example.com"}')
+          replay=differs
+          [ "$again" = "$admin" ] && [ "$(cat /tmp/body)" = "$first" ] && [ "$(hdr idempotent-replay)" = "true" ] && replay=same
+          after=$(count "$prefix" "$ADMIN_TOKEN")
+          m2m=$(post "$prefix" "$M2M_TOKEN" "m-$n" '{"name":"Batch","email":"batch@example.com"}')
+          invalid=$(post "$prefix" "$ADMIN_TOKEN" "i-$n" '{"name":"No email"}')
+          grep -q correlation_id /tmp/body || invalid="$invalid-no-correlation"
+          cors=$(curl -s -o /dev/null -D - -X OPTIONS "$ENDPOINT$prefix/api/customers" \
+            -H "Origin: https://app.example.com" -H "Access-Control-Request-Method: POST" \
+            -H "Access-Control-Request-Headers: authorization,idempotency-key" \
+            | tr -d '\r' | grep -i '^access-control-allow-headers:' | grep -ci idempotency-key)
+          [ -n "$corr" ] && corr=yes || corr=no
+          echo "probe $flavor ran=$ran no-token=$none user=$user admin=$admin replay=$replay added=$((after - before)) m2m=$m2m invalid=$invalid correlation=$corr cors=$cors"
+        }
+        while true; do
+          ADMIN_TOKEN=$(user_token admin-user "$ADMIN_PASSWORD")
+          USER_TOKEN=$(user_token plain-user "$USER_PASSWORD")
+          M2M_TOKEN=$(curl -s -u "$M2M_CLIENT_ID:$M2M_CLIENT_SECRET" -d "grant_type=client_credentials&scope=customers/write" "$TOKEN_URL" \
+            | sed -n 's/.*"access_token":"\([^"]*\)".*/\1/p')
+          if [ -z "$ADMIN_TOKEN" ] || [ -z "$USER_TOKEN" ] || [ -z "$M2M_TOKEN" ]; then
+            echo "probe waiting for tokens: admin=${ADMIN_TOKEN:+ok} user=${USER_TOKEN:+ok} m2m=${M2M_TOKEN:+ok}"
+            sleep 10
+            continue
+          fi
+          check "" zip
+          check /container container
+          sleep 60
+        done
+
+stack:
+  defines: group
+  members:
+    - aws-cognito-serverless-e2e/user-pool
+    - aws-cognito-serverless-e2e/admins
+    - aws-cognito-serverless-e2e/customers-scope
+    - aws-cognito-serverless-e2e/domain
+    - aws-cognito-serverless-e2e/web-client
+    - aws-cognito-serverless-e2e/m2m-client
+    - aws-cognito-serverless-e2e/customers-table
+    - aws-cognito-serverless-e2e/idempotency-table
+    - aws-cognito-serverless-e2e/tables-policy
+    - aws-cognito-serverless-e2e/role
+    - aws-cognito-serverless-e2e/zip-function
+    - aws-cognito-serverless-e2e/container-function
+    - aws-cognito-serverless-e2e/api
+    - aws-cognito-serverless-e2e/probe

@@ -1,7 +1,8 @@
 import { action, type Args } from "monkec/base";
 import cli from "cli";
+import secret from "secret";
 import { ensureCreated } from "monkec/resilience";
-import { AWSCognitoEntity, isNotFound, tieredCost, type AWSCognitoDefinition, type AWSCognitoState } from "./cognito-base.ts";
+import { AWSCognitoEntity, cognitoErrorType, isNotFound, tieredCost, type AWSCognitoDefinition, type AWSCognitoState } from "./cognito-base.ts";
 
 /** Pools created before this time (2024-11-23T00:00:00Z) keep Lite's legacy pricing. */
 const LEGACY_PRICING_BEFORE = 1732320000;
@@ -676,13 +677,34 @@ export class UserPool extends AWSCognitoEntity<UserPoolDefinition, UserPoolState
                 }
             }
 
-            const response = this.makeCognitoIdpRequest("AdminCreateUser", params);
+            // Read the password before creating the user, so a missing
+            // secret leaves no half-made user behind.
+            const password = args.password_secret ? this.passwordFrom(String(args.password_secret)) : undefined;
+
+            let response: Record<string, unknown>;
+            try {
+                response = this.makeCognitoIdpRequest("AdminCreateUser", params);
+            } catch (error) {
+                if (cognitoErrorType(error) !== "UsernameExistsException") throw error;
+                // Made already, perhaps by a run whose answer was lost. Its
+                // password is set only while it has never signed in.
+                const existing = this.makeCognitoIdpRequest("AdminGetUser", { UserPoolId: this.state.user_pool_id, Username: args.username });
+                const status = String(existing.UserStatus ?? "");
+                if (password !== undefined && status === "FORCE_CHANGE_PASSWORD") {
+                    this.setPassword(String(args.username), password);
+                    cli.output(`User ${args.username} exists and had not signed in yet; its password was set from secret ${args.password_secret}`);
+                } else {
+                    cli.output(`User ${args.username} exists already (${status || "status unknown"}); left as it is`);
+                }
+                return;
+            }
             
             const user = (response as { User?: Record<string, unknown> }).User;
+            if (password !== undefined) this.setPassword(String(args.username), password);
             if (user) {
                 cli.output("=== User Created Successfully ===");
                 cli.output(`Username: ${user.Username || 'N/A'}`);
-                cli.output(`Status: ${user.UserStatus || 'N/A'}`);
+                cli.output(`Status: ${password !== undefined ? "CONFIRMED (password set from secret " + args.password_secret + ")" : (user.UserStatus || 'N/A')}`);
                 cli.output(`Enabled: ${user.Enabled !== false}`);
                 
                 const createDate = user.UserCreateDate as number;
@@ -694,6 +716,38 @@ export class UserPool extends AWSCognitoEntity<UserPoolDefinition, UserPoolState
             cli.output(errorMsg);
             throw new Error(errorMsg);
         }
+    }
+
+    /** The password held by the Monk secret name; the entity must be permitted to read it. */
+    private passwordFrom(name: string): string {
+        let value: string | undefined;
+        try {
+            value = secret.get(name);
+        } catch (e) {
+            throw new Error(`cannot read secret ${name} (list it under the entity's permitted-secrets): ${e instanceof Error ? e.message : String(e)}`);
+        }
+        if (!value) throw new Error(`secret ${name} is empty`);
+        return value;
+    }
+
+    /** Sets a user's permanent password, confirming the user. */
+    private setPassword(username: string, password: string): void {
+        // Setting the same password again changes nothing, so a retry is harmless.
+        this.makeCognitoIdpRequest("AdminSetUserPassword", {
+            UserPoolId: this.state.user_pool_id,
+            Username: username,
+            Password: password,
+            Permanent: true,
+        });
+    }
+
+    @action("set-user-password")
+    setUserPassword(args?: Args): void {
+        if (!this.state.user_pool_id) throw new Error("User Pool not created yet");
+        if (!args?.username) throw new Error("username is required");
+        if (!args?.password_secret) throw new Error("password_secret is required: the name of a Monk secret holding the password");
+        this.setPassword(String(args.username), this.passwordFrom(String(args.password_secret)));
+        cli.output(`Password of ${args.username} set from secret ${args.password_secret}; the user is confirmed`);
     }
 
     /** What the pool costs a month, by part, from its tier and the expected users. */

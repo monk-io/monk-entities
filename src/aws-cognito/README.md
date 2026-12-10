@@ -1,13 +1,14 @@
 # AWS Cognito entities
 
-Monk entities for Amazon Cognito: user pools with Lambda triggers, app clients
-(public and machine-to-machine), OAuth resource servers, hosted UI domains,
-identity providers and identity pools.
+Monk entities for Amazon Cognito: user pools with Lambda triggers, user groups,
+app clients (public and machine-to-machine), OAuth resource servers, hosted UI
+domains, identity providers and identity pools.
 
 | Entity | Manages |
 |---|---|
 | `aws-cognito/user-pool` | User pool, including Lambda triggers (`lambda_config`) |
 | `aws-cognito/user-pool-client` | App client; a generated client secret is written to a Monk secret |
+| `aws-cognito/user-group` | Group of users (e.g. `admin`), listed in tokens' `cognito:groups` claim |
 | `aws-cognito/resource-server` | OAuth resource server and its custom scopes |
 | `aws-cognito/user-pool-domain` | Hosted UI / OAuth domain (Cognito prefix or custom domain) |
 | `aws-cognito/identity-provider` | Social, SAML or OIDC identity provider of a user pool |
@@ -17,7 +18,7 @@ All entities authenticate with the cluster's AWS provider
 (`monk cluster provider add -p aws`) and take a `region`.
 
 A resource that already exists with the same name (user pool name, client name in
-the pool, resource server identifier) is **adopted**: the entity reports it in its
+the pool, group name, resource server identifier) is **adopted**: the entity reports it in its
 state with `existing: true`, and neither changes nor deletes it.
 
 See `example.yaml` for a complete serverless setup.
@@ -32,6 +33,7 @@ See `example.yaml` for a complete serverless setup.
 | user-pool | `jwks_uri` | `<issuer_url>/.well-known/jwks.json` |
 | user-pool-client | `client_id` | app client ID |
 | user-pool-client | `client_secret_ref` | name of the Monk secret holding the client secret (unset for public clients) |
+| user-group | `group_name` | e.g. `admin`, as it appears in the `cognito:groups` claim |
 | resource-server | `identifier`, `scope_identifiers` | e.g. `api`, `["api/read", "api/write"]` |
 
 Wire them with `connection-target`:
@@ -111,6 +113,35 @@ custom-message-permission:
       service: default
 ```
 
+## User group
+
+```yaml
+admins:
+  defines: aws-cognito/user-group
+  region: us-east-1
+  user_pool_id: <- connection-target("pool") entity-state get-member("user_pool_id")
+  group_name: admin
+  group_description: May manage customers
+  precedence: 0
+```
+
+The groups a user is in are listed in the `cognito:groups` claim of their ID
+and access tokens; an HTTP API's JWT authorizer passes it to the function
+(as `"[admin staff]"`), which can let only some groups through. `role_arn`
+gives the group's members an IAM role through an identity pool. `group_name`
+cannot be changed after creation; the rest can.
+
+Users are put in a group with its `add-user` action and taken out with
+`remove-user`. Make them with the user pool's `create-user`; with
+`password_secret` (the name of a Monk secret the pool is permitted to read)
+the user gets that password and is confirmed, ready to sign in:
+
+```bash
+monk secrets add --global alice-password     # asks for the value
+monk do my-app/user-pool/create-user username=alice message_action=SUPPRESS password_secret=alice-password
+monk do my-app/admins/add-user username=alice
+```
+
 ## Resource server
 
 ```yaml
@@ -180,7 +211,8 @@ m2m-client:
 
 | Entity | Actions |
 |---|---|
-| user-pool | `get-cost-estimate`, `costs`, `get-pool-info`, `list-users` (`limit`, `pagination_token`), `create-user` (`username`, `message_action`, `temporary_password`, `user_attributes`) |
+| user-pool | `get-cost-estimate`, `costs`, `get-pool-info`, `list-users` (`limit`, `pagination_token`), `create-user` (`username`, `message_action`, `temporary_password`, `user_attributes`, `password_secret`), `set-user-password` (`username`, `password_secret`) |
+| user-group | `add-user` (`username`), `remove-user` (`username`), `list-users` |
 | user-pool-client | `get-cost-estimate`, `costs`, `get-client-info`, `get-oauth-config`, `test-auth-config` |
 | resource-server | `get-resource-server` |
 | user-pool-domain | `get-domain-info`, `get-hosted-ui-url`, `debug-domain`, `test-domain-access` |
@@ -206,7 +238,9 @@ m2m-client:
         "cognito-idp:UpdateUserPoolDomain", "cognito-idp:DeleteUserPoolDomain",
         "cognito-idp:CreateIdentityProvider", "cognito-idp:DescribeIdentityProvider",
         "cognito-idp:UpdateIdentityProvider", "cognito-idp:DeleteIdentityProvider", "cognito-idp:ListIdentityProviders",
-        "cognito-idp:AdminCreateUser", "cognito-idp:ListUsers",
+        "cognito-idp:CreateGroup", "cognito-idp:GetGroup", "cognito-idp:UpdateGroup", "cognito-idp:DeleteGroup",
+        "cognito-idp:AdminCreateUser", "cognito-idp:AdminGetUser", "cognito-idp:AdminSetUserPassword", "cognito-idp:ListUsers",
+        "cognito-idp:AdminAddUserToGroup", "cognito-idp:AdminRemoveUserFromGroup", "cognito-idp:ListUsersInGroup",
         "cognito-identity:*",
         "pricing:GetProducts"
       ],
@@ -240,12 +274,17 @@ monk entity test --explore src/aws-cognito   # with faults injected; outcomes in
 End-to-end tests on a Monk cluster with the AWS provider (`test/*.e2e.ts`,
 running the monk YAML in `test/e2e/`): a user pool with a resource server, a
 public web client, a client_credentials client whose secret goes to a Monk
-secret, a domain and a container that gets a token from it; and a pool with a
-PreSignUp Lambda trigger. The trigger test uses aws-iam and aws-lambda
-entities, so load those packages first:
+secret, a domain and a container that gets a token from it; a pool with a
+PreSignUp Lambda trigger; and a serverless customers API (`serverless.e2e.ts`):
+an admin group, users and an M2M client calling an HTTP API with a Cognito
+JWT authorizer, in front of two Lambda functions running the TypeScript
+handler in `test/serverless/` (one zip, one container image), with DynamoDB
+tables for customers and idempotency keys. The trigger and serverless tests
+use aws-iam, aws-lambda, aws-api-gateway and aws-dynamo-db entities from the
+catalog; the serverless test needs its code stored and its image pushed first
+(see the top of `serverless.e2e.ts`):
 
 ```bash
-monk load dist/aws-iam/MANIFEST dist/aws-lambda/MANIFEST
 monk entity test --e2e src/aws-cognito
 ```
 
