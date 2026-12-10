@@ -43,6 +43,12 @@ A domain that is already in the DigitalOcean account is **adopted**: `existing` 
 true (it is unset otherwise), `ip_address` is not applied, and deleting the
 entity leaves the domain in place. Only a domain the entity created is deleted.
 
+**Upgrading from the older version:** it set `existing` on domains it created
+as well as on ones it adopted, so its state can't tell them apart. Deleting an
+instance it made therefore leaves the domain (and its records) in place, where
+the older version deleted it. Delete the domain by hand if it is no longer
+wanted.
+
 A create whose response is lost is never taken for an adopted domain. If the
 domain can't be found right away, the create is left pending
 (`state.create_sent`): the readiness check and the next update look for it
