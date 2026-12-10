@@ -1,7 +1,7 @@
 // Tests for digitalocean-spaces/spaces-keys, against the fake Spaces keys
 // API in fake-do-spaces-keys.ts.
 import { test, expect, Test } from "monk/test";
-import { SpacesKeys, DOSpacesKeysDefinition } from "../spaces-keys.ts";
+import { SpacesKeys, DOSpacesKeysDefinition, keyNameFor } from "../spaces-keys.ts";
 import { spacesKeys, KeysState } from "./fake-do-spaces-keys.ts";
 import { SpacesBucket } from "../bucket.ts";
 
@@ -304,3 +304,15 @@ test("an update keeps a key with full access to all buckets and other grants, wh
     expect(k.state.access_key).toBe(first);
     expect(api.state.keys.size).toBe(1);
 }, { explore: false }); // the lifecycle test explores the same requests
+
+test("a key an older version made keeps its name; new keys get the default", (_t) => {
+    // State can't be seeded here: what the first update records (state.name)
+    // for state an older version wrote (no random part, no secrets).
+    expect(keyNameFor(undefined, "templates/local/ns/keys", { name: "monk-spaces-full-access-1796935330000" }))
+        .toBe("monk-spaces-full-access-1796935330000");
+    expect(keyNameFor(undefined, "templates/local/ns/keys", { name_marker: "ab12cd34", name: "old" }))
+        .toBe("monk-templates-local-ns-keys-ab12cd34");
+    expect(keyNameFor(undefined, "templates/local/ns/keys", { name: "x", access_key_secret: "do-spaces-access-key" }))
+        .toBe("monk-templates-local-ns-keys");
+    expect(keyNameFor("shop", "templates/local/ns/keys", { name: "monk-spaces-full-access-1" })).toBe("shop");
+}, { explore: false });

@@ -68,6 +68,25 @@ function grantsKey(grants: any[]): string {
 }
 
 /**
+ * The name a key should have: the definition's; else the default, which
+ * names the instance (path) and carries its random part. A key an older
+ * version made (no random part, and no secrets in state) keeps the name it
+ * has (state.name, recorded by the first update): that version named it
+ * monk-spaces-full-access-<time>.
+ */
+export function keyNameFor(
+    definitionName: string | undefined,
+    path: string | undefined,
+    state: { name_marker?: string; name?: string; access_key_secret?: string },
+): string {
+    if (definitionName) return definitionName;
+    if (!state.name_marker && !state.access_key_secret && state.name) return state.name;
+    const marker = state.name_marker ? `-${state.name_marker}` : "";
+    const base = `monk-${String(path || "spaces-keys").replace(/[^A-Za-z0-9_-]/g, "-")}`;
+    return `${base.slice(0, 200 - marker.length)}${marker}`;
+}
+
+/**
  * @description DigitalOcean Spaces Keys entity.
  * A Spaces access key, written to two secrets for S3-compatible access:
  * the access key ID to `access_key_secret_ref` and the secret key to
@@ -103,11 +122,7 @@ export class SpacesKeys extends MonkEntity<DOSpacesKeysDefinition, DOSpacesKeysS
     static readonly readiness = { period: 5, initialDelay: 1, attempts: 10 };
 
     private keyName(): string {
-        if (this.definition.name) return this.definition.name;
-        // State from older versions has no marker, and keeps the name it had.
-        const marker = this.state.name_marker ? `-${this.state.name_marker}` : "";
-        const base = `monk-${String(this.path || "spaces-keys").replace(/[^A-Za-z0-9_-]/g, "-")}`;
-        return `${base.slice(0, 200 - marker.length)}${marker}`;
+        return keyNameFor(this.definition.name, this.path, this.state);
     }
 
     private grants(): Grant[] {
@@ -305,6 +320,10 @@ export class SpacesKeys extends MonkEntity<DOSpacesKeysDefinition, DOSpacesKeysS
             cli.output(`Secret ${this.state.access_key_secret} doesn't hold a live Spaces key; making a new key for the secrets`);
             this.replaceKey();
             return;
+        }
+        // A key an older version made keeps its name (see keyNameFor).
+        if (!this.definition.name && !this.state.name_marker && !this.state.access_key_secret && !this.state.name) {
+            this.state.name = key.name;
         }
         if (key.name !== this.keyName()) {
             request("PUT", path, { name: this.keyName(), grants: key.grants });
