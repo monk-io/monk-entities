@@ -43,7 +43,9 @@ used: they are cleared when the registry is read, and kept so state written by
 older versions still loads.
 
 A registry with the same name that existed before is used, and left in place
-on delete. A name taken by another account fails the create with a clear
+on delete. The older version set `existing` on every update, also for a
+registry it created, so an instance it made leaves its registry in place on
+delete too; delete it by hand if it is no longer wanted. A name taken by another account fails the create with a clear
 error. The region can't change. A create whose response is lost finds the
 registry it made (made since the create), and never takes it for one that
 existed before; when the lookups can't answer, the readiness check looks for
