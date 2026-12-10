@@ -92,6 +92,9 @@ function call(s: DynamoDBState, req: Request): Response {
             s.ttlChanges.push(`${t.name} ${spec.Enabled ? "enable" : "disable"} ${spec.AttributeName}`);
             return json(200, { TimeToLiveSpecification: spec });
         }
+        case "DescribeContinuousBackups":
+            if (!t) return missing();
+            return json(200, { ContinuousBackupsDescription: { ContinuousBackupsStatus: "ENABLED", PointInTimeRecoveryDescription: { PointInTimeRecoveryStatus: "DISABLED" } } });
         case "UpdateContinuousBackups":
         case "UpdateTable":
             if (!t) return missing();
