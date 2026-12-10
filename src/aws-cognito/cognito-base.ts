@@ -73,6 +73,92 @@ function methodFor(action: string): string {
     return "POST";
 }
 
+/** One band of a tiered price: units from begin to end cost price each. */
+export interface PriceTier {
+    begin: number;
+    end: number;
+    price: number;
+}
+
+/** Tiered prices and where they came from. */
+export interface PriceTiers {
+    tiers: PriceTier[];
+    source: string;
+}
+
+/**
+ * Cognito prices (USD, us-east-1) used when the AWS Price List API cannot be
+ * read. From the public price list for AmazonCognito
+ * (pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCognito/current/us-east-1/index.json)
+ * and https://aws.amazon.com/cognito/pricing/, both read 2026-12-10. Bands
+ * count billable units, i.e. after the free tier: CognitoLiteOperation's
+ * first band (0-90,000) is MAUs 10,001-100,000.
+ */
+export const FALLBACK_PRICES: Record<string, PriceTier[]> = {
+    CognitoLiteOperation: [
+        { begin: 0, end: 90000, price: 0.0055 },
+        { begin: 90000, end: 990000, price: 0.0046 },
+        { begin: 990000, end: 9990000, price: 0.00325 },
+        { begin: 9990000, end: Infinity, price: 0.0025 },
+    ],
+    // Lite pricing for pools created before the 2024-11-22 tiers (50,000 free MAUs).
+    CognitoUserPoolsOperation: [
+        { begin: 0, end: 50000, price: 0.0055 },
+        { begin: 50000, end: 950000, price: 0.0046 },
+        { begin: 950000, end: 9950000, price: 0.00325 },
+        { begin: 9950000, end: Infinity, price: 0.0025 },
+    ],
+    CognitoEssentialsOperation: [{ begin: 0, end: Infinity, price: 0.015 }],
+    CognitoPlusOperation: [{ begin: 0, end: Infinity, price: 0.02 }],
+    // SAML/OIDC federated MAUs on Lite, after 50 free.
+    CognitoEnterpriseOperation: [{ begin: 0, end: Infinity, price: 0.015 }],
+    // Advanced security features (threat protection add-on); no free tier.
+    CognitoASFOperation: [
+        { begin: 0, end: 50000, price: 0.05 },
+        { begin: 50000, end: 100000, price: 0.035 },
+        { begin: 100000, end: 1000000, price: 0.02 },
+        { begin: 1000000, end: 10000000, price: 0.015 },
+        { begin: 10000000, end: Infinity, price: 0.01 },
+    ],
+    // Client credentials (M2M) token requests; no free tier.
+    CognitoUserPoolsM2MTokenOp: [
+        { begin: 0, end: 250000, price: 0.00225 },
+        { begin: 250000, end: 5000000, price: 0.0015 },
+        { begin: 5000000, end: Infinity, price: 0.001125 },
+    ],
+};
+
+/** The cost of units under tiered prices. */
+export function tieredCost(units: number, tiers: PriceTier[]): number {
+    let cost = 0;
+    for (const t of tiers) {
+        if (units <= t.begin) break;
+        cost += (Math.min(units, t.end) - t.begin) * t.price;
+    }
+    return cost;
+}
+
+/** The OnDemand price bands of a Price List API GetProducts answer. */
+export function parsePriceTiers(body: string): PriceTier[] {
+    const data = JSON.parse(body);
+    const tiers: PriceTier[] = [];
+    for (const item of data.PriceList ?? []) {
+        const product = typeof item === "string" ? JSON.parse(item) : item;
+        const terms = product?.terms?.OnDemand ?? {};
+        for (const term of Object.values(terms) as { priceDimensions?: Record<string, any> }[]) {
+            for (const dim of Object.values(term.priceDimensions ?? {})) {
+                const price = parseFloat(dim.pricePerUnit?.USD ?? "");
+                const begin = parseFloat(dim.beginRange ?? "0");
+                const end = dim.endRange === "Inf" || dim.endRange === undefined ? Infinity : parseFloat(dim.endRange);
+                if (isNaN(price) || isNaN(begin) || isNaN(end)) continue;
+                tiers.push({ begin, end, price });
+            }
+        }
+    }
+    tiers.sort((a, b) => a.begin - b.begin);
+    return tiers;
+}
+
 function failure(message: string, kind: string, status: number, url: string, body: string, headers: Record<string, string>, code?: string): Error {
     const err = new Error(message) as Error & Record<string, unknown>;
     err.kind = kind;
@@ -165,6 +251,42 @@ export abstract class AWSCognitoEntity<
     /** Makes a request to the Cognito Identity API (identity pools). */
     protected makeCognitoIdentityRequest(action: string, body: Record<string, unknown> = {}): Record<string, unknown> {
         return this.sendWithRetry("cognito-identity", "AWSCognitoIdentityService", action, body);
+    }
+
+    /**
+     * The price bands of a Cognito operation (a Price List "operation"
+     * attribute, e.g. CognitoEssentialsOperation) in this region, from the
+     * AWS Price List API; FALLBACK_PRICES (us-east-1) when it cannot be read.
+     */
+    protected priceTiers(operation: string, extra: Record<string, string> = {}): PriceTiers {
+        const fallback = (why: string): PriceTiers => ({
+            tiers: FALLBACK_PRICES[operation] ?? [],
+            source: `built-in us-east-1 prices from aws.amazon.com/cognito/pricing, 2026-12-10 (${why})`,
+        });
+        const filters = [
+            { Type: "TERM_MATCH", Field: "serviceCode", Value: "AmazonCognito" },
+            { Type: "TERM_MATCH", Field: "regionCode", Value: this.region },
+            { Type: "TERM_MATCH", Field: "operation", Value: operation },
+        ];
+        for (const [field, value] of Object.entries(extra)) filters.push({ Type: "TERM_MATCH", Field: field, Value: value });
+        try {
+            const response = aws.post("https://api.pricing.us-east-1.amazonaws.com/", {
+                service: "pricing",
+                region: "us-east-1",
+                headers: {
+                    "Content-Type": "application/x-amz-json-1.1",
+                    "X-Amz-Target": "AWSPriceListService.GetProducts",
+                },
+                body: JSON.stringify({ ServiceCode: "AmazonCognito", Filters: filters, MaxResults: 10 }),
+                timeout: 30000,
+            });
+            if (response.statusCode !== 200) return fallback(`Price List API answered ${response.statusCode || response.error || "nothing"}`);
+            const tiers = parsePriceTiers(response.body || "{}");
+            if (tiers.length === 0 || !tiers.some((t) => t.price > 0)) return fallback(`Price List API has no ${operation} price for ${this.region}`);
+            return { tiers, source: "AWS Price List API" };
+        } catch (_e) {
+            return fallback("Price List API answer could not be read");
+        }
     }
 
     /** Finds a User Pool by name, following ListUserPools pages. */

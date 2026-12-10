@@ -77,7 +77,7 @@ function handle(s: CognitoState, req: Request): Response {
     switch (action) {
         case "CreateUserPool": {
             const id = `us-east-1_P${String(++s.next).padStart(7, "0")}`;
-            const pool: any = { Id: id, Name: b.PoolName, Arn: `arn:aws:cognito-idp:us-east-1:${ACCOUNT}:userpool/${id}`, CreationDate: now, LastModifiedDate: now, EstimatedNumberOfUsers: 0, LambdaConfig: {} };
+            const pool: any = { Id: id, Name: b.PoolName, Arn: `arn:aws:cognito-idp:us-east-1:${ACCOUNT}:userpool/${id}`, CreationDate: now, LastModifiedDate: now, EstimatedNumberOfUsers: 0, LambdaConfig: {}, UserPoolTier: "ESSENTIALS" };
             for (const [k, v] of Object.entries(b)) if (k !== "PoolName") pool[k] = v;
             if (!pool.MfaConfiguration) pool.MfaConfiguration = "OFF";
             s.pools.set(id, pool);

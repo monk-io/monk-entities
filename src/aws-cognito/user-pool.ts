@@ -1,7 +1,30 @@
 import { action, type Args } from "monkec/base";
 import cli from "cli";
 import { ensureCreated } from "monkec/resilience";
-import { AWSCognitoEntity, isNotFound, type AWSCognitoDefinition, type AWSCognitoState } from "./cognito-base.ts";
+import { AWSCognitoEntity, isNotFound, tieredCost, type AWSCognitoDefinition, type AWSCognitoState } from "./cognito-base.ts";
+
+/** Pools created before this time (2024-11-23T00:00:00Z) keep Lite's legacy pricing. */
+const LEGACY_PRICING_BEFORE = 1732320000;
+
+interface UserPoolCostPart {
+    name: string;
+    units: number;
+    free: number;
+    billable: number;
+    amount: number;
+}
+
+interface UserPoolCost {
+    tier: string;
+    legacy: boolean;
+    mau: number;
+    mauSource: string;
+    federated: number;
+    applyFree: boolean;
+    parts: UserPoolCostPart[];
+    total: number;
+    source: string;
+}
 
 /**
  * A versioned Lambda trigger (pre token generation, custom senders).
@@ -245,6 +268,24 @@ export interface UserPoolDefinition extends AWSCognitoDefinition {
      * (see aws-lambda/permission). Removing a key removes the trigger.
      */
     lambda_config?: UserPoolLambdaConfig;
+
+    /**
+     * @description Expected monthly active users signing in directly or with social providers,
+     * for the cost actions. Without it they assume every user in the pool is active (an upper bound).
+     */
+    estimated_monthly_active_users?: number;
+
+    /**
+     * @description Expected monthly active users signing in through SAML or OIDC identity providers,
+     * for the cost actions (billed at the SAML/OIDC rate on the Lite tier)
+     */
+    estimated_monthly_federated_users?: number;
+
+    /**
+     * @description Whether the cost actions deduct Cognito's free tier (default true). The free tier
+     * is per AWS account, not per pool: set false for all but one pool to avoid counting it twice.
+     */
+    apply_free_tier?: boolean;
 
     /**
      * @description Tags to apply to the User Pool
@@ -652,6 +693,105 @@ export class UserPool extends AWSCognitoEntity<UserPoolDefinition, UserPoolState
             const errorMsg = `Failed to create user: ${error instanceof Error ? error.message : 'Unknown error'}`;
             cli.output(errorMsg);
             throw new Error(errorMsg);
+        }
+    }
+
+    /** What the pool costs a month, by part, from its tier and the expected users. */
+    private estimateMonthlyCost(): UserPoolCost {
+        if (!this.state.user_pool_id) throw new Error("User Pool not created yet");
+        const described = this.checkUserPoolExistsById(this.state.user_pool_id);
+        if (!described?.UserPool) throw new Error(`User Pool ${this.state.user_pool_id} not found`);
+        const pool = described.UserPool;
+        const d = this.definition;
+
+        const tier = typeof pool.UserPoolTier === "string" && pool.UserPoolTier ? pool.UserPoolTier : "ESSENTIALS";
+        const created = typeof pool.CreationDate === "number" ? pool.CreationDate : undefined;
+        // Lite pools created on or before 2024-11-22 keep the older 50,000 free MAUs.
+        const legacy = tier === "LITE" && created !== undefined && created < LEGACY_PRICING_BEFORE;
+        const applyFree = d.apply_free_tier !== false;
+
+        let mau: number;
+        let mauSource = "estimated_monthly_active_users";
+        if (typeof d.estimated_monthly_active_users === "number") {
+            mau = d.estimated_monthly_active_users;
+        } else {
+            mau = typeof pool.EstimatedNumberOfUsers === "number" ? pool.EstimatedNumberOfUsers : 0;
+            mauSource = "all users in the pool (EstimatedNumberOfUsers), an upper bound: Cognito reports no MAU figure; set estimated_monthly_active_users";
+        }
+        const federated = d.estimated_monthly_federated_users ?? 0;
+
+        const parts: UserPoolCostPart[] = [];
+        const sources: string[] = [];
+        const price = (operation: string) => {
+            const p = this.priceTiers(operation);
+            if (sources.indexOf(p.source) < 0) sources.push(p.source);
+            return p.tiers;
+        };
+
+        // Direct and social sign-in MAUs. On Essentials and Plus, federated
+        // users count as MAUs at the tier's rate; on Lite they are billed at
+        // the SAML/OIDC rate below.
+        const plan: Record<string, { operation: string; free: number }> = {
+            LITE: legacy ? { operation: "CognitoUserPoolsOperation", free: 50000 } : { operation: "CognitoLiteOperation", free: 10000 },
+            ESSENTIALS: { operation: "CognitoEssentialsOperation", free: 10000 },
+            PLUS: { operation: "CognitoPlusOperation", free: 0 },
+        };
+        const p = plan[tier] ?? plan.ESSENTIALS;
+        const users = tier === "LITE" ? mau : mau + federated;
+        const free = applyFree ? p.free : 0;
+        const billable = Math.max(0, users - free);
+        parts.push({ name: `${tier} MAUs`, units: users, free, billable, amount: tieredCost(billable, price(p.operation)) });
+
+        if (tier === "LITE" && federated > 0) {
+            const fedFree = applyFree ? 50 : 0;
+            const fedBillable = Math.max(0, federated - fedFree);
+            parts.push({ name: "SAML/OIDC federated MAUs", units: federated, free: fedFree, billable: fedBillable, amount: tieredCost(fedBillable, price("CognitoEnterpriseOperation")) });
+        }
+
+        const asf = (pool.UserPoolAddOns as { AdvancedSecurityMode?: string } | undefined)?.AdvancedSecurityMode;
+        if (tier !== "PLUS" && (asf === "AUDIT" || asf === "ENFORCED")) {
+            const asfUsers = mau + federated;
+            parts.push({ name: `Advanced security (${asf}) MAUs`, units: asfUsers, free: 0, billable: asfUsers, amount: tieredCost(asfUsers, price("CognitoASFOperation")) });
+        }
+
+        const total = parts.reduce((sum, x) => sum + x.amount, 0);
+        return { tier, legacy, mau, mauSource, federated, applyFree, parts, total, source: sources.join("; ") };
+    }
+
+    @action("get-cost-estimate")
+    getCostEstimate(): void {
+        const c = this.estimateMonthlyCost();
+        cli.output(`Cost estimate for Cognito User Pool ${this.state.user_pool_name} (${this.state.user_pool_id})`);
+        cli.output("=".repeat(60));
+        cli.output(`Region: ${this.region}`);
+        cli.output(`Feature plan: ${c.tier}${c.legacy ? " (legacy pricing: pool created on or before 2024-11-22, 50,000 free MAUs)" : ""}`);
+        cli.output(`Monthly active users: ${c.mau.toLocaleString()} (from ${c.mauSource})`);
+        if (c.federated > 0) cli.output(`Federated (SAML/OIDC) MAUs: ${c.federated.toLocaleString()} (from estimated_monthly_federated_users)`);
+        cli.output(`Prices: ${c.source}`);
+        cli.output("");
+        for (const part of c.parts) {
+            cli.output(`${part.name}: ${part.units.toLocaleString()} users, ${part.free.toLocaleString()} free, ${part.billable.toLocaleString()} billed: $${part.amount.toFixed(2)}`);
+        }
+        cli.output("=".repeat(60));
+        cli.output(`ESTIMATED MONTHLY COST: $${c.total.toFixed(2)}`);
+        cli.output("=".repeat(60));
+        cli.output("Notes:");
+        cli.output(`- The free tier (10,000 MAUs on Lite and Essentials, 50 SAML/OIDC MAUs) is per AWS account, not per pool; ${c.applyFree ? "it is deducted here in full" : "it is not deducted here (apply_free_tier: false)"}.`);
+        cli.output("- Machine-to-machine token requests are estimated on each user-pool-client using client_credentials.");
+        cli.output("- SMS messages (billed by Amazon SNS) and email sent through Amazon SES are not included.");
+    }
+
+    @action("costs")
+    costs(): void {
+        if (!this.state.user_pool_id) {
+            cli.output(JSON.stringify({ type: "aws-cognito-user-pool", costs: { month: { amount: "0", currency: "USD" } } }));
+            return;
+        }
+        try {
+            const c = this.estimateMonthlyCost();
+            cli.output(JSON.stringify({ type: "aws-cognito-user-pool", costs: { month: { amount: c.total.toFixed(2), currency: "USD" } } }));
+        } catch (error) {
+            cli.output(JSON.stringify({ type: "aws-cognito-user-pool", costs: { month: { amount: "0", currency: "USD", error: (error as Error).message } } }));
         }
     }
 

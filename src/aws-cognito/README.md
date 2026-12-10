@@ -180,8 +180,8 @@ m2m-client:
 
 | Entity | Actions |
 |---|---|
-| user-pool | `get-pool-info`, `list-users` (`limit`, `pagination_token`), `create-user` (`username`, `message_action`, `temporary_password`, `user_attributes`) |
-| user-pool-client | `get-client-info`, `get-oauth-config`, `test-auth-config` |
+| user-pool | `get-cost-estimate`, `costs`, `get-pool-info`, `list-users` (`limit`, `pagination_token`), `create-user` (`username`, `message_action`, `temporary_password`, `user_attributes`) |
+| user-pool-client | `get-cost-estimate`, `costs`, `get-client-info`, `get-oauth-config`, `test-auth-config` |
 | resource-server | `get-resource-server` |
 | user-pool-domain | `get-domain-info`, `get-hosted-ui-url`, `debug-domain`, `test-domain-access` |
 | identity-provider | `get-provider-info`, `test-provider-config`, `list-providers` |
@@ -207,7 +207,8 @@ m2m-client:
         "cognito-idp:CreateIdentityProvider", "cognito-idp:DescribeIdentityProvider",
         "cognito-idp:UpdateIdentityProvider", "cognito-idp:DeleteIdentityProvider", "cognito-idp:ListIdentityProviders",
         "cognito-idp:AdminCreateUser", "cognito-idp:ListUsers",
-        "cognito-identity:*"
+        "cognito-identity:*",
+        "pricing:GetProducts"
       ],
       "Resource": "*"
     }
@@ -245,6 +246,36 @@ sudo INPUT_DIR=./src/aws-cognito/ ./monkec.sh test --verbose
 
 ## Cost
 
-Cognito bills user pools by monthly active users (with a free tier, depending on the
-pool's feature plan) and bills SMS messages separately. Resource servers, clients
-and domains add no cost of their own. See https://aws.amazon.com/cognito/pricing/.
+The billable entities have `get-cost-estimate` (readable breakdown) and `costs`
+(JSON for Monk billing) actions:
+
+- **user-pool**: monthly active users (MAUs) at the pool's feature plan
+  (`UserPoolTier` from DescribeUserPool: LITE, ESSENTIALS or PLUS).
+  - Lite and Essentials: 10,000 free MAUs. Lite is tiered ($0.0055, $0.0046,
+    $0.00325, $0.0025 in us-east-1). Essentials costs $0.015 per MAU and Plus
+    $0.020 per MAU, with no free tier on Plus.
+  - Lite pools created on or before 2024-11-22 keep the older 50,000 free MAUs.
+  - Users signing in through SAML/OIDC (`estimated_monthly_federated_users`)
+    are billed at $0.015 after 50 free on Lite. On Essentials and Plus they
+    count as ordinary MAUs. They are counted on the pool only, never on
+    `identity-provider`.
+  - Advanced security (`user_pool_add_ons.AdvancedSecurityMode` AUDIT or
+    ENFORCED) adds $0.05 per MAU (lower above 50,000) on Lite and Essentials;
+    it is included in Plus.
+  - MAUs come from `estimated_monthly_active_users`. Cognito reports no MAU
+    figure, so without it all users in the pool (`EstimatedNumberOfUsers`)
+    are counted, which is an upper bound.
+  - The free tier is per AWS account, not per pool: with several pools in one
+    account, set `apply_free_tier: false` on all but one.
+- **user-pool-client** with `client_credentials`: no charge per client;
+  $0.00225 per successful token request (lower above 250,000 and 5,000,000)
+  from `estimated_monthly_token_requests`. No usage metric is read. Other
+  clients cost nothing.
+- **resource-server, user-pool-domain, identity-provider, identity-pool**:
+  free; they have no cost actions.
+
+Prices come from the AWS Price List API (service code `AmazonCognito`, filtered by
+the entity's region), which needs `pricing:GetProducts`. When it cannot be read the
+actions fall back to built-in us-east-1 prices from the public price list and
+https://aws.amazon.com/cognito/pricing/ (read 2026-12-10), and say so. SMS (SNS)
+and SES email are not included.
