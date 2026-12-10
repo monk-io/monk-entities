@@ -1,0 +1,545 @@
+{
+  "interactions": [
+    {
+      "body": "Action=GetCallerIdentity\u0026Version=2011-06-15",
+      "call": "Action=GetCallerIdentity",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cGetCallerIdentityResponse xmlns=\"https://sts.amazonaws.com/doc/2011-06-15/\"\u003e\n  \u003cGetCallerIdentityResult\u003e\n    \u003cArn\u003earn:aws:iam::123456789012:user/monk\u003c/Arn\u003e\n    \u003cUserId\u003eAIDAEXAMPLE0000000001\u003c/UserId\u003e\n    \u003cAccount\u003e123456789012\u003c/Account\u003e\n  \u003c/GetCallerIdentityResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e231d5116-15ec-4cd9-8aef-632f6a39750c\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/GetCallerIdentityResponse\u003e\n",
+      "status": 200,
+      "step": "iam-policy-1 create",
+      "url": "https://sts.amazonaws.com/"
+    },
+    {
+      "body": "Action=GetPolicy\u0026Version=2010-05-08\u0026PolicyArn=arn%3Aaws%3Aiam%3A%3A123456789012%3Apolicy%2Fmonk-entities-test%2Fmonk-entities-test-iam-policy",
+      "call": "Action=GetPolicy",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cErrorResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cError\u003e\n    \u003cType\u003eSender\u003c/Type\u003e\n    \u003cCode\u003eNoSuchEntity\u003c/Code\u003e\n    \u003cMessage\u003ePolicy arn:aws:iam::123456789012:policy/monk-entities-test/monk-entities-test-iam-policy was not found.\u003c/Message\u003e\n  \u003c/Error\u003e\n  \u003cRequestId\u003e1feee697-1de2-4e74-a060-b4c60e06ce05\u003c/RequestId\u003e\n\u003c/ErrorResponse\u003e\n",
+      "status": 404,
+      "step": "iam-policy-1 create",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=CreatePolicy\u0026Version=2010-05-08\u0026PolicyName=monk-entities-test-iam-policy\u0026PolicyDocument=%7B%22Statement%22%3A%5B%7B%22Action%22%3A%5B%22s3%3AGetObject%22%5D%2C%22Effect%22%3A%22Allow%22%2C%22Resource%22%3A%5B%22arn%3Aaws%3As3%3A%3A%3Amonk-entities-test-iam%2F*%22%5D%7D%5D%2C%22Version%22%3A%222012-10-17%22%7D\u0026Path=%2Fmonk-entities-test%2F\u0026Description=monk-entities%20recorded%20test\u0026Tags.member.1.Key=purpose\u0026Tags.member.1.Value=monk-entities-test\u0026Tags.member.2.Key=monk.io%2Fowner\u0026Tags.member.2.Value=templates%2Flocal%2Fenttest%2Fiam-policy-1",
+      "call": "Action=CreatePolicy",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cCreatePolicyResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cCreatePolicyResult\u003e\n    \u003cPolicy\u003e\n      \u003cPermissionsBoundaryUsageCount\u003e0\u003c/PermissionsBoundaryUsageCount\u003e\n      \u003cPath\u003e/monk-entities-test/\u003c/Path\u003e\n      \u003cUpdateDate\u003e2026-12-10T15:47:26Z\u003c/UpdateDate\u003e\n      \u003cDefaultVersionId\u003ev1\u003c/DefaultVersionId\u003e\n      \u003cPolicyId\u003eANPAEXAMPLE0000000001\u003c/PolicyId\u003e\n      \u003cIsAttachable\u003etrue\u003c/IsAttachable\u003e\n      \u003cPolicyName\u003emonk-entities-test-iam-policy\u003c/PolicyName\u003e\n      \u003cAttachmentCount\u003e0\u003c/AttachmentCount\u003e\n      \u003cArn\u003earn:aws:iam::123456789012:policy/monk-entities-test/monk-entities-test-iam-policy\u003c/Arn\u003e\n      \u003cTags\u003e\n        \u003cmember\u003e\n          \u003cValue\u003emonk-entities-test\u003c/Value\u003e\n          \u003cKey\u003epurpose\u003c/Key\u003e\n        \u003c/member\u003e\n        \u003cmember\u003e\n          \u003cValue\u003etemplates/local/enttest/iam-policy-1\u003c/Value\u003e\n          \u003cKey\u003emonk.io/owner\u003c/Key\u003e\n        \u003c/member\u003e\n      \u003c/Tags\u003e\n      \u003cCreateDate\u003e2026-12-10T15:47:26Z\u003c/CreateDate\u003e\n    \u003c/Policy\u003e\n  \u003c/CreatePolicyResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e54193168-2a7c-474d-8c19-922eddec67ca\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/CreatePolicyResponse\u003e\n",
+      "status": 200,
+      "step": "iam-policy-1 create",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=GetPolicy\u0026Version=2010-05-08\u0026PolicyArn=arn%3Aaws%3Aiam%3A%3A123456789012%3Apolicy%2Fmonk-entities-test%2Fmonk-entities-test-iam-policy",
+      "call": "Action=GetPolicy",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cGetPolicyResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cGetPolicyResult\u003e\n    \u003cPolicy\u003e\n      \u003cPermissionsBoundaryUsageCount\u003e0\u003c/PermissionsBoundaryUsageCount\u003e\n      \u003cPath\u003e/monk-entities-test/\u003c/Path\u003e\n      \u003cUpdateDate\u003e2026-12-10T15:47:26Z\u003c/UpdateDate\u003e\n      \u003cDefaultVersionId\u003ev1\u003c/DefaultVersionId\u003e\n      \u003cPolicyId\u003eANPAEXAMPLE0000000001\u003c/PolicyId\u003e\n      \u003cIsAttachable\u003etrue\u003c/IsAttachable\u003e\n      \u003cPolicyName\u003emonk-entities-test-iam-policy\u003c/PolicyName\u003e\n      \u003cDescription\u003emonk-entities recorded test\u003c/Description\u003e\n      \u003cAttachmentCount\u003e0\u003c/AttachmentCount\u003e\n      \u003cArn\u003earn:aws:iam::123456789012:policy/monk-entities-test/monk-entities-test-iam-policy\u003c/Arn\u003e\n      \u003cTags\u003e\n        \u003cmember\u003e\n          \u003cValue\u003emonk-entities-test\u003c/Value\u003e\n          \u003cKey\u003epurpose\u003c/Key\u003e\n        \u003c/member\u003e\n        \u003cmember\u003e\n          \u003cValue\u003etemplates/local/enttest/iam-policy-1\u003c/Value\u003e\n          \u003cKey\u003emonk.io/owner\u003c/Key\u003e\n        \u003c/member\u003e\n      \u003c/Tags\u003e\n      \u003cCreateDate\u003e2026-12-10T15:47:26Z\u003c/CreateDate\u003e\n    \u003c/Policy\u003e\n  \u003c/GetPolicyResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e66d09b06-7f08-4721-b094-d78ada38f9f6\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/GetPolicyResponse\u003e\n",
+      "status": 200,
+      "step": "iam-policy-1 check-readiness",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=GetPolicy\u0026Version=2010-05-08\u0026PolicyArn=arn%3Aaws%3Aiam%3A%3A123456789012%3Apolicy%2Fmonk-entities-test%2Fmonk-entities-test-iam-policy",
+      "call": "Action=GetPolicy",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cGetPolicyResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cGetPolicyResult\u003e\n    \u003cPolicy\u003e\n      \u003cPermissionsBoundaryUsageCount\u003e0\u003c/PermissionsBoundaryUsageCount\u003e\n      \u003cPath\u003e/monk-entities-test/\u003c/Path\u003e\n      \u003cUpdateDate\u003e2026-12-10T15:47:26Z\u003c/UpdateDate\u003e\n      \u003cDefaultVersionId\u003ev1\u003c/DefaultVersionId\u003e\n      \u003cPolicyId\u003eANPAEXAMPLE0000000001\u003c/PolicyId\u003e\n      \u003cIsAttachable\u003etrue\u003c/IsAttachable\u003e\n      \u003cPolicyName\u003emonk-entities-test-iam-policy\u003c/PolicyName\u003e\n      \u003cDescription\u003emonk-entities recorded test\u003c/Description\u003e\n      \u003cAttachmentCount\u003e0\u003c/AttachmentCount\u003e\n      \u003cArn\u003earn:aws:iam::123456789012:policy/monk-entities-test/monk-entities-test-iam-policy\u003c/Arn\u003e\n      \u003cTags\u003e\n        \u003cmember\u003e\n          \u003cValue\u003emonk-entities-test\u003c/Value\u003e\n          \u003cKey\u003epurpose\u003c/Key\u003e\n        \u003c/member\u003e\n        \u003cmember\u003e\n          \u003cValue\u003etemplates/local/enttest/iam-policy-1\u003c/Value\u003e\n          \u003cKey\u003emonk.io/owner\u003c/Key\u003e\n        \u003c/member\u003e\n      \u003c/Tags\u003e\n      \u003cCreateDate\u003e2026-12-10T15:47:26Z\u003c/CreateDate\u003e\n    \u003c/Policy\u003e\n  \u003c/GetPolicyResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e5a7dfb7d-965a-4b4e-af0e-c78b5e22bf29\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/GetPolicyResponse\u003e\n",
+      "status": 200,
+      "step": "iam-policy-1 update",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=GetPolicyVersion\u0026Version=2010-05-08\u0026PolicyArn=arn%3Aaws%3Aiam%3A%3A123456789012%3Apolicy%2Fmonk-entities-test%2Fmonk-entities-test-iam-policy\u0026VersionId=v1",
+      "call": "Action=GetPolicyVersion",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cGetPolicyVersionResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cGetPolicyVersionResult\u003e\n    \u003cPolicyVersion\u003e\n      \u003cVersionId\u003ev1\u003c/VersionId\u003e\n      \u003cIsDefaultVersion\u003etrue\u003c/IsDefaultVersion\u003e\n      \u003cDocument\u003e%7B%22Statement%22%3A%5B%7B%22Action%22%3A%5B%22s3%3AGetObject%22%5D%2C%22Effect%22%3A%22Allow%22%2C%22Resource%22%3A%5B%22arn%3Aaws%3As3%3A%3A%3Amonk-entities-test-iam%2F%2A%22%5D%7D%5D%2C%22Version%22%3A%222012-10-17%22%7D\u003c/Document\u003e\n      \u003cCreateDate\u003e2026-12-10T15:47:26Z\u003c/CreateDate\u003e\n    \u003c/PolicyVersion\u003e\n  \u003c/GetPolicyVersionResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e509b5438-1544-48ae-bdd1-2c88ec40988f\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/GetPolicyVersionResponse\u003e\n",
+      "status": 200,
+      "step": "iam-policy-1 update",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=ListPolicyVersions\u0026Version=2010-05-08\u0026PolicyArn=arn%3Aaws%3Aiam%3A%3A123456789012%3Apolicy%2Fmonk-entities-test%2Fmonk-entities-test-iam-policy",
+      "call": "Action=ListPolicyVersions",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cListPolicyVersionsResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cListPolicyVersionsResult\u003e\n    \u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\n    \u003cVersions\u003e\n      \u003cmember\u003e\n        \u003cVersionId\u003ev1\u003c/VersionId\u003e\n        \u003cIsDefaultVersion\u003etrue\u003c/IsDefaultVersion\u003e\n        \u003cCreateDate\u003e2026-12-10T15:47:26Z\u003c/CreateDate\u003e\n      \u003c/member\u003e\n    \u003c/Versions\u003e\n  \u003c/ListPolicyVersionsResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e3f689dd2-9070-4fe7-ac03-0c1f5bc403f9\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/ListPolicyVersionsResponse\u003e\n",
+      "status": 200,
+      "step": "iam-policy-1 update",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=CreatePolicyVersion\u0026Version=2010-05-08\u0026PolicyArn=arn%3Aaws%3Aiam%3A%3A123456789012%3Apolicy%2Fmonk-entities-test%2Fmonk-entities-test-iam-policy\u0026PolicyDocument=%7B%22Statement%22%3A%5B%7B%22Action%22%3A%5B%22s3%3AGetObject%22%2C%22s3%3AListBucket%22%5D%2C%22Effect%22%3A%22Allow%22%2C%22Resource%22%3A%5B%22arn%3Aaws%3As3%3A%3A%3Amonk-entities-test-iam%2F*%22%5D%7D%5D%2C%22Version%22%3A%222012-10-17%22%7D\u0026SetAsDefault=true",
+      "call": "Action=CreatePolicyVersion",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cCreatePolicyVersionResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cCreatePolicyVersionResult\u003e\n    \u003cPolicyVersion\u003e\n      \u003cVersionId\u003ev2\u003c/VersionId\u003e\n      \u003cIsDefaultVersion\u003etrue\u003c/IsDefaultVersion\u003e\n      \u003cCreateDate\u003e2026-12-10T15:47:27Z\u003c/CreateDate\u003e\n    \u003c/PolicyVersion\u003e\n  \u003c/CreatePolicyVersionResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e5280bb90-5da9-41ac-92c7-6c04dae7176f\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/CreatePolicyVersionResponse\u003e\n",
+      "status": 200,
+      "step": "iam-policy-1 update",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=ListPolicyTags\u0026Version=2010-05-08\u0026PolicyArn=arn%3Aaws%3Aiam%3A%3A123456789012%3Apolicy%2Fmonk-entities-test%2Fmonk-entities-test-iam-policy",
+      "call": "Action=ListPolicyTags",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cListPolicyTagsResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cListPolicyTagsResult\u003e\n    \u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\n    \u003cTags\u003e\n      \u003cmember\u003e\n        \u003cValue\u003etemplates/local/enttest/iam-policy-1\u003c/Value\u003e\n        \u003cKey\u003emonk.io/owner\u003c/Key\u003e\n      \u003c/member\u003e\n      \u003cmember\u003e\n        \u003cValue\u003emonk-entities-test\u003c/Value\u003e\n        \u003cKey\u003epurpose\u003c/Key\u003e\n      \u003c/member\u003e\n    \u003c/Tags\u003e\n  \u003c/ListPolicyTagsResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e3c49564d-7f88-476a-aeb2-35be1bcec0a7\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/ListPolicyTagsResponse\u003e\n",
+      "status": 200,
+      "step": "iam-policy-1 update",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=GetRole\u0026Version=2010-05-08\u0026RoleName=monk-entities-test-iam-role",
+      "call": "Action=GetRole",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cErrorResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cError\u003e\n    \u003cType\u003eSender\u003c/Type\u003e\n    \u003cCode\u003eNoSuchEntity\u003c/Code\u003e\n    \u003cMessage\u003eThe role with name monk-entities-test-iam-role cannot be found.\u003c/Message\u003e\n  \u003c/Error\u003e\n  \u003cRequestId\u003eefa90786-0183-465b-808c-9750c835c896\u003c/RequestId\u003e\n\u003c/ErrorResponse\u003e\n",
+      "status": 404,
+      "step": "iam-role-2 create",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=CreateRole\u0026Version=2010-05-08\u0026RoleName=monk-entities-test-iam-role\u0026AssumeRolePolicyDocument=%7B%22Statement%22%3A%5B%7B%22Action%22%3A%22sts%3AAssumeRole%22%2C%22Effect%22%3A%22Allow%22%2C%22Principal%22%3A%7B%22Service%22%3A%22lambda.amazonaws.com%22%7D%7D%5D%2C%22Version%22%3A%222012-10-17%22%7D\u0026Description=monk-entities%20recorded%20test\u0026Tags.member.1.Key=purpose\u0026Tags.member.1.Value=monk-entities-test\u0026Tags.member.2.Key=monk.io%2Fowner\u0026Tags.member.2.Value=templates%2Flocal%2Fenttest%2Fiam-role-2",
+      "call": "Action=CreateRole",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cCreateRoleResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cCreateRoleResult\u003e\n    \u003cRole\u003e\n      \u003cAssumeRolePolicyDocument\u003e%7B%22Statement%22%3A%5B%7B%22Action%22%3A%22sts%3AAssumeRole%22%2C%22Effect%22%3A%22Allow%22%2C%22Principal%22%3A%7B%22Service%22%3A%22lambda.amazonaws.com%22%7D%7D%5D%2C%22Version%22%3A%222012-10-17%22%7D\u003c/AssumeRolePolicyDocument\u003e\n      \u003cRoleId\u003eAROAEXAMPLE0000000001\u003c/RoleId\u003e\n      \u003cTags\u003e\n        \u003cmember\u003e\n          \u003cValue\u003emonk-entities-test\u003c/Value\u003e\n          \u003cKey\u003epurpose\u003c/Key\u003e\n        \u003c/member\u003e\n        \u003cmember\u003e\n          \u003cValue\u003etemplates/local/enttest/iam-role-2\u003c/Value\u003e\n          \u003cKey\u003emonk.io/owner\u003c/Key\u003e\n        \u003c/member\u003e\n      \u003c/Tags\u003e\n      \u003cPath\u003e/\u003c/Path\u003e\n      \u003cRoleName\u003emonk-entities-test-iam-role\u003c/RoleName\u003e\n      \u003cArn\u003earn:aws:iam::123456789012:role/monk-entities-test-iam-role\u003c/Arn\u003e\n      \u003cCreateDate\u003e2026-12-10T15:47:27Z\u003c/CreateDate\u003e\n    \u003c/Role\u003e\n  \u003c/CreateRoleResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003eb20ecdf1-9e1e-4316-9527-a6a9efb8b9c6\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/CreateRoleResponse\u003e\n",
+      "status": 200,
+      "step": "iam-role-2 create",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=AttachRolePolicy\u0026Version=2010-05-08\u0026RoleName=monk-entities-test-iam-role\u0026PolicyArn=arn%3Aaws%3Aiam%3A%3A123456789012%3Apolicy%2Fmonk-entities-test%2Fmonk-entities-test-iam-policy",
+      "call": "Action=AttachRolePolicy",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cAttachRolePolicyResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003efa53d33f-02e7-47b9-9464-e9cdf15683d7\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/AttachRolePolicyResponse\u003e\n",
+      "status": 200,
+      "step": "iam-role-2 create",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=GetRole\u0026Version=2010-05-08\u0026RoleName=monk-entities-test-iam-role",
+      "call": "Action=GetRole",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cGetRoleResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cGetRoleResult\u003e\n    \u003cRole\u003e\n      \u003cAssumeRolePolicyDocument\u003e%7B%22Version%22%3A%222012-10-17%22%2C%22Statement%22%3A%5B%7B%22Effect%22%3A%22Allow%22%2C%22Principal%22%3A%7B%22Service%22%3A%22lambda.amazonaws.com%22%7D%2C%22Action%22%3A%22sts%3AAssumeRole%22%7D%5D%7D\u003c/AssumeRolePolicyDocument\u003e\n      \u003cRoleId\u003eAROAEXAMPLE0000000001\u003c/RoleId\u003e\n      \u003cDescription\u003emonk-entities recorded test\u003c/Description\u003e\n      \u003cTags\u003e\n        \u003cmember\u003e\n          \u003cValue\u003emonk-entities-test\u003c/Value\u003e\n          \u003cKey\u003epurpose\u003c/Key\u003e\n        \u003c/member\u003e\n        \u003cmember\u003e\n          \u003cValue\u003etemplates/local/enttest/iam-role-2\u003c/Value\u003e\n          \u003cKey\u003emonk.io/owner\u003c/Key\u003e\n        \u003c/member\u003e\n      \u003c/Tags\u003e\n      \u003cMaxSigninSessionDuration\u003e3600\u003c/MaxSigninSessionDuration\u003e\n      \u003cPath\u003e/\u003c/Path\u003e\n      \u003cMaxSessionDuration\u003e3600\u003c/MaxSessionDuration\u003e\n      \u003cRoleLastUsed/\u003e\n      \u003cRoleName\u003emonk-entities-test-iam-role\u003c/RoleName\u003e\n      \u003cArn\u003earn:aws:iam::123456789012:role/monk-entities-test-iam-role\u003c/Arn\u003e\n      \u003cCreateDate\u003e2026-12-10T15:47:27Z\u003c/CreateDate\u003e\n    \u003c/Role\u003e\n  \u003c/GetRoleResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e1d565779-7552-4fc2-815c-c0bb4540bfa3\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/GetRoleResponse\u003e\n",
+      "status": 200,
+      "step": "iam-role-2 check-readiness",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=ListAttachedRolePolicies\u0026Version=2010-05-08\u0026RoleName=monk-entities-test-iam-role",
+      "call": "Action=ListAttachedRolePolicies",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cListAttachedRolePoliciesResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cListAttachedRolePoliciesResult\u003e\n    \u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\n    \u003cAttachedPolicies\u003e\n      \u003cmember\u003e\n        \u003cPolicyArn\u003earn:aws:iam::123456789012:policy/monk-entities-test/monk-entities-test-iam-policy\u003c/PolicyArn\u003e\n        \u003cPolicyName\u003emonk-entities-test-iam-policy\u003c/PolicyName\u003e\n      \u003c/member\u003e\n    \u003c/AttachedPolicies\u003e\n  \u003c/ListAttachedRolePoliciesResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003eeac33620-33be-490b-8a36-35648fa2ab28\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/ListAttachedRolePoliciesResponse\u003e\n",
+      "status": 200,
+      "step": "iam-role-2 check-readiness",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=GetRole\u0026Version=2010-05-08\u0026RoleName=monk-entities-test-iam-role",
+      "call": "Action=GetRole",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cGetRoleResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cGetRoleResult\u003e\n    \u003cRole\u003e\n      \u003cAssumeRolePolicyDocument\u003e%7B%22Version%22%3A%222012-10-17%22%2C%22Statement%22%3A%5B%7B%22Effect%22%3A%22Allow%22%2C%22Principal%22%3A%7B%22Service%22%3A%22lambda.amazonaws.com%22%7D%2C%22Action%22%3A%22sts%3AAssumeRole%22%7D%5D%7D\u003c/AssumeRolePolicyDocument\u003e\n      \u003cRoleId\u003eAROAEXAMPLE0000000001\u003c/RoleId\u003e\n      \u003cDescription\u003emonk-entities recorded test\u003c/Description\u003e\n      \u003cTags\u003e\n        \u003cmember\u003e\n          \u003cValue\u003emonk-entities-test\u003c/Value\u003e\n          \u003cKey\u003epurpose\u003c/Key\u003e\n        \u003c/member\u003e\n        \u003cmember\u003e\n          \u003cValue\u003etemplates/local/enttest/iam-role-2\u003c/Value\u003e\n          \u003cKey\u003emonk.io/owner\u003c/Key\u003e\n        \u003c/member\u003e\n      \u003c/Tags\u003e\n      \u003cMaxSigninSessionDuration\u003e3600\u003c/MaxSigninSessionDuration\u003e\n      \u003cPath\u003e/\u003c/Path\u003e\n      \u003cMaxSessionDuration\u003e3600\u003c/MaxSessionDuration\u003e\n      \u003cRoleLastUsed/\u003e\n      \u003cRoleName\u003emonk-entities-test-iam-role\u003c/RoleName\u003e\n      \u003cArn\u003earn:aws:iam::123456789012:role/monk-entities-test-iam-role\u003c/Arn\u003e\n      \u003cCreateDate\u003e2026-12-10T15:47:27Z\u003c/CreateDate\u003e\n    \u003c/Role\u003e\n  \u003c/GetRoleResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e1a34057a-a3f3-497d-9d6e-fa456cea06a6\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/GetRoleResponse\u003e\n",
+      "status": 200,
+      "step": "iam-role-2 update",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=UpdateRole\u0026Version=2010-05-08\u0026RoleName=monk-entities-test-iam-role\u0026Description=monk-entities%20recorded%20test%2C%20updated\u0026MaxSessionDuration=7200",
+      "call": "Action=UpdateRole",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cUpdateRoleResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cUpdateRoleResult/\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e95b98af3-17a3-40c7-9966-dec9ded151be\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/UpdateRoleResponse\u003e\n",
+      "status": 200,
+      "step": "iam-role-2 update",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=ListRoleTags\u0026Version=2010-05-08\u0026RoleName=monk-entities-test-iam-role",
+      "call": "Action=ListRoleTags",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cListRoleTagsResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cListRoleTagsResult\u003e\n    \u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\n    \u003cTags\u003e\n      \u003cmember\u003e\n        \u003cValue\u003emonk-entities-test\u003c/Value\u003e\n        \u003cKey\u003epurpose\u003c/Key\u003e\n      \u003c/member\u003e\n      \u003cmember\u003e\n        \u003cValue\u003etemplates/local/enttest/iam-role-2\u003c/Value\u003e\n        \u003cKey\u003emonk.io/owner\u003c/Key\u003e\n      \u003c/member\u003e\n    \u003c/Tags\u003e\n  \u003c/ListRoleTagsResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e6b101a57-c949-4fb1-88f4-409efddb0150\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/ListRoleTagsResponse\u003e\n",
+      "status": 200,
+      "step": "iam-role-2 update",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=ListAttachedRolePolicies\u0026Version=2010-05-08\u0026RoleName=monk-entities-test-iam-role",
+      "call": "Action=ListAttachedRolePolicies",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cListAttachedRolePoliciesResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cListAttachedRolePoliciesResult\u003e\n    \u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\n    \u003cAttachedPolicies\u003e\n      \u003cmember\u003e\n        \u003cPolicyArn\u003earn:aws:iam::123456789012:policy/monk-entities-test/monk-entities-test-iam-policy\u003c/PolicyArn\u003e\n        \u003cPolicyName\u003emonk-entities-test-iam-policy\u003c/PolicyName\u003e\n      \u003c/member\u003e\n    \u003c/AttachedPolicies\u003e\n  \u003c/ListAttachedRolePoliciesResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e3362fa87-ff6b-4715-9927-e92b0919c112\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/ListAttachedRolePoliciesResponse\u003e\n",
+      "status": 200,
+      "step": "iam-role-2 update",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=GetRole\u0026Version=2010-05-08\u0026RoleName=monk-entities-test-iam-role",
+      "call": "Action=GetRole",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cGetRoleResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cGetRoleResult\u003e\n    \u003cRole\u003e\n      \u003cAssumeRolePolicyDocument\u003e%7B%22Version%22%3A%222012-10-17%22%2C%22Statement%22%3A%5B%7B%22Effect%22%3A%22Allow%22%2C%22Principal%22%3A%7B%22Service%22%3A%22lambda.amazonaws.com%22%7D%2C%22Action%22%3A%22sts%3AAssumeRole%22%7D%5D%7D\u003c/AssumeRolePolicyDocument\u003e\n      \u003cRoleId\u003eAROAEXAMPLE0000000001\u003c/RoleId\u003e\n      \u003cDescription\u003emonk-entities recorded test, updated\u003c/Description\u003e\n      \u003cTags\u003e\n        \u003cmember\u003e\n          \u003cValue\u003emonk-entities-test\u003c/Value\u003e\n          \u003cKey\u003epurpose\u003c/Key\u003e\n        \u003c/member\u003e\n        \u003cmember\u003e\n          \u003cValue\u003etemplates/local/enttest/iam-role-2\u003c/Value\u003e\n          \u003cKey\u003emonk.io/owner\u003c/Key\u003e\n        \u003c/member\u003e\n      \u003c/Tags\u003e\n      \u003cMaxSigninSessionDuration\u003e7200\u003c/MaxSigninSessionDuration\u003e\n      \u003cPath\u003e/\u003c/Path\u003e\n      \u003cMaxSessionDuration\u003e7200\u003c/MaxSessionDuration\u003e\n      \u003cRoleLastUsed/\u003e\n      \u003cRoleName\u003emonk-entities-test-iam-role\u003c/RoleName\u003e\n      \u003cArn\u003earn:aws:iam::123456789012:role/monk-entities-test-iam-role\u003c/Arn\u003e\n      \u003cCreateDate\u003e2026-12-10T15:47:27Z\u003c/CreateDate\u003e\n    \u003c/Role\u003e\n  \u003c/GetRoleResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003eabbfb94a-e691-4385-aa53-82f283e05cdc\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/GetRoleResponse\u003e\n",
+      "status": 200,
+      "step": "iam-role-2 get-info",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=ListAttachedRolePolicies\u0026Version=2010-05-08\u0026RoleName=monk-entities-test-iam-role",
+      "call": "Action=ListAttachedRolePolicies",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cListAttachedRolePoliciesResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cListAttachedRolePoliciesResult\u003e\n    \u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\n    \u003cAttachedPolicies\u003e\n      \u003cmember\u003e\n        \u003cPolicyArn\u003earn:aws:iam::123456789012:policy/monk-entities-test/monk-entities-test-iam-policy\u003c/PolicyArn\u003e\n        \u003cPolicyName\u003emonk-entities-test-iam-policy\u003c/PolicyName\u003e\n      \u003c/member\u003e\n    \u003c/AttachedPolicies\u003e\n  \u003c/ListAttachedRolePoliciesResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003eac08b734-25fa-4bd1-99de-c6a4aa372fd3\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/ListAttachedRolePoliciesResponse\u003e\n",
+      "status": 200,
+      "step": "iam-role-2 get-info",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=GetUser\u0026Version=2010-05-08\u0026UserName=monk-entities-test-iam-user",
+      "call": "Action=GetUser",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cErrorResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cError\u003e\n    \u003cType\u003eSender\u003c/Type\u003e\n    \u003cCode\u003eNoSuchEntity\u003c/Code\u003e\n    \u003cMessage\u003eThe user with name monk-entities-test-iam-user cannot be found.\u003c/Message\u003e\n  \u003c/Error\u003e\n  \u003cRequestId\u003e84b9add9-5d06-43d2-ad88-d41baeaa8387\u003c/RequestId\u003e\n\u003c/ErrorResponse\u003e\n",
+      "status": 404,
+      "step": "iam-user-3 create",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=CreateUser\u0026Version=2010-05-08\u0026UserName=monk-entities-test-iam-user\u0026Tags.member.1.Key=purpose\u0026Tags.member.1.Value=monk-entities-test\u0026Tags.member.2.Key=monk.io%2Fowner\u0026Tags.member.2.Value=templates%2Flocal%2Fenttest%2Fiam-user-3",
+      "call": "Action=CreateUser",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cCreateUserResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cCreateUserResult\u003e\n    \u003cUser\u003e\n      \u003cPath\u003e/\u003c/Path\u003e\n      \u003cUserName\u003emonk-entities-test-iam-user\u003c/UserName\u003e\n      \u003cArn\u003earn:aws:iam::123456789012:user/monk-entities-test-iam-user\u003c/Arn\u003e\n      \u003cUserId\u003eAIDAEXAMPLE0000000002\u003c/UserId\u003e\n      \u003cTags\u003e\n        \u003cmember\u003e\n          \u003cValue\u003emonk-entities-test\u003c/Value\u003e\n          \u003cKey\u003epurpose\u003c/Key\u003e\n        \u003c/member\u003e\n        \u003cmember\u003e\n          \u003cValue\u003etemplates/local/enttest/iam-user-3\u003c/Value\u003e\n          \u003cKey\u003emonk.io/owner\u003c/Key\u003e\n        \u003c/member\u003e\n      \u003c/Tags\u003e\n      \u003cCreateDate\u003e2026-12-10T15:47:29Z\u003c/CreateDate\u003e\n    \u003c/User\u003e\n  \u003c/CreateUserResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003ec4526c13-f75e-4e23-92a2-0e81575d1ab2\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/CreateUserResponse\u003e\n",
+      "status": 200,
+      "step": "iam-user-3 create",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=AttachUserPolicy\u0026Version=2010-05-08\u0026UserName=monk-entities-test-iam-user\u0026PolicyArn=arn%3Aaws%3Aiam%3A%3A123456789012%3Apolicy%2Fmonk-entities-test%2Fmonk-entities-test-iam-policy",
+      "call": "Action=AttachUserPolicy",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cAttachUserPolicyResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e356757de-0009-47e1-88ad-a56e470df245\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/AttachUserPolicyResponse\u003e\n",
+      "status": 200,
+      "step": "iam-user-3 create",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=CreateAccessKey\u0026Version=2010-05-08\u0026UserName=monk-entities-test-iam-user",
+      "call": "Action=CreateAccessKey",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cCreateAccessKeyResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cCreateAccessKeyResult\u003e\n    \u003cAccessKey\u003e\n      \u003cAccessKeyId\u003eAKIAEXAMPLE000000001\u003c/AccessKeyId\u003e\n      \u003cSecretAccessKey\u003eREDACTED\u003c/SecretAccessKey\u003e\n      \u003cUserName\u003emonk-entities-test-iam-user\u003c/UserName\u003e\n      \u003cStatus\u003eActive\u003c/Status\u003e\n      \u003cCreateDate\u003e2026-12-10T15:47:30Z\u003c/CreateDate\u003e\n    \u003c/AccessKey\u003e\n  \u003c/CreateAccessKeyResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003eb7f9d573-9b5f-4880-b8f7-ad8d5d402bad\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/CreateAccessKeyResponse\u003e\n",
+      "status": 200,
+      "step": "iam-user-3 create",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=GetUser\u0026Version=2010-05-08\u0026UserName=monk-entities-test-iam-user",
+      "call": "Action=GetUser",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cGetUserResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cGetUserResult\u003e\n    \u003cUser\u003e\n      \u003cPath\u003e/\u003c/Path\u003e\n      \u003cUserName\u003emonk-entities-test-iam-user\u003c/UserName\u003e\n      \u003cArn\u003earn:aws:iam::123456789012:user/monk-entities-test-iam-user\u003c/Arn\u003e\n      \u003cUserId\u003eAIDAEXAMPLE0000000002\u003c/UserId\u003e\n      \u003cTags\u003e\n        \u003cmember\u003e\n          \u003cValue\u003emonk-entities-test\u003c/Value\u003e\n          \u003cKey\u003epurpose\u003c/Key\u003e\n        \u003c/member\u003e\n        \u003cmember\u003e\n          \u003cValue\u003etemplates/local/enttest/iam-user-3\u003c/Value\u003e\n          \u003cKey\u003emonk.io/owner\u003c/Key\u003e\n        \u003c/member\u003e\n      \u003c/Tags\u003e\n      \u003cCreateDate\u003e2026-12-10T15:47:29Z\u003c/CreateDate\u003e\n    \u003c/User\u003e\n  \u003c/GetUserResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e88e3cb3e-a16f-4542-b0b6-d1fdbe807cf9\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/GetUserResponse\u003e\n",
+      "status": 200,
+      "step": "iam-user-3 check-readiness",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=ListAccessKeys\u0026Version=2010-05-08\u0026UserName=monk-entities-test-iam-user",
+      "call": "Action=ListAccessKeys",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cListAccessKeysResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cListAccessKeysResult\u003e\n    \u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\n    \u003cAccessKeyMetadata\u003e\n      \u003cmember\u003e\n        \u003cAccessKeyId\u003eAKIAEXAMPLE000000001\u003c/AccessKeyId\u003e\n        \u003cUserName\u003emonk-entities-test-iam-user\u003c/UserName\u003e\n        \u003cStatus\u003eActive\u003c/Status\u003e\n        \u003cCreateDate\u003e2026-12-10T15:47:30Z\u003c/CreateDate\u003e\n      \u003c/member\u003e\n    \u003c/AccessKeyMetadata\u003e\n  \u003c/ListAccessKeysResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003ecf8bb231-409e-46d3-8d71-1fe932d5b2a5\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/ListAccessKeysResponse\u003e\n",
+      "status": 200,
+      "step": "iam-user-3 regenerate-access-keys",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=CreateAccessKey\u0026Version=2010-05-08\u0026UserName=monk-entities-test-iam-user",
+      "call": "Action=CreateAccessKey",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cCreateAccessKeyResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cCreateAccessKeyResult\u003e\n    \u003cAccessKey\u003e\n      \u003cAccessKeyId\u003eAKIAEXAMPLE000000002\u003c/AccessKeyId\u003e\n      \u003cSecretAccessKey\u003eREDACTED\u003c/SecretAccessKey\u003e\n      \u003cUserName\u003emonk-entities-test-iam-user\u003c/UserName\u003e\n      \u003cStatus\u003eActive\u003c/Status\u003e\n      \u003cCreateDate\u003e2026-12-10T15:47:30Z\u003c/CreateDate\u003e\n    \u003c/AccessKey\u003e\n  \u003c/CreateAccessKeyResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e9958b203-9cdf-4f5a-87d7-23f559f40c13\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/CreateAccessKeyResponse\u003e\n",
+      "status": 200,
+      "step": "iam-user-3 regenerate-access-keys",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=DeleteAccessKey\u0026Version=2010-05-08\u0026UserName=monk-entities-test-iam-user\u0026AccessKeyId=AKIAEXAMPLE000000001",
+      "call": "Action=DeleteAccessKey",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cDeleteAccessKeyResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e57a56626-f3b9-4c49-8e98-963bca6507e3\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/DeleteAccessKeyResponse\u003e\n",
+      "status": 200,
+      "step": "iam-user-3 regenerate-access-keys",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=ListAccessKeys\u0026Version=2010-05-08\u0026UserName=monk-entities-test-iam-user",
+      "call": "Action=ListAccessKeys",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cListAccessKeysResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cListAccessKeysResult\u003e\n    \u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\n    \u003cAccessKeyMetadata\u003e\n      \u003cmember\u003e\n        \u003cAccessKeyId\u003eAKIAEXAMPLE000000002\u003c/AccessKeyId\u003e\n        \u003cUserName\u003emonk-entities-test-iam-user\u003c/UserName\u003e\n        \u003cStatus\u003eActive\u003c/Status\u003e\n        \u003cCreateDate\u003e2026-12-10T15:47:30Z\u003c/CreateDate\u003e\n      \u003c/member\u003e\n    \u003c/AccessKeyMetadata\u003e\n  \u003c/ListAccessKeysResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003ec632fe69-0c1b-4078-bb0c-2a8e63f7c70c\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/ListAccessKeysResponse\u003e\n",
+      "status": 200,
+      "step": "iam-user-3 list-access-keys",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=ListAccessKeys\u0026Version=2010-05-08\u0026UserName=monk-entities-test-iam-user",
+      "call": "Action=ListAccessKeys",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cListAccessKeysResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cListAccessKeysResult\u003e\n    \u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\n    \u003cAccessKeyMetadata\u003e\n      \u003cmember\u003e\n        \u003cAccessKeyId\u003eAKIAEXAMPLE000000002\u003c/AccessKeyId\u003e\n        \u003cUserName\u003emonk-entities-test-iam-user\u003c/UserName\u003e\n        \u003cStatus\u003eActive\u003c/Status\u003e\n        \u003cCreateDate\u003e2026-12-10T15:47:30Z\u003c/CreateDate\u003e\n      \u003c/member\u003e\n    \u003c/AccessKeyMetadata\u003e\n  \u003c/ListAccessKeysResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003eca2f3b5b-be76-43f3-86f8-b8c162d37999\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/ListAccessKeysResponse\u003e\n",
+      "status": 200,
+      "step": "iam-user-3 purge",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=DeleteAccessKey\u0026Version=2010-05-08\u0026UserName=monk-entities-test-iam-user\u0026AccessKeyId=AKIAEXAMPLE000000002",
+      "call": "Action=DeleteAccessKey",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cDeleteAccessKeyResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e0b5d437e-b58d-48df-9000-92fb5aa68e3c\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/DeleteAccessKeyResponse\u003e\n",
+      "status": 200,
+      "step": "iam-user-3 purge",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=ListAttachedUserPolicies\u0026Version=2010-05-08\u0026UserName=monk-entities-test-iam-user",
+      "call": "Action=ListAttachedUserPolicies",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cListAttachedUserPoliciesResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cListAttachedUserPoliciesResult\u003e\n    \u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\n    \u003cAttachedPolicies\u003e\n      \u003cmember\u003e\n        \u003cPolicyArn\u003earn:aws:iam::123456789012:policy/monk-entities-test/monk-entities-test-iam-policy\u003c/PolicyArn\u003e\n        \u003cPolicyName\u003emonk-entities-test-iam-policy\u003c/PolicyName\u003e\n      \u003c/member\u003e\n    \u003c/AttachedPolicies\u003e\n  \u003c/ListAttachedUserPoliciesResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003ee898f85d-94ec-46b5-83d6-75a88faa7996\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/ListAttachedUserPoliciesResponse\u003e\n",
+      "status": 200,
+      "step": "iam-user-3 purge",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=DetachUserPolicy\u0026Version=2010-05-08\u0026UserName=monk-entities-test-iam-user\u0026PolicyArn=arn%3Aaws%3Aiam%3A%3A123456789012%3Apolicy%2Fmonk-entities-test%2Fmonk-entities-test-iam-policy",
+      "call": "Action=DetachUserPolicy",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cDetachUserPolicyResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e611b90f7-b5fc-468b-b4ec-12c40d57982d\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/DetachUserPolicyResponse\u003e\n",
+      "status": 200,
+      "step": "iam-user-3 purge",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=ListUserPolicies\u0026Version=2010-05-08\u0026UserName=monk-entities-test-iam-user",
+      "call": "Action=ListUserPolicies",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cListUserPoliciesResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cListUserPoliciesResult\u003e\n    \u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\n    \u003cPolicyNames/\u003e\n  \u003c/ListUserPoliciesResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003ed2589a85-9295-446d-bb15-ae00822d2233\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/ListUserPoliciesResponse\u003e\n",
+      "status": 200,
+      "step": "iam-user-3 purge",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=ListGroupsForUser\u0026Version=2010-05-08\u0026UserName=monk-entities-test-iam-user",
+      "call": "Action=ListGroupsForUser",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cListGroupsForUserResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cListGroupsForUserResult\u003e\n    \u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\n    \u003cGroups/\u003e\n  \u003c/ListGroupsForUserResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003efe1976a6-96f1-4cfe-a6ff-edb29e453847\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/ListGroupsForUserResponse\u003e\n",
+      "status": 200,
+      "step": "iam-user-3 purge",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=DeleteLoginProfile\u0026Version=2010-05-08\u0026UserName=monk-entities-test-iam-user",
+      "call": "Action=DeleteLoginProfile",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cErrorResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cError\u003e\n    \u003cType\u003eSender\u003c/Type\u003e\n    \u003cCode\u003eNoSuchEntity\u003c/Code\u003e\n    \u003cMessage\u003eLogin Profile for User monk-entities-test-iam-user cannot be found.\u003c/Message\u003e\n  \u003c/Error\u003e\n  \u003cRequestId\u003e394bb1fb-a17d-4003-9a81-a988c45b5b97\u003c/RequestId\u003e\n\u003c/ErrorResponse\u003e\n",
+      "status": 404,
+      "step": "iam-user-3 purge",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=DeleteUser\u0026Version=2010-05-08\u0026UserName=monk-entities-test-iam-user",
+      "call": "Action=DeleteUser",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cDeleteUserResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003ec167ea20-256c-49d2-aacd-2eeaac745365\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/DeleteUserResponse\u003e\n",
+      "status": 200,
+      "step": "iam-user-3 purge",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=ListAttachedRolePolicies\u0026Version=2010-05-08\u0026RoleName=monk-entities-test-iam-role",
+      "call": "Action=ListAttachedRolePolicies",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cListAttachedRolePoliciesResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cListAttachedRolePoliciesResult\u003e\n    \u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\n    \u003cAttachedPolicies\u003e\n      \u003cmember\u003e\n        \u003cPolicyArn\u003earn:aws:iam::123456789012:policy/monk-entities-test/monk-entities-test-iam-policy\u003c/PolicyArn\u003e\n        \u003cPolicyName\u003emonk-entities-test-iam-policy\u003c/PolicyName\u003e\n      \u003c/member\u003e\n    \u003c/AttachedPolicies\u003e\n  \u003c/ListAttachedRolePoliciesResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e45785170-28a6-48af-9c78-c5be5fda9b4d\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/ListAttachedRolePoliciesResponse\u003e\n",
+      "status": 200,
+      "step": "iam-role-2 purge",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=DetachRolePolicy\u0026Version=2010-05-08\u0026RoleName=monk-entities-test-iam-role\u0026PolicyArn=arn%3Aaws%3Aiam%3A%3A123456789012%3Apolicy%2Fmonk-entities-test%2Fmonk-entities-test-iam-policy",
+      "call": "Action=DetachRolePolicy",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cDetachRolePolicyResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e8de5774a-42aa-43de-bf9d-2db7f5ec9b68\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/DetachRolePolicyResponse\u003e\n",
+      "status": 200,
+      "step": "iam-role-2 purge",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=ListRolePolicies\u0026Version=2010-05-08\u0026RoleName=monk-entities-test-iam-role",
+      "call": "Action=ListRolePolicies",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cListRolePoliciesResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cListRolePoliciesResult\u003e\n    \u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\n    \u003cPolicyNames/\u003e\n  \u003c/ListRolePoliciesResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003ebef376fb-eb55-4982-977a-3256189d7e4a\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/ListRolePoliciesResponse\u003e\n",
+      "status": 200,
+      "step": "iam-role-2 purge",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=DeleteRole\u0026Version=2010-05-08\u0026RoleName=monk-entities-test-iam-role",
+      "call": "Action=DeleteRole",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cDeleteRoleResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003eb8132d1d-fc45-458d-859c-026ad1430e10\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/DeleteRoleResponse\u003e\n",
+      "status": 200,
+      "step": "iam-role-2 purge",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=ListEntitiesForPolicy\u0026Version=2010-05-08\u0026PolicyArn=arn%3Aaws%3Aiam%3A%3A123456789012%3Apolicy%2Fmonk-entities-test%2Fmonk-entities-test-iam-policy\u0026MaxItems=1000",
+      "call": "Action=ListEntitiesForPolicy",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cListEntitiesForPolicyResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cListEntitiesForPolicyResult\u003e\n    \u003cPolicyRoles/\u003e\n    \u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\n    \u003cPolicyUsers/\u003e\n    \u003cPolicyGroups/\u003e\n  \u003c/ListEntitiesForPolicyResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003ebb3873d7-bc45-449f-953b-3de632bc6ba2\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/ListEntitiesForPolicyResponse\u003e\n",
+      "status": 200,
+      "step": "iam-policy-1 purge",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=ListPolicyVersions\u0026Version=2010-05-08\u0026PolicyArn=arn%3Aaws%3Aiam%3A%3A123456789012%3Apolicy%2Fmonk-entities-test%2Fmonk-entities-test-iam-policy",
+      "call": "Action=ListPolicyVersions",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cListPolicyVersionsResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cListPolicyVersionsResult\u003e\n    \u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\n    \u003cVersions\u003e\n      \u003cmember\u003e\n        \u003cVersionId\u003ev2\u003c/VersionId\u003e\n        \u003cIsDefaultVersion\u003etrue\u003c/IsDefaultVersion\u003e\n        \u003cCreateDate\u003e2026-12-10T15:47:27Z\u003c/CreateDate\u003e\n      \u003c/member\u003e\n      \u003cmember\u003e\n        \u003cVersionId\u003ev1\u003c/VersionId\u003e\n        \u003cIsDefaultVersion\u003efalse\u003c/IsDefaultVersion\u003e\n        \u003cCreateDate\u003e2026-12-10T15:47:26Z\u003c/CreateDate\u003e\n      \u003c/member\u003e\n    \u003c/Versions\u003e\n  \u003c/ListPolicyVersionsResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003ec67d442c-3ab1-46bf-a321-7b3e7e5b0004\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/ListPolicyVersionsResponse\u003e\n",
+      "status": 200,
+      "step": "iam-policy-1 purge",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=DeletePolicyVersion\u0026Version=2010-05-08\u0026PolicyArn=arn%3Aaws%3Aiam%3A%3A123456789012%3Apolicy%2Fmonk-entities-test%2Fmonk-entities-test-iam-policy\u0026VersionId=v1",
+      "call": "Action=DeletePolicyVersion",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cDeletePolicyVersionResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003ef971ac59-c978-400b-87f7-112fced2d4cd\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/DeletePolicyVersionResponse\u003e\n",
+      "status": 200,
+      "step": "iam-policy-1 purge",
+      "url": "https://iam.amazonaws.com/"
+    },
+    {
+      "body": "Action=DeletePolicy\u0026Version=2010-05-08\u0026PolicyArn=arn%3Aaws%3Aiam%3A%3A123456789012%3Apolicy%2Fmonk-entities-test%2Fmonk-entities-test-iam-policy",
+      "call": "Action=DeletePolicy",
+      "headers": {
+        "Content-Type": "text/xml"
+      },
+      "method": "POST",
+      "response": "\u003cDeletePolicyResponse xmlns=\"https://iam.amazonaws.com/doc/2010-05-08/\"\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e1f73d892-1fb1-474c-97a9-b6328a992762\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/DeletePolicyResponse\u003e\n",
+      "status": 200,
+      "step": "iam-policy-1 purge",
+      "url": "https://iam.amazonaws.com/"
+    }
+  ],
+  "recorded": "2026-12-10T15:47:25Z"
+}

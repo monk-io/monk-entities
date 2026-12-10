@@ -1,0 +1,1171 @@
+# Fault exploration outcomes, written by monk entity test --explore --update.
+# A change to any of them fails the exploration until accepted again.
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 check-readiness | POST iam.amazonaws.com/ Action=GetPolicy | 429 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 check-readiness | POST iam.amazonaws.com/ Action=GetPolicy | 500 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 check-readiness | POST iam.amazonaws.com/ Action=GetPolicy | 503 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 check-readiness | POST iam.amazonaws.com/ Action=GetPolicy | lost => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 check-readiness | POST iam.amazonaws.com/ Action=GetPolicy | malformed => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 check-readiness | POST iam.amazonaws.com/ Action=GetPolicy | reset => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 check-readiness | POST iam.amazonaws.com/ Action=GetPolicy | timeout => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | 429 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | 500 => converged
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | 503 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | lost => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | malformed => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | reset => converged
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | timeout => converged
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | 429 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | 500 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | 503 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | lost => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | malformed => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | reset => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | timeout => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 429 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 500 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 503 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | lost => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | malformed => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | reset => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | timeout => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 get-info | POST iam.amazonaws.com/ Action=GetPolicy | 429 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 get-info | POST iam.amazonaws.com/ Action=GetPolicy | 500 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 get-info | POST iam.amazonaws.com/ Action=GetPolicy | 503 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 get-info | POST iam.amazonaws.com/ Action=GetPolicy | lost => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 get-info | POST iam.amazonaws.com/ Action=GetPolicy | malformed => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 get-info | POST iam.amazonaws.com/ Action=GetPolicy | reset => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 get-info | POST iam.amazonaws.com/ Action=GetPolicy | timeout => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 get-info | POST iam.amazonaws.com/ Action=GetPolicyVersion | 429 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 get-info | POST iam.amazonaws.com/ Action=GetPolicyVersion | 500 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 get-info | POST iam.amazonaws.com/ Action=GetPolicyVersion | 503 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 get-info | POST iam.amazonaws.com/ Action=GetPolicyVersion | lost => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 get-info | POST iam.amazonaws.com/ Action=GetPolicyVersion | malformed => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 get-info | POST iam.amazonaws.com/ Action=GetPolicyVersion | reset => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 get-info | POST iam.amazonaws.com/ Action=GetPolicyVersion | timeout => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DeletePolicy | 429 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DeletePolicy | 500 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DeletePolicy | 503 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DeletePolicy | lost => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DeletePolicy | malformed => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DeletePolicy | reset => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DeletePolicy | timeout => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DeletePolicyVersion | 429 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DeletePolicyVersion | 500 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DeletePolicyVersion | 503 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DeletePolicyVersion | lost => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DeletePolicyVersion | malformed => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DeletePolicyVersion | reset => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DeletePolicyVersion | timeout => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DetachRolePolicy | 429 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DetachRolePolicy | 500 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DetachRolePolicy | 503 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DetachRolePolicy | lost => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DetachRolePolicy | malformed => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DetachRolePolicy | reset => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DetachRolePolicy | timeout => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=ListEntitiesForPolicy | 429 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=ListEntitiesForPolicy | 500 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=ListEntitiesForPolicy | 503 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=ListEntitiesForPolicy | lost => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=ListEntitiesForPolicy | malformed => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=ListEntitiesForPolicy | reset => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=ListEntitiesForPolicy | timeout => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=ListPolicyVersions | 429 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=ListPolicyVersions | 500 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=ListPolicyVersions | 503 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=ListPolicyVersions | lost => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=ListPolicyVersions | malformed => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=ListPolicyVersions | reset => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 purge | POST iam.amazonaws.com/ Action=ListPolicyVersions | timeout => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=CreatePolicyVersion | 429 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=CreatePolicyVersion | 500 => converged
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=CreatePolicyVersion | 503 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=CreatePolicyVersion | lost => converged
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=CreatePolicyVersion | malformed => converged
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=CreatePolicyVersion | reset => converged
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=CreatePolicyVersion | timeout => converged
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=DeletePolicyVersion | 429 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=DeletePolicyVersion | 500 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=DeletePolicyVersion | 503 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=DeletePolicyVersion | lost => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=DeletePolicyVersion | malformed => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=DeletePolicyVersion | reset => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=DeletePolicyVersion | timeout => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicy | 429 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicy | 500 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicy | 503 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicy | lost => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicy | malformed => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicy | reset => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicy | timeout => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicyVersion | 429 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicyVersion | 500 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicyVersion | 503 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicyVersion | lost => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicyVersion | malformed => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicyVersion | reset => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicyVersion | timeout => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyTags | 429 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyTags | 500 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyTags | 503 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyTags | lost => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyTags | malformed => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyTags | reset => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyTags | timeout => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyVersions | 429 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyVersions | 500 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyVersions | 503 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyVersions | lost => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyVersions | malformed => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyVersions | reset => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyVersions | timeout => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-role-2 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | 429 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-role-2 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | 500 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-role-2 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | 503 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-role-2 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | lost => duplicate
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-role-2 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | malformed => duplicate
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-role-2 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | reset => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-role-2 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | timeout => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-role-2 create | POST iam.amazonaws.com/ Action=CreateRole | 429 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-role-2 create | POST iam.amazonaws.com/ Action=CreateRole | 500 => converged
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-role-2 create | POST iam.amazonaws.com/ Action=CreateRole | 503 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-role-2 create | POST iam.amazonaws.com/ Action=CreateRole | lost => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-role-2 create | POST iam.amazonaws.com/ Action=CreateRole | malformed => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-role-2 create | POST iam.amazonaws.com/ Action=CreateRole | reset => converged
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-role-2 create | POST iam.amazonaws.com/ Action=CreateRole | timeout => converged
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | 429 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | 500 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | 503 => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | lost => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | malformed => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | reset => recovered
+a policy is created, versioned on change, and deleted with its versions and attachments | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | timeout => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | 429 => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | 500 => converged
+a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | 503 => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | lost => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | malformed => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | reset => converged
+a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | timeout => converged
+a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | 429 => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | 500 => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | 503 => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | lost => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | malformed => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | reset => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | timeout => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 429 => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 500 => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 503 => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | lost => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | malformed => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | reset => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | timeout => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST iam.amazonaws.com/ Action=GetPolicy | 429 => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST iam.amazonaws.com/ Action=GetPolicy | 500 => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST iam.amazonaws.com/ Action=GetPolicy | 503 => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST iam.amazonaws.com/ Action=GetPolicy | lost => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST iam.amazonaws.com/ Action=GetPolicy | malformed => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST iam.amazonaws.com/ Action=GetPolicy | reset => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST iam.amazonaws.com/ Action=GetPolicy | timeout => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST iam.amazonaws.com/ Action=ListPolicyTags | 429 => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST iam.amazonaws.com/ Action=ListPolicyTags | 500 => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST iam.amazonaws.com/ Action=ListPolicyTags | 503 => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST iam.amazonaws.com/ Action=ListPolicyTags | lost => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST iam.amazonaws.com/ Action=ListPolicyTags | malformed => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST iam.amazonaws.com/ Action=ListPolicyTags | reset => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST iam.amazonaws.com/ Action=ListPolicyTags | timeout => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 429 => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 500 => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 503 => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | lost => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | malformed => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | reset => recovered
+a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | timeout => recovered
+a role follows its definition on update | iam-role-1 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | 429 => recovered
+a role follows its definition on update | iam-role-1 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | 500 => recovered
+a role follows its definition on update | iam-role-1 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | 503 => recovered
+a role follows its definition on update | iam-role-1 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | lost => duplicate
+a role follows its definition on update | iam-role-1 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | malformed => duplicate
+a role follows its definition on update | iam-role-1 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | reset => recovered
+a role follows its definition on update | iam-role-1 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | timeout => recovered
+a role follows its definition on update | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | 429 => recovered
+a role follows its definition on update | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | 500 => converged
+a role follows its definition on update | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | 503 => recovered
+a role follows its definition on update | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | lost => recovered
+a role follows its definition on update | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | malformed => recovered
+a role follows its definition on update | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | reset => converged
+a role follows its definition on update | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | timeout => converged
+a role follows its definition on update | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | 429 => recovered
+a role follows its definition on update | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | 500 => recovered
+a role follows its definition on update | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | 503 => recovered
+a role follows its definition on update | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | lost => recovered
+a role follows its definition on update | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | malformed => recovered
+a role follows its definition on update | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | reset => recovered
+a role follows its definition on update | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | timeout => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=AttachRolePolicy | 429 => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=AttachRolePolicy | 500 => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=AttachRolePolicy | 503 => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=AttachRolePolicy | lost => duplicate
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=AttachRolePolicy | malformed => duplicate
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=AttachRolePolicy | reset => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=AttachRolePolicy | timeout => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=DetachRolePolicy | 429 => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=DetachRolePolicy | 500 => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=DetachRolePolicy | 503 => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=DetachRolePolicy | lost => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=DetachRolePolicy | malformed => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=DetachRolePolicy | reset => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=DetachRolePolicy | timeout => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=GetRole | 429 => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=GetRole | 500 => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=GetRole | 503 => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=GetRole | lost => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=GetRole | malformed => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=GetRole | reset => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=GetRole | timeout => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 429 => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 500 => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 503 => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | lost => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | malformed => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | reset => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | timeout => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=ListRoleTags | 429 => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=ListRoleTags | 500 => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=ListRoleTags | 503 => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=ListRoleTags | lost => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=ListRoleTags | malformed => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=ListRoleTags | reset => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=ListRoleTags | timeout => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=TagRole | 429 => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=TagRole | 500 => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=TagRole | 503 => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=TagRole | lost => duplicate
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=TagRole | malformed => duplicate
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=TagRole | reset => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=TagRole | timeout => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=UntagRole | 429 => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=UntagRole | 500 => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=UntagRole | 503 => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=UntagRole | lost => duplicate
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=UntagRole | malformed => duplicate
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=UntagRole | reset => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=UntagRole | timeout => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=UpdateAssumeRolePolicy | 429 => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=UpdateAssumeRolePolicy | 500 => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=UpdateAssumeRolePolicy | 503 => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=UpdateAssumeRolePolicy | lost => duplicate
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=UpdateAssumeRolePolicy | malformed => duplicate
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=UpdateAssumeRolePolicy | reset => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=UpdateAssumeRolePolicy | timeout => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=UpdateRole | 429 => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=UpdateRole | 500 => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=UpdateRole | 503 => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=UpdateRole | lost => duplicate
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=UpdateRole | malformed => duplicate
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=UpdateRole | reset => recovered
+a role follows its definition on update | iam-role-1 update | POST iam.amazonaws.com/ Action=UpdateRole | timeout => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=GetRole | 429 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=GetRole | 500 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=GetRole | 503 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=GetRole | lost => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=GetRole | malformed => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=GetRole | reset => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=GetRole | timeout => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 429 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 500 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 503 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | lost => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | malformed => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | reset => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | timeout => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | 429 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | 500 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | 503 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | lost => duplicate
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | malformed => duplicate
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | reset => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | timeout => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | 429 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | 500 => converged
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | 503 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | lost => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | malformed => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | reset => converged
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | timeout => converged
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | 429 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | 500 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | 503 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | lost => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | malformed => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | reset => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | timeout => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 get-info | POST iam.amazonaws.com/ Action=GetRole | 429 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 get-info | POST iam.amazonaws.com/ Action=GetRole | 500 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 get-info | POST iam.amazonaws.com/ Action=GetRole | 503 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 get-info | POST iam.amazonaws.com/ Action=GetRole | lost => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 get-info | POST iam.amazonaws.com/ Action=GetRole | malformed => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 get-info | POST iam.amazonaws.com/ Action=GetRole | reset => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 get-info | POST iam.amazonaws.com/ Action=GetRole | timeout => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 get-info | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 429 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 get-info | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 500 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 get-info | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 503 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 get-info | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | lost => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 get-info | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | malformed => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 get-info | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | reset => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 get-info | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | timeout => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=DeleteRole | 429 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=DeleteRole | 500 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=DeleteRole | 503 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=DeleteRole | lost => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=DeleteRole | malformed => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=DeleteRole | reset => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=DeleteRole | timeout => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=DeleteRolePolicy | 429 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=DeleteRolePolicy | 500 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=DeleteRolePolicy | 503 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=DeleteRolePolicy | lost => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=DeleteRolePolicy | malformed => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=DeleteRolePolicy | reset => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=DeleteRolePolicy | timeout => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=DetachRolePolicy | 429 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=DetachRolePolicy | 500 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=DetachRolePolicy | 503 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=DetachRolePolicy | lost => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=DetachRolePolicy | malformed => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=DetachRolePolicy | reset => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=DetachRolePolicy | timeout => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 429 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 500 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 503 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | lost => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | malformed => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | reset => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | timeout => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=ListRolePolicies | 429 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=ListRolePolicies | 500 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=ListRolePolicies | 503 => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=ListRolePolicies | lost => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=ListRolePolicies | malformed => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=ListRolePolicies | reset => recovered
+a role is created with its trust policy, tags and policies, and deleted with them | iam-role-1 purge | POST iam.amazonaws.com/ Action=ListRolePolicies | timeout => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | 429 => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | 500 => converged
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | 503 => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | lost => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | malformed => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | reset => converged
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | timeout => converged
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | 429 => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | 500 => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | 503 => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | lost => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | malformed => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | reset => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | timeout => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 429 => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 500 => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 503 => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | lost => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | malformed => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | reset => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | timeout => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=GetRole | 429 => converged
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=GetRole | 500 => converged
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=GetRole | 503 => converged
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=GetRole | lost => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=GetRole | malformed => converged
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=GetRole | reset => converged
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=GetRole | timeout => converged
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 429 => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 500 => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 503 => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | lost => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | malformed => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | reset => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | timeout => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | 429 => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | 500 => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | 503 => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | lost => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | malformed => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | reset => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | timeout => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 create | POST iam.amazonaws.com/ Action=CreateRole | 429 => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 create | POST iam.amazonaws.com/ Action=CreateRole | 500 => converged
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 create | POST iam.amazonaws.com/ Action=CreateRole | 503 => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 create | POST iam.amazonaws.com/ Action=CreateRole | lost => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 create | POST iam.amazonaws.com/ Action=CreateRole | malformed => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 create | POST iam.amazonaws.com/ Action=CreateRole | reset => converged
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 create | POST iam.amazonaws.com/ Action=CreateRole | timeout => converged
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | 429 => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | 500 => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | 503 => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | lost => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | malformed => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | reset => recovered
+a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | timeout => recovered
+a role that existed before is used, not changed, and left in place | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=GetRole | 429 => recovered
+a role that existed before is used, not changed, and left in place | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=GetRole | 500 => recovered
+a role that existed before is used, not changed, and left in place | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=GetRole | 503 => recovered
+a role that existed before is used, not changed, and left in place | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=GetRole | lost => recovered
+a role that existed before is used, not changed, and left in place | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=GetRole | malformed => recovered
+a role that existed before is used, not changed, and left in place | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=GetRole | reset => recovered
+a role that existed before is used, not changed, and left in place | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=GetRole | timeout => recovered
+a role that existed before is used, not changed, and left in place | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | 429 => recovered
+a role that existed before is used, not changed, and left in place | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | 500 => recovered
+a role that existed before is used, not changed, and left in place | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | 503 => recovered
+a role that existed before is used, not changed, and left in place | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | lost => recovered
+a role that existed before is used, not changed, and left in place | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | malformed => recovered
+a role that existed before is used, not changed, and left in place | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | reset => recovered
+a role that existed before is used, not changed, and left in place | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | timeout => recovered
+a role trusting a condition key with a slash keeps the key whole | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | 429 => recovered
+a role trusting a condition key with a slash keeps the key whole | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | 500 => converged
+a role trusting a condition key with a slash keeps the key whole | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | 503 => recovered
+a role trusting a condition key with a slash keeps the key whole | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | lost => recovered
+a role trusting a condition key with a slash keeps the key whole | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | malformed => recovered
+a role trusting a condition key with a slash keeps the key whole | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | reset => converged
+a role trusting a condition key with a slash keeps the key whole | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | timeout => converged
+a role trusting a condition key with a slash keeps the key whole | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | 429 => recovered
+a role trusting a condition key with a slash keeps the key whole | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | 500 => recovered
+a role trusting a condition key with a slash keeps the key whole | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | 503 => recovered
+a role trusting a condition key with a slash keeps the key whole | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | lost => recovered
+a role trusting a condition key with a slash keeps the key whole | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | malformed => recovered
+a role trusting a condition key with a slash keeps the key whole | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | reset => recovered
+a role trusting a condition key with a slash keeps the key whole | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | timeout => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 check-readiness | POST iam.amazonaws.com/ Action=GetUser | 429 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 check-readiness | POST iam.amazonaws.com/ Action=GetUser | 500 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 check-readiness | POST iam.amazonaws.com/ Action=GetUser | 503 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 check-readiness | POST iam.amazonaws.com/ Action=GetUser | lost => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 check-readiness | POST iam.amazonaws.com/ Action=GetUser | malformed => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 check-readiness | POST iam.amazonaws.com/ Action=GetUser | reset => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 check-readiness | POST iam.amazonaws.com/ Action=GetUser | timeout => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | 429 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | 500 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | 503 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | lost => duplicate
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | malformed => duplicate
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | reset => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | timeout => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateAccessKey | 429 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateAccessKey | 500 => converged
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateAccessKey | 503 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateAccessKey | lost => duplicate
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateAccessKey | malformed => duplicate
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateAccessKey | reset => converged
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateAccessKey | timeout => converged
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateUser | 429 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateUser | 500 => converged
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateUser | 503 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateUser | lost => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateUser | malformed => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateUser | reset => converged
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateUser | timeout => converged
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | 429 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | 500 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | 503 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | lost => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | malformed => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | reset => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | timeout => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 get-user-info | POST iam.amazonaws.com/ Action=GetUser | 429 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 get-user-info | POST iam.amazonaws.com/ Action=GetUser | 500 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 get-user-info | POST iam.amazonaws.com/ Action=GetUser | 503 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 get-user-info | POST iam.amazonaws.com/ Action=GetUser | lost => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 get-user-info | POST iam.amazonaws.com/ Action=GetUser | malformed => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 get-user-info | POST iam.amazonaws.com/ Action=GetUser | reset => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 get-user-info | POST iam.amazonaws.com/ Action=GetUser | timeout => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 get-user-info | POST iam.amazonaws.com/ Action=ListAttachedUserPolicies | 429 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 get-user-info | POST iam.amazonaws.com/ Action=ListAttachedUserPolicies | 500 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 get-user-info | POST iam.amazonaws.com/ Action=ListAttachedUserPolicies | 503 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 get-user-info | POST iam.amazonaws.com/ Action=ListAttachedUserPolicies | lost => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 get-user-info | POST iam.amazonaws.com/ Action=ListAttachedUserPolicies | malformed => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 get-user-info | POST iam.amazonaws.com/ Action=ListAttachedUserPolicies | reset => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 get-user-info | POST iam.amazonaws.com/ Action=ListAttachedUserPolicies | timeout => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 list-access-keys | POST iam.amazonaws.com/ Action=ListAccessKeys | 429 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 list-access-keys | POST iam.amazonaws.com/ Action=ListAccessKeys | 500 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 list-access-keys | POST iam.amazonaws.com/ Action=ListAccessKeys | 503 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 list-access-keys | POST iam.amazonaws.com/ Action=ListAccessKeys | lost => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 list-access-keys | POST iam.amazonaws.com/ Action=ListAccessKeys | malformed => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 list-access-keys | POST iam.amazonaws.com/ Action=ListAccessKeys | reset => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 list-access-keys | POST iam.amazonaws.com/ Action=ListAccessKeys | timeout => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DeleteAccessKey | 429 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DeleteAccessKey | 500 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DeleteAccessKey | 503 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DeleteAccessKey | lost => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DeleteAccessKey | malformed => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DeleteAccessKey | reset => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DeleteAccessKey | timeout => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DeleteLoginProfile | 429 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DeleteLoginProfile | 500 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DeleteLoginProfile | 503 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DeleteLoginProfile | lost => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DeleteLoginProfile | malformed => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DeleteLoginProfile | reset => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DeleteLoginProfile | timeout => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DeleteUser | 429 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DeleteUser | 500 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DeleteUser | 503 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DeleteUser | lost => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DeleteUser | malformed => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DeleteUser | reset => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DeleteUser | timeout => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DeleteUserPolicy | 429 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DeleteUserPolicy | 500 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DeleteUserPolicy | 503 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DeleteUserPolicy | lost => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DeleteUserPolicy | malformed => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DeleteUserPolicy | reset => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DeleteUserPolicy | timeout => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DetachUserPolicy | 429 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DetachUserPolicy | 500 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DetachUserPolicy | 503 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DetachUserPolicy | lost => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DetachUserPolicy | malformed => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DetachUserPolicy | reset => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=DetachUserPolicy | timeout => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=ListAccessKeys | 429 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=ListAccessKeys | 500 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=ListAccessKeys | 503 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=ListAccessKeys | lost => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=ListAccessKeys | malformed => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=ListAccessKeys | reset => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=ListAccessKeys | timeout => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=ListAttachedUserPolicies | 429 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=ListAttachedUserPolicies | 500 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=ListAttachedUserPolicies | 503 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=ListAttachedUserPolicies | lost => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=ListAttachedUserPolicies | malformed => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=ListAttachedUserPolicies | reset => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=ListAttachedUserPolicies | timeout => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=ListGroupsForUser | 429 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=ListGroupsForUser | 500 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=ListGroupsForUser | 503 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=ListGroupsForUser | lost => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=ListGroupsForUser | malformed => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=ListGroupsForUser | reset => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=ListGroupsForUser | timeout => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=ListUserPolicies | 429 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=ListUserPolicies | 500 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=ListUserPolicies | 503 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=ListUserPolicies | lost => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=ListUserPolicies | malformed => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=ListUserPolicies | reset => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=ListUserPolicies | timeout => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=RemoveUserFromGroup | 429 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=RemoveUserFromGroup | 500 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=RemoveUserFromGroup | 503 => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=RemoveUserFromGroup | lost => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=RemoveUserFromGroup | malformed => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=RemoveUserFromGroup | reset => recovered
+a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=RemoveUserFromGroup | timeout => recovered
+a user that existed before gets no policies or keys and is left in place | iam-user-1 check-readiness | POST iam.amazonaws.com/ Action=GetUser | 429 => recovered
+a user that existed before gets no policies or keys and is left in place | iam-user-1 check-readiness | POST iam.amazonaws.com/ Action=GetUser | 500 => recovered
+a user that existed before gets no policies or keys and is left in place | iam-user-1 check-readiness | POST iam.amazonaws.com/ Action=GetUser | 503 => recovered
+a user that existed before gets no policies or keys and is left in place | iam-user-1 check-readiness | POST iam.amazonaws.com/ Action=GetUser | lost => recovered
+a user that existed before gets no policies or keys and is left in place | iam-user-1 check-readiness | POST iam.amazonaws.com/ Action=GetUser | malformed => recovered
+a user that existed before gets no policies or keys and is left in place | iam-user-1 check-readiness | POST iam.amazonaws.com/ Action=GetUser | reset => recovered
+a user that existed before gets no policies or keys and is left in place | iam-user-1 check-readiness | POST iam.amazonaws.com/ Action=GetUser | timeout => recovered
+a user that existed before gets no policies or keys and is left in place | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | 429 => recovered
+a user that existed before gets no policies or keys and is left in place | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | 500 => recovered
+a user that existed before gets no policies or keys and is left in place | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | 503 => recovered
+a user that existed before gets no policies or keys and is left in place | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | lost => recovered
+a user that existed before gets no policies or keys and is left in place | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | malformed => recovered
+a user that existed before gets no policies or keys and is left in place | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | reset => recovered
+a user that existed before gets no policies or keys and is left in place | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | timeout => recovered
+a user that existed before gets no policies or keys and is left in place | iam-user-1 create | POST iam.amazonaws.com/ Action=ListUserTags | 429 => recovered
+a user that existed before gets no policies or keys and is left in place | iam-user-1 create | POST iam.amazonaws.com/ Action=ListUserTags | 500 => recovered
+a user that existed before gets no policies or keys and is left in place | iam-user-1 create | POST iam.amazonaws.com/ Action=ListUserTags | 503 => recovered
+a user that existed before gets no policies or keys and is left in place | iam-user-1 create | POST iam.amazonaws.com/ Action=ListUserTags | lost => recovered
+a user that existed before gets no policies or keys and is left in place | iam-user-1 create | POST iam.amazonaws.com/ Action=ListUserTags | malformed => recovered
+a user that existed before gets no policies or keys and is left in place | iam-user-1 create | POST iam.amazonaws.com/ Action=ListUserTags | reset => recovered
+a user that existed before gets no policies or keys and is left in place | iam-user-1 create | POST iam.amazonaws.com/ Action=ListUserTags | timeout => recovered
+a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | 429 => recovered
+a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | 500 => recovered
+a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | 503 => recovered
+a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | lost => duplicate
+a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | malformed => duplicate
+a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | reset => recovered
+a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | timeout => recovered
+a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateAccessKey | 429 => recovered
+a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateAccessKey | 500 => converged
+a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateAccessKey | 503 => recovered
+a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateAccessKey | lost => duplicate
+a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateAccessKey | malformed => duplicate
+a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateAccessKey | reset => converged
+a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateAccessKey | timeout => converged
+a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateUser | 429 => recovered
+a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateUser | 500 => converged
+a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateUser | 503 => recovered
+a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateUser | lost => recovered
+a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateUser | malformed => recovered
+a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateUser | reset => converged
+a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateUser | timeout => converged
+a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | 429 => recovered
+a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | 500 => recovered
+a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | 503 => recovered
+a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | lost => recovered
+a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | malformed => recovered
+a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | reset => recovered
+a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | timeout => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=AttachUserPolicy | 429 => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=AttachUserPolicy | 500 => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=AttachUserPolicy | 503 => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=AttachUserPolicy | lost => duplicate
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=AttachUserPolicy | malformed => duplicate
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=AttachUserPolicy | reset => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=AttachUserPolicy | timeout => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=CreateAccessKey | 429 => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=CreateAccessKey | 500 => converged
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=CreateAccessKey | 503 => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=CreateAccessKey | lost => duplicate
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=CreateAccessKey | malformed => duplicate
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=CreateAccessKey | reset => converged
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=CreateAccessKey | timeout => converged
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=DeleteAccessKey | 429 => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=DeleteAccessKey | 500 => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=DeleteAccessKey | 503 => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=DeleteAccessKey | lost => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=DeleteAccessKey | malformed => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=DeleteAccessKey | reset => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=DeleteAccessKey | timeout => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=DetachUserPolicy | 429 => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=DetachUserPolicy | 500 => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=DetachUserPolicy | 503 => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=DetachUserPolicy | lost => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=DetachUserPolicy | malformed => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=DetachUserPolicy | reset => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=DetachUserPolicy | timeout => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=GetUser | 429 => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=GetUser | 500 => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=GetUser | 503 => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=GetUser | lost => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=GetUser | malformed => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=GetUser | reset => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=GetUser | timeout => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=ListAccessKeys | 429 => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=ListAccessKeys | 500 => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=ListAccessKeys | 503 => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=ListAccessKeys | lost => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=ListAccessKeys | malformed => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=ListAccessKeys | reset => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=ListAccessKeys | timeout => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=ListAttachedUserPolicies | 429 => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=ListAttachedUserPolicies | 500 => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=ListAttachedUserPolicies | 503 => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=ListAttachedUserPolicies | lost => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=ListAttachedUserPolicies | malformed => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=ListAttachedUserPolicies | reset => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=ListAttachedUserPolicies | timeout => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=ListUserTags | 429 => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=ListUserTags | 500 => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=ListUserTags | 503 => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=ListUserTags | lost => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=ListUserTags | malformed => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=ListUserTags | reset => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=ListUserTags | timeout => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=TagUser | 429 => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=TagUser | 500 => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=TagUser | 503 => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=TagUser | lost => duplicate
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=TagUser | malformed => duplicate
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=TagUser | reset => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=TagUser | timeout => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=UntagUser | 429 => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=UntagUser | 500 => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=UntagUser | 503 => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=UntagUser | lost => duplicate
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=UntagUser | malformed => duplicate
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=UntagUser | reset => recovered
+a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=UntagUser | timeout => recovered
+an unchanged policy document makes no new version | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | 429 => recovered
+an unchanged policy document makes no new version | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | 500 => converged
+an unchanged policy document makes no new version | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | 503 => recovered
+an unchanged policy document makes no new version | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | lost => recovered
+an unchanged policy document makes no new version | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | malformed => recovered
+an unchanged policy document makes no new version | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | reset => converged
+an unchanged policy document makes no new version | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | timeout => converged
+an unchanged policy document makes no new version | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | 429 => recovered
+an unchanged policy document makes no new version | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | 500 => recovered
+an unchanged policy document makes no new version | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | 503 => recovered
+an unchanged policy document makes no new version | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | lost => recovered
+an unchanged policy document makes no new version | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | malformed => recovered
+an unchanged policy document makes no new version | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | reset => recovered
+an unchanged policy document makes no new version | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | timeout => recovered
+an unchanged policy document makes no new version | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 429 => recovered
+an unchanged policy document makes no new version | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 500 => recovered
+an unchanged policy document makes no new version | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 503 => recovered
+an unchanged policy document makes no new version | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | lost => recovered
+an unchanged policy document makes no new version | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | malformed => recovered
+an unchanged policy document makes no new version | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | reset => recovered
+an unchanged policy document makes no new version | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | timeout => recovered
+an unchanged policy document makes no new version | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicy | 429 => recovered
+an unchanged policy document makes no new version | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicy | 500 => recovered
+an unchanged policy document makes no new version | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicy | 503 => recovered
+an unchanged policy document makes no new version | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicy | lost => recovered
+an unchanged policy document makes no new version | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicy | malformed => recovered
+an unchanged policy document makes no new version | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicy | reset => recovered
+an unchanged policy document makes no new version | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicy | timeout => recovered
+an unchanged policy document makes no new version | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicyVersion | 429 => recovered
+an unchanged policy document makes no new version | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicyVersion | 500 => recovered
+an unchanged policy document makes no new version | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicyVersion | 503 => recovered
+an unchanged policy document makes no new version | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicyVersion | lost => recovered
+an unchanged policy document makes no new version | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicyVersion | malformed => recovered
+an unchanged policy document makes no new version | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicyVersion | reset => recovered
+an unchanged policy document makes no new version | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicyVersion | timeout => recovered
+an unchanged policy document makes no new version | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyTags | 429 => recovered
+an unchanged policy document makes no new version | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyTags | 500 => recovered
+an unchanged policy document makes no new version | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyTags | 503 => recovered
+an unchanged policy document makes no new version | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyTags | lost => recovered
+an unchanged policy document makes no new version | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyTags | malformed => recovered
+an unchanged policy document makes no new version | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyTags | reset => recovered
+an unchanged policy document makes no new version | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyTags | timeout => recovered
+deleting a role deleted elsewhere succeeds | iam-role-1 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | 429 => recovered
+deleting a role deleted elsewhere succeeds | iam-role-1 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | 500 => recovered
+deleting a role deleted elsewhere succeeds | iam-role-1 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | 503 => recovered
+deleting a role deleted elsewhere succeeds | iam-role-1 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | lost => duplicate
+deleting a role deleted elsewhere succeeds | iam-role-1 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | malformed => duplicate
+deleting a role deleted elsewhere succeeds | iam-role-1 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | reset => recovered
+deleting a role deleted elsewhere succeeds | iam-role-1 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | timeout => recovered
+deleting a role deleted elsewhere succeeds | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | 429 => recovered
+deleting a role deleted elsewhere succeeds | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | 500 => converged
+deleting a role deleted elsewhere succeeds | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | 503 => recovered
+deleting a role deleted elsewhere succeeds | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | lost => recovered
+deleting a role deleted elsewhere succeeds | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | malformed => recovered
+deleting a role deleted elsewhere succeeds | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | reset => converged
+deleting a role deleted elsewhere succeeds | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | timeout => converged
+deleting a role deleted elsewhere succeeds | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | 429 => recovered
+deleting a role deleted elsewhere succeeds | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | 500 => recovered
+deleting a role deleted elsewhere succeeds | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | 503 => recovered
+deleting a role deleted elsewhere succeeds | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | lost => recovered
+deleting a role deleted elsewhere succeeds | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | malformed => recovered
+deleting a role deleted elsewhere succeeds | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | reset => recovered
+deleting a role deleted elsewhere succeeds | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | timeout => recovered
+deleting a role deleted elsewhere succeeds | iam-role-1 purge | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 429 => recovered
+deleting a role deleted elsewhere succeeds | iam-role-1 purge | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 500 => recovered
+deleting a role deleted elsewhere succeeds | iam-role-1 purge | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 503 => recovered
+deleting a role deleted elsewhere succeeds | iam-role-1 purge | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | lost => recovered
+deleting a role deleted elsewhere succeeds | iam-role-1 purge | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | malformed => recovered
+deleting a role deleted elsewhere succeeds | iam-role-1 purge | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | reset => recovered
+deleting a role deleted elsewhere succeeds | iam-role-1 purge | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 check-readiness | POST iam.amazonaws.com/ Action=GetPolicy | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 check-readiness | POST iam.amazonaws.com/ Action=GetPolicy | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 check-readiness | POST iam.amazonaws.com/ Action=GetPolicy | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 check-readiness | POST iam.amazonaws.com/ Action=GetPolicy | lost => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 check-readiness | POST iam.amazonaws.com/ Action=GetPolicy | malformed => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 check-readiness | POST iam.amazonaws.com/ Action=GetPolicy | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 check-readiness | POST iam.amazonaws.com/ Action=GetPolicy | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | lost => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | malformed => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | lost => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | malformed => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | lost => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | malformed => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DeletePolicy | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DeletePolicy | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DeletePolicy | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DeletePolicy | lost => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DeletePolicy | malformed => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DeletePolicy | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DeletePolicy | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DeletePolicyVersion | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DeletePolicyVersion | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DeletePolicyVersion | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DeletePolicyVersion | lost => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DeletePolicyVersion | malformed => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DeletePolicyVersion | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 purge | POST iam.amazonaws.com/ Action=DeletePolicyVersion | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 purge | POST iam.amazonaws.com/ Action=ListEntitiesForPolicy | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 purge | POST iam.amazonaws.com/ Action=ListEntitiesForPolicy | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 purge | POST iam.amazonaws.com/ Action=ListEntitiesForPolicy | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 purge | POST iam.amazonaws.com/ Action=ListEntitiesForPolicy | lost => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 purge | POST iam.amazonaws.com/ Action=ListEntitiesForPolicy | malformed => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 purge | POST iam.amazonaws.com/ Action=ListEntitiesForPolicy | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 purge | POST iam.amazonaws.com/ Action=ListEntitiesForPolicy | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 purge | POST iam.amazonaws.com/ Action=ListPolicyVersions | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 purge | POST iam.amazonaws.com/ Action=ListPolicyVersions | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 purge | POST iam.amazonaws.com/ Action=ListPolicyVersions | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 purge | POST iam.amazonaws.com/ Action=ListPolicyVersions | lost => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 purge | POST iam.amazonaws.com/ Action=ListPolicyVersions | malformed => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 purge | POST iam.amazonaws.com/ Action=ListPolicyVersions | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 purge | POST iam.amazonaws.com/ Action=ListPolicyVersions | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=CreatePolicyVersion | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=CreatePolicyVersion | 500 => converged
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=CreatePolicyVersion | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=CreatePolicyVersion | lost => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=CreatePolicyVersion | malformed => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=CreatePolicyVersion | reset => converged
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=CreatePolicyVersion | timeout => converged
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicy | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicy | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicy | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicy | lost => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicy | malformed => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicy | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicy | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicyVersion | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicyVersion | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicyVersion | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicyVersion | lost => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicyVersion | malformed => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicyVersion | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=GetPolicyVersion | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyTags | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyTags | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyTags | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyTags | lost => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyTags | malformed => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyTags | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyTags | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyVersions | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyVersions | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyVersions | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyVersions | lost => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyVersions | malformed => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyVersions | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-policy-1 update | POST iam.amazonaws.com/ Action=ListPolicyVersions | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=GetRole | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=GetRole | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=GetRole | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=GetRole | lost => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=GetRole | malformed => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=GetRole | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=GetRole | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | lost => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | malformed => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | lost => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | malformed => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 create | POST iam.amazonaws.com/ Action=CreateRole | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 create | POST iam.amazonaws.com/ Action=CreateRole | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 create | POST iam.amazonaws.com/ Action=CreateRole | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 create | POST iam.amazonaws.com/ Action=CreateRole | lost => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 create | POST iam.amazonaws.com/ Action=CreateRole | malformed => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 create | POST iam.amazonaws.com/ Action=CreateRole | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 create | POST iam.amazonaws.com/ Action=CreateRole | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | lost => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | malformed => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 get-info | POST iam.amazonaws.com/ Action=GetRole | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 get-info | POST iam.amazonaws.com/ Action=GetRole | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 get-info | POST iam.amazonaws.com/ Action=GetRole | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 get-info | POST iam.amazonaws.com/ Action=GetRole | lost => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 get-info | POST iam.amazonaws.com/ Action=GetRole | malformed => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 get-info | POST iam.amazonaws.com/ Action=GetRole | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 get-info | POST iam.amazonaws.com/ Action=GetRole | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 get-info | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 get-info | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 get-info | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 get-info | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | lost => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 get-info | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | malformed => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 get-info | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 get-info | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 purge | POST iam.amazonaws.com/ Action=DeleteRole | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 purge | POST iam.amazonaws.com/ Action=DeleteRole | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 purge | POST iam.amazonaws.com/ Action=DeleteRole | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 purge | POST iam.amazonaws.com/ Action=DeleteRole | lost => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 purge | POST iam.amazonaws.com/ Action=DeleteRole | malformed => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 purge | POST iam.amazonaws.com/ Action=DeleteRole | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 purge | POST iam.amazonaws.com/ Action=DeleteRole | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 purge | POST iam.amazonaws.com/ Action=DetachRolePolicy | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 purge | POST iam.amazonaws.com/ Action=DetachRolePolicy | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 purge | POST iam.amazonaws.com/ Action=DetachRolePolicy | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 purge | POST iam.amazonaws.com/ Action=DetachRolePolicy | lost => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 purge | POST iam.amazonaws.com/ Action=DetachRolePolicy | malformed => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 purge | POST iam.amazonaws.com/ Action=DetachRolePolicy | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 purge | POST iam.amazonaws.com/ Action=DetachRolePolicy | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 purge | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 purge | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 purge | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 purge | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | lost => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 purge | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | malformed => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 purge | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 purge | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 purge | POST iam.amazonaws.com/ Action=ListRolePolicies | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 purge | POST iam.amazonaws.com/ Action=ListRolePolicies | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 purge | POST iam.amazonaws.com/ Action=ListRolePolicies | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 purge | POST iam.amazonaws.com/ Action=ListRolePolicies | lost => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 purge | POST iam.amazonaws.com/ Action=ListRolePolicies | malformed => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 purge | POST iam.amazonaws.com/ Action=ListRolePolicies | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 purge | POST iam.amazonaws.com/ Action=ListRolePolicies | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 update | POST iam.amazonaws.com/ Action=GetRole | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 update | POST iam.amazonaws.com/ Action=GetRole | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 update | POST iam.amazonaws.com/ Action=GetRole | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 update | POST iam.amazonaws.com/ Action=GetRole | lost => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 update | POST iam.amazonaws.com/ Action=GetRole | malformed => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 update | POST iam.amazonaws.com/ Action=GetRole | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 update | POST iam.amazonaws.com/ Action=GetRole | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 update | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 update | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 update | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 update | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | lost => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 update | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | malformed => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 update | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 update | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 update | POST iam.amazonaws.com/ Action=ListRoleTags | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 update | POST iam.amazonaws.com/ Action=ListRoleTags | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 update | POST iam.amazonaws.com/ Action=ListRoleTags | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 update | POST iam.amazonaws.com/ Action=ListRoleTags | lost => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 update | POST iam.amazonaws.com/ Action=ListRoleTags | malformed => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 update | POST iam.amazonaws.com/ Action=ListRoleTags | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 update | POST iam.amazonaws.com/ Action=ListRoleTags | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 update | POST iam.amazonaws.com/ Action=UpdateRole | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 update | POST iam.amazonaws.com/ Action=UpdateRole | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 update | POST iam.amazonaws.com/ Action=UpdateRole | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 update | POST iam.amazonaws.com/ Action=UpdateRole | lost => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 update | POST iam.amazonaws.com/ Action=UpdateRole | malformed => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 update | POST iam.amazonaws.com/ Action=UpdateRole | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-role-2 update | POST iam.amazonaws.com/ Action=UpdateRole | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 check-readiness | POST iam.amazonaws.com/ Action=GetUser | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 check-readiness | POST iam.amazonaws.com/ Action=GetUser | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 check-readiness | POST iam.amazonaws.com/ Action=GetUser | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 check-readiness | POST iam.amazonaws.com/ Action=GetUser | lost => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 check-readiness | POST iam.amazonaws.com/ Action=GetUser | malformed => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 check-readiness | POST iam.amazonaws.com/ Action=GetUser | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 check-readiness | POST iam.amazonaws.com/ Action=GetUser | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | lost => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | malformed => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 create | POST iam.amazonaws.com/ Action=CreateAccessKey | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 create | POST iam.amazonaws.com/ Action=CreateAccessKey | 500 => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 create | POST iam.amazonaws.com/ Action=CreateAccessKey | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 create | POST iam.amazonaws.com/ Action=CreateAccessKey | lost => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 create | POST iam.amazonaws.com/ Action=CreateAccessKey | malformed => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 create | POST iam.amazonaws.com/ Action=CreateAccessKey | reset => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 create | POST iam.amazonaws.com/ Action=CreateAccessKey | timeout => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 create | POST iam.amazonaws.com/ Action=CreateUser | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 create | POST iam.amazonaws.com/ Action=CreateUser | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 create | POST iam.amazonaws.com/ Action=CreateUser | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 create | POST iam.amazonaws.com/ Action=CreateUser | lost => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 create | POST iam.amazonaws.com/ Action=CreateUser | malformed => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 create | POST iam.amazonaws.com/ Action=CreateUser | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 create | POST iam.amazonaws.com/ Action=CreateUser | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 create | POST iam.amazonaws.com/ Action=GetUser | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 create | POST iam.amazonaws.com/ Action=GetUser | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 create | POST iam.amazonaws.com/ Action=GetUser | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 create | POST iam.amazonaws.com/ Action=GetUser | lost => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 create | POST iam.amazonaws.com/ Action=GetUser | malformed => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 create | POST iam.amazonaws.com/ Action=GetUser | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 create | POST iam.amazonaws.com/ Action=GetUser | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 list-access-keys | POST iam.amazonaws.com/ Action=ListAccessKeys | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 list-access-keys | POST iam.amazonaws.com/ Action=ListAccessKeys | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 list-access-keys | POST iam.amazonaws.com/ Action=ListAccessKeys | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 list-access-keys | POST iam.amazonaws.com/ Action=ListAccessKeys | lost => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 list-access-keys | POST iam.amazonaws.com/ Action=ListAccessKeys | malformed => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 list-access-keys | POST iam.amazonaws.com/ Action=ListAccessKeys | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 list-access-keys | POST iam.amazonaws.com/ Action=ListAccessKeys | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=DeleteAccessKey | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=DeleteAccessKey | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=DeleteAccessKey | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=DeleteAccessKey | lost => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=DeleteAccessKey | malformed => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=DeleteAccessKey | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=DeleteAccessKey | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=DeleteLoginProfile | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=DeleteLoginProfile | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=DeleteLoginProfile | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=DeleteLoginProfile | lost => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=DeleteLoginProfile | malformed => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=DeleteLoginProfile | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=DeleteLoginProfile | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=DeleteUser | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=DeleteUser | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=DeleteUser | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=DeleteUser | lost => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=DeleteUser | malformed => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=DeleteUser | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=DeleteUser | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=DetachUserPolicy | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=DetachUserPolicy | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=DetachUserPolicy | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=DetachUserPolicy | lost => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=DetachUserPolicy | malformed => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=DetachUserPolicy | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=DetachUserPolicy | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=ListAccessKeys | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=ListAccessKeys | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=ListAccessKeys | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=ListAccessKeys | lost => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=ListAccessKeys | malformed => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=ListAccessKeys | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=ListAccessKeys | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=ListAttachedUserPolicies | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=ListAttachedUserPolicies | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=ListAttachedUserPolicies | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=ListAttachedUserPolicies | lost => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=ListAttachedUserPolicies | malformed => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=ListAttachedUserPolicies | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=ListAttachedUserPolicies | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=ListGroupsForUser | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=ListGroupsForUser | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=ListGroupsForUser | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=ListGroupsForUser | lost => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=ListGroupsForUser | malformed => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=ListGroupsForUser | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=ListGroupsForUser | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=ListUserPolicies | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=ListUserPolicies | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=ListUserPolicies | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=ListUserPolicies | lost => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=ListUserPolicies | malformed => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=ListUserPolicies | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 purge | POST iam.amazonaws.com/ Action=ListUserPolicies | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 regenerate-access-keys | POST iam.amazonaws.com/ Action=CreateAccessKey | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 regenerate-access-keys | POST iam.amazonaws.com/ Action=CreateAccessKey | 500 => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 regenerate-access-keys | POST iam.amazonaws.com/ Action=CreateAccessKey | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 regenerate-access-keys | POST iam.amazonaws.com/ Action=CreateAccessKey | lost => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 regenerate-access-keys | POST iam.amazonaws.com/ Action=CreateAccessKey | malformed => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 regenerate-access-keys | POST iam.amazonaws.com/ Action=CreateAccessKey | reset => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 regenerate-access-keys | POST iam.amazonaws.com/ Action=CreateAccessKey | timeout => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 regenerate-access-keys | POST iam.amazonaws.com/ Action=DeleteAccessKey | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 regenerate-access-keys | POST iam.amazonaws.com/ Action=DeleteAccessKey | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 regenerate-access-keys | POST iam.amazonaws.com/ Action=DeleteAccessKey | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 regenerate-access-keys | POST iam.amazonaws.com/ Action=DeleteAccessKey | lost => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 regenerate-access-keys | POST iam.amazonaws.com/ Action=DeleteAccessKey | malformed => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 regenerate-access-keys | POST iam.amazonaws.com/ Action=DeleteAccessKey | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 regenerate-access-keys | POST iam.amazonaws.com/ Action=DeleteAccessKey | timeout => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 regenerate-access-keys | POST iam.amazonaws.com/ Action=ListAccessKeys | 429 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 regenerate-access-keys | POST iam.amazonaws.com/ Action=ListAccessKeys | 500 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 regenerate-access-keys | POST iam.amazonaws.com/ Action=ListAccessKeys | 503 => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 regenerate-access-keys | POST iam.amazonaws.com/ Action=ListAccessKeys | lost => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 regenerate-access-keys | POST iam.amazonaws.com/ Action=ListAccessKeys | malformed => duplicate
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 regenerate-access-keys | POST iam.amazonaws.com/ Action=ListAccessKeys | reset => recovered
+recorded: a policy, a role and a user with an access key go through their lifecycle | iam-user-3 regenerate-access-keys | POST iam.amazonaws.com/ Action=ListAccessKeys | timeout => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | 429 => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | 500 => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | 503 => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | lost => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | malformed => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | reset => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | timeout => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | 429 => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | 500 => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | 503 => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | lost => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | malformed => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | reset => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | timeout => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 429 => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 500 => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 503 => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | lost => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | malformed => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | reset => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | timeout => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=GetRole | 429 => converged
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=GetRole | 500 => converged
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=GetRole | 503 => converged
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=GetRole | lost => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=GetRole | malformed => converged
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=GetRole | reset => converged
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=GetRole | timeout => converged
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 429 => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 500 => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | 503 => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | lost => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | malformed => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | reset => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 check-readiness | POST iam.amazonaws.com/ Action=ListAttachedRolePolicies | timeout => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | 429 => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | 500 => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | 503 => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | lost => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | malformed => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | reset => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | timeout => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 create | POST iam.amazonaws.com/ Action=CreateRole | 429 => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 create | POST iam.amazonaws.com/ Action=CreateRole | 500 => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 create | POST iam.amazonaws.com/ Action=CreateRole | 503 => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 create | POST iam.amazonaws.com/ Action=CreateRole | lost => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 create | POST iam.amazonaws.com/ Action=CreateRole | malformed => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 create | POST iam.amazonaws.com/ Action=CreateRole | reset => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 create | POST iam.amazonaws.com/ Action=CreateRole | timeout => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | 429 => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | 500 => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | 503 => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | lost => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | malformed => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | reset => recovered
+recorded: a role just made is not ready while IAM does not show it, and a new policy is attached once IAM sees it | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | timeout => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | 429 => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | 500 => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | 503 => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | lost => duplicate
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | malformed => duplicate
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | reset => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | timeout => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateAccessKey | 429 => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateAccessKey | 500 => converged
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateAccessKey | 503 => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateAccessKey | lost => duplicate
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateAccessKey | malformed => duplicate
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateAccessKey | reset => converged
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateAccessKey | timeout => converged
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateUser | 429 => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateUser | 500 => converged
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateUser | 503 => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateUser | lost => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateUser | malformed => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateUser | reset => converged
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 create | POST iam.amazonaws.com/ Action=CreateUser | timeout => converged
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | 429 => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | 500 => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | 503 => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | lost => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | malformed => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | reset => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | timeout => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 regenerate-access-keys | POST iam.amazonaws.com/ Action=CreateAccessKey | 429 => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 regenerate-access-keys | POST iam.amazonaws.com/ Action=CreateAccessKey | 500 => converged
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 regenerate-access-keys | POST iam.amazonaws.com/ Action=CreateAccessKey | 503 => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 regenerate-access-keys | POST iam.amazonaws.com/ Action=CreateAccessKey | lost => duplicate
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 regenerate-access-keys | POST iam.amazonaws.com/ Action=CreateAccessKey | malformed => duplicate
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 regenerate-access-keys | POST iam.amazonaws.com/ Action=CreateAccessKey | reset => converged
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 regenerate-access-keys | POST iam.amazonaws.com/ Action=CreateAccessKey | timeout => converged
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 regenerate-access-keys | POST iam.amazonaws.com/ Action=DeleteAccessKey | 429 => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 regenerate-access-keys | POST iam.amazonaws.com/ Action=DeleteAccessKey | 500 => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 regenerate-access-keys | POST iam.amazonaws.com/ Action=DeleteAccessKey | 503 => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 regenerate-access-keys | POST iam.amazonaws.com/ Action=DeleteAccessKey | lost => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 regenerate-access-keys | POST iam.amazonaws.com/ Action=DeleteAccessKey | malformed => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 regenerate-access-keys | POST iam.amazonaws.com/ Action=DeleteAccessKey | reset => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 regenerate-access-keys | POST iam.amazonaws.com/ Action=DeleteAccessKey | timeout => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 regenerate-access-keys | POST iam.amazonaws.com/ Action=ListAccessKeys | 429 => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 regenerate-access-keys | POST iam.amazonaws.com/ Action=ListAccessKeys | 500 => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 regenerate-access-keys | POST iam.amazonaws.com/ Action=ListAccessKeys | 503 => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 regenerate-access-keys | POST iam.amazonaws.com/ Action=ListAccessKeys | lost => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 regenerate-access-keys | POST iam.amazonaws.com/ Action=ListAccessKeys | malformed => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 regenerate-access-keys | POST iam.amazonaws.com/ Action=ListAccessKeys | reset => recovered
+regenerating a key replaces it, and a key left by a lost answer is cleared away | iam-user-1 regenerate-access-keys | POST iam.amazonaws.com/ Action=ListAccessKeys | timeout => recovered
