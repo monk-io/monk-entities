@@ -245,8 +245,8 @@ test("secrets written halfway are repaired by the next update", (t) => {
 
 test("deleting one instance leaves secrets another wrote on the same names", (t) => {
     const api = fake(t);
-    const a = keys(t, { name: "a" });
-    const b = keys(t, { name: "b" });
+    const a = keys(t, { name: "key-a" });
+    const b = keys(t, { name: "key-b" });
     a.create();
     b.create();
     // The first update of a finds b's key in the secrets and remembers it;
@@ -281,8 +281,8 @@ test("without permitted-secrets for its own secrets, update and delete work as b
 
 test("deleting the second instance after the holder of the shared secrets works", (t) => {
     const api = fake(t);
-    const a = keys(t, { name: "a" });
-    const b = keys(t, { name: "b" });
+    const a = keys(t, { name: "key-a" });
+    const b = keys(t, { name: "key-b" });
     a.create();
     b.create();
     // b wrote last, so the secrets hold b's key; b's delete removes them.
@@ -325,4 +325,12 @@ test("a key an older version made is in the default secrets", (_t) => {
     expect(keySecrets({})).toEqual(["do-spaces-access-key", "do-spaces-secret-key"]);
     expect(keySecrets({ access_key_secret: "shop-spaces-id", secret_key_secret: "shop-spaces-secret" }))
         .toEqual(["shop-spaces-id", "shop-spaces-secret"]);
+}, { explore: false });
+
+test("a default key name fits DigitalOcean's 128 characters, however long the instance's path", (_t) => {
+    // DigitalOcean answers 400 "key name must be 3-128 characters long".
+    const path = `templates/local/${"a-long-namespace-".repeat(4)}/${"a-long-runnable-name-".repeat(4)}`;
+    const name = keyNameFor(undefined, path, { name_marker: "ab12cd34" });
+    expect(name.length <= 128).toBe(true);
+    expect(name.endsWith("-ab12cd34")).toBe(true);
 }, { explore: false });
