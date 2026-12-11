@@ -170,13 +170,17 @@ export class BucketClient {
 
     /** The bucket policy, or null when the bucket has none. */
     getPolicy(): string | null {
+        // self, not this, in the arrow function: on the Goja in Monk 4.0.3, a
+        // method with an arrow function that uses this hands its catch this
+        // instead of the error, so the 404 for "no policy" got lost.
+        const self = this;
         try {
             return retry(() => {
-                const answer = this.request("GET", "/?policy");
+                const answer = self.request("GET", "/?policy");
                 try {
                     JSON.parse(answer.body);
                 } catch (_e) {
-                    throw requestFailure(`S3 GET policy of ${this.bucket}: the answer is not JSON`, "malformed", answer.status, "GET", this.url("/?policy"), answer.body, answer.headers);
+                    throw requestFailure(`S3 GET policy of ${self.bucket}: the answer is not JSON`, "malformed", answer.status, "GET", self.url("/?policy"), answer.body, answer.headers);
                 }
                 return answer.body;
             }, { when: (e) => isRetryable(e, "GET"), what: `reading the policy of bucket ${this.bucket}`, budgetMs: 30000 });
