@@ -36,13 +36,14 @@ api-gateway:
 | Field | Required | Description |
 |-------|----------|-------------|
 | `region` | yes | AWS region |
-| `name` | yes | API name; an existing API with this name is used instead of creating one |
+| `name` | yes | API name. An API with this name that someone else made is refused unless `adopt` is set |
 | `protocol_type` | yes | `HTTP` or `WEBSOCKET` |
 | `routes` | no | List of routes (see below) |
 | `tags` | no | Tags for a new API |
 | `authorizers` | no | JWT authorizers (HTTP only, see below) |
 | `cors` | no | CORS configuration (HTTP only, see below) |
 | `manage_lambda_permissions` | no | Allow API Gateway to invoke the routes' functions (default `true`) |
+| `adopt` | no | Use an API of this name that someone else made, as it is: Monk never changes its routes, CORS, authorizers, stages or permissions, or deletes it. Without it, such an API is refused |
 
 ### Routes
 
@@ -135,6 +136,10 @@ Notes:
 - Uses API Gateway v2 endpoints and Lambda proxy integrations (payload format v2.0).
 - Creates `$default` stage with auto-deploy.
 - New APIs are tagged `monk.io/owner` with the entity's path, so a retried create recognises its own API.
+- An API of the same name without that tag is someone else's: it is refused, unless the definition sets
+  `adopt: true`. An adopted API is used as it is (`existing: true`, its ID and endpoint in state): its
+  routes, CORS, authorizers, stage and Lambda permissions are never touched, `update` does nothing,
+  `sync-routes` fails, `delete` leaves it in place, and its costs are reported as 0.
 - Deleting after a create that failed midway still deletes the API, found by name and owner tag.
 - AWS stores CORS headers lowercased; they are compared without case.
 - Offline tests: `monk entity test src/aws-api-gateway` (fakes in `test/fake-apigw.ts`). `test/recorded.test.ts`

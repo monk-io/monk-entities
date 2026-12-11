@@ -2,7 +2,8 @@
 // src/aws-api-gateway`, against the fakes in fake-apigw.ts.
 import { test, expect, Test } from "monk/test";
 import { APIGateway, APIGatewayDefinition, CorsDefinition } from "../api-gateway.ts";
-import { apigw, lambda } from "./fake-apigw.ts";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
+import { apigw, lambda, addApi } from "./fake-apigw.ts";
 
 const ORDERS = "arn:aws:lambda:us-east-1:123456789012:function:orders";
 const USERS = "arn:aws:lambda:us-east-1:123456789012:function:users";
@@ -181,17 +182,38 @@ test("removing the authorizers and CORS makes the routes public and deletes them
     expect(fns.state.policies.get("orders")!.length).toBe(1);
 });
 
-test("an existing API with the same name is adopted", (t) => {
+test("an API with the same name someone else made is refused, and with adopt: true used as it is", (t) => {
     aws(t);
     const gw = t.use(apigw);
-    t.use(lambda);
+    const fns = t.use(lambda);
     const first = t.entity(APIGateway, BASIC);
     first.create();
+    const routes = gw.state.apis.get(first.state.api_id!)!.routes.size;
+    const policies = fns.state.policies.get("orders")!.length;
+    const changes = gw.state.changes.length;
+
     const second = t.entity(APIGateway, SECURED);
-    second.create();
-    expect(second.state.existing).toBe(true);
-    expect(second.state.api_id).toBe(first.state.api_id);
+    expect(() => second.create()).toThrow(/adopt: true/);
+
+    const third = t.entity(APIGateway, { ...SECURED, adopt: true });
+    third.create();
+    third.waitReady();
+    expect(third.state.existing).toBe(true);
+    expect(third.state.api_id).toBe(first.state.api_id);
+    third.update();
+    expect(() => third.do("sync-routes")).toThrow(/adopted/);
+    third.do("costs");
+    expect(JSON.parse(third.output[third.output.length - 1]).costs.month.amount).toBe("0");
+    third.waitDeleted();
+
+    // Nothing of it was changed: no routes, CORS, authorizers or permissions, and it is still there.
+    const api = gw.state.apis.get(first.state.api_id!)!;
     expect(gw.state.apis.size).toBe(1);
+    expect(api.routes.size).toBe(routes);
+    expect(api.authorizers.size).toBe(0);
+    expect(api.corsConfiguration ?? undefined).toBe(undefined);
+    expect(fns.state.policies.get("orders")!.length).toBe(policies);
+    expect(gw.state.changes.length).toBe(changes);
 }, { explore: false });
 
 test("a permission that already exists counts as added", (t) => {
@@ -284,3 +306,18 @@ test("an API left by a create that failed is deleted", (t) => {
     stranger.waitDeleted();
     expect(gw.state.apis.size).toBe(1);
 }, { explore: false });
+
+// The adoption rule (doc/resilience.md): someone else's API is refused
+// without adopt: true, used as it is with it, and an API whose create answer
+// was lost is this entity's.
+let contractGw: any;
+let contractFns: any;
+adoptionContract("an HTTP API", {
+    entity: APIGateway,
+    definition: BASIC,
+    setup: (t) => { aws(t); contractGw = t.use(apigw); contractFns = t.use(lambda); },
+    foreign: (_t) => { addApi(contractGw.state, "shop-api", "someone-else"); },
+    exists: (_t) => [...contractGw.state.apis.values()].some((a: any) => a.name === "shop-api"),
+    writes: (_t) => contractGw.state.changes.length + contractFns.state.changes.length,
+    loseCreate: (_t) => contractGw.fault("POST /v2/apis", "lost", { times: 1 }),
+});

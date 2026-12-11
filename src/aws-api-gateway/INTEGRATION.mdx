@@ -16,6 +16,7 @@ Amazon API Gateway lets you create, publish, maintain, monitor, and secure APIs 
 - JWT authorizers (e.g. a Cognito user pool issuer with several app client IDs as audiences), attached per route; routes without one stay public
 - CORS configuration (origins, methods, custom headers such as Idempotency-Key, exposed headers, max age, credentials)
 - The Lambda resource-policy permissions that let API Gateway invoke the routes' functions, removed when no longer needed
+- An API of the same name that someone else made is refused unless the definition sets `adopt: true`; an adopted API is used as it is and never changed or deleted
 
 ## What the Agent can do and how to use it
 - **API Creation**: Build REST APIs, HTTP APIs, and WebSocket APIs

@@ -22,6 +22,30 @@ export interface FakeApi {
 export interface APIGWState {
     apis: Map<string, FakeApi>;
     next: number;
+    /** every call that changed something: "POST /v2/apis", ... */
+    changes: string[];
+}
+
+/** Records every call but GETs in changes. */
+function counted(changes: string[], routes: Record<string, (req: Request) => Response>): Record<string, (req: Request) => Response> {
+    const out: Record<string, (req: Request) => Response> = {};
+    for (const k of Object.keys(routes)) {
+        const h = routes[k];
+        out[k] = k.startsWith("GET ") ? h : (req: Request) => { changes.push(k); return h(req); };
+    }
+    return out;
+}
+
+/** Plants an API someone else made (its owner tag names another entity, or none). */
+export function addApi(s: APIGWState, name: string, owner?: string): FakeApi {
+    const apiId = id(s, "x");
+    const a: FakeApi = {
+        apiId, name, protocolType: "HTTP", apiEndpoint: `https://${apiId}.execute-api.us-east-1.amazonaws.com`,
+        tags: owner ? { "monk.io/owner": owner } : {},
+        integrations: new Map(), routes: new Map(), authorizers: new Map(), stages: new Map(),
+    };
+    s.apis.set(apiId, a);
+    return a;
 }
 
 function error(status: number, type: string, message: string): Response {
@@ -55,8 +79,8 @@ function withApi(s: APIGWState, req: Request, fn: (a: FakeApi) => Response): Res
 }
 
 export const apigw = fakeApi<APIGWState>(APIGW, () => {
-    const st: APIGWState = { apis: new Map(), next: 0 };
-    return { state: st, routes: {
+    const st: APIGWState = { apis: new Map(), next: 0, changes: [] };
+    return { state: st, routes: counted(st.changes, {
         "GET /v2/apis": () => json(200, { items: [...st.apis.values()].map(view) }),
         "POST /v2/apis": (req) => {
             const b = req.json();
@@ -155,7 +179,7 @@ export const apigw = fakeApi<APIGWState>(APIGW, () => {
             a.stages.set(b.stageName, { ...b });
             return json(201, b);
         }),
-    } };
+    }) };
 });
 
 export interface PolicyState {
@@ -163,6 +187,8 @@ export interface PolicyState {
     policies: Map<string, any[]>;
     /** functions that exist, by name */
     functions: Set<string>;
+    /** every call that changed a policy */
+    changes: string[];
 }
 
 function fnName(raw: string): string {
@@ -172,9 +198,9 @@ function fnName(raw: string): string {
 }
 
 export const lambda = fakeApi<PolicyState>(LAMBDA, () => {
-    const st: PolicyState = { policies: new Map(), functions: new Set(["orders", "users"]) };
+    const st: PolicyState = { policies: new Map(), functions: new Set(["orders", "users"]), changes: [] };
     const notFound = (n: string) => error(404, "ResourceNotFoundException", `Function not found: arn:aws:lambda:us-east-1:123456789012:function:${n}`);
-    return { state: st, routes: {
+    return { state: st, routes: counted(st.changes, {
         "GET /2015-03-31/functions/:fn": (req) => {
             const n = fnName(param(req, "fn"));
             if (!st.functions.has(n)) return notFound(n);
@@ -208,5 +234,5 @@ export const lambda = fakeApi<PolicyState>(LAMBDA, () => {
             list.splice(at, 1);
             return json(204, {});
         },
-    } };
+    }) };
 });

@@ -10,7 +10,6 @@ k8s
 digitalocean-monitoring
 auth0
 aws-acm
-aws-api-gateway
 aws-cloudfront
 aws-cognito
 aws-ec2
