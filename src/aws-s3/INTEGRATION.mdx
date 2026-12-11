@@ -41,6 +41,7 @@ Monk handles the complete lifecycle of your S3 resources:
 - **CORS configuration**: Set up cross-origin resource sharing
 - **Encryption**: Configure server-side encryption settings
 - **Public access**: Control public read/write permissions
+- **Buckets and policies made elsewhere**: refused unless the definition sets `adopt: true`; then Monk uses them as they are and never changes or deletes them
 
 ## Step-by-Step Integration Guide
 

@@ -1,6 +1,7 @@
 import { MonkEntity, action, Args } from "monkec/base";
 import cli from "cli";
 import crypto from "crypto";
+import { ensureOwned, leaveAdopted } from "monkec/resilience";
 import { BucketClient } from "./s3-objects.ts";
 import { cloudFrontReadStatement } from "./site.ts";
 
@@ -26,6 +27,10 @@ export interface BucketPolicyDefinition {
      * @default *
      */
     cloudfront_key_pattern?: string;
+    /**
+     * @description Leave a policy the bucket already has, which this entity didn't set, as it is: Monk never replaces or removes it. Without it, a bucket that already has a policy is refused
+     */
+    adopt?: boolean;
 }
 
 /**
@@ -39,6 +44,8 @@ export interface BucketPolicyState {
     bucket_name?: string;
     /** @description SHA-256 of the policy document last set */
     policy_hash?: string;
+    /** @description The bucket had a policy this entity didn't set, and the definition adopts it: it is left as it is */
+    existing?: boolean;
 }
 
 /**
@@ -46,7 +53,10 @@ export interface BucketPolicyState {
  * Sets the policy of an existing bucket (PutBucketPolicy) and removes it when
  * deleted (DeleteBucketPolicy). Kept apart from aws-s3/s3-bucket so a policy
  * can name resources made after the bucket, such as the CloudFront
- * distribution that serves it, without a dependency cycle.
+ * distribution that serves it, without a dependency cycle. A bucket has one
+ * policy: one that is there already and that this entity didn't set is
+ * refused unless adopt: true, and then left as it is, never replaced or
+ * removed.
  *
  * ## Secrets
  * - Reads: none (authenticated via the AWS provider)
@@ -106,17 +116,49 @@ export class BucketPolicy extends MonkEntity<BucketPolicyDefinition, BucketPolic
     }
 
     override create(): void {
-        this.apply();
+        // ownership: state-only. A policy can't be tagged, so one the bucket
+        // has before this entity sets it is someone else's, unless state
+        // records that this entity set it; a PUT whose answer was lost is
+        // found again by ensureOwned and is this entity's.
+        const bucket = this.bucket();
+        this.document(); // a bad policy is refused before anything is sent
+        const { existing, created } = ensureOwned<string>({
+            find: () => bucket.getPolicy(),
+            create: () => {
+                this.apply();
+                return "";
+            },
+            owner: this.path,
+            adopt: this.definition.adopt,
+            ownedBefore: !!this.state.applied && this.state.bucket_name === this.definition.bucket_name && !this.state.existing,
+            what: `the policy of S3 bucket ${this.definition.bucket_name}`,
+        });
+        this.state.existing = existing;
+        this.state.bucket_name = this.definition.bucket_name;
+        // Set by this entity before (a step that failed later): set it again, as the definition has it now.
+        if (!existing && !created) this.apply();
     }
 
     override update(): void {
-        if (this.state.applied && this.state.bucket_name && this.state.bucket_name !== this.definition.bucket_name) {
+        if (leaveAdopted(this.state.existing, `the policy of S3 bucket ${this.state.bucket_name ?? this.definition.bucket_name}`, "update")) return;
+        if (!this.state.applied) {
+            this.create();
+            return;
+        }
+        if (this.state.bucket_name && this.state.bucket_name !== this.definition.bucket_name) {
+            // Moved to another bucket: remove the old policy, and set the new
+            // one as create() does, refusing a policy someone else put there.
             new BucketClient(this.definition.region, this.state.bucket_name).deletePolicy();
+            this.state.applied = false;
+            this.state.policy_hash = undefined;
+            this.create();
+            return;
         }
         this.apply();
     }
 
     override delete(): void {
+        if (leaveAdopted(this.state.existing, `the policy of S3 bucket ${this.state.bucket_name ?? this.definition.bucket_name}`, "delete")) return;
         if (!this.state.applied) return;
         const name = this.state.bucket_name || this.definition.bucket_name;
         if (new BucketClient(this.definition.region, name).deletePolicy()) {
@@ -129,7 +171,7 @@ export class BucketPolicy extends MonkEntity<BucketPolicyDefinition, BucketPolic
     }
 
     override checkReadiness(): boolean {
-        if (!this.state.applied) return false;
+        if (!this.state.applied && !this.state.existing) return false;
         return this.bucket().getPolicy() !== null;
     }
 

@@ -22,6 +22,10 @@ export interface S3State {
     config: string[];
     /** Object writes in order: "PUT key", "COPY key", "DELETE key". */
     writes: string[];
+    /** The bucket's tags, as PutBucketTagging set them; undefined when it has none. */
+    tags?: Record<string, string>;
+    /** Every call that changed the bucket itself, in order: "CreateBucket", "PutBucketPolicy", "PutBucketTagging", ... */
+    changes: string[];
 }
 
 function header(req: Request, name: string): string | undefined {
@@ -54,6 +58,7 @@ function bucketRoute(s: S3State, req: Request): Response {
                 return error(400, "MalformedPolicy", "Policies must be valid JSON");
             }
             s.policy = req.body;
+            s.changes.push("PutBucketPolicy");
             return { status: 204, headers: {}, body: "" };
         }
         if (req.method === "GET") {
@@ -62,7 +67,25 @@ function bucketRoute(s: S3State, req: Request): Response {
         }
         if (req.method === "DELETE") {
             s.policy = undefined;
+            s.changes.push("DeleteBucketPolicy");
             return { status: 204, headers: {}, body: "" };
+        }
+    }
+    if (has("tagging")) {
+        if (!s.exists) return error(404, "NoSuchBucket", "The specified bucket does not exist");
+        if (req.method === "GET") {
+            if (s.tags === undefined) return error(404, "NoSuchTagSet", "The TagSet does not exist");
+            return xml(200, `<?xml version="1.0" encoding="UTF-8"?><Tagging xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><TagSet>${Object.entries(s.tags).map(([k, v]) => `<Tag><Key>${esc(k)}</Key><Value>${esc(v)}</Value></Tag>`).join("")}</TagSet></Tagging>`);
+        }
+        if (req.method === "PUT") {
+            const tags: Record<string, string> = {};
+            const re = /<Tag>\s*<Key>([^<]*)<\/Key>\s*<Value>([^<]*)<\/Value>\s*<\/Tag>/g;
+            let m: RegExpExecArray | null;
+            while ((m = re.exec(req.body)) !== null) tags[m[1]] = m[2];
+            s.tags = tags;
+            s.config.push("tagging");
+            s.changes.push("PutBucketTagging");
+            return { status: 200, headers: {}, body: "" };
         }
     }
     if (has("list-type") && req.method === "GET") {
@@ -79,16 +102,22 @@ function bucketRoute(s: S3State, req: Request): Response {
     if (sub && req.method === "PUT") {
         if (!s.exists) return error(404, "NoSuchBucket", "The specified bucket does not exist");
         s.config.push(sub);
+        s.changes.push(`PutBucket ${sub}`);
         return { status: 200, headers: {}, body: "" };
     }
     if (req.method === "HEAD") return s.exists ? { status: 200, headers: {}, body: "" } : { status: 404, headers: {}, body: "" };
     if (req.method === "PUT") {
         s.exists = true;
+        s.tags = undefined;
+        s.changes.push("CreateBucket");
         return { status: 200, headers: { Location: `/${BUCKET}` }, body: "" };
     }
     if (req.method === "DELETE") {
         if (s.objects.size > 0) return error(409, "BucketNotEmpty", "The bucket you tried to delete is not empty");
         s.exists = false;
+        s.tags = undefined;
+        s.policy = undefined;
+        s.changes.push("DeleteBucket");
         return { status: 204, headers: {}, body: "" };
     }
     return error(405, "MethodNotAllowed", req.method);
@@ -128,7 +157,7 @@ function objectRoute(s: S3State, req: Request): Response {
 }
 
 export const s3 = fakeApi(S3, () => {
-    const s: S3State = { exists: true, objects: new Map(), config: [], writes: [] };
+    const s: S3State = { exists: true, objects: new Map(), config: [], writes: [], changes: [] };
     const b = (req: Request) => bucketRoute(s, req);
     const o = (req: Request) => (req.path === "" || req.path === "/" ? bucketRoute(s, req) : objectRoute(s, req));
     return {

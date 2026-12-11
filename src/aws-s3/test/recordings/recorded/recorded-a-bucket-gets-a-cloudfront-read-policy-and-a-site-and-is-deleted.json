@@ -7,7 +7,7 @@
         "Content-Type": "text/xml"
       },
       "method": "POST",
-      "response": "\u003cGetCallerIdentityResponse xmlns=\"https://sts.amazonaws.com/doc/2011-06-15/\"\u003e\n  \u003cGetCallerIdentityResult\u003e\n    \u003cArn\u003earn:aws:iam::123456789012:user/monk\u003c/Arn\u003e\n    \u003cUserId\u003eAIDAEXAMPLEUSERID\u003c/UserId\u003e\n    \u003cAccount\u003e123456789012\u003c/Account\u003e\n  \u003c/GetCallerIdentityResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e75d5ec57-619a-4c3e-9c12-c262105ca43a\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/GetCallerIdentityResponse\u003e\n",
+      "response": "\u003cGetCallerIdentityResponse xmlns=\"https://sts.amazonaws.com/doc/2011-06-15/\"\u003e\n  \u003cGetCallerIdentityResult\u003e\n    \u003cArn\u003earn:aws:iam::123456789012:user/monk\u003c/Arn\u003e\n    \u003cUserId\u003eAIDAEXAMPLEUSERID\u003c/UserId\u003e\n    \u003cAccount\u003e123456789012\u003c/Account\u003e\n  \u003c/GetCallerIdentityResult\u003e\n  \u003cResponseMetadata\u003e\n    \u003cRequestId\u003e7e51b706-8738-4fb0-9f69-3b4866d1d52e\u003c/RequestId\u003e\n  \u003c/ResponseMetadata\u003e\n\u003c/GetCallerIdentityResponse\u003e\n",
       "status": 200,
       "step": "s3-bucket-1 create",
       "url": "https://sts.us-east-1.amazonaws.com/"
@@ -31,6 +31,13 @@
       "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com"
     },
     {
+      "body": "\u003cTagging xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"\u003e\n            \u003cTagSet\u003e\n                \n            \u003cTag\u003e\n                \u003cKey\u003emonk.io/owner\u003c/Key\u003e\n                \u003cValue\u003etemplates/local/enttest/s3-bucket-1\u003c/Value\u003e\n            \u003c/Tag\u003e\n        \n            \u003c/TagSet\u003e\n        \u003c/Tagging\u003e",
+      "method": "PUT",
+      "status": 204,
+      "step": "s3-bucket-1 create",
+      "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com?tagging="
+    },
+    {
       "method": "GET",
       "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cVersioningConfiguration xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"/\u003e",
       "status": 200,
@@ -52,6 +59,16 @@
       "status": 200,
       "step": "s3-bucket-1 check-readiness",
       "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/xml"
+      },
+      "method": "GET",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cError\u003e\u003cCode\u003eNoSuchBucketPolicy\u003c/Code\u003e\u003cMessage\u003eThe bucket policy does not exist\u003c/Message\u003e\u003cBucketName\u003emonk-entities-test-s3-recorded-a9a1\u003c/BucketName\u003e\u003cRequestId\u003eP97H6MQTJBSXTMZ8\u003c/RequestId\u003e\u003cHostId\u003eNBAFRP2wOzfuQL9/998ipvxyCVzfTVKSPqlf2bS8kPhfSENXpp593/YNVpLzYdYXbfV4IaeKK0f5iS6SxVHe+EcZEMQ/fexd\u003c/HostId\u003e\u003c/Error\u003e",
+      "status": 404,
+      "step": "bucket-policy-2 create",
+      "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com/?policy="
     },
     {
       "body": {
@@ -169,7 +186,7 @@
         "Content-Type": "application/xml"
       },
       "method": "PUT",
-      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cCopyObjectResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"\u003e\u003cLastModified\u003e2026-12-10T14:10:43.000Z\u003c/LastModified\u003e\u003cETag\u003e\"0b75926ab9a9f9fe7d6008245c09352e\"\u003c/ETag\u003e\u003cChecksumCRC64NVME\u003e68AQNhtkZqQ=\u003c/ChecksumCRC64NVME\u003e\u003cChecksumType\u003eFULL_OBJECT\u003c/ChecksumType\u003e\u003c/CopyObjectResult\u003e",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cCopyObjectResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"\u003e\u003cLastModified\u003e2026-12-11T02:08:40.000Z\u003c/LastModified\u003e\u003cETag\u003e\"0b75926ab9a9f9fe7d6008245c09352e\"\u003c/ETag\u003e\u003cChecksumCRC64NVME\u003e68AQNhtkZqQ=\u003c/ChecksumCRC64NVME\u003e\u003cChecksumType\u003eFULL_OBJECT\u003c/ChecksumType\u003e\u003c/CopyObjectResult\u003e",
       "status": 200,
       "step": "site-deployment-3 create",
       "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com/favicon.png"
@@ -188,7 +205,7 @@
         "Content-Type": "application/xml"
       },
       "method": "GET",
-      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cListBucketResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"\u003e\u003cName\u003emonk-entities-test-s3-recorded-a9a1\u003c/Name\u003e\u003cPrefix\u003e\u003c/Prefix\u003e\u003cKeyCount\u003e3\u003c/KeyCount\u003e\u003cMaxKeys\u003e1000\u003c/MaxKeys\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cContents\u003e\u003cKey\u003eassets/app-1.js\u003c/Key\u003e\u003cLastModified\u003e2026-12-10T14:10:43.000Z\u003c/LastModified\u003e\u003cETag\u003e\u0026quot;81f9860157e8c25c003d12e3a39d25c5\u0026quot;\u003c/ETag\u003e\u003cChecksumAlgorithm\u003eCRC64NVME\u003c/ChecksumAlgorithm\u003e\u003cChecksumType\u003eFULL_OBJECT\u003c/ChecksumType\u003e\u003cSize\u003e34\u003c/Size\u003e\u003cStorageClass\u003eSTANDARD\u003c/StorageClass\u003e\u003c/Contents\u003e\u003cContents\u003e\u003cKey\u003efavicon.png\u003c/Key\u003e\u003cLastModified\u003e2026-12-10T14:10:43.000Z\u003c/LastModified\u003e\u003cETag\u003e\u0026quot;0b75926ab9a9f9fe7d6008245c09352e\u0026quot;\u003c/ETag\u003e\u003cChecksumAlgorithm\u003eCRC64NVME\u003c/ChecksumAlgorithm\u003e\u003cChecksumType\u003eFULL_OBJECT\u003c/ChecksumType\u003e\u003cSize\u003e7\u003c/Size\u003e\u003cStorageClass\u003eSTANDARD\u003c/StorageClass\u003e\u003c/Contents\u003e\u003cContents\u003e\u003cKey\u003eindex.html\u003c/Key\u003e\u003cLastModified\u003e2026-12-10T14:10:43.000Z\u003c/LastModified\u003e\u003cETag\u003e\u0026quot;1871fca95f3a711277a05ea9e1eb094f\u0026quot;\u003c/ETag\u003e\u003cChecksumAlgorithm\u003eCRC64NVME\u003c/ChecksumAlgorithm\u003e\u003cChecksumType\u003eFULL_OBJECT\u003c/ChecksumType\u003e\u003cSize\u003e43\u003c/Size\u003e\u003cStorageClass\u003eSTANDARD\u003c/StorageClass\u003e\u003c/Contents\u003e\u003c/ListBucketResult\u003e",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cListBucketResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"\u003e\u003cName\u003emonk-entities-test-s3-recorded-a9a1\u003c/Name\u003e\u003cPrefix\u003e\u003c/Prefix\u003e\u003cKeyCount\u003e3\u003c/KeyCount\u003e\u003cMaxKeys\u003e1000\u003c/MaxKeys\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cContents\u003e\u003cKey\u003eassets/app-1.js\u003c/Key\u003e\u003cLastModified\u003e2026-12-11T02:08:40.000Z\u003c/LastModified\u003e\u003cETag\u003e\u0026quot;81f9860157e8c25c003d12e3a39d25c5\u0026quot;\u003c/ETag\u003e\u003cChecksumAlgorithm\u003eCRC64NVME\u003c/ChecksumAlgorithm\u003e\u003cChecksumType\u003eFULL_OBJECT\u003c/ChecksumType\u003e\u003cSize\u003e34\u003c/Size\u003e\u003cStorageClass\u003eSTANDARD\u003c/StorageClass\u003e\u003c/Contents\u003e\u003cContents\u003e\u003cKey\u003efavicon.png\u003c/Key\u003e\u003cLastModified\u003e2026-12-11T02:08:40.000Z\u003c/LastModified\u003e\u003cETag\u003e\u0026quot;0b75926ab9a9f9fe7d6008245c09352e\u0026quot;\u003c/ETag\u003e\u003cChecksumAlgorithm\u003eCRC64NVME\u003c/ChecksumAlgorithm\u003e\u003cChecksumType\u003eFULL_OBJECT\u003c/ChecksumType\u003e\u003cSize\u003e7\u003c/Size\u003e\u003cStorageClass\u003eSTANDARD\u003c/StorageClass\u003e\u003c/Contents\u003e\u003cContents\u003e\u003cKey\u003eindex.html\u003c/Key\u003e\u003cLastModified\u003e2026-12-11T02:08:40.000Z\u003c/LastModified\u003e\u003cETag\u003e\u0026quot;1871fca95f3a711277a05ea9e1eb094f\u0026quot;\u003c/ETag\u003e\u003cChecksumAlgorithm\u003eCRC64NVME\u003c/ChecksumAlgorithm\u003e\u003cChecksumType\u003eFULL_OBJECT\u003c/ChecksumType\u003e\u003cSize\u003e43\u003c/Size\u003e\u003cStorageClass\u003eSTANDARD\u003c/StorageClass\u003e\u003c/Contents\u003e\u003c/ListBucketResult\u003e",
       "status": 200,
       "step": "s3-bucket-1 list-objects",
       "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com?list-type=2\u0026max-keys=1000"
@@ -269,7 +286,7 @@
         "Content-Type": "application/xml"
       },
       "method": "GET",
-      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cListBucketResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"\u003e\u003cName\u003emonk-entities-test-s3-recorded-a9a1\u003c/Name\u003e\u003cPrefix\u003e\u003c/Prefix\u003e\u003cKeyCount\u003e2\u003c/KeyCount\u003e\u003cMaxKeys\u003e1000\u003c/MaxKeys\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cContents\u003e\u003cKey\u003eassets/app-2.js\u003c/Key\u003e\u003cLastModified\u003e2026-12-10T14:10:44.000Z\u003c/LastModified\u003e\u003cETag\u003e\u0026quot;b0708d266e365be816bb4bf383f0dc56\u0026quot;\u003c/ETag\u003e\u003cChecksumAlgorithm\u003eCRC64NVME\u003c/ChecksumAlgorithm\u003e\u003cChecksumType\u003eFULL_OBJECT\u003c/ChecksumType\u003e\u003cSize\u003e18\u003c/Size\u003e\u003cStorageClass\u003eSTANDARD\u003c/StorageClass\u003e\u003c/Contents\u003e\u003cContents\u003e\u003cKey\u003eindex.html\u003c/Key\u003e\u003cLastModified\u003e2026-12-10T14:10:44.000Z\u003c/LastModified\u003e\u003cETag\u003e\u0026quot;07bdfc5cd6316c19ac82251cf8139a0b\u0026quot;\u003c/ETag\u003e\u003cChecksumAlgorithm\u003eCRC64NVME\u003c/ChecksumAlgorithm\u003e\u003cChecksumType\u003eFULL_OBJECT\u003c/ChecksumType\u003e\u003cSize\u003e43\u003c/Size\u003e\u003cStorageClass\u003eSTANDARD\u003c/StorageClass\u003e\u003c/Contents\u003e\u003c/ListBucketResult\u003e",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cListBucketResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"\u003e\u003cName\u003emonk-entities-test-s3-recorded-a9a1\u003c/Name\u003e\u003cPrefix\u003e\u003c/Prefix\u003e\u003cKeyCount\u003e2\u003c/KeyCount\u003e\u003cMaxKeys\u003e1000\u003c/MaxKeys\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cContents\u003e\u003cKey\u003eassets/app-2.js\u003c/Key\u003e\u003cLastModified\u003e2026-12-11T02:08:41.000Z\u003c/LastModified\u003e\u003cETag\u003e\u0026quot;b0708d266e365be816bb4bf383f0dc56\u0026quot;\u003c/ETag\u003e\u003cChecksumAlgorithm\u003eCRC64NVME\u003c/ChecksumAlgorithm\u003e\u003cChecksumType\u003eFULL_OBJECT\u003c/ChecksumType\u003e\u003cSize\u003e18\u003c/Size\u003e\u003cStorageClass\u003eSTANDARD\u003c/StorageClass\u003e\u003c/Contents\u003e\u003cContents\u003e\u003cKey\u003eindex.html\u003c/Key\u003e\u003cLastModified\u003e2026-12-11T02:08:41.000Z\u003c/LastModified\u003e\u003cETag\u003e\u0026quot;07bdfc5cd6316c19ac82251cf8139a0b\u0026quot;\u003c/ETag\u003e\u003cChecksumAlgorithm\u003eCRC64NVME\u003c/ChecksumAlgorithm\u003e\u003cChecksumType\u003eFULL_OBJECT\u003c/ChecksumType\u003e\u003cSize\u003e43\u003c/Size\u003e\u003cStorageClass\u003eSTANDARD\u003c/StorageClass\u003e\u003c/Contents\u003e\u003c/ListBucketResult\u003e",
       "status": 200,
       "step": "s3-bucket-1 list-objects",
       "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com?list-type=2\u0026max-keys=1000"
@@ -309,7 +326,7 @@
         "Content-Type": "application/xml"
       },
       "method": "PUT",
-      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cCopyObjectResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"\u003e\u003cLastModified\u003e2026-12-10T14:10:45.000Z\u003c/LastModified\u003e\u003cETag\u003e\"b357a19c87624c7c4d131aeeb4ae677f\"\u003c/ETag\u003e\u003cChecksumCRC64NVME\u003ezI/NbcVsf6g=\u003c/ChecksumCRC64NVME\u003e\u003cChecksumType\u003eFULL_OBJECT\u003c/ChecksumType\u003e\u003c/CopyObjectResult\u003e",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cCopyObjectResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"\u003e\u003cLastModified\u003e2026-12-11T02:08:43.000Z\u003c/LastModified\u003e\u003cETag\u003e\"b357a19c87624c7c4d131aeeb4ae677f\"\u003c/ETag\u003e\u003cChecksumCRC64NVME\u003ezI/NbcVsf6g=\u003c/ChecksumCRC64NVME\u003e\u003cChecksumType\u003eFULL_OBJECT\u003c/ChecksumType\u003e\u003c/CopyObjectResult\u003e",
       "status": 200,
       "step": "site-deployment-4 create",
       "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com/blob/logo.png"
@@ -380,7 +397,7 @@
         "Content-Type": "application/xml"
       },
       "method": "GET",
-      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cListBucketResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"\u003e\u003cName\u003emonk-entities-test-s3-recorded-a9a1\u003c/Name\u003e\u003cPrefix\u003eblob/\u003c/Prefix\u003e\u003cKeyCount\u003e2\u003c/KeyCount\u003e\u003cMaxKeys\u003e1000\u003c/MaxKeys\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cContents\u003e\u003cKey\u003eblob/app-2.js\u003c/Key\u003e\u003cLastModified\u003e2026-12-10T14:10:46.000Z\u003c/LastModified\u003e\u003cETag\u003e\u0026quot;efcd394678cfb3e49bcc9eb1d0215ec8\u0026quot;\u003c/ETag\u003e\u003cChecksumAlgorithm\u003eCRC64NVME\u003c/ChecksumAlgorithm\u003e\u003cChecksumType\u003eFULL_OBJECT\u003c/ChecksumType\u003e\u003cSize\u003e23\u003c/Size\u003e\u003cStorageClass\u003eSTANDARD\u003c/StorageClass\u003e\u003c/Contents\u003e\u003cContents\u003e\u003cKey\u003eblob/index.html\u003c/Key\u003e\u003cLastModified\u003e2026-12-10T14:10:46.000Z\u003c/LastModified\u003e\u003cETag\u003e\u0026quot;123584f2f0ccd9780c800a456d1e7ca5\u0026quot;\u003c/ETag\u003e\u003cChecksumAlgorithm\u003eCRC64NVME\u003c/ChecksumAlgorithm\u003e\u003cChecksumType\u003eFULL_OBJECT\u003c/ChecksumType\u003e\u003cSize\u003e29\u003c/Size\u003e\u003cStorageClass\u003eSTANDARD\u003c/StorageClass\u003e\u003c/Contents\u003e\u003c/ListBucketResult\u003e",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cListBucketResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"\u003e\u003cName\u003emonk-entities-test-s3-recorded-a9a1\u003c/Name\u003e\u003cPrefix\u003eblob/\u003c/Prefix\u003e\u003cKeyCount\u003e2\u003c/KeyCount\u003e\u003cMaxKeys\u003e1000\u003c/MaxKeys\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cContents\u003e\u003cKey\u003eblob/app-2.js\u003c/Key\u003e\u003cLastModified\u003e2026-12-11T02:08:43.000Z\u003c/LastModified\u003e\u003cETag\u003e\u0026quot;efcd394678cfb3e49bcc9eb1d0215ec8\u0026quot;\u003c/ETag\u003e\u003cChecksumAlgorithm\u003eCRC64NVME\u003c/ChecksumAlgorithm\u003e\u003cChecksumType\u003eFULL_OBJECT\u003c/ChecksumType\u003e\u003cSize\u003e23\u003c/Size\u003e\u003cStorageClass\u003eSTANDARD\u003c/StorageClass\u003e\u003c/Contents\u003e\u003cContents\u003e\u003cKey\u003eblob/index.html\u003c/Key\u003e\u003cLastModified\u003e2026-12-11T02:08:43.000Z\u003c/LastModified\u003e\u003cETag\u003e\u0026quot;123584f2f0ccd9780c800a456d1e7ca5\u0026quot;\u003c/ETag\u003e\u003cChecksumAlgorithm\u003eCRC64NVME\u003c/ChecksumAlgorithm\u003e\u003cChecksumType\u003eFULL_OBJECT\u003c/ChecksumType\u003e\u003cSize\u003e29\u003c/Size\u003e\u003cStorageClass\u003eSTANDARD\u003c/StorageClass\u003e\u003c/Contents\u003e\u003c/ListBucketResult\u003e",
       "status": 200,
       "step": "s3-bucket-1 list-objects",
       "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com?list-type=2\u0026max-keys=1000\u0026prefix=blob%2F"
@@ -390,7 +407,7 @@
         "Content-Type": "application/xml"
       },
       "method": "GET",
-      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cListBucketResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"\u003e\u003cName\u003emonk-entities-test-s3-recorded-a9a1\u003c/Name\u003e\u003cPrefix\u003eblob/\u003c/Prefix\u003e\u003cKeyCount\u003e2\u003c/KeyCount\u003e\u003cMaxKeys\u003e1000\u003c/MaxKeys\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cContents\u003e\u003cKey\u003eblob/app-2.js\u003c/Key\u003e\u003cLastModified\u003e2026-12-10T14:10:46.000Z\u003c/LastModified\u003e\u003cETag\u003e\u0026quot;efcd394678cfb3e49bcc9eb1d0215ec8\u0026quot;\u003c/ETag\u003e\u003cChecksumAlgorithm\u003eCRC64NVME\u003c/ChecksumAlgorithm\u003e\u003cChecksumType\u003eFULL_OBJECT\u003c/ChecksumType\u003e\u003cSize\u003e23\u003c/Size\u003e\u003cStorageClass\u003eSTANDARD\u003c/StorageClass\u003e\u003c/Contents\u003e\u003cContents\u003e\u003cKey\u003eblob/index.html\u003c/Key\u003e\u003cLastModified\u003e2026-12-10T14:10:46.000Z\u003c/LastModified\u003e\u003cETag\u003e\u0026quot;123584f2f0ccd9780c800a456d1e7ca5\u0026quot;\u003c/ETag\u003e\u003cChecksumAlgorithm\u003eCRC64NVME\u003c/ChecksumAlgorithm\u003e\u003cChecksumType\u003eFULL_OBJECT\u003c/ChecksumType\u003e\u003cSize\u003e29\u003c/Size\u003e\u003cStorageClass\u003eSTANDARD\u003c/StorageClass\u003e\u003c/Contents\u003e\u003c/ListBucketResult\u003e",
+      "response": "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?\u003e\n\u003cListBucketResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"\u003e\u003cName\u003emonk-entities-test-s3-recorded-a9a1\u003c/Name\u003e\u003cPrefix\u003eblob/\u003c/Prefix\u003e\u003cKeyCount\u003e2\u003c/KeyCount\u003e\u003cMaxKeys\u003e1000\u003c/MaxKeys\u003e\u003cIsTruncated\u003efalse\u003c/IsTruncated\u003e\u003cContents\u003e\u003cKey\u003eblob/app-2.js\u003c/Key\u003e\u003cLastModified\u003e2026-12-11T02:08:43.000Z\u003c/LastModified\u003e\u003cETag\u003e\u0026quot;efcd394678cfb3e49bcc9eb1d0215ec8\u0026quot;\u003c/ETag\u003e\u003cChecksumAlgorithm\u003eCRC64NVME\u003c/ChecksumAlgorithm\u003e\u003cChecksumType\u003eFULL_OBJECT\u003c/ChecksumType\u003e\u003cSize\u003e23\u003c/Size\u003e\u003cStorageClass\u003eSTANDARD\u003c/StorageClass\u003e\u003c/Contents\u003e\u003cContents\u003e\u003cKey\u003eblob/index.html\u003c/Key\u003e\u003cLastModified\u003e2026-12-11T02:08:43.000Z\u003c/LastModified\u003e\u003cETag\u003e\u0026quot;123584f2f0ccd9780c800a456d1e7ca5\u0026quot;\u003c/ETag\u003e\u003cChecksumAlgorithm\u003eCRC64NVME\u003c/ChecksumAlgorithm\u003e\u003cChecksumType\u003eFULL_OBJECT\u003c/ChecksumType\u003e\u003cSize\u003e29\u003c/Size\u003e\u003cStorageClass\u003eSTANDARD\u003c/StorageClass\u003e\u003c/Contents\u003e\u003c/ListBucketResult\u003e",
       "status": 200,
       "step": "s3-bucket-1 sync-site",
       "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com/?list-type=2\u0026max-keys=1000\u0026prefix=blob%2F"
@@ -494,5 +511,5 @@
       "url": "https://monk-entities-test-s3-recorded-a9a1.s3.us-east-1.amazonaws.com"
     }
   ],
-  "recorded": "2026-12-10T14:10:40Z"
+  "recorded": "2026-12-11T02:08:36Z"
 }
