@@ -59,6 +59,34 @@ function invokeHeaders(t: Test): void {
     });
 }
 
+/**
+ * A replay hands recorded answers out in order, not what Lambda holds: when
+ * exploration fails the permission's first policy lookup and the step runs
+ * again, the replay answers with the policy as it was after the statement
+ * was added, and the statement would look like someone else's. On replays
+ * this shows only the statements this run has added.
+ */
+function addedStatements(t: Test): void {
+    if (t.live) return;
+    const added = new Set<string>();
+    t.http.use(`POST ${API}/2015-03-31/functions/:fn/policy`, (req, next) => {
+        const resp = next();
+        if (!(resp.status >= 400)) added.add(JSON.parse(req.body || "{}").StatementId);
+        return resp;
+    });
+    t.http.use(`GET ${API}/2015-03-31/functions/:fn/policy`, (_req, next) => {
+        const resp = next();
+        if (resp.fault || resp.status !== 200) return resp;
+        const body = JSON.parse(resp.body ?? "{}");
+        const policy = JSON.parse(body.Policy ?? "{}");
+        policy.Statement = (policy.Statement ?? []).filter((s: any) => added.has(s.Sid));
+        if (policy.Statement.length === 0) {
+            return { ...resp, status: 404, body: JSON.stringify({ Type: "User", Message: "The resource you requested does not exist." }), headers: { ...(resp.headers ?? {}), "x-amzn-ErrorType": "ResourceNotFoundException" } };
+        }
+        return { ...resp, body: JSON.stringify({ ...body, Policy: JSON.stringify(policy) }) };
+    });
+}
+
 // What an invoke returned, and whether a statement was there before, are
 // asserted only on the normal run: a replay hands the recorded answers out in
 // order, so when exploration fails an invoke (never sent again) or a lookup
@@ -72,6 +100,7 @@ function invocations(t: Test): number {
 test("recorded: a function is created, updated, invoked, given a permission, invoked once per change, and deleted", (t) => {
     live(t);
     invokeHeaders(t);
+    addedStatements(t);
     const role = t.env("LAMBDA_ROLE_ARN", "arn:aws:iam::123456789012:role/monk-entities-test-lambda-role");
     const fnDef = {
         region: "us-east-1",

@@ -15,6 +15,7 @@ AWS Lambda lets you run code without provisioning or managing servers.
 - Lambda Function and related configuration (`aws-lambda/lambda-function`)
 - Resource-policy permissions that let services such as Cognito, API Gateway or S3 invoke a function (`aws-lambda/permission`)
 - One-off invocations per deploy, e.g. migrations or seeding, with the result kept in state (`aws-lambda/invocation`)
+- A function or permission statement of the same name that someone else made is refused unless the definition sets `adopt: true`; an adopted one is used as it is and never changed or deleted
 
 ## What the Agent can do and how to use it
 - **Function Management**: Create, update, and delete Lambda functions

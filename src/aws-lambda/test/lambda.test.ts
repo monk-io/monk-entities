@@ -5,6 +5,7 @@ import { test, expect, Test } from "monk/test";
 import { Permission } from "../permission.ts";
 import { Invocation } from "../invocation.ts";
 import { LambdaFunction } from "../function.ts";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
 import { lambda } from "./fake-lambda.ts";
 
 const POOL = "arn:aws:cognito-idp:us-east-1:123456789012:userpool/us-east-1_AbCdEf123";
@@ -71,16 +72,33 @@ test("an update that changes nothing leaves the statement alone", (t) => {
     expect(api.state.policies.get("pre-signup")![0]).toBe(before);
 }, { explore: false });
 
-test("a statement that already exists is adopted and left in place", (t) => {
+test("a statement someone else added is refused, and adopted and left in place with adopt: true", (t) => {
     aws(t);
     const api = t.use(lambda);
     const first = t.entity(Permission, COGNITO);
     first.create();
     const second = t.entity(Permission, COGNITO);
-    second.create();
-    expect(second.state.existing).toBe(true);
-    second.waitDeleted();
-    expect(api.state.policies.get("pre-signup")!.length).toBe(1);
+    expect(() => second.create()).toThrow(/adopt: true/);
+    const third = t.entity(Permission, { ...COGNITO, source_account: "123456789012", adopt: true });
+    third.create();
+    expect(third.state.existing).toBe(true);
+    third.update();
+    third.waitDeleted();
+    const list = api.state.policies.get("pre-signup")!;
+    expect(list.length).toBe(1);
+    expect(list[0].Condition.StringEquals).toBe(undefined);
+}, { explore: false });
+
+test("moving a permission to a statement ID someone else uses is refused, and its own is kept", (t) => {
+    aws(t);
+    const api = t.use(lambda);
+    const other = t.entity(Permission, { ...COGNITO, statement_id: "theirs" });
+    other.create();
+    const p = t.entity(Permission, COGNITO);
+    p.create();
+    p.redefine({ ...COGNITO, statement_id: "theirs" });
+    expect(() => p.update()).toThrow(/adopt: true/);
+    expect(api.state.policies.get("pre-signup")!.map((s: any) => s.Sid)).toEqual(["theirs", "allow-cognito"]);
 }, { explore: false });
 
 test("a permission whose function is gone counts as deleted", (t) => {
@@ -199,6 +217,7 @@ test("the function's invoke action sends the payload as the event and reports er
         runtime: "nodejs20.x",
         handler: "index.handler",
         blob_name: "code",
+        adopt: true,
     });
     f.create();
     expect(f.state.existing).toBe(true);
@@ -213,7 +232,44 @@ test("the function's invoke action sends the payload as the event and reports er
         runtime: "nodejs20.x",
         handler: "index.handler",
         blob_name: "code",
+        adopt: true,
     });
     b.create();
     expect(() => b.do("invoke")).toThrow(/Unhandled/);
 }, { explore: false });
+
+// ==================== adoption ====================
+
+// The adoption rule (doc/resilience.md): someone else's function or
+// statement is refused without adopt: true, used as it is with it, and one
+// whose create answer was lost is this entity's.
+const ORDERS = {
+    region: "us-east-1",
+    function_name: "orders",
+    role: "arn:aws:iam::123456789012:role/lambda",
+    runtime: "nodejs20.x",
+    handler: "index.handler",
+    zip_file: "UEsFBgAAAAAAAAAAAAAAAAAAAAAAAA==",
+};
+
+let fnApi: any;
+adoptionContract("a Lambda function", {
+    entity: LambdaFunction,
+    definition: ORDERS,
+    setup: (t) => { aws(t); fnApi = t.use(lambda); },
+    foreign: (_t) => { fnApi.state.functions.set("orders", () => ({ body: "{}" })); },
+    exists: (_t) => fnApi.state.functions.has("orders"),
+    writes: (_t) => fnApi.state.changes.length,
+    loseCreate: (_t) => fnApi.fault("POST /2015-03-31/functions", "lost", { times: 1 }),
+});
+
+let permApi: any;
+adoptionContract("a Lambda permission", {
+    entity: Permission,
+    definition: COGNITO,
+    setup: (t) => { aws(t); permApi = t.use(lambda); },
+    foreign: (_t) => { permApi.state.policies.set("pre-signup", [{ Sid: "allow-cognito", Effect: "Allow", Principal: { Service: "s3.amazonaws.com" }, Action: "lambda:InvokeFunction" }]); },
+    exists: (_t) => (permApi.state.policies.get("pre-signup") ?? []).some((s: any) => s.Sid === "allow-cognito"),
+    writes: (_t) => permApi.state.changes.length,
+    loseCreate: (_t) => permApi.fault("POST /2015-03-31/functions/:fn/policy", "lost", { times: 1 }),
+});

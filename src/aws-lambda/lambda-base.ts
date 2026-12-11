@@ -38,7 +38,7 @@ export interface AWSLambdaDefinition {
 }
 
 export interface AWSLambdaState {
-    /** @description Indicates if the function pre-existed before this entity managed it */
+    /** @description Someone else made the function and the definition adopts it: Monk never changes or deletes it */
     existing?: boolean;
     /** @description Lambda function name */
     function_name?: string;
