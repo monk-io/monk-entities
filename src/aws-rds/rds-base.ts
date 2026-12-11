@@ -1,9 +1,9 @@
 import { MonkEntity } from "monkec/base";
-import { retry, isRetryable } from "monkec/resilience";
+import { retry, isRetryable, OWNER_TAG } from "monkec/resilience";
 import aws from "cloud/aws";
 
-/** The tag that says which Monk entity made an instance, subnet group or security group. */
-export const OWNER_TAG = "monk.io/owner";
+/** OWNER_TAG (monk.io/owner) says which Monk entity made an instance, subnet group or security group. */
+export { OWNER_TAG };
 
 /** Error codes that say a request was refused for now, not carried out. */
 const THROTTLED = ["Throttling", "ThrottlingException", "RequestLimitExceeded", "RequestThrottled"];
@@ -252,7 +252,7 @@ export interface RDSRegionalDefinition {
 }
 
 export interface RDSRegionalState {
-    /** @description The resource existed before this entity and was not made by it; it is left alone */
+    /** @description Someone else made the resource and the definition adopts it (adopt: true): Monk never changes or deletes it */
     existing?: boolean;
 }
 

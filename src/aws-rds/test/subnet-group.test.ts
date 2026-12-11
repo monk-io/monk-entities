@@ -1,6 +1,7 @@
 // Tests for the aws-rds subnet group and access list, run by
 // `monk entity test src/aws-rds`, against the fakes in fake-rds.ts.
 import { test, expect, Test } from "monk/test";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
 import { DBSubnetGroup } from "../db-subnet-group.ts";
 import { RDSAccessList } from "../access-list.ts";
 import { rds, ec2, link, RDS, EC2, form } from "./fake-rds.ts";
@@ -52,10 +53,11 @@ test("a subnet group whose create answer was lost is this entity's own", (t) => 
     expect(r.state.subnetGroups.has("shop-subnets")).toBe(false);
 });
 
-test("a subnet group that existed before is left alone", (t) => {
+test("a subnet group someone else made is refused, and with adopt: true left alone", (t) => {
     const { r } = setup(t);
     r.state.subnetGroups.set("shop-subnets", { name: "shop-subnets", description: "theirs", subnets: ["subnet-9", "subnet-8"], tags: {} });
-    const g = t.entity(DBSubnetGroup, GROUP);
+    expect(() => t.entity(DBSubnetGroup, GROUP).create()).toThrow(/adopt: true/);
+    const g = t.entity(DBSubnetGroup, { ...GROUP, adopt: true });
     g.create();
     expect(g.state.existing).toBe(true);
     g.update();
@@ -118,4 +120,18 @@ test("an EC2 error says what failed", (t) => {
         : next());
     const acl = t.entity(RDSAccessList, { region: "us-east-1", security_group_id: "sg-db", port: 5432, allowed_cidr_blocks: ["1.2.3.4"] });
     expect(() => acl.create()).toThrow(/AuthorizeSecurityGroupIngress failed: 400 RulesPerSecurityGroupLimitExceeded/);
+});
+
+// The adoption rule (doc/resilience.md): someone else's subnet group is
+// refused without adopt: true, used as it is with it, and one whose create
+// answer was lost is this entity's.
+let contract: any;
+adoptionContract("a DB subnet group", {
+    entity: DBSubnetGroup,
+    definition: GROUP,
+    setup: (t) => { contract = setup(t); },
+    foreign: (_t) => { contract.r.state.subnetGroups.set("shop-subnets", { name: "shop-subnets", description: "theirs", subnets: ["subnet-9", "subnet-8"], tags: {} }); },
+    exists: (_t) => contract.r.state.subnetGroups.has("shop-subnets"),
+    writes: (_t) => contract.r.state.changes.length,
+    loseCreate: (t) => t.fault(`POST ${RDS}/`, "lost", { times: 1, when: (req) => form(req).Action === "CreateDBSubnetGroup" }),
 });

@@ -16,14 +16,17 @@ Files: `instance.ts`, `access-list.ts`, `db-subnet-group.ts`; `rds-base.ts`
 security groups), `common.ts` (validation, parsing), `pricing.ts` (cost
 actions).
 
-## Adopted resources
+## Resources someone else made
 
-An instance, subnet group or security group that exists already and was not
-made by the entity is **adopted** (`state.existing: true`): its state is read,
-but it is never modified, an instance's password is never changed, and it is
-not deleted. What an entity makes carries the tag `monk.io/owner` with the
-entity's path, so one it made on an earlier run whose answer was lost is
-recognized as its own, not adopted.
+What an entity makes carries the tag `monk.io/owner` with the entity's path,
+so one it made on an earlier run whose answer was lost is recognized as its
+own. An instance, subnet group or security group of the same name that
+someone else made is **refused**, unless the definition sets `adopt: true`.
+It is then **adopted** (`state.existing: true`; for the instance's security
+group, `created_security_group_existing: true`): its state is read, but it
+is never modified, an instance's password is never changed, it is not
+deleted, and an adopted instance's `costs` are 0. Instances and subnet
+groups recorded as adopted before `adopt` existed stay adopted.
 
 ## rds-instance
 
@@ -71,6 +74,7 @@ database:
 | `storage_encrypted`, `kms_key_id` | | at creation only |
 | `skip_final_snapshot` | | default true; when false the delete leaves `final_db_snapshot_identifier` (default `<id>-final-<time>`) |
 | `tags` | | |
+| `adopt` | | use an instance with this identifier (or a security group named `security_group_name`) that someone else made, as it is; without it, such an instance or group is refused |
 
 State: `existing`, `db_instance_identifier`, `db_instance_arn`,
 `db_instance_status`, `endpoint_address`, `endpoint_port`,
@@ -148,6 +152,7 @@ See `ACCESS_README.md` and `PLAYBOOK.md` for access patterns.
 |---|---|
 | `region`, `db_subnet_group_name`, `subnet_ids` (two AZs at least) | required |
 | `db_subnet_group_description`, `tags` | |
+| `adopt` | use a subnet group of this name that someone else made, as it is; without it, such a group is refused |
 
 State: `db_subnet_group_name`, `db_subnet_group_arn`, `vpc_id`,
 `subnet_group_status`, `existing`. `update` changes its subnets and
