@@ -62,7 +62,8 @@ const entryParams = snsBase.entryParams;
 const base = require("monkec/base");
 const action = base.action;
 const resilience = require("monkec/resilience");
-const ensureCreated = resilience.ensureCreated;
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
 const deleteIfExists = resilience.deleteIfExists;
 const common = require("aws-sns/common");
 const isSubscriptionArn = common.isSubscriptionArn;
@@ -83,24 +84,24 @@ var _SNSSubscription = class _SNSSubscription extends (_a = AWSSNSEntity, _getAt
    */
   create() {
     const { topic_arn, protocol, endpoint } = this.definition;
-    const { resource: arn, adopted } = ensureCreated({
+    const recorded = this.state.existing ? void 0 : this.state.subscription_arn;
+    const { resource: arn, existing, created } = ensureOwned({
       find: /* @__PURE__ */ __name(() => this.findSubscription()?.arn, "find"),
       create: /* @__PURE__ */ __name(() => this.subscribe(), "create"),
+      ownerOf: /* @__PURE__ */ __name((found) => recorded && found === recorded ? this.path : void 0, "ownerOf"),
+      owner: this.path,
+      adopt: this.definition.adopt,
       what: `subscription ${protocol}:${endpoint} of ${topic_arn}`
     });
-    const attrs = this.getSubscriptionAttributes(arn) ?? {};
-    const pending = attrs.PendingConfirmation === "true";
     this.state.subscription_arn = arn;
-    this.state.pending_confirmation = pending;
+    this.state.existing = existing;
     this.state.protocol = protocol;
     this.state.endpoint = endpoint;
     this.state.topic_arn = topic_arn;
-    this.state.existing = adopted;
-    if (adopted) {
-      cli.output(`Subscription already exists (${arn}); adopting it, it is left in place on delete`);
-    } else {
-      cli.output(`SNS subscription created: ${arn}`);
-    }
+    const attrs = this.getSubscriptionAttributes(arn) ?? {};
+    const pending = attrs.PendingConfirmation === "true";
+    this.state.pending_confirmation = pending;
+    if (created) cli.output(`SNS subscription created: ${arn}`);
     if (pending) {
       cli.output(`The subscription is pending until ${endpoint} confirms it.`);
     }
@@ -111,6 +112,7 @@ var _SNSSubscription = class _SNSSubscription extends (_a = AWSSNSEntity, _getAt
   update() {
     const d = this.definition;
     const arn = this.state.subscription_arn;
+    if (leaveAdopted(this.state.existing, `subscription ${arn}`, "update")) return;
     if (!isSubscriptionArn(arn)) {
       this.create();
       return;
@@ -118,7 +120,7 @@ var _SNSSubscription = class _SNSSubscription extends (_a = AWSSNSEntity, _getAt
     const moved = this.state.topic_arn !== void 0 && this.state.topic_arn !== d.topic_arn || this.state.protocol !== void 0 && this.state.protocol !== d.protocol || this.state.endpoint !== void 0 && this.state.endpoint !== d.endpoint;
     if (moved) {
       cli.output("Topic, protocol or endpoint changed; replacing the subscription");
-      if (!this.state.existing) this.unsubscribe(arn);
+      this.unsubscribe(arn);
       this.create();
       return;
     }
@@ -151,10 +153,7 @@ var _SNSSubscription = class _SNSSubscription extends (_a = AWSSNSEntity, _getAt
       cli.output("No subscription to delete");
       return;
     }
-    if (this.state.existing) {
-      cli.output(`Subscription ${arn} existed before; leaving it in place`);
-      return;
-    }
+    if (leaveAdopted(this.state.existing, `subscription ${arn}`, "delete")) return;
     if (!isSubscriptionArn(arn)) {
       cli.output("Subscription has no ARN (it was never confirmed); SNS removes unconfirmed subscriptions itself after a few days");
       return;

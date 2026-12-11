@@ -55,7 +55,8 @@ const AWSSESEntity = sesBase.AWSSESEntity;
 const base = require("monkec/base");
 const action = base.action;
 const resilience = require("monkec/resilience");
-const ensureCreated = resilience.ensureCreated;
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
 const deleteIfExists = resilience.deleteIfExists;
 const cli = require("cli");
 const sesPricing = require("aws-ses/ses-pricing");
@@ -80,20 +81,21 @@ var _SESConfigurationSet = class _SESConfigurationSet extends (_a = AWSSESEntity
     if (!/^[a-zA-Z0-9_-]{1,64}$/.test(name)) {
       throw new Error(`Invalid configuration set name: ${name}. Must be 1-64 characters, letters, numbers, underscore, or dash.`);
     }
-    const { resource, adopted } = ensureCreated({
+    const { existing, created } = ensureOwned({
       find: /* @__PURE__ */ __name(() => this.find(setPath(name)), "find"),
       create: /* @__PURE__ */ __name(() => this.send("POST", "/v2/email/configuration-sets", this.createBody(name)), "create"),
+      ownerOf: /* @__PURE__ */ __name((found) => this.ownerIn(found?.Tags), "ownerOf"),
+      owner: this.path,
+      adopt: this.definition.adopt,
+      ownedBefore: !!this.state.configuration_set_name && !this.state.existing,
       what: `SES configuration set ${name}`
     });
-    const owned = !adopted || this.madeByThis(resource?.Tags);
-    this.state.existing = !owned;
+    this.state.existing = existing;
     this.state.configuration_set_name = name;
     let live = this.read(setPath(name));
-    if (owned) {
-      if (adopted && this.reconcile(name, live)) live = this.read(setPath(name));
-      cli.output(`Configuration set ${name} ${adopted ? "found (made by this entity earlier)" : "created"}`);
-    } else {
-      cli.output(`Configuration set ${name} already exists; adopting it as is. It is not changed, and left in place on delete`);
+    if (!existing) {
+      if (!created && this.reconcile(name, live)) live = this.read(setPath(name));
+      cli.output(`Configuration set ${name} ${created ? "created" : "found (made by this entity earlier)"}`);
     }
     this.fillState(live);
   }
@@ -102,16 +104,12 @@ var _SESConfigurationSet = class _SESConfigurationSet extends (_a = AWSSESEntity
   stop() {
   }
   update() {
+    if (leaveAdopted(this.state.existing, `Configuration set ${this.state.configuration_set_name ?? this.definition.configuration_set_name}`, "update")) return;
     const name = this.state.configuration_set_name;
     const live = name ? this.find(setPath(name)) : void 0;
     if (!name || live === void 0) {
       cli.output("Configuration set not found in SES; creating it");
       this.create();
-      return;
-    }
-    if (this.state.existing) {
-      cli.output(`Configuration set ${name} was adopted; leaving it unchanged`);
-      this.fillState(live);
       return;
     }
     this.fillState(this.reconcile(name, live) ? this.read(setPath(name)) : live);
@@ -123,8 +121,7 @@ var _SESConfigurationSet = class _SESConfigurationSet extends (_a = AWSSESEntity
       cli.output("Configuration set was never created; nothing to delete");
       return;
     }
-    if (this.state.existing) {
-      cli.output(`Configuration set ${name} was adopted; leaving it in place`);
+    if (leaveAdopted(this.state.existing, `Configuration set ${name}`, "delete")) {
     } else if (deleteIfExists(() => this.send("DELETE", setPath(name)))) {
       cli.output(`Configuration set ${name} deleted`);
     } else {
@@ -224,7 +221,7 @@ var _SESConfigurationSet = class _SESConfigurationSet extends (_a = AWSSESEntity
     printCostEstimate(`SES configuration set ${this.state.configuration_set_name ?? this.definition.configuration_set_name}`, this.region, this.definition.estimated_monthly_messages);
   }
   costs(_args) {
-    printCosts("aws-ses-configuration-set", this.region, this.definition.estimated_monthly_messages, !!this.state.configuration_set_name);
+    printCosts("aws-ses-configuration-set", this.region, this.definition.estimated_monthly_messages, !!this.state.configuration_set_name && !this.state.existing);
   }
 };
 _init = __decoratorStart(_a);

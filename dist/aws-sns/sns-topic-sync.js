@@ -52,7 +52,6 @@ var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "acce
 // input/aws-sns/topic.ts
 const snsBase = require("aws-sns/sns-base");
 const AWSSNSEntity = snsBase.AWSSNSEntity;
-const OWNER_TAG = snsBase.OWNER_TAG;
 const isNotFound = snsBase.isNotFound;
 const sameJson = snsBase.sameJson;
 const snsErrorCode = snsBase.snsErrorCode;
@@ -65,8 +64,10 @@ const tagParams = snsBase.tagParams;
 const base = require("monkec/base");
 const action = base.action;
 const resilience = require("monkec/resilience");
-const ensureCreated = resilience.ensureCreated;
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
 const deleteIfExists = resilience.deleteIfExists;
+const OWNER_TAG = resilience.OWNER_TAG;
 const cli = require("cli");
 const common = require("aws-sns/common");
 const validateTopicName = common.validateTopicName;
@@ -89,23 +90,23 @@ var _SNSTopic = class _SNSTopic extends (_a = AWSSNSEntity, _getAttributes_dec =
   create() {
     const name = this.topicName();
     const isFifo = this.definition.fifo_topic === true;
-    const { resource: arn, adopted } = ensureCreated({
+    const { resource: arn, existing, created } = ensureOwned({
       find: /* @__PURE__ */ __name(() => this.findTopic(name), "find"),
       create: /* @__PURE__ */ __name(() => this.createTopic(name, isFifo), "create"),
+      ownerOf: /* @__PURE__ */ __name((found) => this.ownerOf(found), "ownerOf"),
+      owner: this.path,
+      adopt: this.definition.adopt,
+      ownedBefore: !!this.state.topic_arn && !this.state.existing,
       what: `SNS topic ${name}`
     });
-    const owned = !adopted || this.ownerOf(arn) === this.path;
-    this.state.existing = !owned;
+    this.state.existing = existing;
     this.state.topic_name = name;
     this.state.topic_arn = arn;
     this.state.is_fifo = name.endsWith(".fifo");
-    if (adopted && !owned) {
-      cli.output(`SNS topic ${name} already exists (${arn}); adopting it, it is left in place on delete`);
-    } else {
-      cli.output(`SNS topic created: ${arn}`);
-    }
+    if (created) cli.output(`SNS topic created: ${arn}`);
   }
   update() {
+    if (leaveAdopted(this.state.existing, `SNS topic ${this.state.topic_name ?? this.definition.topic_name}`, "update")) return;
     const arn = this.state.topic_arn;
     const live = arn ? this.getTopicAttributes(arn) : null;
     if (!arn || live === null) {
@@ -123,10 +124,7 @@ var _SNSTopic = class _SNSTopic extends (_a = AWSSNSEntity, _getAttributes_dec =
       cli.output("SNS topic was never created; nothing to delete");
       return;
     }
-    if (this.state.existing) {
-      cli.output(`SNS topic ${arn} existed before; leaving it in place`);
-      return;
-    }
+    if (leaveAdopted(this.state.existing, `SNS topic ${arn}`, "delete")) return;
     const deleted = deleteIfExists(() => {
       this.send("DeleteTopic", { TopicArn: arn }, true);
     });
@@ -216,7 +214,7 @@ var _SNSTopic = class _SNSTopic extends (_a = AWSSNSEntity, _getAttributes_dec =
   syncTags(arn) {
     const want = flatStrings(this.definition.tags);
     const have = this.listTags(arn);
-    const remove = this.state.existing ? [] : Object.keys(have).filter((k) => k !== OWNER_TAG && !(k in want));
+    const remove = Object.keys(have).filter((k) => k !== OWNER_TAG && !(k in want));
     const set = {};
     for (const k of Object.keys(want)) if (have[k] !== want[k]) set[k] = want[k];
     if (remove.length > 0) {
@@ -424,6 +422,7 @@ var _SNSTopic = class _SNSTopic extends (_a = AWSSNSEntity, _getAttributes_dec =
     const e = this.estimate(rates);
     const total = e.publishCost + e.deliveryCost;
     cli.output(`Cost estimate for SNS topic ${this.state.topic_name ?? this.definition.topic_name} (${fifo ? "FIFO" : "standard"}, ${this.region})`);
+    if (this.state.existing) cli.output("The topic was adopted (adopt: true): it is someone else's, and its cost is not counted as this entity's");
     cli.output(`Prices (${rates.source}):`);
     cli.output(`  Publish:              $${((fifo ? rates.fifoPublish : rates.publish) * 1e6).toFixed(2)} per million`);
     cli.output(`  HTTP/HTTPS delivery:  $${(rates.http * 1e5).toFixed(2)} per 100,000`);
@@ -448,7 +447,7 @@ var _SNSTopic = class _SNSTopic extends (_a = AWSSNSEntity, _getAttributes_dec =
   costs(_args) {
     let amount = 0;
     let error;
-    if (this.state.topic_arn) {
+    if (this.state.topic_arn && !this.state.existing) {
       try {
         const e = this.estimate(fetchSNSRates(this.region));
         amount = e.publishCost + e.deliveryCost;

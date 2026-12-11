@@ -7,8 +7,9 @@ sqs-queue:
       AWS SQS Queue entity.
       Creates and manages Amazon SQS queues for reliable message-based communication.
       Supports both standard queues (high throughput) and FIFO queues (ordered, exactly-once delivery).
-      A queue that already exists under the name (and was not made by this entity)
-      is adopted: its settings are left as they are, and it is not deleted with the entity.
+      A queue of that name that someone else made is refused, unless the
+      definition sets `adopt: true`: then it is used as it is, its attributes and
+      tags are never changed, and it is not deleted with the entity.
 
       ## Secrets
       - Reads: none (authenticated via AWS provider)
@@ -25,7 +26,7 @@ sqs-queue:
       - `aws-lambda/function` - Trigger Lambda functions from queue messages
       - `aws-sns/subscription` - Subscribe queue to SNS topic for fanout patterns
       - `aws-iam/iam-policy` - Grant queue access to other services
-    version-hash: e99e00b4352e
+    version-hash: 06f26f9afbe6
   schema:
     region:
       type: string
@@ -112,13 +113,16 @@ sqs-queue:
         type: string
         description: Resource tags for the queue
       description: Resource tags for the queue
+    adopt:
+      type: boolean
+      description: 'Use a queue of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such a queue is refused'
     required:
       - region
       - queue_name
   state-schema:
     existing:
       type: boolean
-      description: The queue existed before this entity and was adopted; it is left in place on delete
+      description: 'Someone else made the queue and the definition adopts it: Monk never changes or deletes it'
     queue_name:
       type: string
       description: Queue name

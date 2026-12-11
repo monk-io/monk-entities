@@ -57,9 +57,11 @@ const isQueueMissing = sqsBase.isQueueMissing;
 const base = require("monkec/base");
 const action = base.action;
 const resilience = require("monkec/resilience");
-const ensureCreated = resilience.ensureCreated;
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
 const retry = resilience.retry;
 const isRetryable = resilience.isRetryable;
+const OWNER_TAG = resilience.OWNER_TAG;
 const cli = require("cli");
 const aws = require("cloud/aws");
 const common = require("aws-sqs/common");
@@ -77,7 +79,6 @@ const QUEUE_TYPE_STANDARD = common.QUEUE_TYPE_STANDARD;
 const QUEUE_TYPE_FIFO = common.QUEUE_TYPE_FIFO;
 const DEFAULT_STANDARD_QUEUE_ATTRIBUTES = common.DEFAULT_STANDARD_QUEUE_ATTRIBUTES;
 const DEFAULT_FIFO_QUEUE_ATTRIBUTES = common.DEFAULT_FIFO_QUEUE_ATTRIBUTES;
-var OWNER_TAG = "monk.io/owner";
 var IMMUTABLE_ATTRIBUTES = ["FifoQueue"];
 var _costs_dec, _getCostEstimate_dec, _getAttributes_dec, _getQueueStatistics_dec, _purgeQueue_dec, _receiveMessagesAction_dec, _sendMessageAction_dec, _a, _init;
 var _SQSQueue = class _SQSQueue extends (_a = AWSSQSEntity, _sendMessageAction_dec = [action("send-message")], _receiveMessagesAction_dec = [action("receive-messages")], _purgeQueue_dec = [action("purge-messages")], _getQueueStatistics_dec = [action("get-statistics")], _getAttributes_dec = [action("get-attributes")], _getCostEstimate_dec = [action("get-cost-estimate")], _costs_dec = [action("costs")], _a) {
@@ -131,7 +132,7 @@ var _SQSQueue = class _SQSQueue extends (_a = AWSSQSEntity, _sendMessageAction_d
       throw new Error(`Invalid queue name: ${name} (1-80 letters, digits, hyphens or underscores; FIFO queues end with .fifo)`);
     }
     const attributes = this.buildQueueAttributes();
-    const { resource: url, adopted } = ensureCreated({
+    const { resource: url, existing, created } = ensureOwned({
       find: /* @__PURE__ */ __name(() => this.findQueueUrl(name), "find"),
       // A create that may have gone through is looked for, not sent again.
       create: /* @__PURE__ */ __name(() => {
@@ -143,20 +144,21 @@ var _SQSQueue = class _SQSQueue extends (_a = AWSSQSEntity, _sendMessageAction_d
         if (typeof res.QueueUrl !== "string") throw new Error(`SQS CreateQueue for ${name} returned no QueueUrl`);
         return res.QueueUrl;
       }, "create"),
+      ownerOf: /* @__PURE__ */ __name((found) => this.queueTags(found)[OWNER_TAG], "ownerOf"),
+      owner: this.path,
+      adopt: this.definition.adopt,
+      ownedBefore: !!this.state.queue_url && !this.state.existing,
       what: `queue ${name}`
     });
-    const owned = !adopted || this.queueTags(url)[OWNER_TAG] === this.path;
-    this.state.existing = !owned;
+    this.state.existing = existing;
     this.state.queue_name = name;
     this.state.queue_url = url;
     this.state.queue_arn = queueArnFromUrl(url, this.region);
-    if (!adopted) {
+    if (created) {
       cli.output(`created queue ${name}`);
-    } else if (owned) {
+    } else if (!existing) {
       this.applyAttributes(url);
       this.syncTags(url);
-    } else {
-      cli.output(`queue ${name} already exists; adopting it as it is (it will not be deleted with this entity)`);
     }
   }
   start() {
@@ -164,6 +166,7 @@ var _SQSQueue = class _SQSQueue extends (_a = AWSSQSEntity, _sendMessageAction_d
   stop() {
   }
   update() {
+    if (leaveAdopted(this.state.existing, `queue ${this.state.queue_name ?? this.getQueueName()}`, "update")) return;
     if (!this.state.queue_url) {
       this.create();
       return;
@@ -188,10 +191,7 @@ var _SQSQueue = class _SQSQueue extends (_a = AWSSQSEntity, _sendMessageAction_d
       cli.output("queue was never created; nothing to delete");
       return;
     }
-    if (this.state.existing) {
-      cli.output(`queue ${this.state.queue_name} was adopted; leaving it in place`);
-      return;
-    }
+    if (leaveAdopted(this.state.existing, `queue ${this.state.queue_name}`, "delete")) return;
     try {
       this.send("DeleteQueue", { QueueUrl: this.state.queue_url }, true);
       cli.output(`deleted queue ${this.state.queue_name}`);
@@ -439,6 +439,7 @@ var _SQSQueue = class _SQSQueue extends (_a = AWSSQSEntity, _sendMessageAction_d
     const e = this.estimate();
     const first = e.prices.tiers[0]?.price ?? 0;
     cli.output(`Cost estimate for SQS queue ${this.state.queue_name}`);
+    if (this.state.existing) cli.output(`The queue was adopted (adopt: true): it is someone else's, and its cost is not counted as this entity's`);
     cli.output(`Queue type: ${fifo ? "FIFO" : "Standard"}`);
     cli.output(`Region: ${this.region}`);
     cli.output(`Prices: ${e.prices.source}`);
@@ -461,7 +462,7 @@ var _SQSQueue = class _SQSQueue extends (_a = AWSSQSEntity, _sendMessageAction_d
     cli.output(`  - KMS requests for queues encrypted with a customer key, and data transfer, are not included`);
   }
   costs(_args) {
-    if (!this.state.queue_url) {
+    if (!this.state.queue_url || this.state.existing) {
       cli.output(JSON.stringify({ type: "aws-sqs-queue", costs: { month: { amount: "0", currency: "USD" } } }));
       return;
     }

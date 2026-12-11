@@ -179,7 +179,7 @@ var _SESDomainIdentity = class _SESDomainIdentity extends (_a = SESIdentityEntit
     printCostEstimate(`SES domain identity ${this.state.domain_name ?? this.definition.domain_name}`, this.region, this.definition.estimated_monthly_messages);
   }
   costs(_args) {
-    printCosts("aws-ses-domain-identity", this.region, this.definition.estimated_monthly_messages, !!this.state.domain_name);
+    printCosts("aws-ses-domain-identity", this.region, this.definition.estimated_monthly_messages, !!this.state.domain_name && !this.state.existing);
   }
 };
 _init = __decoratorStart(_a);

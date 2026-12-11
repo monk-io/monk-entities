@@ -31,7 +31,6 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 var ses_base_exports = {};
 __export(ses_base_exports, {
   AWSSESEntity: () => AWSSESEntity,
-  OWNER_TAG: () => OWNER_TAG,
   failure: () => failure,
   isNotFound: () => isNotFound,
   sesCall: () => sesCall,
@@ -42,7 +41,6 @@ module.exports = __toCommonJS(ses_base_exports);
 var import_base = require("monkec/base");
 var import_resilience = require("monkec/resilience");
 var import_aws = __toESM(require("cloud/aws"));
-var OWNER_TAG = "monk.io/owner";
 function sesErrorType(err) {
   const code = err?.code;
   return typeof code === "string" ? code : void 0;
@@ -166,17 +164,16 @@ var AWSSESEntity = class extends import_base.MonkEntity {
   }
   /** The owner tag for what this entity creates; none when it has no path. */
   ownerTags() {
-    return this.path ? [{ Key: OWNER_TAG, Value: this.path }] : [];
+    return this.path ? [{ Key: import_resilience.OWNER_TAG, Value: this.path }] : [];
   }
-  /** Whether a resource with these tags was made by this entity. */
-  madeByThis(tags) {
-    return !!this.path && tagValue(tags, OWNER_TAG) === this.path;
+  /** The owner tag among these tags, if there is one. */
+  ownerIn(tags) {
+    return tagValue(tags, import_resilience.OWNER_TAG);
   }
 };
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   AWSSESEntity,
-  OWNER_TAG,
   failure,
   isNotFound,
   sesCall,

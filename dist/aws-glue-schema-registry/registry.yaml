@@ -7,8 +7,9 @@ registry:
       AWS Glue Schema Registry entity.
       Creates and manages AWS Glue Schema Registries for organizing and versioning data schemas.
       Registries serve as containers for schemas used in data streaming and ETL pipelines.
-      A registry that already exists under the name (and was not made by this entity)
-      is adopted: it is left as it is, and it is not deleted with the entity.
+      A registry of that name that someone else made is refused, unless the
+      definition sets `adopt: true`: then it is used as it is, never changed or
+      deleted.
       Deleting a registry this entity made deletes the schemas in it too.
 
       ## Secrets
@@ -24,7 +25,7 @@ registry:
       Works with:
       - `aws-glue-schema-registry/schema` - Create schemas within this registry
       - `aws-iam/role` - Grant registry access to Lambda, Glue jobs, or streaming applications
-    version-hash: ede5e1774c21
+    version-hash: 7e3e3090406c
   schema:
     region:
       type: string
@@ -41,13 +42,16 @@ registry:
         type: string
         description: Resource tags for the registry
       description: Resource tags for the registry
+    adopt:
+      type: boolean
+      description: 'Use a registry of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such a registry is refused'
     required:
       - region
       - registry_name
   state-schema:
     existing:
       type: boolean
-      description: The resource existed before this entity and was adopted; it is left in place on delete
+      description: 'Someone else made the resource and the definition adopts it: Monk never changes or deletes it'
     registry_arn:
       type: string
       description: Full ARN of the registry

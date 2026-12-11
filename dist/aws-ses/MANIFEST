@@ -1,5 +1,5 @@
 REPO aws-ses
-VERSION_HASH d883dfdf3a58
+VERSION_HASH 5e9b086dc12a
 DESCRIPTION Email sending with Amazon SES: email and domain identities, configuration sets.
 HOSTING managed
 TAGS aws,email,ses,smtp,dkim

@@ -54,11 +54,12 @@ const cli = require("cli");
 const base = require("monkec/base");
 const action = base.action;
 const resilience = require("monkec/resilience");
-const ensureCreated = resilience.ensureCreated;
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
 const deleteIfExists = resilience.deleteIfExists;
+const OWNER_TAG = resilience.OWNER_TAG;
 const iamBase = require("aws-iam/iam-base");
 const AWSIAMEntity = iamBase.AWSIAMEntity;
-const OWNER_TAG = iamBase.OWNER_TAG;
 const xmlText = iamBase.xmlText;
 const xmlMembers = iamBase.xmlMembers;
 const decodeDocument = iamBase.decodeDocument;
@@ -77,7 +78,7 @@ var _IAMPolicy = class _IAMPolicy extends (_a = AWSIAMEntity, _getInfo_dec = [ac
   create() {
     const d = this.definition;
     const arn = this.policyArn();
-    const { resource: xml, adopted } = ensureCreated({
+    const { resource: xml, existing, created } = ensureOwned({
       find: /* @__PURE__ */ __name(() => this.iamGet("GetPolicy", { PolicyArn: arn }), "find"),
       create: /* @__PURE__ */ __name(() => this.iam("CreatePolicy", {
         PolicyName: d.policy_name,
@@ -86,25 +87,22 @@ var _IAMPolicy = class _IAMPolicy extends (_a = AWSIAMEntity, _getInfo_dec = [ac
         Description: d.policy_description,
         ...tagParams({ ...flatStrings(d.tags), [OWNER_TAG]: this.path })
       }, false), "create"),
+      ownerOf: /* @__PURE__ */ __name(() => this.ownerOf("Policy", "PolicyArn", arn), "ownerOf"),
+      owner: this.path,
+      adopt: d.adopt,
+      ownedBefore: !!this.state.policy_arn && !this.state.existing,
       what: `IAM policy ${d.policy_name}`,
       verifyAttempts: 5
     });
-    const owned = !adopted || this.ownerOf("Policy", "PolicyArn", arn) === this.path;
     this.record(xml);
-    this.state.existing = !owned;
-    if (!owned) {
-      cli.output(`IAM policy ${d.policy_name} existed before; using it as it is and leaving it in place`);
-      return;
-    }
-    if (adopted) this.syncDocument();
-    cli.output(`${adopted ? "found" : "created"} IAM policy ${d.policy_name}`);
+    this.state.existing = existing;
+    if (existing) return;
+    if (!created) this.syncDocument();
+    cli.output(`${created ? "created" : "found"} IAM policy ${d.policy_name}`);
   }
   update() {
     const d = this.definition;
-    if (this.state.existing) {
-      cli.output(`IAM policy ${d.policy_name} existed before; leaving it as it is`);
-      return;
-    }
+    if (leaveAdopted(this.state.existing, `IAM policy ${d.policy_name}`, "update")) return;
     const xml = this.state.policy_arn ? this.iamGet("GetPolicy", { PolicyArn: this.state.policy_arn }) : void 0;
     if (!xml) {
       this.create();
@@ -121,10 +119,7 @@ var _IAMPolicy = class _IAMPolicy extends (_a = AWSIAMEntity, _getInfo_dec = [ac
       cli.output(`IAM policy ${d.policy_name} was never created; nothing to delete`);
       return;
     }
-    if (this.state.existing) {
-      cli.output(`IAM policy ${d.policy_name} existed before; leaving it in place`);
-      return;
-    }
+    if (leaveAdopted(this.state.existing, `IAM policy ${d.policy_name}`, "delete")) return;
     try {
       this.detachEverywhere(arn);
       for (const v of this.versions(arn).filter((v2) => !v2.isDefault)) {

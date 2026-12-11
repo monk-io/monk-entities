@@ -132,7 +132,7 @@ var _SESEmailIdentity = class _SESEmailIdentity extends (_a = SESIdentityEntity,
     printCostEstimate(`SES email identity ${this.state.email_address ?? this.definition.email_address}`, this.region, this.definition.estimated_monthly_messages);
   }
   costs(_args) {
-    printCosts("aws-ses-email-identity", this.region, this.definition.estimated_monthly_messages, !!this.state.email_address);
+    printCosts("aws-ses-email-identity", this.region, this.definition.estimated_monthly_messages, !!this.state.email_address && !this.state.existing);
   }
 };
 _init = __decoratorStart(_a);

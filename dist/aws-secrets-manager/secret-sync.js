@@ -53,7 +53,9 @@ var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "acce
 const base = require("monkec/base");
 const action = base.action;
 const resilience = require("monkec/resilience");
-const ensureCreated = resilience.ensureCreated;
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
+const OWNER_TAG = resilience.OWNER_TAG;
 const secret = require("secret");
 const crypto = require("crypto");
 const cli = require("cli");
@@ -62,7 +64,6 @@ const SecretsManagerEntity = secretsManagerBase.SecretsManagerEntity;
 const awsErrorType = secretsManagerBase.awsErrorType;
 const tagList = secretsManagerBase.tagList;
 const tagMap = secretsManagerBase.tagMap;
-var OWNER_TAG = "monk.io/owner";
 var PRICE_PER_SECRET_MONTH = 0.4;
 var PRICE_PER_10K_CALLS = 0.05;
 var _costs_dec, _getCostEstimate_dec, _getInfo_dec, _a, _init;
@@ -77,42 +78,50 @@ var _Secret = class _Secret extends (_a = SecretsManagerEntity, _getInfo_dec = [
   }
   create() {
     const d = this.definition;
-    const value = this.value();
-    const { resource: found, adopted } = ensureCreated({
+    let value;
+    const { resource: found, existing, created } = ensureOwned({
       find: /* @__PURE__ */ __name(() => this.describe(d.name), "find"),
-      create: /* @__PURE__ */ __name(() => this.send("CreateSecret", defined({
-        Name: d.name,
-        SecretString: value,
-        KmsKeyId: d.kms_key_id,
-        Description: d.secret_description,
-        Tags: tagList({ ...flatStrings(d.tags), [OWNER_TAG]: this.path }),
-        ClientRequestToken: requestToken()
-      }), true), "create"),
+      create: /* @__PURE__ */ __name(() => {
+        value = value ?? this.value();
+        return this.send("CreateSecret", defined({
+          Name: d.name,
+          SecretString: value,
+          KmsKeyId: d.kms_key_id,
+          Description: d.secret_description,
+          Tags: tagList({ ...flatStrings(d.tags), [OWNER_TAG]: this.path }),
+          ClientRequestToken: requestToken()
+        }), true);
+      }, "create"),
+      // A secret of its own found first: a create whose answer was lost, or one it scheduled for deletion.
+      ownerOf: /* @__PURE__ */ __name((s) => tagMap(s.Tags)[OWNER_TAG], "ownerOf"),
+      owner: this.path,
+      adopt: d.adopt,
+      ownedBefore: !!this.state.arn && !this.state.existing,
       what: `secret ${d.name}`
     });
-    const owned = !adopted || tagMap(found.Tags)[OWNER_TAG] === this.path;
-    if (!owned && !d.adopt) {
-      throw new Error(`secret ${d.name} already exists; set adopt: true to take it over`);
+    this.state.arn = found.ARN;
+    this.state.name = found.Name ?? d.name;
+    this.state.existing = existing;
+    if (existing) {
+      if (found.DeletedDate) cli.output(`secret ${d.name} is scheduled for deletion by its owner; it is left so`);
+      return;
     }
+    this.state.kms_key_id = d.kms_key_id;
     if (found.DeletedDate) {
       cli.output(`secret ${d.name} is scheduled for deletion; restoring it`);
       this.send("RestoreSecret", { SecretId: found.ARN }, true);
     }
-    this.state.arn = found.ARN;
-    this.state.name = found.Name ?? d.name;
-    this.state.existing = !owned;
-    this.state.kms_key_id = d.kms_key_id;
-    if (adopted) {
-      if (!owned) cli.output(`adopting secret ${d.name}`);
-      this.writeValue(value);
-    } else {
+    if (created) {
       this.state.version_id = found.VersionId;
       this.state.value_hash = this.hash(value);
       cli.output(`created secret ${d.name}`);
+    } else {
+      this.writeValue(this.value());
     }
   }
   update() {
     const d = this.definition;
+    if (leaveAdopted(this.state.existing, `secret ${this.state.name ?? d.name}`, "update")) return;
     const live = this.state.arn ? this.describe(this.state.arn) : null;
     if (!live || live.DeletedDate) {
       this.create();
@@ -139,10 +148,7 @@ var _Secret = class _Secret extends (_a = SecretsManagerEntity, _getInfo_dec = [
       cli.output("secret was never created; nothing to delete");
       return;
     }
-    if (this.state.existing) {
-      cli.output(`secret ${this.state.name} was adopted; leaving it in place`);
-      return;
-    }
+    if (leaveAdopted(this.state.existing, `secret ${this.state.name}`, "delete")) return;
     const d = this.definition;
     const body = { SecretId: this.state.arn };
     if (d.force_delete) body.ForceDeleteWithoutRecovery = true;
@@ -194,7 +200,7 @@ var _Secret = class _Secret extends (_a = SecretsManagerEntity, _getInfo_dec = [
   getCostEstimate(_args) {
     const calls = this.definition.estimated_monthly_api_calls ?? 0;
     const callCost = calls / 1e4 * PRICE_PER_10K_CALLS;
-    const total = this.state.arn ? PRICE_PER_SECRET_MONTH + callCost : 0;
+    const total = this.state.arn && !this.state.existing ? PRICE_PER_SECRET_MONTH + callCost : 0;
     cli.output("AWS Secrets Manager cost estimate");
     cli.output(`  Secret:     ${this.definition.name} (${this.definition.region})`);
     cli.output(`  Storage:    $${PRICE_PER_SECRET_MONTH.toFixed(2)} per secret per month`);
@@ -202,6 +208,7 @@ var _Secret = class _Secret extends (_a = SecretsManagerEntity, _getInfo_dec = [
     cli.output(`  Total:      $${total.toFixed(2)} per month`);
     cli.output("Notes: list prices; new secrets have a 30-day free trial; a secret scheduled for deletion is not billed.");
     if (!calls) cli.output("Set estimated_monthly_api_calls to include API call costs.");
+    if (this.state.existing) cli.output("The secret was adopted (adopt: true): it is someone else's, and its cost is not counted as this entity's.");
   }
   costs(_args) {
     const calls = this.definition.estimated_monthly_api_calls ?? 0;

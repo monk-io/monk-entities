@@ -14,9 +14,10 @@ ses-configuration-set:
       - Writes: none
 
       ## Adoption
-      A configuration set SES already has, not made by this entity, is adopted
-      (`state.existing`): read, never changed and never deleted. Sets this entity
-      makes carry a `monk.io/owner` tag.
+      Sets this entity makes carry a `monk.io/owner` tag. A configuration set SES
+      already has without it is someone else's, and is refused unless the
+      definition sets `adopt: true`; then it is read, never changed and never
+      deleted (`state.existing`).
 
       ## State Fields for Composition
       - `state.configuration_set_name` - Configuration set name
@@ -26,7 +27,7 @@ ses-configuration-set:
       Works with:
       - `aws-ses/ses-email-identity` - Default configuration set of an identity
       - `aws-ses/ses-domain-identity` - Default configuration set of a domain
-    version-hash: d883dfdf3a58
+    version-hash: 5e9b086dc12a
   schema:
     region:
       type: string
@@ -60,13 +61,16 @@ ses-configuration-set:
     estimated_monthly_messages:
       type: number
       description: 'Expected messages sent a month through the set, for cost estimates'
+    adopt:
+      type: boolean
+      description: 'Use a configuration set of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such a set is refused'
     required:
       - region
       - configuration_set_name
   state-schema:
     existing:
       type: boolean
-      description: Indicates if the resource pre-existed before this entity managed it; such resources are left unchanged and in place on delete
+      description: 'Someone else made the resource and the definition adopts it: Monk never changes or deletes it'
     configuration_set_name:
       type: string
       description: Configuration set name

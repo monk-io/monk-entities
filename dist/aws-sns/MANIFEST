@@ -1,5 +1,5 @@
 REPO aws-sns
-VERSION_HASH 4f78e94e53d0
+VERSION_HASH bb313e44f45e
 DESCRIPTION Pub/sub messaging: topics and their subscriptions (SQS, Lambda, HTTP, email, SMS).
 HOSTING managed
 TAGS aws,messaging,pubsub,notifications,sns

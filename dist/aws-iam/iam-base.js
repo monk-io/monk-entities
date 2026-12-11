@@ -32,7 +32,6 @@ var iam_base_exports = {};
 __export(iam_base_exports, {
   AWSIAMEntity: () => AWSIAMEntity,
   IAM_API: () => IAM_API,
-  OWNER_TAG: () => OWNER_TAG,
   STS_API: () => STS_API,
   canonicalJson: () => canonicalJson,
   decodeDocument: () => decodeDocument,
@@ -55,7 +54,6 @@ var import_resilience = require("monkec/resilience");
 var import_aws = __toESM(require("cloud/aws"));
 var IAM_API = "https://iam.amazonaws.com/";
 var STS_API = "https://sts.amazonaws.com/";
-var OWNER_TAG = "monk.io/owner";
 function iamErrorCode(err) {
   const code = err?.code;
   return typeof code === "string" ? code : void 0;
@@ -283,7 +281,7 @@ var AWSIAMEntity = class extends import_base.MonkEntity {
    */
   syncTags(kind, idParam, id, want) {
     const have = xmlTags(this.iam(`List${kind}Tags`, { [idParam]: id }, true));
-    const remove = Object.keys(have).filter((k) => k !== OWNER_TAG && !(k in want));
+    const remove = Object.keys(have).filter((k) => k !== import_resilience.OWNER_TAG && !(k in want));
     const set = {};
     for (const k of Object.keys(want)) if (have[k] !== want[k]) set[k] = want[k];
     if (remove.length > 0) this.iam(`Untag${kind}`, { [idParam]: id, ...listParams("TagKeys", remove) }, true);
@@ -292,14 +290,13 @@ var AWSIAMEntity = class extends import_base.MonkEntity {
   /** The owner tag of a resource, if it has one. */
   ownerOf(kind, idParam, id) {
     const xml = this.iamGet(`List${kind}Tags`, { [idParam]: id });
-    return xml === void 0 ? void 0 : xmlTags(xml)[OWNER_TAG];
+    return xml === void 0 ? void 0 : xmlTags(xml)[import_resilience.OWNER_TAG];
   }
 };
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   AWSIAMEntity,
   IAM_API,
-  OWNER_TAG,
   STS_API,
   canonicalJson,
   decodeDocument,

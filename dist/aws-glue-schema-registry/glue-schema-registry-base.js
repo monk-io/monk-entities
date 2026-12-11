@@ -31,7 +31,6 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 var glue_schema_registry_base_exports = {};
 __export(glue_schema_registry_base_exports, {
   AWSGlueSchemaRegistryEntity: () => AWSGlueSchemaRegistryEntity,
-  OWNER_TAG: () => OWNER_TAG,
   action: () => import_base.action,
   flatTags: () => flatTags,
   glueErrorType: () => glueErrorType,
@@ -42,7 +41,6 @@ module.exports = __toCommonJS(glue_schema_registry_base_exports);
 var import_base = require("monkec/base");
 var import_resilience = require("monkec/resilience");
 var import_aws = __toESM(require("cloud/aws"));
-var OWNER_TAG = "monk.io/owner";
 function glueErrorType(err) {
   const code = err?.code;
   return typeof code === "string" ? code : void 0;
@@ -136,7 +134,7 @@ var AWSGlueSchemaRegistryEntity = class extends import_base.MonkEntity {
   /** Brings arn's tags to want, leaving the owner tag alone. */
   syncTags(arn, want) {
     const have = this.tagsOf(arn);
-    const remove = Object.keys(have).filter((k) => k !== OWNER_TAG && !(k in want));
+    const remove = Object.keys(have).filter((k) => k !== import_resilience.OWNER_TAG && !(k in want));
     const set = {};
     for (const k of Object.keys(want)) if (have[k] !== want[k]) set[k] = want[k];
     if (remove.length > 0) this.send("UntagResource", { ResourceArn: arn, TagsToRemove: remove });
@@ -163,7 +161,6 @@ function failure(message, kind, status, url, body, headers) {
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   AWSGlueSchemaRegistryEntity,
-  OWNER_TAG,
   action,
   flatTags,
   glueErrorType,

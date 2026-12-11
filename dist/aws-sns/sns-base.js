@@ -31,7 +31,6 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 var sns_base_exports = {};
 __export(sns_base_exports, {
   AWSSNSEntity: () => AWSSNSEntity,
-  OWNER_TAG: () => OWNER_TAG,
   entryParams: () => entryParams,
   failure: () => failure,
   flatStrings: () => flatStrings,
@@ -49,7 +48,6 @@ module.exports = __toCommonJS(sns_base_exports);
 var import_base = require("monkec/base");
 var import_resilience = require("monkec/resilience");
 var import_aws = __toESM(require("cloud/aws"));
-var OWNER_TAG = "monk.io/owner";
 function snsErrorCode(err) {
   const code = err?.code;
   return typeof code === "string" ? code : void 0;
@@ -218,7 +216,6 @@ function failure(message, kind, status, url, body, code, headers) {
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   AWSSNSEntity,
-  OWNER_TAG,
   entryParams,
   failure,
   flatStrings,

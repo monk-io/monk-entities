@@ -39,7 +39,6 @@ module.exports = __toCommonJS(identity_base_exports);
 var import_base = require("monkec/base");
 var import_resilience = require("monkec/resilience");
 var import_aws = __toESM(require("cloud/aws"));
-var OWNER_TAG = "monk.io/owner";
 function sesErrorType(err) {
   const code = err?.code;
   return typeof code === "string" ? code : void 0;
@@ -163,11 +162,11 @@ var AWSSESEntity = class extends import_base.MonkEntity {
   }
   /** The owner tag for what this entity creates; none when it has no path. */
   ownerTags() {
-    return this.path ? [{ Key: OWNER_TAG, Value: this.path }] : [];
+    return this.path ? [{ Key: import_resilience.OWNER_TAG, Value: this.path }] : [];
   }
-  /** Whether a resource with these tags was made by this entity. */
-  madeByThis(tags) {
-    return !!this.path && tagValue(tags, OWNER_TAG) === this.path;
+  /** The owner tag among these tags, if there is one. */
+  ownerIn(tags) {
+    return tagValue(tags, import_resilience.OWNER_TAG);
   }
 };
 
@@ -182,20 +181,21 @@ var SESIdentityEntity = class extends AWSSESEntity {
     const name = this.desiredName();
     const body = { EmailIdentity: name, Tags: this.ownerTags() };
     if (this.definition.configuration_set_name) body.ConfigurationSetName = this.definition.configuration_set_name;
-    const { resource, adopted } = (0, import_resilience2.ensureCreated)({
+    const { existing, created } = (0, import_resilience2.ensureOwned)({
       find: () => this.find(identityPath(name)),
       create: () => this.send("POST", "/v2/email/identities", body),
+      ownerOf: (found) => this.ownerIn(found?.Tags),
+      owner: this.path,
+      adopt: this.definition.adopt,
+      ownedBefore: !!this.stateName() && !this.state.existing,
       what: `SES identity ${name}`
     });
-    const owned = !adopted || this.madeByThis(resource?.Tags);
-    this.state.existing = !owned;
+    this.state.existing = existing;
     this.setStateName(name);
     let live = this.readIdentity(name);
-    if (owned) {
+    if (!existing) {
       if (this.reconcile(name, live)) live = this.readIdentity(name);
-      import_cli.default.output(`${this.label()} ${name} ${adopted ? "found (made by this entity earlier)" : "created"}; ${this.verificationHint(name)}`);
-    } else {
-      import_cli.default.output(`${this.label()} ${name} already exists; adopting it as is. It is not changed, and left in place on delete`);
+      import_cli.default.output(`${this.label()} ${name} ${created ? "created" : "found (made by this entity earlier)"}; ${this.verificationHint(name)}`);
     }
     this.fillState(name, live);
   }
@@ -204,16 +204,12 @@ var SESIdentityEntity = class extends AWSSESEntity {
   stop() {
   }
   update() {
+    if ((0, import_resilience2.leaveAdopted)(this.state.existing, `${this.label()} ${this.stateName() ?? this.desiredName()}`, "update")) return;
     const name = this.stateName();
     const live = name ? this.find(identityPath(name)) : void 0;
     if (!name || live === void 0) {
       import_cli.default.output(`${this.label()} not found in SES; creating it`);
       this.create();
-      return;
-    }
-    if (this.state.existing) {
-      import_cli.default.output(`${this.label()} ${name} was adopted; leaving it unchanged`);
-      this.fillState(name, live);
       return;
     }
     const after = this.reconcile(name, live) ? this.readIdentity(name) : live;
@@ -226,8 +222,7 @@ var SESIdentityEntity = class extends AWSSESEntity {
       import_cli.default.output(`${this.label()} was never created; nothing to delete`);
       return;
     }
-    if (this.state.existing) {
-      import_cli.default.output(`${this.label()} ${name} was adopted; leaving it in place`);
+    if ((0, import_resilience2.leaveAdopted)(this.state.existing, `${this.label()} ${name}`, "delete")) {
     } else if ((0, import_resilience2.deleteIfExists)(() => this.send("DELETE", identityPath(name)))) {
       import_cli.default.output(`${this.label()} ${name} deleted`);
     } else {

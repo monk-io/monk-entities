@@ -8,7 +8,9 @@ iam-role:
       Creates an IAM role with a trust policy and attaches managed policies to
       it; keeps both, the description, session length and tags in line with the
       definition, and deletes the role (detaching its policies first) on delete.
-      A role of that name that this entity did not make is used but left alone.
+      A role of that name that someone else made is refused, unless the
+      definition sets `adopt: true`: then it is used as it is, never changed or
+      deleted.
 
       ## Secrets
       - Reads: none (authenticated via AWS provider)
@@ -22,7 +24,7 @@ iam-role:
       Works with:
       - `aws-lambda/lambda-function` - Execution role for Lambda functions
       - `aws-iam/iam-policy` - Attach custom policies through `attached_policies`
-    version-hash: b83c6c8e7f29
+    version-hash: a75a8c711fe0
   schema:
     region:
       type: string
@@ -56,12 +58,15 @@ iam-role:
       items:
         type: string
       description: ARNs of managed policies to attach to the role
+    adopt:
+      type: boolean
+      description: 'Use a role of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such a role is refused'
     required:
       - role_name
   state-schema:
     existing:
       type: boolean
-      description: The resource existed before this entity and was not made by it; it is left alone
+      description: 'Someone else made the resource and the definition adopts it: Monk never changes or deletes it'
     role_arn:
       type: string
       description: Role ARN

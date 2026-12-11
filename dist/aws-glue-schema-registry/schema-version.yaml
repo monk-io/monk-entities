@@ -8,8 +8,9 @@ schema-version:
       Registers and manages individual schema versions within AWS Glue Schema Registry.
       Each version represents an evolution of the schema; Glue checks it against the schema's
       compatibility mode as it is registered, and a version it refuses fails the step (and is
-      removed again). A version that already holds the same definition (such as the schema's
-      first version) is adopted: it is not deleted with the entity.
+      removed again). A version that already holds the same definition and that someone else
+      registered (such as the schema's first version) is refused, unless the definition sets
+      `adopt: true`: then it is used as it is, never changed or deleted.
 
       ## Secrets
       - Reads: none (authenticated via AWS provider)
@@ -26,7 +27,7 @@ schema-version:
       - `aws-glue-schema-registry/schema` - Parent schema for this version
       - `aws-kinesis/stream` - Use version ID for data serialization
       - `aws-lambda/function` - Deserialize data using version ID
-    version-hash: ede5e1774c21
+    version-hash: 7e3e3090406c
   schema:
     region:
       type: string
@@ -54,6 +55,9 @@ schema-version:
         Metadata key-value pairs to attach to this version (at most 9; keys up to 128
         and values up to 256 characters, without spaces). Formerly `metadata`, which Monk keeps
         for a runnable's own metadata, so it never reached the entity
+    adopt:
+      type: boolean
+      description: 'Use a version holding this definition that someone else registered (such as the schema''s first version), as it is: Monk never changes or deletes it. Without it, such a version is refused'
     required:
       - region
       - registry_name
@@ -62,7 +66,7 @@ schema-version:
   state-schema:
     existing:
       type: boolean
-      description: The resource existed before this entity and was adopted; it is left in place on delete
+      description: 'Someone else made the resource and the definition adopts it: Monk never changes or deletes it'
     schema_version_id:
       type: string
       description: UUID of this schema version

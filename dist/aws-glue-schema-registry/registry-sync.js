@@ -52,12 +52,13 @@ var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "acce
 // input/aws-glue-schema-registry/registry.ts
 const glueSchemaRegistryBase = require("aws-glue-schema-registry/glue-schema-registry-base");
 const AWSGlueSchemaRegistryEntity = glueSchemaRegistryBase.AWSGlueSchemaRegistryEntity;
-const OWNER_TAG = glueSchemaRegistryBase.OWNER_TAG;
 const flatTags = glueSchemaRegistryBase.flatTags;
 const isNotFound = glueSchemaRegistryBase.isNotFound;
 const action = glueSchemaRegistryBase.action;
 const resilience = require("monkec/resilience");
-const ensureCreated = resilience.ensureCreated;
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
+const OWNER_TAG = resilience.OWNER_TAG;
 const cli = require("cli");
 const common = require("aws-glue-schema-registry/common");
 const intArg = common.intArg;
@@ -78,7 +79,7 @@ var _Registry = class _Registry extends (_a = AWSGlueSchemaRegistryEntity, _getI
   create() {
     this.validateDefinition();
     const name = this.definition.registry_name;
-    const { resource: info, adopted } = ensureCreated({
+    const { resource: info, existing, created } = ensureOwned({
       find: /* @__PURE__ */ __name(() => this.registryInfo(name), "find"),
       // A create that may have gone through is looked for, not sent again.
       create: /* @__PURE__ */ __name(() => {
@@ -91,21 +92,22 @@ var _Registry = class _Registry extends (_a = AWSGlueSchemaRegistryEntity, _getI
         if (typeof res.RegistryArn !== "string") throw new Error(`Glue CreateRegistry for ${name} returned no RegistryArn`);
         return res;
       }, "create"),
+      ownerOf: /* @__PURE__ */ __name((found) => this.tagsOf(found.RegistryArn)[OWNER_TAG], "ownerOf"),
+      owner: this.path,
+      adopt: this.definition.adopt,
+      ownedBefore: !!this.state.registry_arn && !this.state.existing,
       what: `registry ${name}`
     });
-    const owned = !adopted || this.tagsOf(info.RegistryArn)[OWNER_TAG] === this.path;
-    this.state.existing = !owned;
+    this.state.existing = existing;
     this.state.registry_arn = info.RegistryArn;
     this.state.registry_name = info.RegistryName ?? name;
     if (info.Status) this.state.status = info.Status;
     if (info.CreatedTime) this.state.created_time = info.CreatedTime;
     if (info.UpdatedTime) this.state.updated_time = info.UpdatedTime;
-    if (!adopted) {
+    if (created) {
       cli.output(`created registry ${name}`);
-    } else if (owned) {
+    } else if (!existing) {
       this.apply(info);
-    } else {
-      cli.output(`registry ${name} already exists; adopting it as it is (it will not be deleted with this entity)`);
     }
   }
   checkReadiness() {
@@ -121,6 +123,7 @@ var _Registry = class _Registry extends (_a = AWSGlueSchemaRegistryEntity, _getI
     return this.checkReadiness();
   }
   update() {
+    if (leaveAdopted(this.state.existing, `registry ${this.state.registry_name ?? this.definition.registry_name}`, "update")) return;
     if (!this.state.registry_name) {
       this.create();
       return;
@@ -128,10 +131,6 @@ var _Registry = class _Registry extends (_a = AWSGlueSchemaRegistryEntity, _getI
     this.validateDefinition();
     if (this.definition.registry_name !== this.state.registry_name) {
       throw new Error(`registry_name cannot change (${this.state.registry_name} -> ${this.definition.registry_name}); registries cannot be renamed, delete this entity and create a new one`);
-    }
-    if (this.state.existing) {
-      cli.output(`registry ${this.state.registry_name} was adopted; leaving its settings as they are`);
-      return;
     }
     const info = this.registryInfo(this.state.registry_name);
     if (!info) {
@@ -160,10 +159,7 @@ var _Registry = class _Registry extends (_a = AWSGlueSchemaRegistryEntity, _getI
       cli.output("registry was never created; nothing to delete");
       return;
     }
-    if (this.state.existing) {
-      cli.output(`registry ${this.state.registry_name} was adopted; leaving it in place`);
-      return;
-    }
+    if (leaveAdopted(this.state.existing, `registry ${this.state.registry_name}`, "delete")) return;
     try {
       this.send("DeleteRegistry", { RegistryId: { RegistryName: this.state.registry_name } });
       this.state.status = "DELETING";

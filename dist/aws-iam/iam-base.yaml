@@ -3,5 +3,5 @@ namespace: aws-iam
 iam-base:
   defines: module
   metadata:
-    version-hash: b83c6c8e7f29
+    version-hash: a75a8c711fe0
   source: <<< iam-base.js

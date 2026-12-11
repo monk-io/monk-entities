@@ -55,11 +55,12 @@ const secret = require("secret");
 const base = require("monkec/base");
 const action = base.action;
 const resilience = require("monkec/resilience");
-const ensureCreated = resilience.ensureCreated;
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
 const deleteIfExists = resilience.deleteIfExists;
+const OWNER_TAG = resilience.OWNER_TAG;
 const iamBase = require("aws-iam/iam-base");
 const AWSIAMEntity = iamBase.AWSIAMEntity;
-const OWNER_TAG = iamBase.OWNER_TAG;
 const xmlText = iamBase.xmlText;
 const xmlTags = iamBase.xmlTags;
 const flatStrings = iamBase.flatStrings;
@@ -76,7 +77,7 @@ var _IAMUser = class _IAMUser extends (_a = AWSIAMEntity, _getUserInfo_dec = [ac
   create() {
     const d = this.definition;
     const name = this.userName();
-    const { resource: xml, adopted } = ensureCreated({
+    const { resource: xml, existing, created } = ensureOwned({
       find: /* @__PURE__ */ __name(() => this.getUser(), "find"),
       create: /* @__PURE__ */ __name(() => this.iam("CreateUser", {
         UserName: name,
@@ -84,29 +85,28 @@ var _IAMUser = class _IAMUser extends (_a = AWSIAMEntity, _getUserInfo_dec = [ac
         PermissionsBoundary: d.permissions_boundary,
         ...tagParams({ ...flatStrings(d.tags), [OWNER_TAG]: this.path })
       }, false), "create"),
+      ownerOf: /* @__PURE__ */ __name((found) => xmlTags(found)[OWNER_TAG] ?? this.ownerOf("User", "UserName", name), "ownerOf"),
+      owner: this.path,
+      adopt: d.adopt,
+      ownedBefore: !!this.state.user_arn && !this.state.existing,
       what: `IAM user ${name}`,
       verifyAttempts: 5
     });
-    const owned = !adopted || xmlTags(xml)[OWNER_TAG] === this.path || this.ownerOf("User", "UserName", name) === this.path;
     this.record(xml);
-    this.state.existing = !owned;
-    if (!owned) {
-      cli.output(`IAM user ${name} existed before; using it as it is and leaving it in place`);
+    this.state.existing = existing;
+    if (existing) {
       if (d.create_access_keys || (d.attached_policy_arns ?? []).length > 0) {
         cli.output("its policies and access keys are not changed: this entity only manages users it made");
       }
       return;
     }
-    cli.output(`${adopted ? "found" : "created"} IAM user ${name}`);
-    this.syncPolicies(!adopted);
-    this.syncAccessKey(!adopted);
+    cli.output(`${created ? "created" : "found"} IAM user ${name}`);
+    this.syncPolicies(created);
+    this.syncAccessKey(created);
   }
   update() {
     const name = this.userName();
-    if (this.state.existing) {
-      cli.output(`IAM user ${name} existed before; leaving it as it is`);
-      return;
-    }
+    if (leaveAdopted(this.state.existing, `IAM user ${name}`, "update")) return;
     const xml = this.state.user_arn ? this.getUser() : void 0;
     if (!xml) {
       this.create();
@@ -123,10 +123,7 @@ var _IAMUser = class _IAMUser extends (_a = AWSIAMEntity, _getUserInfo_dec = [ac
       cli.output(`IAM user ${name} was never created; nothing to delete`);
       return;
     }
-    if (this.state.existing) {
-      cli.output(`IAM user ${name} existed before; leaving it in place`);
-      return;
-    }
+    if (leaveAdopted(this.state.existing, `IAM user ${name}`, "delete")) return;
     try {
       for (const id of this.accessKeyIds()) this.deleteKey(id);
       this.forgetKey();
@@ -240,7 +237,7 @@ var _IAMUser = class _IAMUser extends (_a = AWSIAMEntity, _getUserInfo_dec = [ac
   }
   mustOwn() {
     if (!this.state.user_arn) throw new Error(`IAM user ${this.userName()} is not created yet`);
-    if (this.state.existing) throw new Error(`IAM user ${this.userName()} existed before; this entity does not manage its access keys`);
+    if (this.state.existing) throw new Error(`IAM user ${this.userName()} was adopted (adopt: true); this entity does not manage its access keys`);
   }
   attachedPolicies() {
     return this.iamList("ListAttachedUserPolicies", { UserName: this.userName() }, "AttachedPolicies").map((m) => xmlText(m, "PolicyArn") ?? "").filter((a) => a);

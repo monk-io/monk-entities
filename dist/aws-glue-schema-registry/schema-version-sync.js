@@ -52,13 +52,14 @@ var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "acce
 // input/aws-glue-schema-registry/schemaVersion.ts
 const glueSchemaRegistryBase = require("aws-glue-schema-registry/glue-schema-registry-base");
 const AWSGlueSchemaRegistryEntity = glueSchemaRegistryBase.AWSGlueSchemaRegistryEntity;
-const OWNER_TAG = glueSchemaRegistryBase.OWNER_TAG;
 const glueErrorType = glueSchemaRegistryBase.glueErrorType;
 const isAlreadyExists = glueSchemaRegistryBase.isAlreadyExists;
 const isNotFound = glueSchemaRegistryBase.isNotFound;
 const action = glueSchemaRegistryBase.action;
 const resilience = require("monkec/resilience");
-const ensureCreated = resilience.ensureCreated;
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
+const OWNER_TAG = resilience.OWNER_TAG;
 const cli = require("cli");
 const common = require("aws-glue-schema-registry/common");
 const MAX_METADATA = common.MAX_METADATA;
@@ -118,28 +119,32 @@ var _SchemaVersion = class _SchemaVersion extends (_a = AWSGlueSchemaRegistryEnt
     this.validateDefinition();
     const schemaId = { SchemaName: this.definition.schema_name, RegistryName: this.definition.registry_name };
     const definition = this.definition.schema_definition;
-    let ownerMarked = false;
-    const { resource: version, adopted } = ensureCreated({
+    const recorded = this.state.existing ? void 0 : this.state.schema_version_id;
+    const { resource: version, existing, created } = ensureOwned({
       find: /* @__PURE__ */ __name(() => this.versionByDefinition(schemaId, definition), "find"),
       // A register that may have gone through is looked for, not sent again.
       create: /* @__PURE__ */ __name(() => {
         const res = this.send("RegisterSchemaVersion", { SchemaId: schemaId, SchemaDefinition: definition }, false);
         if (typeof res.SchemaVersionId !== "string") throw new Error("Glue RegisterSchemaVersion returned no SchemaVersionId");
-        this.markOwner(res.SchemaVersionId);
-        ownerMarked = true;
         return res;
       }, "create"),
+      ownerOf: /* @__PURE__ */ __name((found) => found.SchemaVersionId === recorded || (this.metadataOf(found.SchemaVersionId)[OWNER_TAG] ?? []).indexOf(this.path) >= 0 ? this.path : void 0, "ownerOf"),
+      owner: this.path,
+      adopt: this.definition.adopt,
       what: `version of schema ${schemaId.RegistryName}/${schemaId.SchemaName} with this definition`
     });
-    const owned = !adopted || (this.metadataOf(version.SchemaVersionId)[OWNER_TAG] ?? []).indexOf(this.path) >= 0;
-    if (!adopted && !ownerMarked) this.markOwner(version.SchemaVersionId);
+    const owned = !existing;
+    if (created) {
+      this.state.schema_version_id = version.SchemaVersionId;
+      this.markOwner(version.SchemaVersionId);
+    }
     if (version.Status === "FAILURE") {
       if (owned) this.removeFailed(schemaId, version.VersionNumber);
       throw new Error(
         `Glue refused this schema version of ${schemaId.RegistryName}/${schemaId.SchemaName}: it is not compatible with the schema's versions under its compatibility mode` + (owned ? `; the failed version ${version.VersionNumber} was removed` : "")
       );
     }
-    this.state.existing = !owned;
+    this.state.existing = existing;
     this.state.schema_version_id = version.SchemaVersionId;
     this.state.version_number = version.VersionNumber;
     this.state.status = version.Status;
@@ -148,11 +153,8 @@ var _SchemaVersion = class _SchemaVersion extends (_a = AWSGlueSchemaRegistryEnt
     if (version.SchemaArn) this.state.schema_arn = version.SchemaArn;
     if (version.DataFormat) this.state.data_format = version.DataFormat;
     if (version.CreatedTime) this.state.created_time = version.CreatedTime;
-    if (!owned) {
-      cli.output(`version ${version.VersionNumber} of schema ${schemaId.SchemaName} holds this definition already; adopting it (it will not be deleted with this entity)`);
-      return;
-    }
-    if (!adopted) cli.output(`registered version ${version.VersionNumber} of schema ${schemaId.SchemaName}`);
+    if (existing) return;
+    if (created) cli.output(`registered version ${version.VersionNumber} of schema ${schemaId.SchemaName}`);
     this.syncMetadata();
   }
   checkReadiness() {
@@ -172,6 +174,7 @@ var _SchemaVersion = class _SchemaVersion extends (_a = AWSGlueSchemaRegistryEnt
     return this.checkReadiness();
   }
   update() {
+    if (leaveAdopted(this.state.existing, `version ${this.state.version_number} of schema ${this.state.schema_name}`, "update")) return;
     if (!this.state.schema_version_id) {
       this.create();
       return;
@@ -184,16 +187,12 @@ var _SchemaVersion = class _SchemaVersion extends (_a = AWSGlueSchemaRegistryEnt
     }
     const current = this.versionByDefinition(this.schemaId(), this.definition.schema_definition);
     if (current && current.SchemaVersionId === this.state.schema_version_id) {
-      if (this.state.existing) {
-        cli.output(`version ${this.state.version_number} was adopted; leaving its metadata as it is`);
-        return;
-      }
       this.syncMetadata();
       return;
     }
-    const old = { id: this.state.schema_version_id, number: this.state.version_number, existing: this.state.existing };
+    const old = { id: this.state.schema_version_id, number: this.state.version_number };
     this.create();
-    if (!old.existing && old.number !== void 0 && old.id !== this.state.schema_version_id && this.versionInfo(old.id)) {
+    if (old.number !== void 0 && old.id !== this.state.schema_version_id && this.versionInfo(old.id)) {
       if (this.deleteVersion(old.number)) cli.output(`removed the previous version ${old.number}`);
     }
   }
@@ -202,10 +201,7 @@ var _SchemaVersion = class _SchemaVersion extends (_a = AWSGlueSchemaRegistryEnt
       cli.output("schema version was never registered; nothing to delete");
       return;
     }
-    if (this.state.existing) {
-      cli.output(`version ${this.state.version_number} was adopted; leaving it in place`);
-      return;
-    }
+    if (leaveAdopted(this.state.existing, `version ${this.state.version_number} of schema ${this.state.schema_name}`, "delete")) return;
     if (this.deleteVersion(this.state.version_number)) {
       this.state.status = "DELETING";
       cli.output(`deleted version ${this.state.version_number} of schema ${this.state.schema_name}`);

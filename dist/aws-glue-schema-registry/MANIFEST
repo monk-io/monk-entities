@@ -1,5 +1,5 @@
 REPO aws-glue-schema-registry
-VERSION_HASH ede5e1774c21
+VERSION_HASH 7e3e3090406c
 namespace: aws-glue-schema-registry
 base:
   metadata:

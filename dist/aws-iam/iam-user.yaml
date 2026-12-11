@@ -9,8 +9,9 @@ iam-user:
       makes an access key whose ID and secret are written to Monk secrets (the
       secret is never kept in state or printed). On delete it removes the
       user's access keys, policies, inline policies, group memberships and
-      login profile, then the user. A user of that name that this entity did
-      not make is used but left alone: no policies or keys are added to it.
+      login profile, then the user. A user of that name that someone else
+      made is refused, unless the definition sets `adopt: true`: then it is
+      used as it is, and no policies or keys are added to it.
 
       ## Secrets
       - Reads: none (authenticated via AWS provider)
@@ -24,7 +25,7 @@ iam-user:
       ## Composing with Other Entities
       Works with:
       - `aws-iam/iam-policy` - Attach through `attached_policy_arns`
-    version-hash: b83c6c8e7f29
+    version-hash: a75a8c711fe0
   schema:
     region:
       type: string
@@ -60,12 +61,15 @@ iam-user:
     secret_access_key_secret_ref:
       type: string
       description: Monk secret the secret access key is written to (<user_name>-secret-access-key when left out)
+    adopt:
+      type: boolean
+      description: 'Use a user of this name that someone else made, as it is: Monk never changes or deletes it, nor gives it policies or keys. Without it, such a user is refused'
     required:
       - user_name
   state-schema:
     existing:
       type: boolean
-      description: The resource existed before this entity and was not made by it; it is left alone
+      description: 'Someone else made the resource and the definition adopts it: Monk never changes or deletes it'
     user_arn:
       type: string
       description: IAM user ARN

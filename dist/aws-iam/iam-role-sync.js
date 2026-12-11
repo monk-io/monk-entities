@@ -54,11 +54,12 @@ const cli = require("cli");
 const base = require("monkec/base");
 const action = base.action;
 const resilience = require("monkec/resilience");
-const ensureCreated = resilience.ensureCreated;
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
 const deleteIfExists = resilience.deleteIfExists;
+const OWNER_TAG = resilience.OWNER_TAG;
 const iamBase = require("aws-iam/iam-base");
 const AWSIAMEntity = iamBase.AWSIAMEntity;
-const OWNER_TAG = iamBase.OWNER_TAG;
 const xmlText = iamBase.xmlText;
 const xmlTags = iamBase.xmlTags;
 const decodeDocument = iamBase.decodeDocument;
@@ -76,7 +77,7 @@ var _IAMRole = class _IAMRole extends (_a = AWSIAMEntity, _getInfo_dec = [action
   }
   create() {
     const d = this.definition;
-    const { resource: xml, adopted } = ensureCreated({
+    const { resource: xml, existing, created } = ensureOwned({
       find: /* @__PURE__ */ __name(() => this.getRole(), "find"),
       create: /* @__PURE__ */ __name(() => this.iam("CreateRole", {
         RoleName: d.role_name,
@@ -86,25 +87,22 @@ var _IAMRole = class _IAMRole extends (_a = AWSIAMEntity, _getInfo_dec = [action
         MaxSessionDuration: d.max_session_duration,
         ...tagParams({ ...flatStrings(d.tags), [OWNER_TAG]: this.path })
       }, false), "create"),
+      ownerOf: /* @__PURE__ */ __name((found) => xmlTags(found)[OWNER_TAG], "ownerOf"),
+      owner: this.path,
+      adopt: d.adopt,
+      ownedBefore: !!this.state.role_arn && !this.state.existing,
       what: `IAM role ${d.role_name}`,
       verifyAttempts: 5
     });
-    const owned = !adopted || xmlTags(xml)[OWNER_TAG] === this.path;
     this.record(xml);
-    this.state.existing = !owned;
-    if (!owned) {
-      cli.output(`IAM role ${d.role_name} existed before; using it as it is and leaving it in place`);
-      return;
-    }
-    this.attachPolicies(adopted ? this.attachedPolicies() : []);
-    cli.output(`${adopted ? "found" : "created"} IAM role ${d.role_name}`);
+    this.state.existing = existing;
+    if (existing) return;
+    this.attachPolicies(created ? [] : this.attachedPolicies());
+    cli.output(`${created ? "created" : "found"} IAM role ${d.role_name}`);
   }
   update() {
     const d = this.definition;
-    if (this.state.existing) {
-      cli.output(`IAM role ${d.role_name} existed before; leaving it as it is`);
-      return;
-    }
+    if (leaveAdopted(this.state.existing, `IAM role ${d.role_name}`, "update")) return;
     const xml = this.state.role_arn ? this.getRole() : void 0;
     if (!xml) {
       this.create();
@@ -141,10 +139,7 @@ var _IAMRole = class _IAMRole extends (_a = AWSIAMEntity, _getInfo_dec = [action
       cli.output(`IAM role ${d.role_name} was never created; nothing to delete`);
       return;
     }
-    if (this.state.existing) {
-      cli.output(`IAM role ${d.role_name} existed before; leaving it in place`);
-      return;
-    }
+    if (leaveAdopted(this.state.existing, `IAM role ${d.role_name}`, "delete")) return;
     try {
       for (const arn of this.attachedPolicies()) {
         deleteIfExists(() => this.iam("DetachRolePolicy", { RoleName: d.role_name, PolicyArn: arn }, true));
