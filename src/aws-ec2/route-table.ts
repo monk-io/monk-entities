@@ -129,7 +129,7 @@ export class RouteTable extends AWSEC2Entity<RouteTableDefinition, RouteTableSta
 
 	/** Makes the routes and subnets what the definition says. */
 	private sync(id: string): void {
-		const live = this.describe(id);
+		const live = this.whenVisible(`route table ${id}`, () => this.describe(id));
 		if (!live) throw new Error(`Route table ${id} not found`);
 
 		const want = this.definition.routes || [];

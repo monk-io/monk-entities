@@ -282,3 +282,22 @@ adoptionContract("a security group", {
     writes,
     loseCreate: (_t) => contractApi.fault("POST /", "lost", { times: 1, when: (req: any) => req.body.indexOf("Action=CreateSecurityGroup") >= 0 }),
 });
+
+test("a route table EC2 does not show yet right after its create is waited for, not failed", (t) => {
+    aws(t);
+    const api = t.use(ec2);
+    const net = network(api.state);
+    const g = t.entity(InternetGateway, { region: REGION, vpc_id: net.vpc });
+    g.create();
+    const igw = g.state.internet_gateway_id ?? "";
+    api.fault("POST /", 400, {
+        times: 2,
+        when: (req) => req.body.indexOf("Action=DescribeRouteTables") >= 0 && req.body.indexOf("RouteTableId.1") >= 0,
+        body: `<?xml version="1.0" encoding="UTF-8"?>\n<Response><Errors><Error><Code>InvalidRouteTableID.NotFound</Code><Message>The routeTable ID does not exist</Message></Error></Errors><RequestID>r-1</RequestID></Response>`,
+    });
+    const rt = t.entity(RouteTable, { region: REGION, vpc_id: net.vpc, routes: [{ destination_cidr_block: "0.0.0.0/0", gateway_id: igw }], subnet_ids: [net.a] });
+    rt.create();
+    rt.waitReady();
+    expect(api.state.tables.size).toBe(1);
+    expect(api.state.tables.get(rt.state.route_table_id ?? "")?.routes.map((r) => r.destination)).toEqual(["10.0.0.0/16", "0.0.0.0/0"]);
+}, { explore: false });
