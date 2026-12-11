@@ -1,5 +1,8 @@
 import { AWSEC2Entity, AWSEC2Definition, AWSEC2State, xmlValue, isNotFound } from "./ec2-base.ts";
 
+// adoption: none, subnets have no name to collide with: it finds only
+// the subnet it made itself, by its owner tag (a create whose answer was lost).
+
 export interface SubnetDefinition extends AWSEC2Definition {
 	vpc_id: string;
 	cidr_block: string;
@@ -61,7 +64,6 @@ export class Subnet extends AWSEC2Entity<SubnetDefinition, SubnetState> {
 			});
 		}
 
-		this.state.existing = false;
 		this.state.subnet_id = subnetId;
 		this.state.cidr_block = this.definition.cidr_block;
 		this.state.state = 'available';
@@ -70,7 +72,6 @@ export class Subnet extends AWSEC2Entity<SubnetDefinition, SubnetState> {
 	override update(): void {
 		const subnetId = this.state.subnet_id;
 		if (!subnetId) throw new Error("Subnet ID is missing");
-		if (this.state.existing) return;
 		if (this.definition.map_public_ip_on_launch !== undefined) {
 			this.makeEC2Request('ModifySubnetAttribute', {
 				SubnetId: subnetId,
@@ -82,7 +83,6 @@ export class Subnet extends AWSEC2Entity<SubnetDefinition, SubnetState> {
 
 	override delete(): void {
 		if (!this.state.subnet_id) return;
-		if (this.state.existing) return;
 		const subnetId = this.state.subnet_id;
 		this.deleteIfExists('InvalidSubnetID.NotFound', () => this.makeEC2Request('DeleteSubnet', { SubnetId: subnetId }));
 		this.state.subnet_id = undefined;

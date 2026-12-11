@@ -1,5 +1,8 @@
 import { AWSEC2Entity, AWSEC2Definition, AWSEC2State, ec2ErrorCode, isNotFound, xmlValue, xmlItems } from "./ec2-base.ts";
 
+// adoption: none, gateways have no name to collide with: it finds only
+// the gateway it made itself, by its owner tag (a create whose answer was lost).
+
 /**
  * Definition interface for AWS EC2 Internet Gateway entity.
  * @interface InternetGatewayDefinition
@@ -50,7 +53,6 @@ export class InternetGateway extends AWSEC2Entity<InternetGatewayDefinition, Int
 	override create(): void {
 		const id = this.ensureOwn('internet gateway', 'DescribeInternetGateways', 'internetGatewayId', () => this.make());
 		this.state.internet_gateway_id = id;
-		this.state.existing = false;
 		this.attach(id, this.definition.vpc_id);
 	}
 
@@ -69,7 +71,7 @@ export class InternetGateway extends AWSEC2Entity<InternetGatewayDefinition, Int
 
 	override delete(): void {
 		const id = this.state.internet_gateway_id;
-		if (!id || this.state.existing) return;
+		if (!id) return;
 		if (this.state.vpc_id) this.detach(id, this.state.vpc_id);
 		try {
 			this.makeEC2Request('DeleteInternetGateway', { InternetGatewayId: id });

@@ -5,9 +5,9 @@ the Monk cluster's AWS credentials:
 
 | Entity | What it does |
 |---|---|
-| `aws-ec2/vpc` | Creates a VPC (or adopts one by `vpc_id`), sets DNS support/hostnames and tags |
+| `aws-ec2/vpc` | Creates a VPC (or uses someone else's by `vpc_id` with `adopt: true`), sets DNS support/hostnames and tags |
 | `aws-ec2/subnet` | Creates a subnet in a VPC, sets public IP on launch and tags; reports its availability zone |
-| `aws-ec2/security-group` | Creates a security group (or adopts one by `group_id`) and keeps its rules in line with the definition |
+| `aws-ec2/security-group` | Creates a security group (or uses someone else's with `adopt: true`) and keeps its rules in line with the definition |
 | `aws-ec2/internet-gateway` | Creates an internet gateway and attaches it to a VPC |
 | `aws-ec2/route-table` | Creates a route table with routes to gateways, and makes subnets use it |
 
@@ -25,8 +25,15 @@ actions.
   resource. Deleting something already gone counts as done.
 - Deletes retry `DependencyViolation` for up to 10 minutes, so a stack can be
   deleted in any order while what uses a resource goes.
-- An adopted VPC or security group (`state.existing: true`) is never changed
-  or deleted.
+- **Resources someone else made**: a security group named `group_name` in
+  the VPC (or the one `group_id` names), or the VPC `vpc_id` names, that
+  doesn't carry the entity's owner tag is refused, unless the definition sets
+  `adopt: true`. Then it is used as it is (`state.existing: true`), and
+  Monk never changes or deletes it. Before `adopt` existed, a `vpc_id` or
+  `group_id` alone adopted; a stack deployed that way stays adopted, but a
+  new one needs `adopt: true`. Subnets, internet gateways and route tables
+  have no name to collide with: an entity only ever finds what it made
+  itself.
 - **Security group rules**: on create and update, inbound rules not in
   `ingress` are revoked and missing ones allowed. Outbound rules are synced
   the same way, except that the allow-all rule every new group has is

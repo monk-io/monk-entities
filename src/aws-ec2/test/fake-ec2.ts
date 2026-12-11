@@ -201,8 +201,13 @@ function handle(s: EC2State, req: Request): Response {
             return xml(action, "<return>true</return>");
         }
         case "DescribeSecurityGroups": {
-            const ids = wanted(s, p, "GroupId", [...s.groups.keys()]);
+            let ids = wanted(s, p, "GroupId", [...s.groups.keys()]);
             for (const g of ids) if (!s.groups.has(g)) return fail("InvalidGroup.NotFound", `The security group '${g}' does not exist`);
+            for (let i = 1; p[`Filter.${i}.Name`] !== undefined; i++) {
+                const value = p[`Filter.${i}.Value.1`];
+                if (p[`Filter.${i}.Name`] === "vpc-id") ids = ids.filter((g) => s.groups.get(g)!.vpc === value);
+                if (p[`Filter.${i}.Name`] === "group-name") ids = ids.filter((g) => s.groups.get(g)!.name === value);
+            }
             return xml(action, `<securityGroupInfo>${ids.map((g) => {
                 const sg = s.groups.get(g)!;
                 return `<item><ownerId>123456789012</ownerId><groupId>${g}</groupId><groupName>${sg.name}</groupName><groupDescription>d</groupDescription><vpcId>${sg.vpc}</vpcId><ipPermissions>${sg.ingress.map(ipPermission).join("")}</ipPermissions><ipPermissionsEgress>${sg.egress.map(ipPermission).join("")}</ipPermissionsEgress>${tagSet(s, g)}</item>`;

@@ -13,9 +13,9 @@ Amazon VPC networking, managed through the EC2 API: the private network that
 EC2 instances, databases, Lambda functions and EKS clusters run in.
 
 ## What Monk manages
-- **VPC** (`aws-ec2/vpc`): created or adopted by ID; CIDR block, DNS support and hostnames, tags
+- **VPC** (`aws-ec2/vpc`): created, or someone else's used as it is by ID with `adopt: true`; CIDR block, DNS support and hostnames, tags
 - **Subnet** (`aws-ec2/subnet`): CIDR block, availability zone, public IP on launch, tags
-- **Security group** (`aws-ec2/security-group`): created or adopted by ID; inbound and outbound rules kept in line with the definition
+- **Security group** (`aws-ec2/security-group`): created, or someone else's (same name in the VPC, or by ID) used as it is with `adopt: true`; inbound and outbound rules kept in line with the definition. Without `adopt`, a group someone else made is refused. An adopted VPC or group is never changed or deleted
 - **Internet gateway** (`aws-ec2/internet-gateway`): created and attached to a VPC
 - **Route table** (`aws-ec2/route-table`): routes to internet or NAT gateways, and the subnets that use it
 

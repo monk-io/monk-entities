@@ -119,7 +119,10 @@ test("recorded: a new security group allows what it lists, without sending the d
     const sent: string[] = [];
     t.http.use(`POST ${EC2}/`, (req, next) => {
         sent.push(req.body.split("&")[0]);
-        return next();
+        // The recorded group carries the owner tag of the lifecycle test's
+        // third entity; here the group is the second, so it is its own.
+        const r = next();
+        return { ...r, body: (r.body ?? "").split("enttest/security-group-3").join("enttest/security-group-2") };
     });
     const v = t.entity(VPC, { region: REGION, cidr_block: "10.231.0.0/16", enable_dns_support: true, enable_dns_hostnames: true, tags: TAGS });
     v.create();

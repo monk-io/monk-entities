@@ -1,6 +1,7 @@
 // Tests for the aws-ec2 entities, run by `monk entity test src/aws-ec2`,
 // against the fake EC2 API in fake-ec2.ts.
 import { test, expect, Test } from "monk/test";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
 import { VPC } from "../vpc.ts";
 import { Subnet } from "../subnet.ts";
 import { SecurityGroup } from "../security-group.ts";
@@ -187,15 +188,15 @@ test("a security group update adds and removes rules, and keeps the default egre
     expect(api.state.groups.size).toBe(0);
 });
 
-test("an adopted security group is neither changed nor deleted", (t) => {
+test("a security group adopted with adopt: true is neither changed nor deleted", (t) => {
     aws(t);
     const api = t.use(ec2);
     const net = network(api.state);
     api.state.groups.set("sg-theirs", { vpc: net.vpc, name: "theirs", ingress: ["tcp 22-22 0.0.0.0/0"], egress: [] });
-    const g = t.entity(SecurityGroup, { region: REGION, vpc_id: net.vpc, group_name: "theirs", group_description: "x", group_id: "sg-theirs" });
+    const g = t.entity(SecurityGroup, { region: REGION, vpc_id: net.vpc, group_name: "theirs", group_description: "x", group_id: "sg-theirs", adopt: true });
     g.create();
     expect(g.state.existing).toBe(true);
-    g.redefine({ region: REGION, vpc_id: net.vpc, group_name: "theirs", group_description: "x", group_id: "sg-theirs", ingress: [] });
+    g.redefine({ region: REGION, vpc_id: net.vpc, group_name: "theirs", group_description: "x", group_id: "sg-theirs", ingress: [], adopt: true });
     g.update();
     expect(api.state.groups.get("sg-theirs")?.ingress).toEqual(["tcp 22-22 0.0.0.0/0"]);
     g.delete();
@@ -244,3 +245,40 @@ test("a throttled create is sent again", (t) => {
     v.create();
     expect(api.state.vpcs.size).toBe(1);
 }, { explore: false });
+
+test("a VPC recorded as adopted stays adopted without adopt: true, as stacks from before it do", (t) => {
+    aws(t);
+    const api = t.use(ec2);
+    const net = network(api.state);
+    const v = t.entity(VPC, { region: REGION, vpc_id: net.vpc, adopt: true });
+    v.create();
+    v.redefine({ region: REGION, vpc_id: net.vpc, enable_dns_hostnames: false });
+    v.update();
+    v.delete();
+    expect(api.state.vpcs.get(net.vpc)?.dnsHostnames).toBe(true);
+    expect(api.state.actions.filter((a) => !a.startsWith("Describe"))).toEqual([]);
+});
+
+// The adoption rule (doc/resilience.md): someone else's VPC or security group
+// is refused without adopt: true and used as it is with it. Subnets, gateways
+// and route tables have no name to find someone else's by.
+let contractApi: any;
+const writes = (_t: Test) => contractApi.state.actions.filter((a: string) => !a.startsWith("Describe")).length;
+const SG = { region: REGION, vpc_id: "vpc-1", group_name: "web", group_description: "web servers", ingress: [{ ip_protocol: "tcp", from_port: 80, to_port: 80, cidr_blocks: ["0.0.0.0/0"] }] };
+adoptionContract("a VPC named by vpc_id", {
+    entity: VPC,
+    definition: { region: REGION, vpc_id: "vpc-1", enable_dns_hostnames: false },
+    setup: (t) => { aws(t); contractApi = t.use(ec2); },
+    foreign: (_t) => { network(contractApi.state); },
+    exists: (_t) => contractApi.state.vpcs.has("vpc-1"),
+    writes,
+});
+adoptionContract("a security group", {
+    entity: SecurityGroup,
+    definition: SG,
+    setup: (t) => { aws(t); contractApi = t.use(ec2); network(contractApi.state); },
+    foreign: (_t) => { contractApi.state.groups.set("sg-theirs", { vpc: "vpc-1", name: "web", ingress: ["tcp 22-22 0.0.0.0/0"], egress: [] }); },
+    exists: (_t) => [...contractApi.state.groups.values()].some((g: any) => g.vpc === "vpc-1" && g.name === "web"),
+    writes,
+    loseCreate: (_t) => contractApi.fault("POST /", "lost", { times: 1, when: (req: any) => req.body.indexOf("Action=CreateSecurityGroup") >= 0 }),
+});

@@ -1,4 +1,5 @@
-import { AWSEC2Entity, AWSEC2Definition, AWSEC2State, xmlValue, xmlItems, ec2ErrorCode, isNotFound } from "./ec2-base.ts";
+import { ensureOwned, leaveAdopted } from "monkec/resilience";
+import { AWSEC2Entity, AWSEC2Definition, AWSEC2State, OWNER_TAG, xmlValue, xmlItems, xmlTags, ec2ErrorCode, isNotFound } from "./ec2-base.ts";
 
 /**
  * A security group rule: traffic of a protocol on a port range, from (or,
@@ -25,7 +26,7 @@ export interface SecurityGroupDefinition extends AWSEC2Definition {
 	group_name: string;
 	/** @description The group's description; fixed once the group is made */
 	group_description: string;
-	/** @description Existing security group ID to adopt; it is never changed or deleted */
+	/** @description ID of a security group someone else made, to use as it is with adopt: true; left out, the group is looked up by group_name in the VPC */
 	group_id?: string;
 	/** @description Inbound rules; on update, inbound rules not listed are removed */
 	ingress?: SecurityGroupRule[];
@@ -33,6 +34,8 @@ export interface SecurityGroupDefinition extends AWSEC2Definition {
 	egress?: SecurityGroupRule[];
 	/** @description Resource tags */
 	tags?: Record<string, string>;
+	/** @description Use a group of this name in the VPC (or the one group_id names) that someone else made, as it is: Monk never changes or deletes it. Without it, such a group is refused */
+	adopt?: boolean;
 }
 
 export interface SecurityGroupState extends AWSEC2State {
@@ -90,8 +93,11 @@ function grants(rules: ReadonlyArray<any> | undefined): Grant[] {
  * Creates and manages VPC security groups for network access control.
  * Security groups act as virtual firewalls for inbound and outbound traffic.
  *
- * The group is tagged monk.io/owner with the entity's path; a create whose
- * response was lost finds it by that tag rather than making another. Updates
+ * The group is tagged monk.io/owner with the entity's path. A group of the
+ * same name in the VPC (or the one group_id names) is this entity's if it
+ * carries that tag (a create whose response was lost); otherwise it is
+ * someone else's, refused unless adopt: true, and then never changed or
+ * deleted. Updates
  * add and remove rules to match the definition; the allow-all outbound rule
  * a new group has is kept.
  *
@@ -114,19 +120,25 @@ export class SecurityGroup extends AWSEC2Entity<SecurityGroupDefinition, Securit
 	static deletion = { period: 15, attempts: 40 };
 
 	override create(): void {
-		// If adopting existing SG by ID
-		if (this.definition.group_id) {
-			this.state.group_id = this.definition.group_id;
-			this.state.group_name = this.definition.group_name;
-			this.state.existing = true;
-			return;
-		}
-
-		const groupId = this.ensureOwn('security group', 'DescribeSecurityGroups', 'groupId', () => this.make());
-		this.state.group_id = groupId;
-		this.state.group_name = this.definition.group_name;
-		this.state.existing = false;
-		this.sync(groupId);
+		const d = this.definition;
+		const { resource, existing } = ensureOwned({
+			find: () => d.group_id ? this.lookUp({ 'GroupId.1': d.group_id }) : this.lookUp({
+				'Filter.1.Name': 'vpc-id', 'Filter.1.Value.1': d.vpc_id,
+				'Filter.2.Name': 'group-name', 'Filter.2.Value.1': d.group_name,
+			}),
+			create: () => {
+				if (d.group_id) throw new Error(`Security group ${d.group_id} not found`);
+				return { id: this.make(), name: d.group_name, tags: this.ownTags(d.tags) };
+			},
+			ownerOf: (g) => g.tags[OWNER_TAG],
+			owner: this.path,
+			adopt: d.adopt,
+			what: `security group ${d.group_id ?? `${d.group_name} in ${d.vpc_id}`}`,
+		});
+		this.state.group_id = resource.id;
+		this.state.group_name = resource.name;
+		this.state.existing = existing;
+		if (!existing) this.sync(resource.id);
 	}
 
 	override update(): void {
@@ -135,14 +147,14 @@ export class SecurityGroup extends AWSEC2Entity<SecurityGroupDefinition, Securit
 			this.create();
 			return;
 		}
-		if (this.state.existing) return; // an adopted group is not changed
+		if (leaveAdopted(this.state.existing, `security group ${groupId}`, "update")) return;
 		this.sync(groupId);
 		this.setTags(groupId, this.definition.tags);
 	}
 
 	override delete(): void {
 		if (!this.state.group_id) return;
-		if (this.state.existing) return;
+		if (leaveAdopted(this.state.existing, `security group ${this.state.group_id}`, "delete")) return;
 		const groupId = this.state.group_id;
 		this.deleteIfExists('InvalidGroup.NotFound', () => this.makeEC2Request('DeleteSecurityGroup', { GroupId: groupId }));
 		this.state.group_id = undefined;
@@ -230,6 +242,23 @@ export class SecurityGroup extends AWSEC2Entity<SecurityGroupDefinition, Securit
 			if (g.group) params[`${p}.Groups.1.GroupId`] = g.group;
 		});
 		this.makeEC2Request(action, params);
+	}
+
+	/** The group params find (by ID, or by filters), with its tags; undefined if there is none. */
+	private lookUp(params: Record<string, string>): { id: string; name: string; tags: Record<string, string> } | undefined {
+		let body = '';
+		try {
+			body = this.makeEC2Request('DescribeSecurityGroups', params).body || '';
+		} catch (err) {
+			if (isNotFound(err)) return undefined;
+			throw err;
+		}
+		const group = xmlItems(body, 'securityGroupInfo')[0];
+		if (group === undefined) return undefined;
+		const head = group.split(/<(?:ipPermissions|ipPermissionsEgress|tagSet)>/)[0];
+		const id = xmlValue(head, 'groupId');
+		if (!id) return undefined;
+		return { id, name: xmlValue(head, 'groupName') || '', tags: xmlTags(group) };
 	}
 
 	/** The group's IPv4 and group rules; null if it is gone. */
