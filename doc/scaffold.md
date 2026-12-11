@@ -13,12 +13,14 @@ export interface Definition {
   secret_ref?: string;
   /** @description Human-readable resource name */
   name: string;
+  /** @description Use a resource someone else made, as it is: Monk never changes or deletes it */
+  adopt?: boolean;
 }
 
 export interface State {
   /** @description Provider resource identifier */
   id?: string;
-  /** @description Resource pre-existed */
+  /** @description Someone else made it and the definition adopts it: Monk never changes or deletes it */
   existing?: boolean;
 }
 
@@ -43,18 +45,19 @@ export class ExampleEntity extends MonkEntity<Definition, State> {
   }
 
   override create(): void {
-    // 1) try GET existing by name
-    // 2) if found, set state { id, existing: true } and return
-    // 3) else POST create, set state { id, existing: false }
+    // ensureOwned (doc/resilience.md): look the resource up by name, create it
+    // with the OWNER_TAG marker if there is none, refuse someone else's unless
+    // definition.adopt; set state { id, existing } from its result.
   }
 
   override update(): void {
+    if (leaveAdopted(this.state.existing, `example ${this.definition.name}`, "update")) return;
     // PUT/PATCH by this.state.id
   }
 
   override delete(): void {
-    // If state.existing, skip destructive operations
-    // else DELETE by this.state.id
+    if (leaveAdopted(this.state.existing, `example ${this.definition.name}`, "delete")) return;
+    // DELETE by this.state.id, with deleteIfExists
   }
 
   override checkReadiness(): boolean {

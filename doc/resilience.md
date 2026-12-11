@@ -81,30 +81,88 @@ time and the next run takes over.
   OPTIONS, PUT and DELETE: the request may have gone through, and only these
   are harmless to repeat.
 - Never a `POST` that may have gone through: sending it again can create a
-  second resource. Use `ensureCreated` for creates.
+  second resource. Use `ensureOwned` for creates.
 
 Pass your own `when` for API-specific cases.
 
-## Creating without duplicates
+## Creating without duplicates, and resources that exist already
+
+Every entity follows one rule for a resource it didn't create:
+
+- **What an entity creates carries an owner marker** naming it: the tag
+  `OWNER_TAG` (`monk.io/owner`) set to `this.path`, or, where labels can't
+  hold `/` or `.` (GCP, Atlas), `OWNER_LABEL` set to `ownerLabel(this.path)`.
+- **A resource carrying its own marker is its own**: a create that failed
+  partway, finished on the next run.
+- **Someone else's resource is refused**, with an error saying to set
+  `adopt: true` or choose another name, unless the definition sets
+  `adopt: true`.
+- **An adopted resource is read-only**: `state.existing` is true, and
+  `update()` and `delete()` leave it as it is. Its costs are 0.
 
 ```ts
-import { ensureCreated } from "monkec/resilience";
+import { ensureOwned, leaveAdopted, OWNER_TAG } from "monkec/resilience";
 
-const { resource, adopted } = ensureCreated({
-    find: () => list().find((x) => x.name === this.definition.name),
-    create: () => this.client.post("/things", { body }).data,
+// Definition: adopt?: boolean ("use a resource someone else made, as it is")
+const { resource, existing } = ensureOwned({
+    find: () => this.lookUp(this.definition.name),
+    create: () => this.client.post("/things", { body: { ...body, tags: { [OWNER_TAG]: this.path } } }).data,
+    ownerOf: (r) => r.tags?.[OWNER_TAG],
+    owner: this.path,
+    adopt: this.definition.adopt,
+    ownedBefore: !!this.state.id && !this.state.existing,
     what: `thing ${this.definition.name}`,
 });
-this.state.existing = adopted;
+this.state.existing = existing;
 this.state.id = resource.id;
+
+override update(): void {
+    if (leaveAdopted(this.state.existing, `thing ${this.definition.name}`, "update")) return;
+    ...
+}
+override delete(): void {
+    if (leaveAdopted(this.state.existing, `thing ${this.definition.name}`, "delete")) return;
+    ...
+}
 ```
 
-`ensureCreated` looks the resource up first. If it exists, it is
-**adopted**: someone else's, which `delete()` should leave in place (check
-`this.state.existing`). Otherwise it creates it. If the create fails in a
-way that leaves unknown whether it worked (no response, 5xx, garbled
-answer), it looks again a few times before giving up. A resource found then
-didn't exist when the step started, so it is the entity's own.
+`ensureOwned` looks the resource up first, and creates it only when there is
+none. If the create fails in a way that leaves unknown whether it worked (no
+response, 5xx, garbled answer), it looks again a few times before giving up;
+a resource found then didn't exist when the step started, so it is the
+entity's own.
+
+**Resources that can't carry a marker** (no tags, labels or metadata):
+leave out `ownerOf`, and anything found before the create counts as someone
+else's. Where the API takes a client token (Route 53's and CloudFront's
+CallerReference, EKS's clientRequestToken, Stripe's Idempotency-Key) or has
+a free-text field (a description, a comment), use it as the marker instead.
+Say how in a comment in the entity's file, which the check reads:
+`// ownership: state-only, records have no tags`.
+
+**Upgrading an entity** to this rule must not turn its own resources into
+foreign ones: `ownedBefore` (its state already holds the resource's ID and
+`existing` isn't set) keeps one it created before it carried a marker as its
+own; add the marker on its next update. One recorded as `existing` stays
+adopted without `adopt: true`.
+
+**Tests.** Register the three adoption tests with `adoptionContract` from
+`src/monkec/test/adoption.ts`: someone else's resource is refused; with
+`adopt: true` it is used and nothing is changed or deleted; a create whose
+answer is lost leaves a resource that is the entity's own.
+
+**The check.** `CHECK_ONLY=1 ./build.sh` runs `scripts/check-adoption.py`,
+which fails a package whose entities find existing resources without
+`ensureOwned`, set `state.existing` themselves, have no `adopt` in their
+Definition, change or delete an adopted resource in `update()` or
+`delete()`, have no owner marker or `// ownership:` comment, or have no
+`adoptionContract` test. Packages not converted yet are listed in
+`scripts/adoption-pending.txt`; remove a package when you convert it. A line
+may opt out with `// adoption: ok <reason>`, and an entity that never looks
+for an existing resource says so with `// adoption: none, <reason>`.
+
+`ensureCreated`, which adopts whatever it finds, remains for packages not
+converted yet.
 
 `find` needs something the entity chose to look the resource up by: a name,
 or a client token the API stores. For resources the API names itself there

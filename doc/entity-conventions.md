@@ -14,7 +14,7 @@ Standard patterns to keep entities consistent and automatable.
 - Add JSDoc on every property (compiled into schema)
 - Prefer explicit types; avoid `any`
 - Common state flags:
-  - `existing?: boolean` indicates resource pre-existed
+  - `existing?: boolean`: someone else made the resource and the definition set `adopt: true`; it is never changed or deleted (doc/resilience.md)
   - `id?: string` provider identifier when applicable
 
 ### Provider defaults

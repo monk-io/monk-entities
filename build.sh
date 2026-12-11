@@ -82,6 +82,9 @@ if [ "$#" -eq 0 ]; then
     done
     report "monkec-compiled packages importing monkec-ts/* (that is for Monk 4 packages; use monkec/*):" \
         "$(echo "$wrong" | sed '/^$/d')"
+    # Entities refuse resources they didn't make unless the definition says
+    # adopt: true, and leave adopted ones alone (doc/resilience.md).
+    python3 scripts/check-adoption.py || failed=1
     [ "$failed" -eq 0 ] || exit 1
 fi
 
