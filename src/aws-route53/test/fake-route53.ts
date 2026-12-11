@@ -236,6 +236,7 @@ export const route53 = fakeApi<Route53State>(R53, () => {
                 const z = s.zones.get(req.params.id);
                 if (!z) return noZone(req.params.id);
                 z.comment = tag(req.body, "Comment") ?? "";
+                s.writes.push(`UpdateHostedZoneComment ${z.name}`);
                 return xml(200, `<UpdateHostedZoneCommentResponse xmlns="${NS}">${zoneXml(z)}</UpdateHostedZoneCommentResponse>`);
             },
             "DELETE /hostedzone/:id": (req) => {
@@ -275,6 +276,7 @@ export const route53 = fakeApi<Route53State>(R53, () => {
                 if (!t) return req.params.rtype === "hostedzone" ? noZone(req.params.id) : noCheck(req.params.id);
                 for (const tg of tags(tag(req.body, "AddTags") ?? "", "Tag")) t[tag(tg, "Key") ?? ""] = tag(tg, "Value") ?? "";
                 for (const k of tags(tag(req.body, "RemoveTagKeys") ?? "", "Key")) delete t[k];
+                s.writes.push(`ChangeTagsForResource ${req.params.rtype} ${req.params.id}`);
                 return xml(200, `<ChangeTagsForResourceResponse xmlns="${NS}"></ChangeTagsForResourceResponse>`);
             },
             "POST /healthcheck": (req) => {

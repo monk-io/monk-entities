@@ -7,6 +7,13 @@
 //   set -a; . <file with AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY>; set +a
 //   monk entity test --record --run recorded src/aws-route53
 // then replace the account ID in test/recordings/ with 123456789012.
+//
+// test/faults.snap accepts four STUCKs here: a lost or malformed answer to a
+// record lookup is read again, and the replay answers every later lookup
+// with the recording one step ahead, which shows the record the next create
+// is about to write. That create then finds a record set it didn't write and
+// refuses it, as it should; Route 53 itself would answer the same lookup the
+// same way again. The faults recover against the fake in route53.test.ts.
 import { test, expect, Test, Response } from "monk/test";
 import { HostedZone } from "../hosted-zone.ts";
 import { Record as DnsRecord, RecordDefinition } from "../record.ts";
@@ -92,8 +99,9 @@ test("recorded: a zone gets A, CNAME and TXT records, a record update, a health 
     for (const r of [www, wildcard, cname]) r.waitReady(5);
     expect(txt.state.record_values).toEqual(['"v=spf1 -all"', '"monk-entities-test"']);
 
-    // The same record set defined twice: the second is used and left alone.
-    const twin = t.entity(DnsRecord, a);
+    // The same record set defined twice, the second with adopt: true: it is
+    // used and left alone. (Without adopt it is refused; see route53.test.ts.)
+    const twin = t.entity(DnsRecord, { ...a, adopt: true });
     twin.create();
     if (!t.exploring) expect(twin.state.existing).toBe(true);
     twin.delete();
