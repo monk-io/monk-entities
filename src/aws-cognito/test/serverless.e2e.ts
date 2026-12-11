@@ -14,12 +14,13 @@
 //   - a bad body is a 400 that carries the correlation ID
 //   - CORS preflights allow the Idempotency-Key header
 //
-// The harness loads only aws-cognito; aws-iam, aws-lambda, aws-api-gateway
-// and aws-dynamo-db come from the catalog. It can't store blobs or push
-// images, so first build the handler, store the zip function's code and
-// push the container function's image (the repository is
-// monk-entities-test-customers-api; delete it after with
-// serverless/push-image.sh --delete):
+// The harness loads only aws-cognito; aws-iam, aws-lambda, aws-api-gateway,
+// aws-dynamo-db and aws-ecr come from the catalog. It can't store blobs or
+// push images, so first build the handler, store the zip function's code
+// and push the container function's image. push-image.sh needs only monk
+// and podman (or docker): Monk makes the ECR repository (registry.yaml) and
+// its docker-login action gives the registry password. Delete the
+// repository after with serverless/push-image.sh --delete:
 //
 //   sh src/aws-cognito/test/serverless/build.sh
 //   monk blobs store --name monk-entities-test-customers-api src/aws-cognito/test/serverless/dist
