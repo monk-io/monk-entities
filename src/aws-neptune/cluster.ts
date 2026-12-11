@@ -16,7 +16,7 @@ import {
     textsOf,
 } from "./neptune-base.ts";
 import { action, Args } from "monkec/base";
-import { ensureCreated, deleteIfExists, retry } from "monkec/resilience";
+import { ensureOwned, leaveAdopted, deleteIfExists, retry } from "monkec/resilience";
 import cli from "cli";
 import {
     ClusterStatus,
@@ -112,6 +112,9 @@ export interface ClusterDefinition extends AWSNeptuneDefinition {
 
     /** @description VPC name (tag:Name) to look up VPC ID - alternative to vpc_id */
     vpc_name?: string;
+
+    /** @description Use a cluster with this identifier that someone else made, as it is: Monk never modifies or deletes it. Without it, such a cluster is refused. Also lets the cluster use a security group named security_group_name that someone else made */
+    adopt?: boolean;
 }
 
 /**
@@ -284,24 +287,24 @@ export class Cluster extends AWSNeptuneEntity<ClusterDefinition, ClusterState> {
     override create(): void {
         this.validateDefinition();
         const id = this.definition.db_cluster_identifier;
-        const { resource: info, adopted } = ensureCreated<ClusterInfo>({
-            find: () => this.describeCluster(id),
+        const { resource: info, existing } = ensureOwned<ClusterInfo>({
+            find: () => {
+                const found = this.describeCluster(id);
+                if (found?.engine && found.engine !== NEPTUNE_ENGINE) {
+                    throw new Error(`DB cluster ${id} exists but is an ${found.engine} cluster, not a Neptune one`);
+                }
+                return found;
+            },
             create: () => this.createCluster(id),
+            ownerOf: (c) => this.ownerOf(c.arn),
+            owner: this.path,
+            adopt: this.definition.adopt,
+            ownedBefore: !!this.state.db_cluster_arn && !this.state.existing,
             what: `Neptune cluster ${id}`,
         });
-        if (info.engine && info.engine !== NEPTUNE_ENGINE) {
-            throw new Error(`DB cluster ${id} exists but is an ${info.engine} cluster, not a Neptune one`);
-        }
-        // A cluster found first is this entity's only if it carries its owner
-        // tag: one it made on an earlier try whose answer was lost.
-        const owned = !adopted || this.ownerOf(info.arn) === this.path;
-        this.state.existing = !owned;
+        this.state.existing = existing;
         this.applyInfo(info);
-        if (!owned) {
-            cli.output(`Neptune cluster ${id} already exists; adopting it, it is left in place on delete`);
-        } else {
-            cli.output(`Neptune cluster ${id} is ${info.status}`);
-        }
+        cli.output(`Neptune cluster ${id} is ${info.status}`);
     }
 
     private createCluster(id: string): ClusterInfo {
@@ -352,6 +355,7 @@ export class Cluster extends AWSNeptuneEntity<ClusterDefinition, ClusterState> {
     }
 
     override update(): void {
+        if (leaveAdopted(this.state.existing, `Neptune cluster ${this.state.db_cluster_identifier}`, "update")) return;
         this.validateDefinition();
         const id = this.state.db_cluster_identifier;
         const live = id ? this.describeCluster(id) : undefined;
@@ -368,7 +372,7 @@ export class Cluster extends AWSNeptuneEntity<ClusterDefinition, ClusterState> {
             cli.output(`Modifying Neptune cluster ${live.id}: ${Object.keys(params).join(", ")}`);
             this.send("ModifyDBCluster", { DBClusterIdentifier: live.id, ApplyImmediately: "true", ...params }, true);
         }
-        if (live.arn) this.syncTags(live.arn, this.definition.tags, this.state.existing === true);
+        if (live.arn) this.syncTags(live.arn, this.definition.tags);
         this.applyInfo(this.describeCluster(live.id) ?? live);
         cli.output(`Neptune cluster ${live.id} is up to date`);
     }
@@ -422,10 +426,7 @@ export class Cluster extends AWSNeptuneEntity<ClusterDefinition, ClusterState> {
             cli.output("Neptune cluster was never created; nothing to delete");
             return;
         }
-        if (this.state.existing) {
-            cli.output(`Neptune cluster ${id} existed before; leaving it in place`);
-            return;
-        }
+        if (leaveAdopted(this.state.existing, `Neptune cluster ${id}`, "delete")) return;
         const live = this.describeCluster(id);
         if (!live) {
             cli.output(`Neptune cluster ${id} is gone already`);
@@ -772,6 +773,11 @@ export class Cluster extends AWSNeptuneEntity<ClusterDefinition, ClusterState> {
     costs(_args?: Args): void {
         let result: any;
         try {
+            if (this.state.existing) {
+                // Someone else's cluster: not billed to this stack.
+                cli.output(JSON.stringify({ type: "aws-neptune-cluster", costs: { month: { amount: "0", currency: "USD" } } }));
+                return;
+            }
             const e = this.estimate();
             result = { type: "aws-neptune-cluster", costs: { month: { amount: e.total.toFixed(2), currency: "USD" } } };
         } catch (err) {
@@ -816,7 +822,7 @@ export class Cluster extends AWSNeptuneEntity<ClusterDefinition, ClusterState> {
         }
         const name = d.security_group_name || `neptune-${d.db_cluster_identifier}-sg`;
         const vpcId = this.resolveVpc();
-        const { resource: sg, adopted } = ensureCreated<SecurityGroup>({
+        const { resource: sg, existing } = ensureOwned<SecurityGroup>({
             find: () => findSecurityGroupByName(this.region, name, vpcId),
             create: () => ({
                 id: createSecurityGroup(this.region, name, `Security group for Neptune cluster ${d.db_cluster_identifier}`, vpcId, this.path),
@@ -825,13 +831,15 @@ export class Cluster extends AWSNeptuneEntity<ClusterDefinition, ClusterState> {
                 tags: { [OWNER_TAG]: this.path },
                 ingress: [],
             }),
+            ownerOf: (g) => g.tags[OWNER_TAG],
+            owner: this.path,
+            adopt: d.adopt,
             what: `security group ${name}`,
         });
-        const owned = !adopted || sg.tags[OWNER_TAG] === this.path;
         this.state.created_security_group_id = sg.id;
-        this.state.created_security_group_existing = !owned;
+        this.state.created_security_group_existing = existing;
         this.state.vpc_id = vpcId;
-        cli.output(owned ? `Security group ${name} (${sg.id}) is the cluster's` : `Using existing security group ${name} (${sg.id})`);
+        cli.output(existing ? `Using security group ${name} (${sg.id}), made by someone else, as it is` : `Security group ${name} (${sg.id}) is the cluster's`);
         return [sg.id];
     }
 }

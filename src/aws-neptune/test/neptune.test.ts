@@ -1,6 +1,7 @@
 // Tests for the aws-neptune entities, run by `monk entity test src/aws-neptune`,
 // against the fake Neptune (RDS) and EC2 APIs in fake-neptune.ts.
 import { test, expect, json, Test } from "monk/test";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
 import { Cluster } from "../cluster.ts";
 import { Instance } from "../instance.ts";
 import { SubnetGroup } from "../subnet-group.ts";
@@ -138,18 +139,33 @@ test("a cluster whose create answer was lost is found again, and is its own", (t
     expect(api.state.groups.size).toBe(0);
 }, { explore: false });
 
-test("a cluster made elsewhere is adopted and left in place", (t) => {
+test("a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place", (t) => {
     const api = useNeptune(t);
     const other = cluster(t, { auto_create_security_group: false });
     other.create();
-    const c = cluster(t);
+    expect(() => cluster(t).create()).toThrow(/adopt: true/);
+    const c = cluster(t, { adopt: true, backup_retention_period: 7 });
     c.create();
     expect(c.state.existing).toBe(true);
     // Its security group isn't made for a cluster that exists.
     expect(api.state.groups.size).toBe(0);
+    const before = api.state.changes.length;
+    c.update();
+    expect(api.state.changes.length).toBe(before);
+    c.do("costs");
+    expect(JSON.parse(last(c)).costs.month.amount).toBe("0");
     c.waitDeleted();
     expect(api.state.clusters.has("graph")).toBe(true);
 });
+
+test("a security group of the cluster's name that someone else made is refused", (t) => {
+    const api = useNeptune(t);
+    const other = cluster(t, { db_cluster_identifier: "other", security_group_name: "neptune-graph-sg" });
+    other.create();
+    expect(api.state.groups.size).toBe(1);
+    expect(() => cluster(t).create()).toThrow(/security group neptune-graph-sg.*adopt: true/);
+    expect(api.state.clusters.has("graph")).toBe(false);
+}, { explore: false });
 
 test("an Aurora cluster of the same name is not adopted", (t) => {
     useNeptune(t);
@@ -452,3 +468,50 @@ test("costs fall back to list prices when the Price List API fails", (t) => {
     i.do("costs");
     expect(JSON.parse(last(i)).costs.month.error).toMatch(/No price for Neptune db.x2g.large/);
 }, { explore: false });
+
+// The adoption rule (doc/resilience.md): someone else's cluster, instance,
+// subnet group or cluster parameter group is refused without adopt: true,
+// used as it is with it, and one whose create answer was lost is this
+// entity's. Someone else's is planted by another entity, so it carries that
+// entity's owner tag.
+let contractApi: any;
+const writes = (_t: Test) => contractApi.state.changes.length;
+const lose = (action: string) => (_t: Test) => contractApi.fault("POST /", "lost", { times: 1, when: (req: any) => form(req).Action === action });
+const SUBNETS = { region: REGION, db_subnet_group_name: "shop", subnet_ids: ["subnet-a", "subnet-b"] };
+const PARAMS = { region: REGION, db_cluster_parameter_group_name: "graph-params", db_parameter_group_family: "neptune1.4", parameters: { neptune_query_timeout: "60000" } };
+adoptionContract("a Neptune cluster", {
+    entity: Cluster,
+    definition: { region: REGION, db_cluster_identifier: "graph", engine_version: "1.4.8.0", backup_retention_period: 1 },
+    setup: (t) => { contractApi = useNeptune(t); },
+    foreign: (t) => cluster(t, { auto_create_security_group: false }).create(),
+    exists: (_t) => contractApi.state.clusters.has("graph"),
+    writes,
+    loseCreate: lose("CreateDBCluster"),
+});
+adoptionContract("a Neptune instance", {
+    entity: Instance,
+    definition: { region: REGION, db_instance_identifier: "graph-1", db_cluster_identifier: "graph", db_instance_class: "db.t4g.medium" },
+    setup: (t) => { contractApi = useNeptune(t); cluster(t, { auto_create_security_group: false }).create(); },
+    foreign: (t) => instance(t).create(),
+    exists: (_t) => contractApi.state.instances.has("graph-1"),
+    writes,
+    loseCreate: lose("CreateDBInstance"),
+});
+adoptionContract("a Neptune subnet group", {
+    entity: SubnetGroup,
+    definition: SUBNETS,
+    setup: (t) => { contractApi = useNeptune(t); },
+    foreign: (t) => t.entity(SubnetGroup, SUBNETS).create(),
+    exists: (_t) => contractApi.state.subnetGroups.has("shop"),
+    writes,
+    loseCreate: lose("CreateDBSubnetGroup"),
+});
+adoptionContract("a Neptune cluster parameter group", {
+    entity: ClusterParameterGroup,
+    definition: PARAMS,
+    setup: (t) => { contractApi = useNeptune(t); },
+    foreign: (t) => t.entity(ClusterParameterGroup, PARAMS).create(),
+    exists: (_t) => contractApi.state.paramGroups.has("graph-params"),
+    writes,
+    loseCreate: lose("CreateDBClusterParameterGroup"),
+});

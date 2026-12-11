@@ -64,6 +64,7 @@ graph:
 | `enable_cloudwatch_logs_exports` | no | `audit`, `slowquery` |
 | `serverless_v2_scaling_configuration` | no | `min_capacity`, `max_capacity` in NCUs, for `db.serverless` instances |
 | `tags` | no | Tags |
+| `adopt` | no | Use a cluster with this identifier (or a security group named `security_group_name`) that someone else made, as it is: Monk never modifies or deletes it. Without it, such a cluster or group is refused |
 
 State: `db_cluster_identifier`, `db_cluster_arn`, `status`, `endpoint` (writer), `reader_endpoint`,
 `port`, `engine_version`, `storage_encrypted`, `storage_type`, `hosted_zone_id`,
@@ -71,11 +72,13 @@ State: `db_cluster_identifier`, `db_cluster_arn`, `status`, `endpoint` (writer),
 `existing`.
 
 - The security group the cluster makes has no inbound rules: add them with `neptune-access-list`.
-  It is tagged `monk.io/owner` and deleted after the cluster; a group of that name that exists
-  already is used and left in place.
-- A cluster that exists already, made outside Monk, is adopted (`existing: true`) and left in place
-  on delete; Monk only adds tags to it. Clusters Monk makes carry a `monk.io/owner` tag, so a create
-  retried after a lost answer recognises its own cluster. `CreateDBCluster` is never sent twice.
+  It is tagged `monk.io/owner` and deleted after the cluster; a group of that name that someone
+  else made is refused unless `adopt: true`, and then used and left in place.
+- A cluster that exists already and doesn't carry the entity's `monk.io/owner` tag is someone
+  else's: it is refused unless `adopt: true`. Then it is used as it is (`existing: true`): Monk
+  never modifies, tags or deletes it, and its `costs` are 0. Clusters Monk makes carry the owner
+  tag, so a create retried after a lost answer recognises its own cluster. `CreateDBCluster` is
+  never sent twice.
 - Every `monk update` compares the cluster with the definition and modifies (at once) only what
   differs: parameter group, backups, windows, IAM authentication, deletion protection, security
   groups, storage type, log exports, serverless capacity, tags. A cluster deleted outside Monk is
@@ -135,13 +138,14 @@ graph-writer:
 | `enable_performance_insights`, `performance_insights_retention_period` | no | |
 | `apply_immediately` | no | Apply changes (a new class) at once (default) rather than in the maintenance window |
 | `tags` | no | Tags |
+| `adopt` | no | Use an instance with this identifier that someone else made, as it is: Monk never modifies or deletes it. Without it, such an instance is refused |
 
 State: `db_instance_identifier`, `db_instance_arn`, `db_cluster_identifier`, `status`,
 `endpoint_address`, `endpoint_port`, `db_instance_class`, `engine_version`, `availability_zone`,
 `dbi_resource_id`, `is_cluster_writer`, `existing`.
 
-Adoption, owner tags and updates work as for clusters; an instance of the same name in another
-cluster is an error. Delete waits until the instance is gone.
+Adoption (`adopt: true`, refused without it, read-only with it), owner tags and updates work as
+for clusters; an instance of the same name in another cluster is an error. Delete waits until the instance is gone.
 
 Actions: `get-info`, `reboot` (`force_failover=true`), `promote` (fail the cluster over to this
 instance), `get-logs` (where its CloudWatch logs are), `get-cost-estimate`, `costs`.
@@ -221,8 +225,13 @@ are set on create and update; they take effect when the cluster's instances rebo
 Actions: `get-info`, `list-parameters`, `reset-parameters` (`parameter_names`, comma-separated;
 all when left out).
 
-Subnet and parameter groups are adopted, tagged and left in place like clusters. They can only be
-deleted once no cluster uses them; Monk deletes a cluster that depends on them first.
+Subnet and parameter groups carry the owner tag like clusters: one of the same name that someone
+else made is refused unless the definition sets `adopt: true`, and is then used as it is (Monk
+never changes its subnets or parameters, its tags, or deletes it). They can only be deleted once no
+cluster uses them; Monk deletes a cluster that depends on them first.
+
+`neptune-access-list` manages the rules for one port in the security group it is given; it has
+nothing of its own to adopt.
 
 ## Costs
 

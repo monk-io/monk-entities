@@ -48,6 +48,19 @@ function out(o: { output: string[] }): string {
 // recorded answer, so what the test checks holds on the normal run only.
 test(LIFECYCLE, (t) => {
     live(t);
+    // A read sent again after a lost answer gets the next recorded answer,
+    // which may show a resource the test has yet to create. Until its create
+    // is sent, it doesn't exist, as on AWS.
+    const NAMES = ["DBInstanceIdentifier", "DBClusterIdentifier", "DBClusterParameterGroupName", "DBSubnetGroupName"];
+    const created = new Set<string>();
+    t.http.use(`POST ${RDS}/`, (req, next) => {
+        const p = form(req);
+        const key = NAMES.map((n) => p[n] ? `${n}=${p[n]}` : "").filter((k) => k)[0] ?? "";
+        if (p.Action.startsWith("Create")) created.add(key);
+        const resp = next();
+        if (t.live || !p.Action.startsWith("Describe") || p.Action === "DescribeDBClusterParameters" || !key || created.has(key) || resp.status !== 200) return resp;
+        return { status: 404, headers: { "Content-Type": "text/xml" }, body: `<ErrorResponse><Error><Type>Sender</Type><Code>NotFound</Code><Message>${key} not found (yet)</Message></Error><RequestId>r-1</RequestId></ErrorResponse>` };
+    });
     const subnets = t.env("NEPTUNE_TEST_SUBNET_IDS", "subnet-0916670a4b4c5000f,subnet-007e53f7c49eadca4").split(",");
     const tags = { purpose: "monk-entities-test" };
 

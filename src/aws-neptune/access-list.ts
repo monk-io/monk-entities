@@ -8,6 +8,9 @@ import {
 } from "./common.ts";
 import cli from "cli";
 
+// adoption: none, it manages the rules for one port in a security group it is
+// given (security_group_id); it looks up no resource of its own to adopt.
+
 /**
  * Definition interface for AWS Neptune Access List entity.
  * Configures security group ingress rules for Neptune database access.
@@ -38,9 +41,6 @@ export interface NeptuneAccessListDefinition {
  * @interface NeptuneAccessListState
  */
 export interface NeptuneAccessListState {
-    /** @description Whether the rules pre-existed */
-    existing?: boolean;
-
     /** @description CIDR blocks let in on the port */
     allowed_cidrs?: string[];
 
@@ -142,7 +142,6 @@ export class NeptuneAccessList extends MonkEntity<NeptuneAccessListDefinition, N
     }
 
     override create(): void {
-        this.state.existing = false;
         this.apply();
     }
 

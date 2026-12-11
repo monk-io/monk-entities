@@ -13,7 +13,7 @@ import {
     textsOf,
 } from "./neptune-base.ts";
 import { action, Args } from "monkec/base";
-import { ensureCreated, deleteIfExists } from "monkec/resilience";
+import { ensureOwned, leaveAdopted, deleteIfExists } from "monkec/resilience";
 import cli from "cli";
 import {
     InstanceStatus,
@@ -69,6 +69,9 @@ export interface InstanceDefinition extends AWSNeptuneDefinition {
 
     /** @description Resource tags for the instance */
     tags?: Record<string, string>;
+
+    /** @description Use an instance with this identifier that someone else made, as it is: Monk never modifies or deletes it. Without it, such an instance is refused */
+    adopt?: boolean;
 }
 
 /**
@@ -212,25 +215,27 @@ export class Instance extends AWSNeptuneEntity<InstanceDefinition, InstanceState
     override create(): void {
         this.validateDefinition();
         const id = this.definition.db_instance_identifier;
-        const { resource: info, adopted } = ensureCreated<InstanceInfo>({
-            find: () => this.describeInstance(id),
+        const { resource: info, existing } = ensureOwned<InstanceInfo>({
+            find: () => {
+                const found = this.describeInstance(id);
+                if (found?.engine && found.engine !== NEPTUNE_ENGINE) {
+                    throw new Error(`DB instance ${id} exists but is an ${found.engine} instance, not a Neptune one`);
+                }
+                if (found?.clusterId && found.clusterId !== this.definition.db_cluster_identifier) {
+                    throw new Error(`Neptune instance ${id} exists in cluster ${found.clusterId}, not ${this.definition.db_cluster_identifier}`);
+                }
+                return found;
+            },
             create: () => this.createInstance(id),
+            ownerOf: (i) => this.ownerOf(i.arn),
+            owner: this.path,
+            adopt: this.definition.adopt,
+            ownedBefore: !!this.state.db_instance_arn && !this.state.existing,
             what: `Neptune instance ${id}`,
         });
-        if (info.engine && info.engine !== NEPTUNE_ENGINE) {
-            throw new Error(`DB instance ${id} exists but is an ${info.engine} instance, not a Neptune one`);
-        }
-        if (info.clusterId && info.clusterId !== this.definition.db_cluster_identifier) {
-            throw new Error(`Neptune instance ${id} exists in cluster ${info.clusterId}, not ${this.definition.db_cluster_identifier}`);
-        }
-        const owned = !adopted || this.ownerOf(info.arn) === this.path;
-        this.state.existing = !owned;
+        this.state.existing = existing;
         this.applyInfo(info);
-        if (!owned) {
-            cli.output(`Neptune instance ${id} already exists; adopting it, it is left in place on delete`);
-        } else {
-            cli.output(`Neptune instance ${id} is ${info.status}`);
-        }
+        cli.output(`Neptune instance ${id} is ${info.status}`);
     }
 
     private createInstance(id: string): InstanceInfo {
@@ -273,6 +278,7 @@ export class Instance extends AWSNeptuneEntity<InstanceDefinition, InstanceState
     }
 
     override update(): void {
+        if (leaveAdopted(this.state.existing, `Neptune instance ${this.state.db_instance_identifier}`, "update")) return;
         this.validateDefinition();
         const id = this.state.db_instance_identifier;
         const live = id ? this.describeInstance(id) : undefined;
@@ -310,7 +316,7 @@ export class Instance extends AWSNeptuneEntity<InstanceDefinition, InstanceState
             cli.output(`Modifying Neptune instance ${live.id}: ${Object.keys(p).join(", ")}${immediately ? "" : " (in the next maintenance window)"}`);
             this.send("ModifyDBInstance", { DBInstanceIdentifier: live.id, ApplyImmediately: String(immediately), ...p }, true);
         }
-        if (live.arn) this.syncTags(live.arn, d.tags, this.state.existing === true);
+        if (live.arn) this.syncTags(live.arn, d.tags);
         this.applyInfo(this.describeInstance(live.id) ?? live);
         cli.output(`Neptune instance ${live.id} is up to date`);
     }
@@ -321,10 +327,7 @@ export class Instance extends AWSNeptuneEntity<InstanceDefinition, InstanceState
             cli.output("Neptune instance was never created; nothing to delete");
             return;
         }
-        if (this.state.existing) {
-            cli.output(`Neptune instance ${id} existed before; leaving it in place`);
-            return;
-        }
+        if (leaveAdopted(this.state.existing, `Neptune instance ${id}`, "delete")) return;
         const live = this.describeInstance(id);
         if (!live) {
             cli.output(`Neptune instance ${id} is gone already`);
@@ -561,6 +564,11 @@ export class Instance extends AWSNeptuneEntity<InstanceDefinition, InstanceState
     costs(_args?: Args): void {
         let result: any;
         try {
+            if (this.state.existing) {
+                // Someone else's instance: not billed to this stack.
+                cli.output(JSON.stringify({ type: "aws-neptune-instance", costs: { month: { amount: "0", currency: "USD" } } }));
+                return;
+            }
             const e = this.estimate();
             result = { type: "aws-neptune-instance", costs: { month: { amount: e.total.toFixed(2), currency: "USD" } } };
         } catch (err) {
