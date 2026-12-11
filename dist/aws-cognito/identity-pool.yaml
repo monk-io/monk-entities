@@ -21,7 +21,7 @@ identity-pool:
       Works with:
       - `aws-cognito/user-pool` - User Pool as identity provider
       - `aws-iam/role` - IAM roles for authenticated/unauthenticated access
-    version-hash: 379af8b035c4
+    version-hash: cf67036e2819
   schema:
     region:
       type: string
@@ -77,8 +77,11 @@ identity-pool:
       type: object
       additionalProperties:
         type: string
-        description: Identity Pool tags
-      description: Identity Pool tags
+        description: Identity Pool tags (the monk.io/owner tag is added)
+      description: Identity Pool tags (the monk.io/owner tag is added)
+    adopt:
+      type: boolean
+      description: 'Use an Identity Pool of this name that someone else made, as it is: Monk never changes its settings or deletes it. Without it, such a pool is refused'
     auto_create_roles:
       type: boolean
       description: Whether to auto-create IAM roles for authenticated users
@@ -104,7 +107,7 @@ identity-pool:
   state-schema:
     existing:
       type: boolean
-      description: Indicates if the resource pre-existed before this entity managed it
+      description: 'Someone else made the resource and the definition adopts it (adopt: true): Monk never changes or deletes it'
     identity_pool_id:
       type: string
       description: Identity Pool ID assigned by AWS
@@ -138,4 +141,5 @@ identity-pool:
   requires:
     - monkec/base
     - cli
+    - monkec/resilience
     - aws-cognito/cognito-base

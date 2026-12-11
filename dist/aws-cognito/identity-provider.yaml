@@ -20,7 +20,7 @@ identity-provider:
       Works with:
       - `aws-cognito/user-pool` - The parent user pool
       - `aws-cognito/user-pool-client` - App clients using this provider
-    version-hash: 379af8b035c4
+    version-hash: cf67036e2819
   schema:
     region:
       type: string
@@ -50,6 +50,9 @@ identity-provider:
       type: array
       items:
         type: string
+    adopt:
+      type: boolean
+      description: 'Use a provider of this name in the pool that someone else made, as it is: Monk never changes or deletes it. Without it, such a provider is refused'
     required:
       - region
       - user_pool_id
@@ -59,7 +62,7 @@ identity-provider:
   state-schema:
     existing:
       type: boolean
-      description: Indicates if the resource pre-existed before this entity managed it
+      description: 'Someone else made the resource and the definition adopts it (adopt: true): Monk never changes or deletes it'
     provider_name:
       type: string
     provider_type:
@@ -83,4 +86,5 @@ identity-provider:
   requires:
     - aws-cognito/cognito-base
     - monkec/base
+    - monkec/resilience
     - cli

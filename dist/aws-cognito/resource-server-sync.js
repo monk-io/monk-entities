@@ -52,7 +52,8 @@ var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "acce
 const base = require("monkec/base");
 const action = base.action;
 const resilience = require("monkec/resilience");
-const ensureCreated = resilience.ensureCreated;
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
 const cli = require("cli");
 const cognitoBase = require("aws-cognito/cognito-base");
 const AWSCognitoEntity = cognitoBase.AWSCognitoEntity;
@@ -96,9 +97,12 @@ var _ResourceServer = class _ResourceServer extends (_a = AWSCognitoEntity, _get
     if (!identifier) throw new Error("identifier is required");
     if (!name) throw new Error("name is required");
     const scopes = this.scopesParam();
-    const { resource, adopted } = ensureCreated({
+    const { resource, existing } = ensureOwned({
       what: `resource server ${identifier}`,
       find: /* @__PURE__ */ __name(() => this.describe(userPoolId, identifier), "find"),
+      owner: this.path,
+      adopt: this.definition.adopt,
+      ownedBefore: !!this.state.identifier && !this.state.existing,
       create: /* @__PURE__ */ __name(() => {
         const response = this.makeCognitoIdpRequest("CreateResourceServer", {
           UserPoolId: userPoolId,
@@ -111,20 +115,17 @@ var _ResourceServer = class _ResourceServer extends (_a = AWSCognitoEntity, _get
         return server;
       }, "create")
     });
-    this.setState(resource, adopted);
-    cli.output(adopted ? `Resource server ${identifier} already exists in ${userPoolId}; adopted as is` : `Resource server ${identifier} created in ${userPoolId}`);
+    this.setState(resource, existing);
+    cli.output(existing ? `Resource server ${identifier} in ${userPoolId} adopted as it is` : `Resource server ${identifier} created in ${userPoolId}`);
   }
   update() {
+    if (leaveAdopted(this.state.existing, `resource server ${this.state.identifier ?? this.definition.identifier}`, "update")) return;
     if (!this.state.identifier) {
       this.create();
       return;
     }
     if (this.definition.identifier !== this.state.identifier || this.definition.user_pool_id !== this.state.user_pool_id) {
       throw new Error(`A resource server's identifier and user pool cannot be changed (it is ${this.state.identifier} in ${this.state.user_pool_id}); delete and recreate the entity instead`);
-    }
-    if (this.state.existing) {
-      cli.output(`Resource server ${this.state.identifier} was adopted, not created by this entity; leaving it as it is`);
-      return;
     }
     const response = this.makeCognitoIdpRequest("UpdateResourceServer", {
       UserPoolId: this.state.user_pool_id,
@@ -143,9 +144,7 @@ var _ResourceServer = class _ResourceServer extends (_a = AWSCognitoEntity, _get
   }
   delete() {
     if (!this.state.identifier || !this.state.user_pool_id) return;
-    if (this.state.existing) {
-      cli.output(`Resource server ${this.state.identifier} was pre-existing, not deleting`);
-    } else {
+    if (!leaveAdopted(this.state.existing, `resource server ${this.state.identifier}`, "delete")) {
       try {
         this.makeCognitoIdpRequest("DeleteResourceServer", { UserPoolId: this.state.user_pool_id, Identifier: this.state.identifier });
         cli.output(`Resource server ${this.state.identifier} deleted`);

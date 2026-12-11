@@ -24,13 +24,13 @@ api-gateway:
       - `aws-lambda/lambda-function` - Backend integrations for API routes
       - `aws-cognito/user-pool` - JWT authorizers for authentication (issuer + app client IDs)
       - `aws-iam/role` - IAM authorization for API access
-    version-hash: 7640cc0fc8ee
+    version-hash: 93b5db44b2ca
   schema:
     region:
       type: string
     name:
       type: string
-      description: API name; an existing API with this name is used rather than a new one created
+      description: API name. An API with this name that someone else made is refused unless `adopt` is set
     protocol_type:
       type: string
       enum:
@@ -110,6 +110,9 @@ api-gateway:
       type: boolean
       description: 'Whether to allow API Gateway to invoke the routes'' Lambda functions (adds a resource policy statement to each function, removed on delete)'
       default: true
+    adopt:
+      type: boolean
+      description: 'Use an API of this name that someone else made, as it is: Monk never changes its routes, CORS, authorizers or stages, or deletes it. Without it, such an API is refused'
     required:
       - region
       - name

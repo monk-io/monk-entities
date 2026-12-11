@@ -1,5 +1,5 @@
 REPO aws-dynamo-db
-VERSION_HASH cc1d8f671260
+VERSION_HASH c65edac37768
 DESCRIPTION Fully managed NoSQL database.
 HOSTING managed
 TAGS aws,dynamodb,nosql,database,key-value

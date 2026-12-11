@@ -50,7 +50,8 @@ var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "acce
 
 // input/aws-cognito/userPoolDomain.ts
 const resilience = require("monkec/resilience");
-const ensureCreated = resilience.ensureCreated;
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
 const cognitoBase = require("aws-cognito/cognito-base");
 const AWSCognitoEntity = cognitoBase.AWSCognitoEntity;
 const isNotFound = cognitoBase.isNotFound;
@@ -81,8 +82,11 @@ var _UserPoolDomain = class _UserPoolDomain extends (_a = AWSCognitoEntity, _get
       }
       params.CustomDomainConfig = customConfig;
     }
-    const { resource, adopted } = ensureCreated({
+    const { resource, existing } = ensureOwned({
       what: `User Pool Domain ${domain}`,
+      owner: this.path,
+      adopt: this.definition.adopt,
+      ownedBefore: this.state.domain === domain && !this.state.existing,
       find: /* @__PURE__ */ __name(() => {
         const found = this.describeDomain(domain);
         if (found && found.UserPoolId !== userPoolId) {
@@ -95,8 +99,8 @@ var _UserPoolDomain = class _UserPoolDomain extends (_a = AWSCognitoEntity, _get
         return this.describeDomain(domain) ?? { Domain: domain, UserPoolId: userPoolId, Status: "CREATING" };
       }, "create")
     });
-    Object.assign(this.state, this.formatDomainState(resource, adopted));
-    cli.output(adopted ? `User Pool Domain ${domain} already exists for ${userPoolId}; adopted as is` : `User Pool Domain ${domain} created (status ${this.state.status})`);
+    Object.assign(this.state, this.formatDomainState(resource, existing));
+    cli.output(existing ? `User Pool Domain ${domain} of ${userPoolId} adopted as it is` : `User Pool Domain ${domain} created (status ${this.state.status})`);
   }
   /**
    * Domains cannot be changed in place (only a custom domain's certificate,
@@ -117,9 +121,7 @@ var _UserPoolDomain = class _UserPoolDomain extends (_a = AWSCognitoEntity, _get
   delete() {
     const domain = this.state.domain;
     if (!domain) return;
-    if (this.state.existing) {
-      cli.output(`User Pool Domain ${domain} was pre-existing, not deleting`);
-    } else {
+    if (!leaveAdopted(this.state.existing, `User Pool Domain ${domain}`, "delete")) {
       try {
         this.makeCognitoIdpRequest("DeleteUserPoolDomain", { Domain: domain, UserPoolId: this.state.user_pool_id || this.definition.user_pool_id });
         cli.output(`User Pool Domain ${domain} deleted`);

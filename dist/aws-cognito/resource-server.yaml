@@ -16,14 +16,15 @@ resource-server:
       - `state.identifier` - Resource server identifier (scope prefix)
       - `state.scope_identifiers` - Full scope names, e.g. `api/read`, for a client's allowed_oauth_scopes
 
-      A resource server that already exists with the same identifier is adopted as is:
-      it is neither changed nor deleted by this entity.
+      A resource server with the same identifier that this entity didn't make is refused,
+      unless the definition sets adopt: true; an adopted one is used as it is: neither
+      changed nor deleted by this entity.
 
       ## Composing with Other Entities
       Works with:
       - `aws-cognito/user-pool` - The parent user pool
       - `aws-cognito/user-pool-client` - Clients allowed to request the scopes
-    version-hash: 379af8b035c4
+    version-hash: cf67036e2819
   schema:
     region:
       type: string
@@ -55,6 +56,9 @@ resource-server:
           - scope_description
         additionalProperties: false
       description: Custom scopes the resource server defines (at most 100)
+    adopt:
+      type: boolean
+      description: 'Use a resource server with this identifier that someone else made, as it is: Monk never changes or deletes it. Without it, such a resource server is refused'
     required:
       - region
       - user_pool_id
@@ -63,7 +67,7 @@ resource-server:
   state-schema:
     existing:
       type: boolean
-      description: Indicates if the resource pre-existed before this entity managed it
+      description: 'Someone else made the resource and the definition adopts it (adopt: true): Monk never changes or deletes it'
     user_pool_id:
       type: string
       description: ID of the User Pool the resource server belongs to

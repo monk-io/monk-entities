@@ -17,15 +17,16 @@ user-pool-client:
       - `state.client_id` - App client ID for SDK configuration
       - `state.client_secret_ref` - Name of the Monk secret holding the client secret (if any)
 
-      A client that already exists with the same name in the pool is adopted as is: it is
-      neither changed nor deleted by this entity (its secret is still written to client_secret_ref).
+      A client with the same name in the pool that this entity didn't make is refused, unless
+      the definition sets adopt: true; an adopted client is used as it is: neither changed nor
+      deleted by this entity (its secret is still written to client_secret_ref), and costs 0.
 
       ## Composing with Other Entities
       Works with:
       - `aws-cognito/user-pool` - The parent user pool
       - `aws-cognito/resource-server` - Custom scopes for allowed_oauth_scopes
       - `aws-cognito/user-pool-domain` - Hosted UI / token endpoint for OAuth flows
-    version-hash: 379af8b035c4
+    version-hash: cf67036e2819
   schema:
     region:
       type: string
@@ -169,6 +170,9 @@ user-pool-client:
       description: |-
         Expected successful client_credentials token requests a month, for the cost
         actions of machine-to-machine clients
+    adopt:
+      type: boolean
+      description: 'Use a client of this name in the pool that someone else made, as it is: Monk never changes or deletes it (its secret is still written to client_secret_ref). Without it, such a client is refused'
     required:
       - region
       - user_pool_id
@@ -176,7 +180,7 @@ user-pool-client:
   state-schema:
     existing:
       type: boolean
-      description: Indicates if the resource pre-existed before this entity managed it
+      description: 'Someone else made the resource and the definition adopts it (adopt: true): Monk never changes or deletes it'
     client_id:
       type: string
       description: App client ID

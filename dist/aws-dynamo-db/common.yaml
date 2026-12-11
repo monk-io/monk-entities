@@ -3,5 +3,5 @@ namespace: aws-dynamo-db
 common:
   defines: module
   metadata:
-    version-hash: cc1d8f671260
+    version-hash: c65edac37768
   source: <<< common.js

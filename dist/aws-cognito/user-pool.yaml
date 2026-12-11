@@ -24,8 +24,10 @@ user-pool:
       it (lambda:InvokeFunction for principal cognito-idp.amazonaws.com, source ARN the pool's
       `user_pool_arn`), e.g. with an `aws-lambda/permission` entity.
 
-      A pool that already exists with the same name is adopted as is: it is neither changed
-      nor deleted by this entity.
+      A pool is created with the tag monk.io/owner naming this entity. A pool of the same name
+      without it is someone else's, and is refused unless the definition sets adopt: true; an
+      adopted pool is used as it is: neither changed nor deleted by this entity, and costs 0.
+      Actions on its users (create-user, set-user-password, list-users) still work on it.
 
       ## Composing with Other Entities
       Works with:
@@ -34,7 +36,7 @@ user-pool:
       - `aws-cognito/user-pool-domain` - Configure hosted UI domain
       - `aws-cognito/identity-provider` - Add social or SAML identity providers
       - `aws-api-gateway/api-gateway` - Protect APIs with Cognito authorizers
-    version-hash: 379af8b035c4
+    version-hash: cf67036e2819
   schema:
     region:
       type: string
@@ -361,15 +363,18 @@ user-pool:
       type: object
       additionalProperties:
         type: string
-        description: Tags to apply to the User Pool
-      description: Tags to apply to the User Pool
+        description: Tags to apply to the User Pool (the monk.io/owner tag is added)
+      description: Tags to apply to the User Pool (the monk.io/owner tag is added)
+    adopt:
+      type: boolean
+      description: 'Use a User Pool of this name that someone else made, as it is: Monk never changes its settings or deletes it. Without it, such a pool is refused'
     required:
       - region
       - pool_name
   state-schema:
     existing:
       type: boolean
-      description: Indicates if the resource pre-existed before this entity managed it
+      description: 'Someone else made the resource and the definition adopts it (adopt: true): Monk never changes or deletes it'
     user_pool_id:
       type: string
       description: User Pool ID assigned by AWS

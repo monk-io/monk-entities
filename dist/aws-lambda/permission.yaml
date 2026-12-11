@@ -22,7 +22,7 @@ permission:
       - `aws-lambda/lambda-function` - The function whose policy is changed
       - `aws-cognito/user-pool` - Lambda triggers need principal cognito-idp.amazonaws.com
       - `aws-api-gateway/api-gateway` - Adds its own permissions automatically; use this for other APIs
-    version-hash: 3ce6b97f46c6
+    version-hash: 1cb7fcfc688a
   schema:
     region:
       type: string
@@ -52,6 +52,9 @@ permission:
     principal_org_id:
       type: string
       description: Only allow principals in this AWS Organization
+    adopt:
+      type: boolean
+      description: 'Use a statement with this ID that someone else added, as it is: Monk never changes or removes it. Without it, such a statement is refused'
     required:
       - region
       - function_name
@@ -60,7 +63,7 @@ permission:
   state-schema:
     existing:
       type: boolean
-      description: 'Whether the statement existed before this entity, so it is left in place on delete'
+      description: 'Someone else added the statement and the definition adopts it: Monk never changes or removes it'
     function_name:
       type: string
       description: Function the statement belongs to

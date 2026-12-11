@@ -54,7 +54,9 @@ const action = base.action;
 const cli = require("cli");
 const secret = require("secret");
 const resilience = require("monkec/resilience");
-const ensureCreated = resilience.ensureCreated;
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
+const OWNER_TAG = resilience.OWNER_TAG;
 const cognitoBase = require("aws-cognito/cognito-base");
 const AWSCognitoEntity = cognitoBase.AWSCognitoEntity;
 const cognitoErrorType = cognitoBase.cognitoErrorType;
@@ -176,7 +178,7 @@ var _UserPool = class _UserPool extends (_a = AWSCognitoEntity, _getPoolInfo_dec
     }
     if (d.user_attribute_update_settings) params.UserAttributeUpdateSettings = d.user_attribute_update_settings;
     params.LambdaConfig = buildLambdaConfig(d.lambda_config);
-    if (d.tags) params.UserPoolTags = d.tags;
+    params.UserPoolTags = { ...d.tags ?? {}, [OWNER_TAG]: this.path };
     return params;
   }
   /** The full CreateUserPool request: the mutable settings and those fixed at creation. */
@@ -197,9 +199,13 @@ var _UserPool = class _UserPool extends (_a = AWSCognitoEntity, _getPoolInfo_dec
       throw new Error("User Pool name must be between 1 and 128 characters");
     }
     const params = this.buildCreateParams();
-    const { resource, adopted } = ensureCreated({
+    const { resource, existing } = ensureOwned({
       what: `User Pool ${name}`,
       find: /* @__PURE__ */ __name(() => this.checkUserPoolExists(name)?.UserPool ?? null, "find"),
+      ownerOf: /* @__PURE__ */ __name((pool) => pool.UserPoolTags?.[OWNER_TAG], "ownerOf"),
+      owner: this.path,
+      adopt: this.definition.adopt,
+      ownedBefore: !!this.state.user_pool_id && !this.state.existing,
       create: /* @__PURE__ */ __name(() => {
         const response = this.makeCognitoIdpRequest("CreateUserPool", params);
         const pool = response.UserPool;
@@ -207,20 +213,17 @@ var _UserPool = class _UserPool extends (_a = AWSCognitoEntity, _getPoolInfo_dec
         return pool;
       }, "create")
     });
-    Object.assign(this.state, this.formatUserPoolState(resource, adopted));
-    if (adopted) {
-      cli.output(`User Pool ${name} already exists (${resource.Id}); adopted as is: this entity neither changes nor deletes it`);
+    Object.assign(this.state, this.formatUserPoolState(resource, existing));
+    if (existing) {
+      cli.output(`User Pool ${name} (${resource.Id}) adopted as it is: this entity neither changes nor deletes it`);
     } else {
       cli.output(`User Pool ${name} created: ${resource.Id}`);
     }
   }
   update() {
+    if (leaveAdopted(this.state.existing, `User Pool ${this.state.user_pool_id ?? this.definition.pool_name}`, "update")) return;
     if (!this.state.user_pool_id) {
       this.create();
-      return;
-    }
-    if (this.state.existing) {
-      cli.output(`User Pool ${this.state.user_pool_id} was adopted, not created by this entity; leaving its settings as they are`);
       return;
     }
     const params = { UserPoolId: this.state.user_pool_id, ...this.buildMutableConfig() };
@@ -242,9 +245,7 @@ var _UserPool = class _UserPool extends (_a = AWSCognitoEntity, _getPoolInfo_dec
     if (!this.state.user_pool_id) {
       return;
     }
-    if (this.state.existing) {
-      cli.output(`User Pool ${this.state.user_pool_id} was pre-existing, not deleting`);
-    } else {
+    if (!leaveAdopted(this.state.existing, `User Pool ${this.state.user_pool_id}`, "delete")) {
       this.deleteUserPool(this.state.user_pool_id);
       cli.output(`User Pool ${this.state.user_pool_id} deleted`);
     }
@@ -483,6 +484,10 @@ Pagination Token (for next page): ${paginationToken}`);
     return { tier, legacy, mau, mauSource, federated, applyFree, parts, total, source: sources.join("; ") };
   }
   getCostEstimate() {
+    if (this.state.existing) {
+      cli.output(`User Pool ${this.state.user_pool_name} (${this.state.user_pool_id}) was adopted (adopt: true): someone else made it and pays for it, so this entity's cost is $0.00 per month`);
+      return;
+    }
     const c = this.estimateMonthlyCost();
     cli.output(`Cost estimate for Cognito User Pool ${this.state.user_pool_name} (${this.state.user_pool_id})`);
     cli.output("=".repeat(60));
@@ -504,7 +509,7 @@ Pagination Token (for next page): ${paginationToken}`);
     cli.output("- SMS messages (billed by Amazon SNS) and email sent through Amazon SES are not included.");
   }
   costs() {
-    if (!this.state.user_pool_id) {
+    if (!this.state.user_pool_id || this.state.existing) {
       cli.output(JSON.stringify({ type: "aws-cognito-user-pool", costs: { month: { amount: "0", currency: "USD" } } }));
       return;
     }

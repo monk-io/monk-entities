@@ -23,7 +23,7 @@ lambda-function:
       - `aws-api-gateway/api-gateway` - HTTP endpoints for Lambda functions
       - `aws-sqs/queue` - Event source mappings for queue processing
       - `aws-sns/topic` - Subscribe to topic notifications
-    version-hash: 3ce6b97f46c6
+    version-hash: 1cb7fcfc688a
   schema:
     region:
       type: string
@@ -197,6 +197,9 @@ lambda-function:
       type: boolean
       description: Whether to publish a new version on create/update
       default: false
+    adopt:
+      type: boolean
+      description: 'Use a function of this name that someone else made, as it is: Monk never changes its code or configuration, or deletes it. Without it, such a function is refused'
     required:
       - region
       - function_name
@@ -204,7 +207,7 @@ lambda-function:
   state-schema:
     existing:
       type: boolean
-      description: Indicates if the function pre-existed before this entity managed it
+      description: 'Someone else made the function and the definition adopts it: Monk never changes or deletes it'
     function_name:
       type: string
       description: Lambda function name

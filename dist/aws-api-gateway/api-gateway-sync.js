@@ -55,12 +55,14 @@ const base = require("monkec/base");
 const action = base.action;
 const resilience = require("monkec/resilience");
 const ensureCreated = resilience.ensureCreated;
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
+const OWNER_TAG = resilience.OWNER_TAG;
 const deleteIfExists = resilience.deleteIfExists;
 const httpFailure = resilience.httpFailure;
 const cli = require("cli");
 const aws = require("cloud/aws");
 var DEFAULT_IDENTITY_SOURCE = "$request.header.Authorization";
-var OWNER_TAG = "monk.io/owner";
 function sameSet(a, b, fold = false) {
   const norm = /* @__PURE__ */ __name((l) => [...l ?? []].map((v) => fold ? String(v).toLowerCase() : String(v)).sort(), "norm");
   const x = norm(a);
@@ -252,6 +254,7 @@ var _APIGateway = class _APIGateway extends (_a = AWSAPIGatewayEntity, _syncRout
           }
         } else {
           const { resource } = ensureCreated({
+            // adoption: ok inside this entity's own API: an adopted API is never reconciled
             find: /* @__PURE__ */ __name(() => this.v2List(path).find((i) => (i.name ?? i.Name) === a.name), "find"),
             create: /* @__PURE__ */ __name(() => this.v2("POST", path, body), "create"),
             what: `authorizer ${a.name}`
@@ -297,6 +300,7 @@ var _APIGateway = class _APIGateway extends (_a = AWSAPIGatewayEntity, _syncRout
     }
     cli.output(`[aws-api-gateway] creating integration for ${integrationUri}`);
     const { resource } = ensureCreated({
+      // adoption: ok inside this entity's own API: an adopted API is never reconciled
       find: /* @__PURE__ */ __name(() => byUri(this.v2List(path)), "find"),
       create: /* @__PURE__ */ __name(() => this.v2("POST", path, {
         integrationType: "AWS_PROXY",
@@ -326,6 +330,7 @@ var _APIGateway = class _APIGateway extends (_a = AWSAPIGatewayEntity, _syncRout
       }
       cli.output(`[aws-api-gateway] creating route '${routeKey}' -> ${target}${jwt ? ` (JWT ${route.authorizer})` : ""}`);
       const { resource } = ensureCreated({
+        // adoption: ok inside this entity's own API: an adopted API is never reconciled
         find: /* @__PURE__ */ __name(() => byKey(this.v2List(path)), "find"),
         create: /* @__PURE__ */ __name(() => this.v2("POST", path, body), "create"),
         what: `route ${routeKey}`
@@ -406,6 +411,7 @@ var _APIGateway = class _APIGateway extends (_a = AWSAPIGatewayEntity, _syncRout
     const find = /* @__PURE__ */ __name(() => this.v2Find(`${path}/${encodeURIComponent("$default")}`), "find");
     try {
       ensureCreated({
+        // adoption: ok inside this entity's own API: an adopted API is never reconciled
         find,
         create: /* @__PURE__ */ __name(() => this.v2("POST", path, { stageName: "$default", autoDeploy: true }), "create"),
         what: "stage $default"
@@ -443,28 +449,35 @@ var _APIGateway = class _APIGateway extends (_a = AWSAPIGatewayEntity, _syncRout
   }
   create() {
     this.validate(this.getConfiguredRoutes());
-    const { resource, adopted } = ensureCreated({
+    const { resource, existing } = ensureOwned({
       find: /* @__PURE__ */ __name(() => this.findApiByName(this.getApiName()), "find"),
       create: /* @__PURE__ */ __name(() => this.createApi(), "create"),
+      ownerOf: /* @__PURE__ */ __name((api) => (api.tags ?? api.Tags ?? {})[OWNER_TAG], "ownerOf"),
+      owner: this.path,
+      adopt: this.definition.adopt,
+      ownedBefore: !!this.state.api_id && !this.state.existing,
       what: `API ${this.getApiName()}`
     });
-    const tags = resource.tags ?? resource.Tags ?? {};
-    this.state.existing = adopted && !(this.path && tags[OWNER_TAG] === this.path);
+    this.state.existing = existing;
     this.state.api_id = String(resource.ApiId ?? resource.apiId);
     const endpoint = resource.ApiEndpoint ?? resource.apiEndpoint;
     if (endpoint) this.state.api_endpoint = String(endpoint);
     this.state.name = this.definition.name;
     this.state.protocol_type = this.definition.protocol_type;
+    if (existing) return;
     this.reconcile(this.state.api_id, "after-create");
   }
   syncRoutes() {
     if (!this.state.api_id) {
       return;
     }
+    if (this.state.existing) {
+      throw new Error(`API ${this.state.name ?? this.definition.name} was adopted (adopt: true); Monk doesn't change its routes`);
+    }
     this.reconcile(this.state.api_id, "after-sync");
   }
   start() {
-    if (!this.state.api_id) {
+    if (!this.state.api_id || this.state.existing) {
       return;
     }
     this.reconcile(this.state.api_id, "after-start");
@@ -472,6 +485,7 @@ var _APIGateway = class _APIGateway extends (_a = AWSAPIGatewayEntity, _syncRout
   stop() {
   }
   update() {
+    if (leaveAdopted(this.state.existing, `API ${this.state.name ?? this.definition.name}`, "update")) return;
     if (!this.state.api_id) {
       this.create();
       return;
@@ -479,6 +493,7 @@ var _APIGateway = class _APIGateway extends (_a = AWSAPIGatewayEntity, _syncRout
     this.reconcile(this.state.api_id, "after-update");
   }
   delete() {
+    if (leaveAdopted(this.state.existing, `API ${this.state.name ?? this.definition.name}`, "delete")) return;
     if (!this.state.api_id && !this.adoptOwnLeftover()) return;
     for (const p of this.state.lambda_permissions ?? []) {
       this.removeLambdaPermission(p);
@@ -816,6 +831,10 @@ var _APIGateway = class _APIGateway extends (_a = AWSAPIGatewayEntity, _syncRout
     if (!this.state.api_id) {
       throw new Error("API Gateway not created yet");
     }
+    if (this.state.existing) {
+      cli.output(`API ${this.state.name} was adopted (adopt: true): someone else made it and pays for it, so this entity's cost is $0.00 per month`);
+      return;
+    }
     const pricing = this.fetchAPIGatewayPricing();
     const isHttp = String(this.state.protocol_type || this.definition.protocol_type).toUpperCase() !== "WEBSOCKET";
     cli.output(`
@@ -871,7 +890,7 @@ ${"=".repeat(60)}`);
     cli.output(`   - Does not include: Data transfer, caching, custom domain names`);
   }
   costs() {
-    if (!this.state.api_id) {
+    if (!this.state.api_id || this.state.existing) {
       const result = {
         type: "aws-api-gateway",
         costs: { month: { amount: "0", currency: "USD" } }

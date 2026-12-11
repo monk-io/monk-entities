@@ -22,7 +22,7 @@ user-pool-domain:
       Works with:
       - `aws-cognito/user-pool` - The parent user pool
       - `aws-cognito/user-pool-client` - App clients using this domain for OAuth
-    version-hash: 379af8b035c4
+    version-hash: cf67036e2819
   schema:
     region:
       type: string
@@ -41,6 +41,9 @@ user-pool-domain:
       required:
         - certificate_arn
       additionalProperties: false
+    adopt:
+      type: boolean
+      description: 'Use this domain, already on the pool and made by someone else, as it is: Monk never deletes it. Without it, such a domain is refused'
     required:
       - region
       - user_pool_id

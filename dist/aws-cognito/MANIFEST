@@ -1,5 +1,5 @@
 REPO aws-cognito
-VERSION_HASH 379af8b035c4
+VERSION_HASH cf67036e2819
 DESCRIPTION Identity and access management on AWS.
 HOSTING managed
 TAGS aws,identity,auth,oidc,oauth,cognito

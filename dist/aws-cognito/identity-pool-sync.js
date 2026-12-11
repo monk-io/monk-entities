@@ -52,6 +52,10 @@ var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "acce
 const base = require("monkec/base");
 const action = base.action;
 const cli = require("cli");
+const resilience = require("monkec/resilience");
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
+const OWNER_TAG = resilience.OWNER_TAG;
 const cognitoBase = require("aws-cognito/cognito-base");
 const AWSCognitoEntity = cognitoBase.AWSCognitoEntity;
 var _getIdentityId_dec, _getCredentialsForIdentity_dec, _getPoolInfo_dec, _a, _init;
@@ -72,35 +76,35 @@ var _IdentityPool = class _IdentityPool extends (_a = AWSCognitoEntity, _getPool
   create() {
     const identityPoolName = this.getIdentityPoolName();
     try {
-      const existingPools = this.listIdentityPools();
-      const existingPool = existingPools.find((pool) => pool.IdentityPoolName === identityPoolName);
-      if (existingPool) {
-        console.log(`Identity Pool ${identityPoolName} already exists: ${existingPool.IdentityPoolId}`);
-        Object.assign(this.state, {
-          existing: true,
-          identity_pool_id: existingPool.IdentityPoolId,
-          identity_pool_name: existingPool.IdentityPoolName,
-          allow_unauthenticated_identities: existingPool.AllowUnauthenticatedIdentities,
-          allow_classic_flow: existingPool.AllowClassicFlow
-        });
+      const { resource, existing, created } = ensureOwned({
+        what: `Identity Pool ${identityPoolName}`,
+        find: /* @__PURE__ */ __name(() => this.checkIdentityPoolExists(identityPoolName), "find"),
+        create: /* @__PURE__ */ __name(() => {
+          console.log(`Creating Identity Pool: ${identityPoolName}`);
+          const response = this.makeCognitoIdentityRequest("CreateIdentityPool", this.buildCreateIdentityPoolParams());
+          if (!response || typeof response !== "object" || !response.IdentityPoolId) {
+            throw new Error("Invalid response from CreateIdentityPool API");
+          }
+          return response;
+        }, "create"),
+        ownerOf: /* @__PURE__ */ __name((pool) => pool.IdentityPoolTags?.[OWNER_TAG], "ownerOf"),
+        owner: this.path,
+        adopt: this.definition.adopt,
+        ownedBefore: !!this.state.identity_pool_id && !this.state.existing
+      });
+      Object.assign(this.state, {
+        existing,
+        identity_pool_id: resource.IdentityPoolId,
+        identity_pool_name: resource.IdentityPoolName,
+        allow_unauthenticated_identities: resource.AllowUnauthenticatedIdentities,
+        allow_classic_flow: resource.AllowClassicFlow
+      });
+      if (existing) {
+        console.log(`Identity Pool ${identityPoolName} (${resource.IdentityPoolId}) adopted as it is`);
         return;
       }
-      console.log(`Creating Identity Pool: ${identityPoolName}`);
-      const params = this.buildCreateIdentityPoolParams();
-      const response = this.makeCognitoIdentityRequest("CreateIdentityPool", params);
-      if (!response || typeof response !== "object") {
-        throw new Error("Invalid response from CreateIdentityPool API");
-      }
-      const responseObj = response;
-      Object.assign(this.state, {
-        existing: false,
-        identity_pool_id: responseObj.IdentityPoolId,
-        identity_pool_name: responseObj.IdentityPoolName,
-        allow_unauthenticated_identities: responseObj.AllowUnauthenticatedIdentities,
-        allow_classic_flow: responseObj.AllowClassicFlow
-      });
-      console.log(`Identity Pool created successfully: ${this.state.identity_pool_id}`);
-      if (this.definition.auto_create_roles !== false) {
+      if (created) console.log(`Identity Pool created successfully: ${this.state.identity_pool_id}`);
+      if (created && this.definition.auto_create_roles !== false) {
         this.createAndAttachIAMRoles();
       }
     } catch (error) {
@@ -108,6 +112,7 @@ var _IdentityPool = class _IdentityPool extends (_a = AWSCognitoEntity, _getPool
     }
   }
   update() {
+    if (leaveAdopted(this.state.existing, `Identity Pool ${this.state.identity_pool_id ?? this.getIdentityPoolName()}`, "update")) return;
     const identityPoolId = this.getIdentityPoolId();
     try {
       console.log(`Updating Identity Pool: ${identityPoolId}`);
@@ -128,7 +133,8 @@ var _IdentityPool = class _IdentityPool extends (_a = AWSCognitoEntity, _getPool
     }
   }
   delete() {
-    if (this.state.identity_pool_id && !this.state.existing) {
+    if (leaveAdopted(this.state.existing, `Identity Pool ${this.state.identity_pool_id}`, "delete")) {
+    } else if (this.state.identity_pool_id) {
       try {
         console.log(`Deleting Identity Pool: ${this.state.identity_pool_id}`);
         this.makeCognitoIdentityRequest("DeleteIdentityPool", {
@@ -138,8 +144,6 @@ var _IdentityPool = class _IdentityPool extends (_a = AWSCognitoEntity, _getPool
       } catch (error) {
         console.error(`Failed to delete Identity Pool ${this.state.identity_pool_id}: ${error instanceof Error ? error.message : "Unknown error"}`);
       }
-    } else if (this.state.existing) {
-      console.log(`Skipping deletion of pre-existing Identity Pool: ${this.state.identity_pool_id}`);
     }
     this.state.identity_pool_id = void 0;
     this.state.identity_pool_name = void 0;
@@ -253,21 +257,6 @@ var _IdentityPool = class _IdentityPool extends (_a = AWSCognitoEntity, _getPool
       throw new Error(errorMsg);
     }
   }
-  listIdentityPools() {
-    try {
-      const response = this.makeCognitoIdentityRequest("ListIdentityPools", {
-        MaxResults: 60
-      });
-      if (!response || typeof response !== "object") {
-        return [];
-      }
-      const responseObj = response;
-      return Array.isArray(responseObj.IdentityPools) ? responseObj.IdentityPools : [];
-    } catch (error) {
-      console.error(`Failed to list identity pools: ${error instanceof Error ? error.message : "Unknown error"}`);
-      return [];
-    }
-  }
   buildCreateIdentityPoolParams() {
     const params = {
       IdentityPoolName: this.definition.identity_pool_name,
@@ -291,9 +280,7 @@ var _IdentityPool = class _IdentityPool extends (_a = AWSCognitoEntity, _getPool
     if (this.definition.developer_provider_name) {
       params.DeveloperProviderName = this.definition.developer_provider_name;
     }
-    if (this.definition.identity_pool_tags) {
-      params.IdentityPoolTags = this.definition.identity_pool_tags;
-    }
+    params.IdentityPoolTags = { ...this.definition.identity_pool_tags ?? {}, [OWNER_TAG]: this.path };
     return params;
   }
   buildUpdateIdentityPoolParams() {

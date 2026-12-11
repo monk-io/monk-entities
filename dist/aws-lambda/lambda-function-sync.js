@@ -59,7 +59,9 @@ const aws = require("cloud/aws");
 const lambdaApi = require("aws-lambda/lambda-api");
 const invokeFunction = lambdaApi.invokeFunction;
 const resilience = require("monkec/resilience");
-const ensureCreated = resilience.ensureCreated;
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
+const OWNER_TAG = resilience.OWNER_TAG;
 const retry = resilience.retry;
 const httpFailure = resilience.httpFailure;
 function roleNotYetAssumable(err) {
@@ -69,7 +71,6 @@ function roleNotYetAssumable(err) {
   return text.includes("cannot be assumed by Lambda");
 }
 __name(roleNotYetAssumable, "roleNotYetAssumable");
-var OWNER_TAG = "monk.io/owner";
 var _costs_dec, _getCostEstimate_dec, _updateCode_dec, _getLogs_dec, _invoke_dec, _a, _init;
 var _LambdaFunction = class _LambdaFunction extends (_a = AWSLambdaEntity, _invoke_dec = [action("invoke")], _getLogs_dec = [action("get-logs")], _updateCode_dec = [action("update-code")], _getCostEstimate_dec = [action("get-cost-estimate")], _costs_dec = [action("costs")], _a) {
   constructor() {
@@ -313,10 +314,9 @@ The ECR repository must be in the same region as the Lambda function`
     };
   }
   create() {
-    const ours = /* @__PURE__ */ __name((fn) => !!this.path && (fn?.Tags ?? {})[OWNER_TAG] === this.path, "ours");
     let result;
     try {
-      result = ensureCreated({
+      result = ensureOwned({
         find: /* @__PURE__ */ __name(() => this.checkFunctionExists(this.definition.function_name), "find"),
         create: /* @__PURE__ */ __name(() => {
           const request = this.buildCreateFunctionRequest();
@@ -329,6 +329,10 @@ The ECR repository must be in the same region as the Lambda function`
             budgetMs: 9e4
           });
         }, "create"),
+        ownerOf: /* @__PURE__ */ __name((fn) => (fn?.Tags ?? {})[OWNER_TAG], "ownerOf"),
+        owner: this.path,
+        adopt: this.definition.adopt,
+        ownedBefore: !!this.state.function_arn && !this.state.existing,
         what: `Lambda function ${this.definition.function_name}`
       });
     } catch (error) {
@@ -336,10 +340,7 @@ The ECR repository must be in the same region as the Lambda function`
       err.message = `Failed to create Lambda function ${this.definition.function_name}: ${err.message}`;
       throw err;
     }
-    const existing = result.adopted && !ours(result.resource);
-    if (existing) {
-      cli.output(`Lambda function ${this.definition.function_name} already exists, marking as existing`);
-    }
+    const existing = result.existing;
     this.updateStateFromResponse(result.resource);
     this.state.existing = existing;
     this.state.code_source = existing ? void 0 : this.getCodeSource(this.definition.package_type || "Zip");
@@ -354,6 +355,7 @@ The ECR repository must be in the same region as the Lambda function`
     return { ZipFile: this.getLambdaZipFromBlob() };
   }
   update() {
+    if (leaveAdopted(this.state.existing, `Lambda function ${this.definition.function_name}`, "update")) return;
     if (!this.state.function_name) {
       cli.output("Function does not exist, creating instead");
       this.create();
@@ -411,6 +413,7 @@ The ECR repository must be in the same region as the Lambda function`
       cli.output("Lambda function does not exist, nothing to delete");
       return;
     }
+    if (leaveAdopted(this.state.existing, `Lambda function ${this.definition.function_name}`, "delete")) return;
     this.deleteLambdaFunction(this.definition.function_name);
   }
   checkReadiness() {
@@ -481,6 +484,9 @@ The ECR repository must be in the same region as the Lambda function`
     if (!this.state.function_name) {
       throw new Error("Function does not exist, cannot update code");
     }
+    if (this.state.existing) {
+      throw new Error(`Lambda function ${this.definition.function_name} was adopted (adopt: true); Monk doesn't change its code`);
+    }
     try {
       const packageType = this.definition.package_type || "Zip";
       let updateCodeRequest;
@@ -514,6 +520,10 @@ The ECR repository must be in the same region as the Lambda function`
   getCostEstimate(_args) {
     if (!this.state.function_name) {
       throw new Error("Function does not exist, cannot get cost estimate");
+    }
+    if (this.state.existing) {
+      cli.output(`Lambda function ${this.definition.function_name} was adopted (adopt: true): someone else made it and pays for it, so this entity's cost is $0.00 per month`);
+      return;
     }
     try {
       const functionName = this.definition.function_name;
@@ -592,7 +602,7 @@ ${JSON.stringify(costEstimate, null, 2)}`);
     }
   }
   costs() {
-    if (!this.state.function_name) {
+    if (!this.state.function_name || this.state.existing) {
       const result = {
         type: "aws-lambda-function",
         costs: {

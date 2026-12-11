@@ -1,5 +1,5 @@
 REPO aws-lambda
-VERSION_HASH 3ce6b97f46c6
+VERSION_HASH 1cb7fcfc688a
 DESCRIPTION Serverless compute functions on AWS.
 HOSTING managed
 TAGS aws,serverless,lambda,functions

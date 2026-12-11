@@ -25,7 +25,7 @@ invocation:
       ## Composing with Other Entities
       Works with:
       - `aws-lambda/lambda-function` - The function to invoke (wire `function_name` from its state)
-    version-hash: 3ce6b97f46c6
+    version-hash: 1cb7fcfc688a
   schema:
     region:
       type: string

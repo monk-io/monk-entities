@@ -57,7 +57,8 @@ const tieredCost = cognitoBase.tieredCost;
 const base = require("monkec/base");
 const action = base.action;
 const resilience = require("monkec/resilience");
-const ensureCreated = resilience.ensureCreated;
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
 const cli = require("cli");
 const secret = require("secret");
 var _testAuthConfig_dec, _getOAuthConfig_dec, _getClientInfo_dec, _costs_dec, _getCostEstimate_dec, _a, _init;
@@ -178,9 +179,12 @@ var _UserPoolClient = class _UserPoolClient extends (_a = AWSCognitoEntity, _get
     this.validate();
     const params = { UserPoolId: userPoolId, ...this.buildClientParams() };
     if (this.definition.generate_secret !== void 0) params.GenerateSecret = this.definition.generate_secret;
-    const { resource, adopted } = ensureCreated({
+    const { resource, existing } = ensureOwned({
       what: `User Pool Client ${clientName}`,
       find: /* @__PURE__ */ __name(() => this.findClientByName(userPoolId, clientName), "find"),
+      owner: this.path,
+      adopt: this.definition.adopt,
+      ownedBefore: !!this.state.client_id && !this.state.existing,
       create: /* @__PURE__ */ __name(() => {
         const response = this.makeCognitoIdpRequest("CreateUserPoolClient", params);
         const client = response.UserPoolClient;
@@ -188,17 +192,14 @@ var _UserPoolClient = class _UserPoolClient extends (_a = AWSCognitoEntity, _get
         return client;
       }, "create")
     });
-    this.recordClient(resource, adopted);
-    cli.output(adopted ? `User Pool Client ${clientName} already exists (${this.state.client_id}); adopted as is` : `User Pool Client ${clientName} created: ${this.state.client_id}`);
+    this.recordClient(resource, existing);
+    cli.output(existing ? `User Pool Client ${clientName} (${this.state.client_id}) adopted as it is` : `User Pool Client ${clientName} created: ${this.state.client_id}`);
     if (this.state.client_secret_ref) cli.output(`Client secret stored in secret ${this.state.client_secret_ref}`);
   }
   update() {
+    if (leaveAdopted(this.state.existing, `User Pool Client ${this.getClientName()}`, "update")) return;
     if (!this.state.client_id) {
       this.create();
-      return;
-    }
-    if (this.state.existing) {
-      cli.output(`User Pool Client ${this.getClientName()} was adopted, not created by this entity; leaving its settings as they are`);
       return;
     }
     if (this.definition.user_pool_id && this.definition.user_pool_id !== this.state.user_pool_id) {
@@ -224,9 +225,7 @@ var _UserPoolClient = class _UserPoolClient extends (_a = AWSCognitoEntity, _get
     const clientId = this.state.client_id;
     if (!clientId) return;
     const clientName = this.getClientName();
-    if (this.state.existing) {
-      cli.output(`Skipping deletion of pre-existing User Pool Client: ${clientName}`);
-    } else {
+    if (!leaveAdopted(this.state.existing, `User Pool Client ${clientName}`, "delete")) {
       try {
         this.makeCognitoIdpRequest("DeleteUserPoolClient", { UserPoolId: this.getUserPoolId(), ClientId: clientId });
         cli.output(`User Pool Client ${clientName} deleted`);
@@ -278,6 +277,10 @@ var _UserPoolClient = class _UserPoolClient extends (_a = AWSCognitoEntity, _get
   getCostEstimate() {
     cli.output(`Cost estimate for Cognito User Pool Client ${this.getClientName()}${this.state.client_id ? ` (${this.state.client_id})` : ""}`);
     cli.output("=".repeat(60));
+    if (this.state.existing) {
+      cli.output("The client was adopted (adopt: true): someone else made it and pays for it, so this entity's cost is $0.00 per month");
+      return;
+    }
     if (!this.isMachineToMachine()) {
       cli.output("App clients cost nothing of their own; users who sign in through them are billed as MAUs on the user pool.");
       cli.output("ESTIMATED MONTHLY COST: $0.00");
@@ -300,7 +303,7 @@ var _UserPoolClient = class _UserPoolClient extends (_a = AWSCognitoEntity, _get
       type: "aws-cognito-user-pool-client",
       costs: { month: error ? { amount, currency: "USD", error } : { amount, currency: "USD" } }
     })), "result");
-    if (!this.state.client_id || !this.isMachineToMachine()) {
+    if (!this.state.client_id || !this.isMachineToMachine() || this.state.existing) {
       result("0");
       return;
     }

@@ -54,7 +54,8 @@ const base = require("monkec/base");
 const MonkEntity = base.MonkEntity;
 const action = base.action;
 const resilience = require("monkec/resilience");
-const ensureCreated = resilience.ensureCreated;
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
 const deleteIfExists = resilience.deleteIfExists;
 const httpFailure = resilience.httpFailure;
 const cli = require("cli");
@@ -128,37 +129,45 @@ var _Permission = class _Permission extends (_a = MonkEntity, _getPolicy_dec = [
     this.state.qualifier = this.definition.qualifier;
     this.state.statement = JSON.stringify(statement);
   }
+  /** Whether the state records the statement the definition names. */
+  sameTarget() {
+    const d = this.definition;
+    return this.state.function_name === d.function_name && this.state.statement_id === d.statement_id && (this.state.qualifier || void 0) === (d.qualifier || void 0);
+  }
   create() {
     const d = this.definition;
-    const { resource, adopted } = ensureCreated({
+    const { resource, existing } = ensureOwned({
       find: /* @__PURE__ */ __name(() => this.find(), "find"),
       create: /* @__PURE__ */ __name(() => this.add(), "create"),
+      adopt: d.adopt,
+      owner: "",
+      ownedBefore: this.sameTarget() && !this.state.existing,
       what: `permission ${d.statement_id} on ${d.function_name}`
     });
-    if (adopted && !this.matches(resource)) {
-      cli.output(`Warning: statement ${d.statement_id} on ${d.function_name} already exists and differs from the definition; it is left as it is (change statement_id to manage a new one)`);
+    if (existing && !this.matches(resource)) {
+      cli.output(`Warning: adopted statement ${d.statement_id} on ${d.function_name} differs from the definition; it is left as it is`);
     }
-    this.record(resource, adopted);
-    cli.output(`Permission ${d.statement_id} on ${d.function_name}: ${adopted ? "already present" : "added"}`);
+    this.record(resource, existing);
+    cli.output(`Permission ${d.statement_id} on ${d.function_name}: ${existing ? "adopted as it is" : "added"}`);
   }
   update() {
     const d = this.definition;
-    const sameTarget = this.state.function_name === d.function_name && this.state.statement_id === d.statement_id && (this.state.qualifier || void 0) === (d.qualifier || void 0);
+    if (leaveAdopted(this.state.existing, `permission ${this.state.statement_id ?? d.statement_id} on ${this.state.function_name ?? d.function_name}`, "update")) return;
     const hadOld = !!(this.state.statement_id && this.state.function_name);
+    if (!this.sameTarget()) {
+      const old = { fn: this.state.function_name, sid: this.state.statement_id, qualifier: this.state.qualifier };
+      this.create();
+      if (hadOld) this.removeOld(old.fn, old.sid, old.qualifier);
+      return;
+    }
     const current = this.find();
     if (current && this.matches(current)) {
-      if (!sameTarget && hadOld && !this.state.existing) {
-        this.removeOld(this.state.function_name, this.state.statement_id, this.state.qualifier);
-      }
-      this.record(current, sameTarget ? !!this.state.existing : true);
+      this.record(current, false);
       cli.output(`Permission ${d.statement_id} on ${d.function_name} is up to date`);
       return;
     }
     if (hadOld) {
       this.removeOld(this.state.function_name, this.state.statement_id, this.state.qualifier);
-    }
-    if (current && !sameTarget) {
-      this.removeOld(d.function_name, d.statement_id, d.qualifier);
     }
     try {
       this.record(this.add(), false);
@@ -180,10 +189,7 @@ var _Permission = class _Permission extends (_a = MonkEntity, _getPolicy_dec = [
       cli.output("Permission was never added; nothing to delete");
       return;
     }
-    if (this.state.existing) {
-      cli.output(`Permission ${this.state.statement_id} existed before; leaving it in place`);
-      return;
-    }
+    if (leaveAdopted(this.state.existing, `permission ${this.state.statement_id} on ${this.state.function_name}`, "delete")) return;
     const removed = deleteIfExists(() => {
       lambdaSend(this.region, "DELETE", this.policyPath(this.state.function_name, this.state.qualifier, this.state.statement_id));
     });

@@ -22,7 +22,7 @@ dynamo-db-table:
       Works with:
       - `aws-iam/role` - Grant table access to Lambda functions or other services
       - `aws-lambda/function` - Read/write data from serverless functions
-    version-hash: cc1d8f671260
+    version-hash: c65edac37768
   schema:
     region:
       type: string
@@ -255,13 +255,16 @@ dynamo-db-table:
         Time to Live: DynamoDB deletes items once the epoch-seconds
         timestamp in attribute_name has passed. Applied once the table is ACTIVE
         and on every update; leave it out to leave the table's TTL as it is.
+    adopt:
+      type: boolean
+      description: 'Use a table of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such a table is refused'
     required:
       - region
       - table_name
   state-schema:
     existing:
       type: boolean
-      description: Indicates if the table pre-existed before this entity managed it
+      description: 'Someone else made the table and the definition adopts it: Monk never changes or deletes it'
     table_name:
       type: string
       description: Table name

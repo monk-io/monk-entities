@@ -13,8 +13,9 @@ user-group:
       Users are put in a group with the add-user action, and taken out with
       remove-user; deleting the group takes everyone out of it.
 
-      A group that already exists under the name is adopted as is: it is
-      neither changed nor deleted by this entity.
+      A group of the same name that this entity didn't make is refused, unless
+      the definition sets adopt: true; an adopted group is used as it is: neither
+      changed nor deleted by this entity (add-user and remove-user still work).
 
       ## Secrets
       - Reads: none (authenticated via AWS provider)
@@ -28,7 +29,7 @@ user-group:
       - `aws-cognito/user-pool` - The parent user pool; its create-user action makes the users
       - `aws-api-gateway/api-gateway` - A JWT authorizer passes cognito:groups on to the function
       - `aws-iam/iam-role` - A role for the group's members, through an identity pool
-    version-hash: 379af8b035c4
+    version-hash: cf67036e2819
   schema:
     region:
       type: string
@@ -52,6 +53,9 @@ user-group:
     role_arn:
       type: string
       description: ARN of an IAM role the group's members get from an identity pool
+    adopt:
+      type: boolean
+      description: 'Use a group of this name in the pool that someone else made, as it is: Monk never changes or deletes it (add-user and remove-user still work). Without it, such a group is refused'
     required:
       - region
       - user_pool_id
@@ -59,7 +63,7 @@ user-group:
   state-schema:
     existing:
       type: boolean
-      description: Indicates if the resource pre-existed before this entity managed it
+      description: 'Someone else made the resource and the definition adopts it (adopt: true): Monk never changes or deletes it'
     user_pool_id:
       type: string
       description: ID of the User Pool the group belongs to
