@@ -80,7 +80,11 @@ State: `existing`, `db_instance_identifier`, `db_instance_arn`,
 **Password.** The master password is read from the Monk secret
 `password_secret_ref`; when the secret is empty, a 20-character password is
 generated into it. It never appears in state or output. Clients read it with
-`<- secret("shop-db-password")` (and `permissions: secrets: [...]`).
+`<- secret("shop-db-password")` (and `permissions: secrets: [...]`). A
+generated password's secret is removed when the instance is deleted without
+a final snapshot; with one (`skip_final_snapshot: false`) it is kept, since
+an instance restored from the snapshot has that password. A password you put
+in the secret yourself is never removed.
 
 **Lifecycle.** `create` sends CreateDBInstance once (it is not idempotent;
 after a lost answer the instance is found by its identifier). The instance is
