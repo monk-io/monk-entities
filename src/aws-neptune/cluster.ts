@@ -421,6 +421,9 @@ export class Cluster extends AWSNeptuneEntity<ClusterDefinition, ClusterState> {
     }
 
     override delete(): void {
+        // self, not this, in arrow functions here: on the Goja in Monk 4.0.3 a
+        // method like this one hands its catch this instead of the error.
+        const self = this;
         const id = this.state.db_cluster_identifier;
         if (!id) {
             cli.output("Neptune cluster was never created; nothing to delete");
@@ -450,7 +453,7 @@ export class Cluster extends AWSNeptuneEntity<ClusterDefinition, ClusterState> {
             cli.output(`Deleting Neptune cluster ${id}`);
         }
         try {
-            deleteIfExists(() => { this.send("DeleteDBCluster", params, true); });
+            deleteIfExists(() => { self.send("DeleteDBCluster", params, true); });
         } catch (e) {
             // A delete resent after a lost answer finds the cluster being deleted.
             if (!/^InvalidDBClusterState/.test(errorCode(e) ?? "") || this.describeCluster(id)?.status !== "deleting") throw e;
@@ -460,6 +463,9 @@ export class Cluster extends AWSNeptuneEntity<ClusterDefinition, ClusterState> {
 
     /** The cluster is gone, and so is the security group made for it. */
     checkDeleted(): boolean {
+        // self, not this, in arrow functions here: on the Goja in Monk 4.0.3 a
+        // method like this one hands its catch this instead of the error.
+        const self = this;
         const id = this.state.db_cluster_identifier;
         if (id && !this.state.existing) {
             const live = this.describeCluster(id);
@@ -472,7 +478,7 @@ export class Cluster extends AWSNeptuneEntity<ClusterDefinition, ClusterState> {
         if (sg && !this.state.created_security_group_existing) {
             try {
                 // The cluster's network interfaces take a little while to go.
-                const deleted = retry(() => deleteSecurityGroup(this.region, sg), {
+                const deleted = retry(() => deleteSecurityGroup(self.region, sg), {
                     when: (e) => errorCode(e) === "DependencyViolation",
                     what: `deleting security group ${sg}`,
                     attempts: 6,

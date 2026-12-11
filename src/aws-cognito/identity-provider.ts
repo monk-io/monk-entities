@@ -202,6 +202,9 @@ export class IdentityProvider extends AWSCognitoEntity<IdentityProviderDefinitio
      * Create the Identity Provider
      */
     override create(): void {
+        // self, not this, in arrow functions here: on the Goja in Monk 4.0.3 a
+        // method like this one hands its catch this instead of the error.
+        const self = this;
         const userPoolId = this.getUserPoolId();
         const providerName = this.getProviderName();
 
@@ -211,10 +214,10 @@ export class IdentityProvider extends AWSCognitoEntity<IdentityProviderDefinitio
 
             const { resource, existing, created } = ensureOwned<Record<string, unknown>>({
                 what: `Identity Provider ${providerName}`,
-                find: () => (this.checkIdentityProviderExists(userPoolId, providerName)?.IdentityProvider as Record<string, unknown> | undefined) ?? null,
+                find: () => (self.checkIdentityProviderExists(userPoolId, providerName)?.IdentityProvider as Record<string, unknown> | undefined) ?? null,
                 create: () => {
-                    console.log(`Creating Identity Provider: ${providerName} of type ${this.getProviderType()} in User Pool: ${userPoolId}`);
-                    const response = this.makeCognitoIdpRequest('CreateIdentityProvider', this.buildCreateIdentityProviderParams());
+                    console.log(`Creating Identity Provider: ${providerName} of type ${self.getProviderType()} in User Pool: ${userPoolId}`);
+                    const response = self.makeCognitoIdpRequest('CreateIdentityProvider', self.buildCreateIdentityProviderParams());
                     if (!response.IdentityProvider) {
                         throw new Error('Identity Provider creation response missing IdentityProvider data');
                     }

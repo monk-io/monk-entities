@@ -151,13 +151,16 @@ export class DBSubnetGroup extends AWSRDSRegionalEntity<DBSubnetGroupDefinition,
     }
 
     override delete(): void {
+        // self, not this, in arrow functions here: on the Goja in Monk 4.0.3 a
+        // method like this one hands its catch this instead of the error.
+        const self = this;
         if (leaveAdopted(this.state.existing, `DB subnet group ${this.name}`, "delete")) return;
         if (!this.state.db_subnet_group_name) {
             cli.output(`DB subnet group ${this.name} was never created; nothing to delete`);
             return;
         }
         try {
-            const deleted = deleteIfExists(() => { this.rds("DeleteDBSubnetGroup", { DBSubnetGroupName: this.name }, true); });
+            const deleted = deleteIfExists(() => { self.rds("DeleteDBSubnetGroup", { DBSubnetGroupName: self.name }, true); });
             cli.output(deleted ? `deleted DB subnet group ${this.name}` : `DB subnet group ${this.name} is already deleted`);
         } catch (e) {
             if (awsErrorCode(e) === "InvalidDBSubnetGroupStateFault") {

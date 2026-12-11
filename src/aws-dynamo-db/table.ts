@@ -515,6 +515,9 @@ export class DynamoDBTable extends AWSDynamoDBEntity<DynamoDBTableDefinition, Dy
 
     override delete(): void {
         
+        // self, not this, in arrow functions here: on the Goja in Monk 4.0.3 a
+        // method like this one hands its catch this instead of the error.
+        const self = this;
         if (!this.state.table_name) {
             return;
         }
@@ -525,7 +528,7 @@ export class DynamoDBTable extends AWSDynamoDBEntity<DynamoDBTableDefinition, Dy
         try {
             // A table still being created or changed (tags, TTL, indexes)
             // can't be deleted yet; wait for it within the step.
-            retry(() => this.makeDynamoDBRequest("DeleteTable", { TableName: this.state.table_name }), {
+            retry(() => self.makeDynamoDBRequest("DeleteTable", { TableName: self.state.table_name }), {
                 when: (e) => isRetryable(e, "DELETE") || ((e as any)?.code === "ResourceInUseException" && !beingDeleted(e)),
                 what: `deleting DynamoDB table ${this.state.table_name}`,
                 budgetMs: 60000,
@@ -1473,6 +1476,9 @@ export class DynamoDBTable extends AWSDynamoDBEntity<DynamoDBTableDefinition, Dy
         consumedReadCapacity: number;
         consumedWriteCapacity: number;
     } | null {
+        // self, not this, in arrow functions here: on the Goja in Monk 4.0.3 a
+        // method like this one hands its catch this instead of the error.
+        const self = this;
         try {
             const endTime = new Date().toISOString();
             const startTime = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
@@ -1490,13 +1496,13 @@ export class DynamoDBTable extends AWSDynamoDBEntity<DynamoDBTableDefinition, Dy
                     `Period=${period.toString()}`,
                     'Statistics.member.1=Sum',
                     'Dimensions.member.1.Name=TableName',
-                    `Dimensions.member.1.Value=${encodeURIComponent(this.state.table_name!)}`
+                    `Dimensions.member.1.Value=${encodeURIComponent(self.state.table_name!)}`
                 ];
 
-                const url = `https://monitoring.${this.region}.amazonaws.com/?${queryParams.join('&')}`;
-                const body = this.readAws(`CloudWatch ${metricName} of ${this.state.table_name}`, url, () => aws.get(url, {
+                const url = `https://monitoring.${self.region}.amazonaws.com/?${queryParams.join('&')}`;
+                const body = self.readAws(`CloudWatch ${metricName} of ${self.state.table_name}`, url, () => aws.get(url, {
                     service: 'monitoring',
-                    region: this.region
+                    region: self.region
                 }), (text) => text.indexOf("</GetMetricStatisticsResponse>") >= 0);
                 // No datapoints: nothing was consumed.
                 const sumMatch = body.match(/<Sum>([\d.]+)<\/Sum>/);

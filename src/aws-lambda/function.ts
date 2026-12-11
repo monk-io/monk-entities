@@ -534,6 +534,9 @@ export class LambdaFunction extends AWSLambdaEntity<LambdaFunctionDefinition, La
     }
 
     override create(): void {
+        // self, not this, in arrow functions here: on the Goja in Monk 4.0.3 a
+        // method like this one hands its catch this instead of the error.
+        const self = this;
         let result;
         try {
             // Looks first; a create that may have gone through is looked
@@ -541,16 +544,16 @@ export class LambdaFunction extends AWSLambdaEntity<LambdaFunctionDefinition, La
             // entity's if its owner tag says so; someone else's is refused
             // unless the definition adopts it.
             result = ensureOwned<any>({
-                find: () => this.checkFunctionExists(this.definition.function_name),
+                find: () => self.checkFunctionExists(self.definition.function_name),
                 create: () => {
-                    const request = this.buildCreateFunctionRequest();
+                    const request = self.buildCreateFunctionRequest();
                     // A role made moments ago (by an aws-iam/iam-role entity
                     // in the same stack) takes a few seconds to reach Lambda;
                     // until then the create is refused with a 400, which
                     // means nothing was created, so it is safe to send again.
-                    return retry(() => this.makeAWSRequest("POST", "/2015-03-31/functions", request), {
+                    return retry(() => self.makeAWSRequest("POST", "/2015-03-31/functions", request), {
                         when: roleNotYetAssumable,
-                        what: `Creating Lambda function ${this.definition.function_name} (waiting for its role)`,
+                        what: `Creating Lambda function ${self.definition.function_name} (waiting for its role)`,
                         attempts: 8,
                         delayMs: 2000,
                         maxDelayMs: 15000,
