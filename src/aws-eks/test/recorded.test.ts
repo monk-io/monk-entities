@@ -74,7 +74,7 @@ test("recorded: a cluster is created, changed, let into, priced and deleted", (t
 
     const c = t.entity(Cluster, def);
     c.create();
-    expect(c.state.adopted).toBe(false);
+    expect(c.state.existing).toBe(false);
     c.waitReady(80);
     expect(c.state.status).toBe("ACTIVE");
     expect(c.state.endpoint).toContain(".eks.amazonaws.com");
@@ -84,7 +84,7 @@ test("recorded: a cluster is created, changed, let into, priced and deleted", (t
 
     // A second entity for the same cluster is refused.
     const other = t.entity(Cluster, def);
-    expect(() => other.create()).toThrow(/already exists; set adopt: true/);
+    expect(() => other.create()).toThrow(/adopt: true/);
 
     c.redefine({ ...def, logging: ["api"], tags: { purpose: "monk-entities-test", stage: "updated" } });
     c.update();
@@ -96,7 +96,7 @@ test("recorded: a cluster is created, changed, let into, priced and deleted", (t
     a.create();
     a.waitReady();
     // Replays hold no state: a retried read can be answered with a later one.
-    if (!t.exploring) expect(a.state.adopted).toBe(false);
+    if (!t.exploring) expect(a.state.existing).toBe(false);
     expect(a.state.policy_arn).toBe("arn:aws:eks::aws:cluster-access-policy/AmazonEKSViewPolicy");
     a.redefine({ region: "us-east-1", cluster_name: NAME, principal_arn: viewer, policy: "AmazonEKSEditPolicy" });
     a.update();
@@ -105,7 +105,7 @@ test("recorded: a cluster is created, changed, let into, priced and deleted", (t
 
     const addon = t.entity(Addon, { region: "us-east-1", cluster_name: NAME, name: "eks-pod-identity-agent" });
     addon.create();
-    if (!t.exploring) expect(addon.state.adopted).toBe(false);
+    if (!t.exploring) expect(addon.state.existing).toBe(false);
     // A DaemonSet add-on is ACTIVE without nodes: there is nothing to run yet.
     addon.waitReady(30);
     expect(addon.state.status).toBe("ACTIVE");

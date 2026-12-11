@@ -19,7 +19,7 @@ Amazon EKS runs the Kubernetes control plane for you; nodes come from managed no
 
 ## What the Agent can do and how to use it
 - **Clusters**: Create a cluster in two or more subnets with an IAM role; it is ready when ACTIVE (10 to 15 minutes)
-- **Adoption**: `adopt: true` takes over a cluster that exists; it is left as it is and in place on delete
+- **Adoption**: a cluster, node group, add-on or access entry someone else made is refused; with `adopt: true` it is used as it is, never changed, and left in place on delete
 - **Reaching the cluster**: k8s entities use `eks_cluster` and `eks_region`, or `kubeconfig_secret` wired from the cluster's `state.kubeconfig_secret`
 - **Nodes and add-ons**: Node groups, the EBS CSI driver and other EKS add-ons
 - **Inspection**: `status` on clusters and node groups

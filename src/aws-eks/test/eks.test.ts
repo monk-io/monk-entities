@@ -1,6 +1,7 @@
 // Tests for the aws-eks entities, run by `monk entity test src/aws-eks`,
 // against the fake EKS API in fake-eks.ts.
 import { test, expect, Test } from "monk/test";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
 import { Cluster, kubeconfig } from "../cluster.ts";
 import { NodeGroup } from "../node-group.ts";
 import { Addon } from "../addon.ts";
@@ -67,11 +68,11 @@ test("a cluster that exists is refused unless adopted, and an adopted one stays"
     const api = t.use(eks);
     activeCluster(t);
     const other = t.entity(Cluster, CLUSTER);
-    expect(() => other.create()).toThrow(/already exists; set adopt: true/);
+    expect(() => other.create()).toThrow(/adopt: true/);
 
     const adopter = t.entity(Cluster, { ...CLUSTER, adopt: true });
     adopter.create();
-    expect(adopter.state.adopted).toBe(true);
+    expect(adopter.state.existing).toBe(true);
     adopter.waitDeleted(1);
     expect(api.state.clusters.has("shop")).toBe(true);
 }, { explore: false });
@@ -131,7 +132,7 @@ test("a cluster whose create response was lost is not created twice", (t) => {
     // The retry sends the same request token, so AWS makes one cluster.
     c.create();
     expect(api.state.clusters.size).toBe(1);
-    expect(c.state.adopted).toBe(false);
+    expect(c.state.existing).toBe(false);
 }, { explore: false });
 
 test("too few subnets are refused before anything is made", (t) => {
@@ -243,7 +244,7 @@ test("deleting what is being deleted already is done, and a failed node group de
     expect(() => n.checkDeleted()).toThrow(/failed to delete: Ec2SecurityGroupDeletionFailure/);
 }, { explore: false });
 
-test("an add-on is installed, updated, and one that came with the cluster stays", (t) => {
+test("an add-on is installed, updated, and one that came with the cluster is adopted with adopt: true and stays", (t) => {
     aws(t);
     const api = t.use(eks);
     activeCluster(t);
@@ -259,9 +260,13 @@ test("an add-on is installed, updated, and one that came with the cluster stays"
     ebs.waitDeleted();
     expect(api.state.addons.has("shop/aws-ebs-csi-driver")).toBe(false);
 
-    const cni = t.entity(Addon, { region: "us-east-1", cluster_name: "shop", name: "vpc-cni" });
+    expect(() => t.entity(Addon, { region: "us-east-1", cluster_name: "shop", name: "vpc-cni" }).create()).toThrow(/adopt: true/);
+    const cni = t.entity(Addon, { region: "us-east-1", cluster_name: "shop", name: "vpc-cni", version: "v1.99.0-eksbuild.1", adopt: true });
     cni.create();
-    expect(cni.state.adopted).toBe(true);
+    expect(cni.state.existing).toBe(true);
+    cni.waitReady();
+    cni.update();
+    expect(api.state.addons.get("shop/vpc-cni").addonVersion).toBe("v1.0.0-eksbuild.1");
     cni.waitDeleted(1);
     expect(api.state.addons.has("shop/vpc-cni")).toBe(true);
 });
@@ -326,7 +331,7 @@ test("an access entry grants one policy, scoped to namespaces", (t) => {
     expect(api.state.entries.size).toBe(0);
 });
 
-test("an access entry that was there keeps its policies and groups, and stays", (t) => {
+test("an access entry someone else made is refused, and with adopt: true is left as it is", (t) => {
     aws(t);
     const api = t.use(eks);
     activeCluster(t);
@@ -335,14 +340,82 @@ test("an access entry that was there keeps its policies and groups, and stays", 
     api.state.entries.set(`shop ${role}`, { principalArn: role, accessEntryArn: "arn:aws:eks:us-east-1:123456789012:access-entry/shop/y", kubernetesGroups: ["ops"], username: role });
     api.state.policies.set(`shop ${role}`, new Map([[admin, { policyArn: admin, accessScope: { type: "cluster" } }]]));
 
-    const a = t.entity(AccessEntry, { region: "us-east-1", cluster_name: "shop", principal_arn: role, policy: "AmazonEKSViewPolicy" });
+    const def = { region: "us-east-1", cluster_name: "shop", principal_arn: role, policy: "AmazonEKSViewPolicy" };
+    expect(() => t.entity(AccessEntry, def).create()).toThrow(/adopt: true/);
+    const a = t.entity(AccessEntry, { ...def, kubernetes_groups: [] as string[], adopt: true });
     a.create();
     a.waitReady();
-    expect(a.state.adopted).toBe(true);
+    expect(a.state.existing).toBe(true);
+    a.update();
     const granted = Array.from((api.state.policies.get(`shop ${role}`) as Map<string, any>).keys()).sort();
-    expect(granted).toEqual([admin, "arn:aws:eks::aws:cluster-access-policy/AmazonEKSViewPolicy"]);
+    expect(granted).toEqual([admin]);
     expect(api.state.entries.get(`shop ${role}`).kubernetesGroups).toEqual(["ops"]);
 
     a.waitDeleted(1);
     expect(api.state.entries.has(`shop ${role}`)).toBe(true);
 }, { explore: false });
+
+// The adoption rule (doc/resilience.md): someone else's cluster, node group,
+// add-on or access entry is refused without adopt: true, used as it is with
+// it, and one whose create answer was lost is this entity's.
+const writes = (t: Test) => t.http.requests().filter((r) => !r.startsWith("GET ")).length;
+let contractApi: any;
+const ADDON = { region: "us-east-1", cluster_name: "shop", name: "aws-ebs-csi-driver" };
+const VIEWER = "arn:aws:iam::123456789012:role/viewer";
+const ENTRY = { region: "us-east-1", cluster_name: "shop", principal_arn: VIEWER, policy: "AmazonEKSViewPolicy" };
+/** A cluster someone else made, ACTIVE, put straight into the fake. */
+function theirCluster(api: any) {
+    api.state.clusters.set("shop", {
+        name: "shop", arn: "arn:aws:eks:us-east-1:123456789012:cluster/shop", version: "1.32", platformVersion: "eks.5", status: "ACTIVE",
+        endpoint: "https://SHOP.gr7.us-east-1.eks.amazonaws.com", certificateAuthority: { data: "LS0t" },
+        resourcesVpcConfig: { subnetIds: ["subnet-a", "subnet-b"], securityGroupIds: [], clusterSecurityGroupId: "sg-eks1", vpcId: "vpc-1", endpointPublicAccess: true, endpointPrivateAccess: false, publicAccessCidrs: ["0.0.0.0/0"] },
+        logging: { clusterLogging: [{ types: ["api", "audit", "authenticator", "controllerManager", "scheduler"], enabled: false }] },
+        tags: { "monk.io/owner": "someone-else" },
+    });
+}
+adoptionContract("an EKS cluster", {
+    entity: Cluster,
+    definition: CLUSTER,
+    setup: (t) => { aws(t); contractApi = t.use(eks); },
+    foreign: (_t) => theirCluster(contractApi),
+    exists: (_t) => contractApi.state.clusters.has("shop"),
+    writes,
+    loseCreate: (_t) => contractApi.fault("POST /clusters", "lost", { times: 1 }),
+});
+adoptionContract("an EKS node group", {
+    entity: NodeGroup,
+    definition: NODES,
+    setup: (t) => { aws(t); contractApi = t.use(eks); theirCluster(contractApi); },
+    foreign: (_t) => {
+        contractApi.state.nodegroups.set("shop/general", {
+            nodegroupName: "general", nodegroupArn: "arn:aws:eks:us-east-1:123456789012:nodegroup/shop/general/x", clusterName: "shop", version: "1.32",
+            status: "ACTIVE", capacityType: "ON_DEMAND", scalingConfig: { minSize: 1, maxSize: 2, desiredSize: 1 }, instanceTypes: ["t3.small"],
+            subnets: ["subnet-a"], nodeRole: "arn:aws:iam::123456789012:role/theirs", labels: {}, tags: {}, health: { issues: [] },
+        });
+    },
+    exists: (_t) => contractApi.state.nodegroups.has("shop/general"),
+    writes,
+    loseCreate: (_t) => contractApi.fault("POST /clusters/shop/node-groups", "lost", { times: 1 }),
+});
+adoptionContract("an EKS add-on", {
+    entity: Addon,
+    definition: ADDON,
+    setup: (t) => { aws(t); contractApi = t.use(eks); theirCluster(contractApi); },
+    foreign: (_t) => {
+        contractApi.state.addons.set("shop/aws-ebs-csi-driver", { addonName: "aws-ebs-csi-driver", clusterName: "shop", status: "ACTIVE", addonVersion: "v1.0.0-eksbuild.1" });
+    },
+    exists: (_t) => contractApi.state.addons.has("shop/aws-ebs-csi-driver"),
+    writes,
+    loseCreate: (_t) => contractApi.fault("POST /clusters/shop/addons", "lost", { times: 1 }),
+});
+adoptionContract("an EKS access entry", {
+    entity: AccessEntry,
+    definition: ENTRY,
+    setup: (t) => { aws(t); contractApi = t.use(eks); theirCluster(contractApi); },
+    foreign: (_t) => {
+        contractApi.state.entries.set(`shop ${VIEWER}`, { principalArn: VIEWER, accessEntryArn: "arn:aws:eks:us-east-1:123456789012:access-entry/shop/z", kubernetesGroups: [], username: VIEWER });
+    },
+    exists: (_t) => contractApi.state.entries.has(`shop ${VIEWER}`),
+    writes,
+    loseCreate: (_t) => contractApi.fault("POST /clusters/shop/access-entries", "lost", { times: 1 }),
+});

@@ -1,5 +1,5 @@
 import { MonkEntity } from "monkec/base";
-import { retry, isRetryable, httpFailure } from "monkec-ts/resilience";
+import { retry, isRetryable, httpFailure, OWNER_TAG } from "monkec-ts/resilience";
 import aws from "cloud/aws";
 import cli from "cli";
 
@@ -28,8 +28,8 @@ export function isNotFound(err: unknown): boolean {
     return httpFailure(err)?.status === 404 || awsErrorType(err) === "ResourceNotFoundException";
 }
 
-/** The tag that says which Monk entity made a resource. */
-export const OWNER_TAG = "monk.io/owner";
+/** OWNER_TAG (monk.io/owner) says which Monk entity made a resource. */
+export { OWNER_TAG };
 
 /**
  * A token that makes AWS carry out a create once however often it is sent.
