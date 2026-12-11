@@ -1,6 +1,6 @@
 import { AWSAPIGatewayEntity, AWSAPIGatewayDefinition, AWSAPIGatewayState } from "./api-gateway-base.ts";
 import { action } from "monkec/base";
-import { ensureCreated, deleteIfExists, httpFailure } from "monkec/resilience";
+import { ensureCreated, ensureOwned, leaveAdopted, OWNER_TAG, deleteIfExists, httpFailure } from "monkec/resilience";
 import cli from "cli";
 import aws from "cloud/aws";
 
@@ -67,7 +67,7 @@ export interface CorsDefinition {
  * @interface APIGatewayDefinition
  */
 export interface APIGatewayDefinition extends AWSAPIGatewayDefinition {
-    /** @description API name; an existing API with this name is used rather than a new one created */
+    /** @description API name. An API with this name that someone else made is refused unless `adopt` is set */
     name: string;
     /** @description Protocol type */
     protocol_type: "HTTP" | "WEBSOCKET";
@@ -93,6 +93,10 @@ export interface APIGatewayDefinition extends AWSAPIGatewayDefinition {
      * @default true
      */
     manage_lambda_permissions?: boolean;
+    /**
+     * @description Use an API of this name that someone else made, as it is: Monk never changes its routes, CORS, authorizers or stages, or deletes it. Without it, such an API is refused
+     */
+    adopt?: boolean;
 }
 
 /**
@@ -145,9 +149,6 @@ interface RouteDef {
 }
 
 const DEFAULT_IDENTITY_SOURCE = "$request.header.Authorization";
-
-/** The tag that says which Monk entity made an API. */
-const OWNER_TAG = "monk.io/owner";
 
 function sameSet(a: string[] | undefined, b: string[] | undefined, fold = false): boolean {
     const norm = (l: string[] | undefined) => [...(l ?? [])].map((v) => (fold ? String(v).toLowerCase() : String(v))).sort();
@@ -391,7 +392,7 @@ export class APIGateway extends AWSAPIGatewayEntity<APIGatewayDefinition, APIGat
                         this.v2("PATCH", `${path}/${encodeURIComponent(id)}`, body);
                     }
                 } else {
-                    const { resource } = ensureCreated({
+                    const { resource } = ensureCreated({  // adoption: ok inside this entity's own API: an adopted API is never reconciled
                         find: () => this.v2List(path).find((i) => (i.name ?? i.Name) === a.name),
                         create: () => this.v2("POST", path, body),
                         what: `authorizer ${a.name}`,
@@ -438,7 +439,7 @@ export class APIGateway extends AWSAPIGatewayEntity<APIGatewayDefinition, APIGat
             return String(found.IntegrationId || found.integrationId);
         }
         cli.output(`[aws-api-gateway] creating integration for ${integrationUri}`);
-        const { resource } = ensureCreated({
+        const { resource } = ensureCreated({  // adoption: ok inside this entity's own API: an adopted API is never reconciled
             find: () => byUri(this.v2List(path)),
             create: () => this.v2("POST", path, {
                 integrationType: "AWS_PROXY",
@@ -469,7 +470,7 @@ export class APIGateway extends AWSAPIGatewayEntity<APIGatewayDefinition, APIGat
                 if (scopes.length > 0) body.authorizationScopes = scopes;
             }
             cli.output(`[aws-api-gateway] creating route '${routeKey}' -> ${target}${jwt ? ` (JWT ${route.authorizer})` : ""}`);
-            const { resource } = ensureCreated({
+            const { resource } = ensureCreated({  // adoption: ok inside this entity's own API: an adopted API is never reconciled
                 find: () => byKey(this.v2List(path)),
                 create: () => this.v2("POST", path, body),
                 what: `route ${routeKey}`,
@@ -562,7 +563,7 @@ export class APIGateway extends AWSAPIGatewayEntity<APIGatewayDefinition, APIGat
         const path = `/v2/apis/${encodeURIComponent(apiId)}/stages`;
         const find = () => this.v2Find(`${path}/${encodeURIComponent("$default")}`);
         try {
-            ensureCreated({
+            ensureCreated({  // adoption: ok inside this entity's own API: an adopted API is never reconciled
                 find,
                 create: () => this.v2("POST", path, { stageName: "$default", autoDeploy: true }),
                 what: "stage $default",
@@ -607,18 +608,25 @@ export class APIGateway extends AWSAPIGatewayEntity<APIGatewayDefinition, APIGat
 
     override create(): void {
         this.validate(this.getConfiguredRoutes());
-        const { resource, adopted } = ensureCreated({
+        // An API of this name is this entity's if its owner tag says so (a
+        // create that failed partway); someone else's is refused unless the
+        // definition adopts it, and then it is only read.
+        const { resource, existing } = ensureOwned<Record<string, any>>({
             find: () => this.findApiByName(this.getApiName()),
             create: () => this.createApi(),
+            ownerOf: (api) => (api.tags ?? api.Tags ?? {})[OWNER_TAG],
+            owner: this.path,
+            adopt: this.definition.adopt,
+            ownedBefore: !!this.state.api_id && !this.state.existing,
             what: `API ${this.getApiName()}`,
         });
-        const tags = resource.tags ?? resource.Tags ?? {};
-        this.state.existing = adopted && !(this.path && tags[OWNER_TAG] === this.path);
+        this.state.existing = existing;
         this.state.api_id = String(resource.ApiId ?? resource.apiId);
         const endpoint = resource.ApiEndpoint ?? resource.apiEndpoint;
         if (endpoint) this.state.api_endpoint = String(endpoint);
         this.state.name = this.definition.name;
         this.state.protocol_type = this.definition.protocol_type;
+        if (existing) return;
         this.reconcile(this.state.api_id, "after-create");
     }
 
@@ -627,11 +635,14 @@ export class APIGateway extends AWSAPIGatewayEntity<APIGatewayDefinition, APIGat
         if (!this.state.api_id) {
             return;
         }
+        if (this.state.existing) {
+            throw new Error(`API ${this.state.name ?? this.definition.name} was adopted (adopt: true); Monk doesn't change its routes`);
+        }
         this.reconcile(this.state.api_id, "after-sync");
     }
 
     override start(): void {
-        if (!this.state.api_id) {
+        if (!this.state.api_id || this.state.existing) {
             return;
         }
         this.reconcile(this.state.api_id, "after-start");
@@ -642,6 +653,7 @@ export class APIGateway extends AWSAPIGatewayEntity<APIGatewayDefinition, APIGat
     }
 
     override update(): void {
+        if (leaveAdopted(this.state.existing, `API ${this.state.name ?? this.definition.name}`, "update")) return;
         if (!this.state.api_id) {
             this.create();
             return;
@@ -650,6 +662,7 @@ export class APIGateway extends AWSAPIGatewayEntity<APIGatewayDefinition, APIGat
     }
 
     override delete(): void {
+        if (leaveAdopted(this.state.existing, `API ${this.state.name ?? this.definition.name}`, "delete")) return;
         if (!this.state.api_id && !this.adoptOwnLeftover()) return;
         for (const p of this.state.lambda_permissions ?? []) {
             this.removeLambdaPermission(p);
@@ -1060,6 +1073,10 @@ export class APIGateway extends AWSAPIGatewayEntity<APIGatewayDefinition, APIGat
         if (!this.state.api_id) {
             throw new Error("API Gateway not created yet");
         }
+        if (this.state.existing) {
+            cli.output(`API ${this.state.name} was adopted (adopt: true): someone else made it and pays for it, so this entity's cost is $0.00 per month`);
+            return;
+        }
 
         const pricing = this.fetchAPIGatewayPricing();
         const isHttp = String(this.state.protocol_type || this.definition.protocol_type).toUpperCase() !== 'WEBSOCKET';
@@ -1124,7 +1141,7 @@ export class APIGateway extends AWSAPIGatewayEntity<APIGatewayDefinition, APIGat
      */
     @action("costs")
     costs(): void {
-        if (!this.state.api_id) {
+        if (!this.state.api_id || this.state.existing) {
             const result = {
                 type: "aws-api-gateway",
                 costs: { month: { amount: "0", currency: "USD" } }

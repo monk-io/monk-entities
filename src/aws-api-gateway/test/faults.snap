@@ -203,6 +203,13 @@ a basic HTTP API gets its route, stage and permission to invoke the function | a
 a basic HTTP API gets its route, stage and permission to invoke the function | api-gateway-1 start | POST lambda.us-east-1.amazonaws.com/:id/functions/:id/policy | malformed => converged
 a basic HTTP API gets its route, stage and permission to invoke the function | api-gateway-1 start | POST lambda.us-east-1.amazonaws.com/:id/functions/:id/policy | reset => recovered
 a basic HTTP API gets its route, stage and permission to invoke the function | api-gateway-1 start | POST lambda.us-east-1.amazonaws.com/:id/functions/:id/policy | timeout => recovered
+adoption: an HTTP API someone else made is refused without adopt: true | api-gateway-1 create | GET apigateway.us-east-1.amazonaws.com/v2/apis | 429 => converged
+adoption: an HTTP API someone else made is refused without adopt: true | api-gateway-1 create | GET apigateway.us-east-1.amazonaws.com/v2/apis | 500 => converged
+adoption: an HTTP API someone else made is refused without adopt: true | api-gateway-1 create | GET apigateway.us-east-1.amazonaws.com/v2/apis | 503 => converged
+adoption: an HTTP API someone else made is refused without adopt: true | api-gateway-1 create | GET apigateway.us-east-1.amazonaws.com/v2/apis | lost => converged
+adoption: an HTTP API someone else made is refused without adopt: true | api-gateway-1 create | GET apigateway.us-east-1.amazonaws.com/v2/apis | malformed => converged
+adoption: an HTTP API someone else made is refused without adopt: true | api-gateway-1 create | GET apigateway.us-east-1.amazonaws.com/v2/apis | reset => converged
+adoption: an HTTP API someone else made is refused without adopt: true | api-gateway-1 create | GET apigateway.us-east-1.amazonaws.com/v2/apis | timeout => converged
 changing authorizers, CORS and routes updates them in place | api-gateway-1 create | GET apigateway.us-east-1.amazonaws.com/v2/apis | 429 => recovered
 changing authorizers, CORS and routes updates them in place | api-gateway-1 create | GET apigateway.us-east-1.amazonaws.com/v2/apis | 500 => recovered
 changing authorizers, CORS and routes updates them in place | api-gateway-1 create | GET apigateway.us-east-1.amazonaws.com/v2/apis | 503 => recovered
