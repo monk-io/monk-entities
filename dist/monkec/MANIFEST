@@ -1,5 +1,5 @@
 REPO monkec
-VERSION_HASH 3fbade25ff8b
+VERSION_HASH a47f4fabeecd
 VERSION 0.1.0
 LOAD http-client.yaml resilience.yaml base.yaml
 RESOURCES http-client.js base.js resilience.js

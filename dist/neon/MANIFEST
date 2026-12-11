@@ -3,5 +3,5 @@ VERSION_HASH 26cde8656b07
 DESCRIPTION Serverless Postgres with branching.
 HOSTING managed
 TAGS neon,postgres,database
-LOAD database.yaml compute.yaml common.yaml project.yaml role.yaml branch.yaml neon-base.yaml
-RESOURCES project-sync.js role-sync.js branch-sync.js compute-sync.js database-sync.js neon-base.js common.js
+LOAD common.yaml branch.yaml compute.yaml neon-base.yaml role.yaml database.yaml project.yaml
+RESOURCES project-sync.js neon-base.js common.js compute-sync.js database-sync.js role-sync.js branch-sync.js

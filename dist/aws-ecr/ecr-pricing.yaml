@@ -3,5 +3,5 @@ namespace: aws-ecr
 ecr-pricing:
   defines: module
   metadata:
-    version-hash: 18f2fb0723b0
+    version-hash: ae0cafc7c420
   source: <<< ecr-pricing.js

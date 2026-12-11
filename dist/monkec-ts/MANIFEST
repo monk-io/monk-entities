@@ -1,5 +1,5 @@
 REPO monkec-ts
-VERSION_HASH 7fe396d8af64
+VERSION_HASH 8cc3035e2829
 VERSION 0.1.0
 DESCRIPTION The shared entity library for TypeScript entities that Monk 4 runs as written. Its modules are the same sources monkec compiles for Monk 3, under a name of their own.
 LOAD resilience.yaml

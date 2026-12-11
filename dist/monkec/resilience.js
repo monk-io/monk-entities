@@ -5,6 +5,7 @@ var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __getProtoOf = Object.getPrototypeOf;
 var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
 var __export = (target, all) => {
   for (var name in all)
     __defProp(target, name, { get: all[name], enumerable: true });
@@ -26,19 +27,27 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
 
 // input/monkec/resilience.ts
 var resilience_exports = {};
 __export(resilience_exports, {
+  ForeignResourceError: () => ForeignResourceError,
+  OWNER_LABEL: () => OWNER_LABEL,
+  OWNER_TAG: () => OWNER_TAG,
   deleteIfExists: () => deleteIfExists,
   ensureCreated: () => ensureCreated,
+  ensureOwned: () => ensureOwned,
   httpFailure: () => httpFailure,
   isAmbiguous: () => isAmbiguous,
   isRetryable: () => isRetryable,
+  leaveAdopted: () => leaveAdopted,
+  ownerLabel: () => ownerLabel,
   retry: () => retry
 });
 module.exports = __toCommonJS(resilience_exports);
 var import_cli = __toESM(require("cli"));
+var import_crypto = __toESM(require("crypto"));
 function httpFailure(err) {
   if (typeof err !== "object" || err === null) return void 0;
   const e = err;
@@ -102,8 +111,11 @@ function ensureCreated(spec) {
     import_cli.default.output(`${what} already exists; using it`);
     return { resource: existing, adopted: true };
   }
+  return { resource: createVerified(spec, what), adopted: false };
+}
+function createVerified(spec, what) {
   try {
-    return { resource: spec.create(), adopted: false };
+    return spec.create();
   } catch (err) {
     if (!isAmbiguous(err)) throw err;
     const attempts = spec.verifyAttempts ?? 3;
@@ -117,7 +129,7 @@ function ensureCreated(spec) {
       }
       if (found !== void 0 && found !== null) {
         import_cli.default.output(`creating ${what} failed midway, but it was created`);
-        return { resource: found, adopted: false };
+        return found;
       }
     }
     throw err;
@@ -133,12 +145,52 @@ function deleteIfExists(del) {
     throw err;
   }
 }
+var OWNER_TAG = "monk.io/owner";
+var OWNER_LABEL = "monk-owner";
+function ownerLabel(path) {
+  return import_crypto.default.sha256(path).slice(0, 40);
+}
+var ForeignResourceError = class extends Error {
+  constructor(what, owner) {
+    super(`${what} exists already and was not created by this entity${owner ? ` (it belongs to ${owner})` : ""}; set adopt: true to use it as it is (Monk then never changes or deletes it), or choose another name`);
+    __publicField(this, "code", "ForeignResource");
+    this.name = "ForeignResourceError";
+  }
+};
+function ensureOwned(spec) {
+  const what = spec.what ?? "resource";
+  const found = spec.find();
+  if (found !== void 0 && found !== null) {
+    const marker = spec.ownerOf ? spec.ownerOf(found) : void 0;
+    if (marker === spec.owner || spec.ownedBefore) {
+      import_cli.default.output(`${what} exists already and is this entity's; using it`);
+      return { resource: found, existing: false, created: false };
+    }
+    if (spec.adopt) {
+      import_cli.default.output(`adopting ${what} as it is: Monk won't change or delete it`);
+      return { resource: found, existing: true, created: false };
+    }
+    throw new ForeignResourceError(what, marker);
+  }
+  return { resource: createVerified(spec, what), existing: false, created: true };
+}
+function leaveAdopted(existing, what, verb) {
+  if (!existing) return false;
+  import_cli.default.output(`${what} was adopted (adopt: true); Monk doesn't ${verb} it`);
+  return true;
+}
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
+  ForeignResourceError,
+  OWNER_LABEL,
+  OWNER_TAG,
   deleteIfExists,
   ensureCreated,
+  ensureOwned,
   httpFailure,
   isAmbiguous,
   isRetryable,
+  leaveAdopted,
+  ownerLabel,
   retry
 });

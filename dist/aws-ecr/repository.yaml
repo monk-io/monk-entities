@@ -24,7 +24,7 @@ repository:
       Works with:
       - `aws-lambda/lambda-function` - container image functions pull from `state.repository_uri` (let lambda.amazonaws.com pull in repository_policy)
       - `aws-iam/iam-policy` - grant push or pull on `state.repository_arn`
-    version-hash: 18f2fb0723b0
+    version-hash: ae0cafc7c420
   schema:
     region:
       type: string
@@ -68,6 +68,9 @@ repository:
     docker_password_secret:
       type: string
       description: 'Name of a Monk secret the docker-login action writes the registry password to (valid 12 hours, as ECR passwords are); removed when the entity is deleted'
+    adopt:
+      type: boolean
+      description: 'Use a repository of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such a repository is refused'
     required:
       - region
       - repository_name

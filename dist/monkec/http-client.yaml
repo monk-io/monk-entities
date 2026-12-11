@@ -4,5 +4,5 @@ http-client:
   defines: module
   metadata:
     version: 0.1.0
-    version-hash: 3fbade25ff8b
+    version-hash: a47f4fabeecd
   source: <<< http-client.js

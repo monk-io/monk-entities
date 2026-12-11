@@ -3,5 +3,5 @@ resilience:
   defines: module
   metadata:
     version: 0.1.0
-    version-hash: 7fe396d8af64
+    version-hash: 8cc3035e2829
   source: <<< resilience.ts

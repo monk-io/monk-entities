@@ -53,7 +53,9 @@ var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "acce
 const base = require("monkec/base");
 const action = base.action;
 const resilience = require("monkec/resilience");
-const ensureCreated = resilience.ensureCreated;
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
+const OWNER_TAG = resilience.OWNER_TAG;
 const cli = require("cli");
 const secret = require("secret");
 const ecrBase = require("aws-ecr/ecr-base");
@@ -64,7 +66,6 @@ const tagList = ecrBase.tagList;
 const tagMap = ecrBase.tagMap;
 const ecrPricing = require("aws-ecr/ecr-pricing");
 const storagePrice = ecrPricing.storagePrice;
-var OWNER_TAG = "monk.io/owner";
 var NAME_PATTERN = /^(?:[a-z0-9]+(?:[._-][a-z0-9]+)*\/)*[a-z0-9]+(?:[._-][a-z0-9]+)*$/;
 var GB = 1024 * 1024 * 1024;
 var _costs_dec, _getCostEstimate_dec, _listImagesAction_dec, _dockerLogin_dec, _a, _init;
@@ -81,7 +82,7 @@ var _Repository = class _Repository extends (_a = ECREntity, _dockerLogin_dec = 
     const d = this.definition;
     this.validate();
     const encryption = this.encryption();
-    const { resource, adopted } = ensureCreated({
+    const { resource, existing, created } = ensureOwned({
       find: /* @__PURE__ */ __name(() => this.describe(d.repository_name), "find"),
       create: /* @__PURE__ */ __name(() => this.send("CreateRepository", {
         repositoryName: d.repository_name,
@@ -90,24 +91,26 @@ var _Repository = class _Repository extends (_a = ECREntity, _dockerLogin_dec = 
         encryptionConfiguration: encryption,
         tags: tagList({ ...flatStrings(d.tags), [OWNER_TAG]: this.path })
       }, false).repository, "create"),
+      ownerOf: /* @__PURE__ */ __name((r) => this.tags(r.repositoryArn)[OWNER_TAG], "ownerOf"),
+      owner: this.path,
+      adopt: d.adopt,
       what: `repository ${d.repository_name}`
     });
     this.note(resource);
-    const owned = !adopted || this.tags(resource.repositoryArn)[OWNER_TAG] === this.path;
-    this.state.existing = !owned;
-    if (!owned) {
+    this.state.existing = existing;
+    if (existing) {
       this.state.encryption_type = resource.encryptionConfiguration?.encryptionType;
       this.state.kms_key = resource.encryptionConfiguration?.kmsKey;
-      cli.output(`repository ${d.repository_name} exists and was not made by this entity; using it as it is, and leaving it in place on delete`);
       return;
     }
     this.state.encryption_type = encryption.encryptionType;
     this.state.kms_key = encryption.kmsKey;
-    if (!adopted) cli.output(`created repository ${resource.repositoryUri}`);
-    this.converge(resource, !adopted);
+    if (created) cli.output(`created repository ${resource.repositoryUri}`);
+    this.converge(resource, created);
   }
   update() {
     const d = this.definition;
+    if (leaveAdopted(this.state.existing, `repository ${this.state.repository_name ?? d.repository_name}`, "update")) return;
     if (!this.state.repository_arn) {
       this.create();
       return;
@@ -123,10 +126,6 @@ var _Repository = class _Repository extends (_a = ECREntity, _dockerLogin_dec = 
       return;
     }
     this.note(live);
-    if (this.state.existing) {
-      cli.output(`repository ${d.repository_name} was not made by this entity; leaving it as it is`);
-      return;
-    }
     this.validate();
     const want = this.encryption();
     if (want.encryptionType !== this.state.encryption_type || (want.kmsKey ?? "") !== (this.state.kms_key ?? "")) {
@@ -142,10 +141,7 @@ var _Repository = class _Repository extends (_a = ECREntity, _dockerLogin_dec = 
       cli.output("repository was never created; nothing to delete");
       return;
     }
-    if (this.state.existing) {
-      cli.output(`repository ${name} was not made by this entity; leaving it in place`);
-      return;
-    }
+    if (leaveAdopted(this.state.existing, `repository ${name}`, "delete")) return;
     try {
       this.send("DeleteRepository", { repositoryName: name, force: !!this.definition.force_delete }, true);
       cli.output(`deleted repository ${name}`);
