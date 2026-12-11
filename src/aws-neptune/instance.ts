@@ -322,6 +322,9 @@ export class Instance extends AWSNeptuneEntity<InstanceDefinition, InstanceState
     }
 
     override delete(): void {
+        // self, not this, in arrow functions here: on the Goja in Monk 4.0.3 a
+        // method like this one hands its catch this instead of the error.
+        const self = this;
         const id = this.state.db_instance_identifier;
         if (!id) {
             cli.output("Neptune instance was never created; nothing to delete");
@@ -339,7 +342,7 @@ export class Instance extends AWSNeptuneEntity<InstanceDefinition, InstanceState
         }
         cli.output(`Deleting Neptune instance ${id}`);
         try {
-            deleteIfExists(() => { this.send("DeleteDBInstance", { DBInstanceIdentifier: id, SkipFinalSnapshot: "true" }, true); });
+            deleteIfExists(() => { self.send("DeleteDBInstance", { DBInstanceIdentifier: id, SkipFinalSnapshot: "true" }, true); });
         } catch (e) {
             // A delete resent after a lost answer finds the instance being deleted.
             if (!/^InvalidDBInstanceState/.test(errorCode(e) ?? "") || this.describeInstance(id)?.status !== "deleting") throw e;

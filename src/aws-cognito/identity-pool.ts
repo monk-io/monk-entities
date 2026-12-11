@@ -145,6 +145,9 @@ export class IdentityPool extends AWSCognitoEntity<IdentityPoolDefinition, Ident
     }
 
     override create(): void {
+        // self, not this, in arrow functions here: on the Goja in Monk 4.0.3 a
+        // method like this one hands its catch this instead of the error.
+        const self = this;
         const identityPoolName = this.getIdentityPoolName();
 
         try {
@@ -152,10 +155,10 @@ export class IdentityPool extends AWSCognitoEntity<IdentityPoolDefinition, Ident
             // someone else's is refused unless the definition adopts it.
             const { resource, existing, created } = ensureOwned<CognitoIdentityPoolResponse>({
                 what: `Identity Pool ${identityPoolName}`,
-                find: () => this.checkIdentityPoolExists(identityPoolName),
+                find: () => self.checkIdentityPoolExists(identityPoolName),
                 create: () => {
                     console.log(`Creating Identity Pool: ${identityPoolName}`);
-                    const response = this.makeCognitoIdentityRequest('CreateIdentityPool', this.buildCreateIdentityPoolParams()) as CognitoIdentityPoolResponse;
+                    const response = self.makeCognitoIdentityRequest('CreateIdentityPool', self.buildCreateIdentityPoolParams()) as CognitoIdentityPoolResponse;
                     if (!response || typeof response !== 'object' || !response.IdentityPoolId) {
                         throw new Error('Invalid response from CreateIdentityPool API');
                     }

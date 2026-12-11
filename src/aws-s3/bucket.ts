@@ -174,6 +174,9 @@ export class S3Bucket extends AWSS3Entity<S3BucketDefinition, S3BucketState> {
 
     override create(): void {
         // Validate bucket name
+        // self, not this, in arrow functions here: on the Goja in Monk 4.0.3 a
+        // method like this one hands its catch this instead of the error.
+        const self = this;
         if (!validateBucketName(this.getBucketName())) {
             throw new Error(`Invalid bucket name: ${this.getBucketName()}`);
         }
@@ -185,9 +188,9 @@ export class S3Bucket extends AWSS3Entity<S3BucketDefinition, S3BucketState> {
         const name = this.getBucketName();
         const client = new BucketClient(this.region, name);
         const { existing, created } = ensureOwned<true>({
-            find: () => this.findBucket(client),
-            create: () => this.createOwnBucket(client),
-            ownerOf: () => this.bucketOwner(client),
+            find: () => self.findBucket(client),
+            create: () => self.createOwnBucket(client),
+            ownerOf: () => self.bucketOwner(client),
             owner: this.path,
             adopt: this.definition.adopt,
             ownedBefore: this.state.bucket_name === name && this.state.existing === false,
@@ -987,13 +990,16 @@ export class S3Bucket extends AWSS3Entity<S3BucketDefinition, S3BucketState> {
     }
 
     private deleteObjectsBatch(objectKeys: string[]): number {
+        // self, not this, in arrow functions here: on the Goja in Monk 4.0.3 a
+        // method like this one hands its catch this instead of the error.
+        const self = this;
         if (objectKeys.length === 0) {
             return 0;
         }
 
         // Build delete request XML
         const deleteObjectsXml = objectKeys.map(key => 
-            `<Object><Key>${this.escapeXml(key)}</Key></Object>`
+            `<Object><Key>${self.escapeXml(key)}</Key></Object>`
         ).join('');
 
         const deleteRequestXml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -1548,6 +1554,9 @@ export class S3Bucket extends AWSS3Entity<S3BucketDefinition, S3BucketState> {
      * using AllStorageTypes if per-class queries all return 0 (e.g. new bucket).
      */
     private getCloudWatchBucketSizeBytes(): Record<string, number> {
+        // self, not this, in arrow functions here: on the Goja in Monk 4.0.3 a
+        // method like this one hands its catch this instead of the error.
+        const self = this;
         const bucketName = this.getBucketName();
         const url = `https://monitoring.${this.region}.amazonaws.com/`;
 
@@ -1574,7 +1583,7 @@ export class S3Bucket extends AWSS3Entity<S3BucketDefinition, S3BucketState> {
 
                 const response = aws.get(`${url}?${queryParams.join('&')}`, {
                     service: 'monitoring',
-                    region: this.region
+                    region: self.region
                 });
 
                 if (response.statusCode !== 200) return 0;

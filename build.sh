@@ -88,6 +88,14 @@ if [ "$#" -eq 0 ]; then
     # Instances of cloud entities in examples and docs grant themselves the
     # cloud (permissions: {cloud: [aws]}); Monk 4 refuses them otherwise.
     python3 scripts/check-cloud-grant.py || failed=1
+    # AWS packages built for Goja keep clear of its catch bug (see the script).
+    if command -v deno >/dev/null 2>&1; then
+        goja_aws=()
+        for m in "${monkec_modules[@]}"; do case "$m" in aws-*) goja_aws+=(src/$m/*.ts) ;; esac; done
+        deno run -A scripts/check-goja-catch.ts "${goja_aws[@]}" || failed=1
+    else
+        echo "build.sh: deno not found; skipping the Goja catch check" >&2
+    fi
     [ "$failed" -eq 0 ] || exit 1
 fi
 

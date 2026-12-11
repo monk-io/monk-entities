@@ -407,6 +407,9 @@ export class RDSInstance extends AWSRDSRegionalEntity<RDSInstanceDefinition, RDS
     }
 
     override delete(): void {
+        // self, not this, in arrow functions here: on the Goja in Monk 4.0.3 a
+        // method like this one hands its catch this instead of the error.
+        const self = this;
         if (leaveAdopted(this.state.existing, `RDS instance ${this.id}`, "delete")) return;
         if (!this.state.db_instance_identifier) {
             cli.output(`RDS instance ${this.id} was never created; nothing to delete`);
@@ -428,7 +431,7 @@ export class RDSInstance extends AWSRDSRegionalEntity<RDSInstanceDefinition, RDS
                 || `${this.id}-final-${new Date().toISOString().replace(/[^0-9]/g, "").slice(0, 14)}`;
         }
         try {
-            if (deleteIfExists(() => { this.rds("DeleteDBInstance", params, true); })) {
+            if (deleteIfExists(() => { self.rds("DeleteDBInstance", params, true); })) {
                 cli.output(`deleting RDS instance ${this.id}${skip ? "" : ` (final snapshot ${params.FinalDBSnapshotIdentifier})`}`);
             } else {
                 cli.output(`RDS instance ${this.id} is already deleted`);

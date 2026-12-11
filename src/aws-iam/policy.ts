@@ -116,6 +116,9 @@ export class IAMPolicy extends AWSIAMEntity<IAMPolicyDefinition, IAMPolicyState>
     }
 
     override delete(): void {
+        // self, not this, in arrow functions here: on the Goja in Monk 4.0.3 a
+        // method like this one hands its catch this instead of the error.
+        const self = this;
         const d = this.definition;
         const arn = this.state.policy_arn;
         if (!arn) {
@@ -126,9 +129,9 @@ export class IAMPolicy extends AWSIAMEntity<IAMPolicyDefinition, IAMPolicyState>
         try {
             this.detachEverywhere(arn);
             for (const v of this.versions(arn).filter((v) => !v.isDefault)) {
-                deleteIfExists(() => this.iam("DeletePolicyVersion", { PolicyArn: arn, VersionId: v.id }, true));
+                deleteIfExists(() => self.iam("DeletePolicyVersion", { PolicyArn: arn, VersionId: v.id }, true));
             }
-            if (deleteIfExists(() => this.iam("DeletePolicy", { PolicyArn: arn }, true))) {
+            if (deleteIfExists(() => self.iam("DeletePolicy", { PolicyArn: arn }, true))) {
                 cli.output(`deleted IAM policy ${d.policy_name}`);
             } else {
                 cli.output(`IAM policy ${d.policy_name} was already deleted`);

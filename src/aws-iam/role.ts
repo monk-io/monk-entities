@@ -144,6 +144,9 @@ export class IAMRole extends AWSIAMEntity<IAMRoleDefinition, IAMRoleState> {
     }
 
     override delete(): void {
+        // self, not this, in arrow functions here: on the Goja in Monk 4.0.3 a
+        // method like this one hands its catch this instead of the error.
+        const self = this;
         const d = this.definition;
         if (!this.state.role_arn) {
             cli.output(`IAM role ${d.role_name} was never created; nothing to delete`);
@@ -152,12 +155,12 @@ export class IAMRole extends AWSIAMEntity<IAMRoleDefinition, IAMRoleState> {
         if (leaveAdopted(this.state.existing, `IAM role ${d.role_name}`, "delete")) return;
         try {
             for (const arn of this.attachedPolicies()) {
-                deleteIfExists(() => this.iam("DetachRolePolicy", { RoleName: d.role_name, PolicyArn: arn }, true));
+                deleteIfExists(() => self.iam("DetachRolePolicy", { RoleName: d.role_name, PolicyArn: arn }, true));
             }
             for (const name of this.iamList("ListRolePolicies", { RoleName: d.role_name }, "PolicyNames").map((m) => m.trim())) {
-                deleteIfExists(() => this.iam("DeleteRolePolicy", { RoleName: d.role_name, PolicyName: name }, true));
+                deleteIfExists(() => self.iam("DeleteRolePolicy", { RoleName: d.role_name, PolicyName: name }, true));
             }
-            if (deleteIfExists(() => this.iam("DeleteRole", { RoleName: d.role_name }, true))) {
+            if (deleteIfExists(() => self.iam("DeleteRole", { RoleName: d.role_name }, true))) {
                 cli.output(`deleted IAM role ${d.role_name}`);
             } else {
                 cli.output(`IAM role ${d.role_name} was already deleted`);

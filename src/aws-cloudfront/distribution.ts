@@ -846,6 +846,9 @@ export class CloudFrontDistribution extends AWSCloudFrontEntity<CloudFrontDistri
         bytesDownloaded: number;
         bytesUploaded: number;
     } | null {
+        // self, not this, in arrow functions here: on the Goja in Monk 4.0.3 a
+        // method like this one hands its catch this instead of the error.
+        const self = this;
         if (!this.state.distribution_id) return null;
 
         try {
@@ -865,7 +868,7 @@ export class CloudFrontDistribution extends AWSCloudFrontEntity<CloudFrontDistri
                     `Period=${period.toString()}`,
                     `Statistics.member.1=${stat}`,
                     'Dimensions.member.1.Name=DistributionId',
-                    `Dimensions.member.1.Value=${encodeURIComponent(this.state.distribution_id!)}`,
+                    `Dimensions.member.1.Value=${encodeURIComponent(self.state.distribution_id!)}`,
                     'Dimensions.member.2.Name=Region',
                     'Dimensions.member.2.Value=Global'
                 ];

@@ -560,12 +560,15 @@ export class APIGateway extends AWSAPIGatewayEntity<APIGatewayDefinition, APIGat
 
     private ensureDefaultStage(apiId: string): void {
         // Ensure default "$default" stage exists and auto-deploy enabled
+        // self, not this, in arrow functions here: on the Goja in Monk 4.0.3 a
+        // method like this one hands its catch this instead of the error.
+        const self = this;
         const path = `/v2/apis/${encodeURIComponent(apiId)}/stages`;
-        const find = () => this.v2Find(`${path}/${encodeURIComponent("$default")}`);
+        const find = () => self.v2Find(`${path}/${encodeURIComponent("$default")}`);
         try {
             ensureCreated({  // adoption: ok inside this entity's own API: an adopted API is never reconciled
                 find,
-                create: () => this.v2("POST", path, { stageName: "$default", autoDeploy: true }),
+                create: () => self.v2("POST", path, { stageName: "$default", autoDeploy: true }),
                 what: "stage $default",
             });
         } catch (err) {
