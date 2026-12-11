@@ -2,7 +2,8 @@
 // `monk entity test src/aws-dynamo-db`, against the fake in fake-dynamodb.ts.
 import { test, expect, Test } from "monk/test";
 import { DynamoDBTable, DynamoDBTableDefinition } from "../table.ts";
-import { dynamodb } from "./fake-dynamodb.ts";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
+import { dynamodb, addTable } from "./fake-dynamodb.ts";
 
 const TABLE: DynamoDBTableDefinition = {
     region: "us-east-1",
@@ -117,4 +118,48 @@ test("point-in-time recovery asked for is turned on once the table is active", (
     tbl.redefine({ ...TABLE, point_in_time_recovery_enabled: false });
     tbl.update();
     expect(api.state.tables.get("orders")?.pitr).toBe("DISABLED");
+});
+
+test("the table is tagged with its owner, and an update keeps the tag", (t) => {
+    aws(t);
+    const api = t.use(dynamodb);
+    const tbl = t.entity(DynamoDBTable, { ...TABLE, tags: { team: "shop" } });
+    tbl.create();
+    tbl.waitReady();
+    const owner = api.state.tables.get("orders")?.tags["monk.io/owner"] ?? "";
+    expect(owner).toContain("table");
+    tbl.redefine({ ...TABLE, tags: { team: "orders" } });
+    tbl.update();
+    expect(api.state.tables.get("orders")?.tags).toEqual({ team: "orders", "monk.io/owner": owner });
+});
+
+test("an adopted table is left as it is: no TTL, recovery, tags or delete", (t) => {
+    aws(t);
+    const api = t.use(dynamodb);
+    addTable(api.state, "orders", "someone-else");
+    const def = { ...TABLE, adopt: true, time_to_live: { attribute_name: "expires_at" }, point_in_time_recovery_enabled: true, tags: { team: "shop" } };
+    const tbl = t.entity(DynamoDBTable, def);
+    tbl.create();
+    tbl.waitReady();
+    expect(tbl.state.existing).toBe(true);
+    tbl.update();
+    tbl.do("costs");
+    expect(JSON.parse(tbl.output[tbl.output.length - 1]).costs.month.amount).toBe("0");
+    tbl.delete();
+    expect(api.state.changes).toEqual([]);
+    expect(api.state.tables.get("orders")?.tags).toEqual({ "monk.io/owner": "someone-else" });
+}, { explore: false });
+
+// The adoption rule (doc/resilience.md): someone else's table is refused
+// without adopt: true, used as it is with it, and a table whose create
+// answer was lost is this entity's.
+let contractApi: any;
+adoptionContract("a DynamoDB table", {
+    entity: DynamoDBTable,
+    definition: TABLE,
+    setup: (t) => { aws(t); contractApi = t.use(dynamodb); },
+    foreign: (_t) => { addTable(contractApi.state, "orders", "someone-else"); },
+    exists: (_t) => contractApi.state.tables.has("orders"),
+    writes: (_t) => contractApi.state.changes.length,
+    loseCreate: (_t) => contractApi.fault("POST /", "lost", { times: 1, when: (req: any) => (req.headers["X-Amz-Target"] ?? "").indexOf("CreateTable") >= 0 }),
 });

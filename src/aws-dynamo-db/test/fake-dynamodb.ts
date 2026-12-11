@@ -1,6 +1,7 @@
 // A fake DynamoDB JSON API for the aws-dynamo-db package's tests: tables
 // and their Time to Live. Every call is a POST to / told apart by its
-// X-Amz-Target header. A table is ACTIVE from the second read on, and a
+// X-Amz-Target header. Tables keep their tags (ListTagsOfResource,
+// TagResource, UntagResource). A table is ACTIVE from the second read on, and a
 // TTL change finishes (ENABLING -> ENABLED) by the time it is read.
 import { fakeApi, json, Request, Response } from "monk/test";
 
@@ -13,6 +14,7 @@ export interface FakeTable {
     ttl: { status: string; attribute?: string };
     /** Point-in-time recovery: ENABLED or DISABLED. */
     pitr: string;
+    tags: Record<string, string>;
 }
 
 export interface DynamoDBState {
@@ -23,6 +25,19 @@ export interface DynamoDBState {
     changed: Set<string>;
     /** The TTL changes made: "orders enable expires_at", ... */
     ttlChanges: string[];
+    /** Every call that changes something: "CreateTable orders", ... */
+    changes: string[];
+}
+
+/** Plants a table someone else made (its owner tag names another entity, or none). */
+export function addTable(s: DynamoDBState, name: string, owner?: string): FakeTable {
+    const t: FakeTable = { name, status: "ACTIVE", reads: 2, ttl: { status: "DISABLED" }, pitr: "DISABLED", tags: owner ? { "monk.io/owner": owner } : {} };
+    s.tables.set(name, t);
+    return t;
+}
+
+function tableOfArn(s: DynamoDBState, arn: string): FakeTable | undefined {
+    return s.tables.get(String(arn ?? "").replace(/^.*:table\//, ""));
 }
 
 function error(type: string, message: string, status = 400): Response {
@@ -48,10 +63,13 @@ function call(s: DynamoDBState, req: Request): Response {
     const b = req.json();
     const t = b.TableName ? s.tables.get(b.TableName) : undefined;
     const missing = () => error("ResourceNotFoundException", `Requested resource not found: Table: ${b.TableName} not found`);
+    if (!/^(Describe|List)/.test(action)) s.changes.push(`${action} ${b.TableName ?? b.ResourceArn ?? ""}`);
     switch (action) {
         case "CreateTable": {
             if (t) return error("ResourceInUseException", `Table already exists: ${b.TableName}`);
-            const nt: FakeTable = { name: b.TableName, status: "CREATING", reads: 0, ttl: { status: "DISABLED" }, pitr: "DISABLED" };
+            const tags: Record<string, string> = {};
+            for (const tag of b.Tags ?? []) tags[tag.Key] = tag.Value;
+            const nt: FakeTable = { name: b.TableName, status: "CREATING", reads: 0, ttl: { status: "DISABLED" }, pitr: "DISABLED", tags };
             s.tables.set(nt.name, nt);
             return json(200, { TableDescription: describe(nt) });
         }
@@ -106,12 +124,29 @@ function call(s: DynamoDBState, req: Request): Response {
         case "UpdateTable":
             if (!t) return missing();
             return json(200, { TableDescription: describe(t) });
+        case "ListTagsOfResource": {
+            const tt = tableOfArn(s, b.ResourceArn);
+            if (!tt) return error("ResourceNotFoundException", "Requested resource not found");
+            return json(200, { Tags: Object.keys(tt.tags).map((k) => ({ Key: k, Value: tt.tags[k] })) });
+        }
+        case "TagResource": {
+            const tt = tableOfArn(s, b.ResourceArn);
+            if (!tt) return error("ResourceNotFoundException", "Requested resource not found");
+            for (const tag of b.Tags ?? []) tt.tags[tag.Key] = tag.Value;
+            return json(200, {});
+        }
+        case "UntagResource": {
+            const tt = tableOfArn(s, b.ResourceArn);
+            if (!tt) return error("ResourceNotFoundException", "Requested resource not found");
+            for (const k of b.TagKeys ?? []) delete tt.tags[k];
+            return json(200, {});
+        }
         default:
             return error("UnknownOperationException", `unknown operation ${action}`);
     }
 }
 
 export const dynamodb = fakeApi<DynamoDBState>(DYNAMODB, () => {
-    const st: DynamoDBState = { tables: new Map(), cooldown: false, changed: new Set(), ttlChanges: [] };
+    const st: DynamoDBState = { tables: new Map(), cooldown: false, changed: new Set(), ttlChanges: [], changes: [] };
     return { state: st, routes: { "POST /": (req) => call(st, req) } };
 });

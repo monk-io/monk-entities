@@ -1,6 +1,6 @@
 import { AWSDynamoDBEntity, AWSDynamoDBDefinition, AWSDynamoDBState, action } from "./dynamo-db-base.ts";
 import cli from "cli";
-import { ensureCreated, retry, isRetryable } from "monkec/resilience";
+import { ensureOwned, leaveAdopted, OWNER_TAG, retry, isRetryable } from "monkec/resilience";
 import aws from "cloud/aws";
 
 import {
@@ -105,6 +105,11 @@ export interface DynamoDBTableDefinition extends AWSDynamoDBDefinition {
      * and on every update; leave it out to leave the table's TTL as it is.
      */
     time_to_live?: TimeToLiveDefinition;
+
+    /**
+     * @description Use a table of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such a table is refused
+     */
+    adopt?: boolean;
 }
 
 /**
@@ -135,7 +140,7 @@ export interface DynamoDBTableState extends AWSDynamoDBState {
     table_arn?: string;
     /** @description Current table status (e.g., ACTIVE) */
     table_status?: string;
-    /** @description Indicates if the table pre-existed before this entity managed it */
+    /** @description Someone else made the table and the definition adopts it: Monk never changes or deletes it */
     existing?: boolean;
     /** @description Time to Live status as DynamoDB reports it (ENABLED, ENABLING, DISABLED, DISABLING) */
     ttl_status?: string;
@@ -333,9 +338,7 @@ export class DynamoDBTable extends AWSDynamoDBEntity<DynamoDBTableDefinition, Dy
             schema.DeletionProtectionEnabled = this.definition.deletion_protection_enabled;
         }
 
-        if (this.definition.tags) {
-            schema.Tags = convertTagsToArray(this.definition.tags);
-        }
+        schema.Tags = convertTagsToArray(this.wantedTags());
         
         return schema;
     }
@@ -343,9 +346,10 @@ export class DynamoDBTable extends AWSDynamoDBEntity<DynamoDBTableDefinition, Dy
     override create(): void {
         this.validateDefinition();
         
-        // Use the table if it exists already; if a create's answer is lost,
-        // look again before failing, so a table this step made is its own.
-        const { resource: table, adopted } = ensureCreated<any>({
+        // A table of this name is this entity's if it carries its owner tag
+        // (a create whose answer was lost); someone else's is refused unless
+        // the definition adopts it.
+        const { resource: table, existing } = ensureOwned<any>({
             find: () => super.getTableInfo(this.definition.table_name),
             create: () => {
                 const response = this.makeDynamoDBRequest("CreateTable", this.buildTableSchema());
@@ -354,13 +358,17 @@ export class DynamoDBTable extends AWSDynamoDBEntity<DynamoDBTableDefinition, Dy
                 }
                 return response.TableDescription;
             },
+            ownerOf: (t) => this.tagsOf(t.TableArn)[OWNER_TAG],
+            owner: this.path,
+            adopt: this.definition.adopt,
+            ownedBefore: !!this.state.table_arn && !this.state.existing,
             what: `DynamoDB table ${this.definition.table_name}`,
         });
         this.state = {
             table_name: table.TableName,
             table_arn: table.TableArn,
             table_status: table.TableStatus,
-            existing: adopted
+            existing
         };
     }
 
@@ -380,6 +388,8 @@ export class DynamoDBTable extends AWSDynamoDBEntity<DynamoDBTableDefinition, Dy
             // Update state with current status
             this.state.table_status = tableInfo.TableStatus;
 
+            // An adopted table is left as it is.
+            if (this.state.existing) return isReady;
             if (isReady && !this.timeToLiveInSync()) {
                 this.reconcileTimeToLive();
             }
@@ -412,7 +422,7 @@ export class DynamoDBTable extends AWSDynamoDBEntity<DynamoDBTableDefinition, Dy
     }
 
     override update(): void {
-        
+        if (leaveAdopted(this.state.existing, `DynamoDB table ${this.state.table_name ?? this.definition.table_name}`, "update")) return;
         if (!this.state.table_name) {
             throw new Error("Table not created yet");
         }
@@ -497,10 +507,8 @@ export class DynamoDBTable extends AWSDynamoDBEntity<DynamoDBTableDefinition, Dy
             this.updatePointInTimeRecovery();
         }
 
-        // Update tags if specified
-        if (this.definition.tags) {
-            this.updateTags();
-        }
+        // Tags, the owner tag among them (added to a table made before it was used)
+        this.updateTags();
 
         this.reconcileTimeToLive();
     }
@@ -511,9 +519,7 @@ export class DynamoDBTable extends AWSDynamoDBEntity<DynamoDBTableDefinition, Dy
             return;
         }
 
-        if (this.state.existing) {
-            return;
-        }
+        if (leaveAdopted(this.state.existing, `DynamoDB table ${this.state.table_name}`, "delete")) return;
 
         const beingDeleted = (e: unknown) => e instanceof Error && /being deleted/i.test(e.message);
         try {
@@ -672,13 +678,21 @@ export class DynamoDBTable extends AWSDynamoDBEntity<DynamoDBTableDefinition, Dy
         if (!this.state.table_arn) {
             throw new Error("Table ARN not available");
         }
+        return this.tagsOf(this.state.table_arn);
+    }
 
+    private tagsOf(arn: string): Record<string, string> {
         const response = this.makeDynamoDBRequest("ListTagsOfResource", {
-            ResourceArn: this.state.table_arn
+            ResourceArn: arn
         });
 
         const tags = convertTagsToObject(response.Tags);
         return tags || {};
+    }
+
+    /** The definition's tags and the owner tag naming this entity. */
+    private wantedTags(): Record<string, string> {
+        return { ...(this.definition.tags ?? {}), [OWNER_TAG]: this.path };
     }
 
     // ==================== BACKUP ACTIONS ====================
@@ -1257,13 +1271,25 @@ export class DynamoDBTable extends AWSDynamoDBEntity<DynamoDBTableDefinition, Dy
     }
 
     private updateTags(): void {
-        if (!this.state.table_arn || !this.definition.tags) {
+        if (!this.state.table_arn) {
             return;
         }
 
         // Get current tags
         const currentTags = this.listTags();
-        const newTags = this.definition.tags;
+        const newTags = this.wantedTags();
+
+        // Without tags in the definition, tags set outside Monk are kept:
+        // only the owner tag is made sure of.
+        if (!this.definition.tags) {
+            if (currentTags[OWNER_TAG] !== this.path) {
+                this.makeDynamoDBRequest("TagResource", {
+                    ResourceArn: this.state.table_arn,
+                    Tags: convertTagsToArray({ [OWNER_TAG]: this.path })
+                });
+            }
+            return;
+        }
 
         // Find tags to remove
         const tagsToRemove = Object.keys(currentTags).filter(key => !(key in newTags));
@@ -1494,6 +1520,10 @@ export class DynamoDBTable extends AWSDynamoDBEntity<DynamoDBTableDefinition, Dy
         if (!this.state.table_name) {
             throw new Error("Table not created yet");
         }
+        if (this.state.existing) {
+            cli.output(`DynamoDB table ${this.state.table_name} was adopted (adopt: true): someone else made it and pays for it, so this entity's cost is $0.00 per month`);
+            return;
+        }
 
         cli.output(`\n💰 Cost Estimate for DynamoDB Table: ${this.state.table_name}`);
         cli.output(`${'='.repeat(60)}`);
@@ -1617,7 +1647,7 @@ export class DynamoDBTable extends AWSDynamoDBEntity<DynamoDBTableDefinition, Dy
      */
     @action("costs")
     costs(): void {
-        if (!this.state.table_name) {
+        if (!this.state.table_name || this.state.existing) {
             const result = {
                 type: "aws-dynamodb-table",
                 costs: { month: { amount: "0", currency: "USD" } }
