@@ -140,48 +140,48 @@ a policy is created, versioned on change, and deleted with its versions and atta
 a policy is created, versioned on change, and deleted with its versions and attachments | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | malformed => recovered
 a policy is created, versioned on change, and deleted with its versions and attachments | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | reset => recovered
 a policy is created, versioned on change, and deleted with its versions and attachments | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | timeout => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | 429 => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | 500 => converged
-a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | 503 => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | lost => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | malformed => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | reset => converged
-a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | timeout => converged
-a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | 429 => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | 500 => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | 503 => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | lost => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | malformed => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | reset => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | timeout => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 429 => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 500 => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 503 => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | lost => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | malformed => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | reset => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | timeout => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST iam.amazonaws.com/ Action=GetPolicy | 429 => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST iam.amazonaws.com/ Action=GetPolicy | 500 => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST iam.amazonaws.com/ Action=GetPolicy | 503 => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST iam.amazonaws.com/ Action=GetPolicy | lost => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST iam.amazonaws.com/ Action=GetPolicy | malformed => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST iam.amazonaws.com/ Action=GetPolicy | reset => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST iam.amazonaws.com/ Action=GetPolicy | timeout => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST iam.amazonaws.com/ Action=ListPolicyTags | 429 => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST iam.amazonaws.com/ Action=ListPolicyTags | 500 => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST iam.amazonaws.com/ Action=ListPolicyTags | 503 => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST iam.amazonaws.com/ Action=ListPolicyTags | lost => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST iam.amazonaws.com/ Action=ListPolicyTags | malformed => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST iam.amazonaws.com/ Action=ListPolicyTags | reset => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST iam.amazonaws.com/ Action=ListPolicyTags | timeout => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 429 => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 500 => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 503 => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | lost => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | malformed => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | reset => recovered
-a policy that existed before is used, not changed, and left in place | iam-policy-2 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | timeout => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | 429 => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | 500 => converged
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | 503 => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | lost => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | malformed => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | reset => converged
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | timeout => converged
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | 429 => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | 500 => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | 503 => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | lost => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | malformed => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | reset => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | timeout => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 429 => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 500 => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 503 => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | lost => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | malformed => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | reset => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | timeout => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-2 create | POST iam.amazonaws.com/ Action=GetPolicy | 429 => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-2 create | POST iam.amazonaws.com/ Action=GetPolicy | 500 => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-2 create | POST iam.amazonaws.com/ Action=GetPolicy | 503 => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-2 create | POST iam.amazonaws.com/ Action=GetPolicy | lost => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-2 create | POST iam.amazonaws.com/ Action=GetPolicy | malformed => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-2 create | POST iam.amazonaws.com/ Action=GetPolicy | reset => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-2 create | POST iam.amazonaws.com/ Action=GetPolicy | timeout => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-2 create | POST iam.amazonaws.com/ Action=ListPolicyTags | 429 => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-2 create | POST iam.amazonaws.com/ Action=ListPolicyTags | 500 => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-2 create | POST iam.amazonaws.com/ Action=ListPolicyTags | 503 => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-2 create | POST iam.amazonaws.com/ Action=ListPolicyTags | lost => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-2 create | POST iam.amazonaws.com/ Action=ListPolicyTags | malformed => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-2 create | POST iam.amazonaws.com/ Action=ListPolicyTags | reset => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-2 create | POST iam.amazonaws.com/ Action=ListPolicyTags | timeout => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-2 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 429 => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-2 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 500 => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-2 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 503 => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-2 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | lost => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-2 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | malformed => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-2 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | reset => recovered
+a policy that existed before is used, not changed, and left in place, with adopt: true | iam-policy-2 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | timeout => recovered
 a role follows its definition on update | iam-role-1 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | 429 => recovered
 a role follows its definition on update | iam-role-1 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | 500 => recovered
 a role follows its definition on update | iam-role-1 create | POST iam.amazonaws.com/ Action=AttachRolePolicy | 503 => recovered
@@ -406,20 +406,20 @@ a role is not ready while IAM does not show it yet, and attaching waits for a ne
 a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | malformed => recovered
 a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | reset => recovered
 a role is not ready while IAM does not show it yet, and attaching waits for a new policy | iam-role-2 create | POST iam.amazonaws.com/ Action=GetRole | timeout => recovered
-a role that existed before is used, not changed, and left in place | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=GetRole | 429 => recovered
-a role that existed before is used, not changed, and left in place | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=GetRole | 500 => recovered
-a role that existed before is used, not changed, and left in place | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=GetRole | 503 => recovered
-a role that existed before is used, not changed, and left in place | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=GetRole | lost => recovered
-a role that existed before is used, not changed, and left in place | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=GetRole | malformed => recovered
-a role that existed before is used, not changed, and left in place | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=GetRole | reset => recovered
-a role that existed before is used, not changed, and left in place | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=GetRole | timeout => recovered
-a role that existed before is used, not changed, and left in place | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | 429 => recovered
-a role that existed before is used, not changed, and left in place | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | 500 => recovered
-a role that existed before is used, not changed, and left in place | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | 503 => recovered
-a role that existed before is used, not changed, and left in place | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | lost => recovered
-a role that existed before is used, not changed, and left in place | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | malformed => recovered
-a role that existed before is used, not changed, and left in place | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | reset => recovered
-a role that existed before is used, not changed, and left in place | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | timeout => recovered
+a role that existed before is used, not changed, and left in place, with adopt: true | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=GetRole | 429 => recovered
+a role that existed before is used, not changed, and left in place, with adopt: true | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=GetRole | 500 => recovered
+a role that existed before is used, not changed, and left in place, with adopt: true | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=GetRole | 503 => recovered
+a role that existed before is used, not changed, and left in place, with adopt: true | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=GetRole | lost => recovered
+a role that existed before is used, not changed, and left in place, with adopt: true | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=GetRole | malformed => recovered
+a role that existed before is used, not changed, and left in place, with adopt: true | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=GetRole | reset => recovered
+a role that existed before is used, not changed, and left in place, with adopt: true | iam-role-1 check-readiness | POST iam.amazonaws.com/ Action=GetRole | timeout => recovered
+a role that existed before is used, not changed, and left in place, with adopt: true | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | 429 => recovered
+a role that existed before is used, not changed, and left in place, with adopt: true | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | 500 => recovered
+a role that existed before is used, not changed, and left in place, with adopt: true | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | 503 => recovered
+a role that existed before is used, not changed, and left in place, with adopt: true | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | lost => recovered
+a role that existed before is used, not changed, and left in place, with adopt: true | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | malformed => recovered
+a role that existed before is used, not changed, and left in place, with adopt: true | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | reset => recovered
+a role that existed before is used, not changed, and left in place, with adopt: true | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | timeout => recovered
 a role trusting a condition key with a slash keeps the key whole | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | 429 => recovered
 a role trusting a condition key with a slash keeps the key whole | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | 500 => converged
 a role trusting a condition key with a slash keeps the key whole | iam-role-1 create | POST iam.amazonaws.com/ Action=CreateRole | 503 => recovered
@@ -560,27 +560,27 @@ a user gets its policies and an access key kept only in Monk secrets, and is del
 a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=RemoveUserFromGroup | malformed => recovered
 a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=RemoveUserFromGroup | reset => recovered
 a user gets its policies and an access key kept only in Monk secrets, and is deleted with them | iam-user-1 purge | POST iam.amazonaws.com/ Action=RemoveUserFromGroup | timeout => recovered
-a user that existed before gets no policies or keys and is left in place | iam-user-1 check-readiness | POST iam.amazonaws.com/ Action=GetUser | 429 => recovered
-a user that existed before gets no policies or keys and is left in place | iam-user-1 check-readiness | POST iam.amazonaws.com/ Action=GetUser | 500 => recovered
-a user that existed before gets no policies or keys and is left in place | iam-user-1 check-readiness | POST iam.amazonaws.com/ Action=GetUser | 503 => recovered
-a user that existed before gets no policies or keys and is left in place | iam-user-1 check-readiness | POST iam.amazonaws.com/ Action=GetUser | lost => recovered
-a user that existed before gets no policies or keys and is left in place | iam-user-1 check-readiness | POST iam.amazonaws.com/ Action=GetUser | malformed => recovered
-a user that existed before gets no policies or keys and is left in place | iam-user-1 check-readiness | POST iam.amazonaws.com/ Action=GetUser | reset => recovered
-a user that existed before gets no policies or keys and is left in place | iam-user-1 check-readiness | POST iam.amazonaws.com/ Action=GetUser | timeout => recovered
-a user that existed before gets no policies or keys and is left in place | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | 429 => recovered
-a user that existed before gets no policies or keys and is left in place | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | 500 => recovered
-a user that existed before gets no policies or keys and is left in place | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | 503 => recovered
-a user that existed before gets no policies or keys and is left in place | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | lost => recovered
-a user that existed before gets no policies or keys and is left in place | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | malformed => recovered
-a user that existed before gets no policies or keys and is left in place | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | reset => recovered
-a user that existed before gets no policies or keys and is left in place | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | timeout => recovered
-a user that existed before gets no policies or keys and is left in place | iam-user-1 create | POST iam.amazonaws.com/ Action=ListUserTags | 429 => recovered
-a user that existed before gets no policies or keys and is left in place | iam-user-1 create | POST iam.amazonaws.com/ Action=ListUserTags | 500 => recovered
-a user that existed before gets no policies or keys and is left in place | iam-user-1 create | POST iam.amazonaws.com/ Action=ListUserTags | 503 => recovered
-a user that existed before gets no policies or keys and is left in place | iam-user-1 create | POST iam.amazonaws.com/ Action=ListUserTags | lost => recovered
-a user that existed before gets no policies or keys and is left in place | iam-user-1 create | POST iam.amazonaws.com/ Action=ListUserTags | malformed => recovered
-a user that existed before gets no policies or keys and is left in place | iam-user-1 create | POST iam.amazonaws.com/ Action=ListUserTags | reset => recovered
-a user that existed before gets no policies or keys and is left in place | iam-user-1 create | POST iam.amazonaws.com/ Action=ListUserTags | timeout => recovered
+a user that existed before gets no policies or keys and is left in place, with adopt: true | iam-user-1 check-readiness | POST iam.amazonaws.com/ Action=GetUser | 429 => recovered
+a user that existed before gets no policies or keys and is left in place, with adopt: true | iam-user-1 check-readiness | POST iam.amazonaws.com/ Action=GetUser | 500 => recovered
+a user that existed before gets no policies or keys and is left in place, with adopt: true | iam-user-1 check-readiness | POST iam.amazonaws.com/ Action=GetUser | 503 => recovered
+a user that existed before gets no policies or keys and is left in place, with adopt: true | iam-user-1 check-readiness | POST iam.amazonaws.com/ Action=GetUser | lost => recovered
+a user that existed before gets no policies or keys and is left in place, with adopt: true | iam-user-1 check-readiness | POST iam.amazonaws.com/ Action=GetUser | malformed => recovered
+a user that existed before gets no policies or keys and is left in place, with adopt: true | iam-user-1 check-readiness | POST iam.amazonaws.com/ Action=GetUser | reset => recovered
+a user that existed before gets no policies or keys and is left in place, with adopt: true | iam-user-1 check-readiness | POST iam.amazonaws.com/ Action=GetUser | timeout => recovered
+a user that existed before gets no policies or keys and is left in place, with adopt: true | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | 429 => recovered
+a user that existed before gets no policies or keys and is left in place, with adopt: true | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | 500 => recovered
+a user that existed before gets no policies or keys and is left in place, with adopt: true | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | 503 => recovered
+a user that existed before gets no policies or keys and is left in place, with adopt: true | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | lost => recovered
+a user that existed before gets no policies or keys and is left in place, with adopt: true | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | malformed => recovered
+a user that existed before gets no policies or keys and is left in place, with adopt: true | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | reset => recovered
+a user that existed before gets no policies or keys and is left in place, with adopt: true | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | timeout => recovered
+a user that existed before gets no policies or keys and is left in place, with adopt: true | iam-user-1 create | POST iam.amazonaws.com/ Action=ListUserTags | 429 => recovered
+a user that existed before gets no policies or keys and is left in place, with adopt: true | iam-user-1 create | POST iam.amazonaws.com/ Action=ListUserTags | 500 => recovered
+a user that existed before gets no policies or keys and is left in place, with adopt: true | iam-user-1 create | POST iam.amazonaws.com/ Action=ListUserTags | 503 => recovered
+a user that existed before gets no policies or keys and is left in place, with adopt: true | iam-user-1 create | POST iam.amazonaws.com/ Action=ListUserTags | lost => recovered
+a user that existed before gets no policies or keys and is left in place, with adopt: true | iam-user-1 create | POST iam.amazonaws.com/ Action=ListUserTags | malformed => recovered
+a user that existed before gets no policies or keys and is left in place, with adopt: true | iam-user-1 create | POST iam.amazonaws.com/ Action=ListUserTags | reset => recovered
+a user that existed before gets no policies or keys and is left in place, with adopt: true | iam-user-1 create | POST iam.amazonaws.com/ Action=ListUserTags | timeout => recovered
 a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | 429 => recovered
 a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | 500 => recovered
 a user's policies and key follow the definition | iam-user-1 create | POST iam.amazonaws.com/ Action=AttachUserPolicy | 503 => recovered
@@ -679,6 +679,48 @@ a user's policies and key follow the definition | iam-user-1 update | POST iam.a
 a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=UntagUser | malformed => duplicate
 a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=UntagUser | reset => recovered
 a user's policies and key follow the definition | iam-user-1 update | POST iam.amazonaws.com/ Action=UntagUser | timeout => recovered
+adoption: an IAM policy someone else made is refused without adopt: true | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | 429 => converged
+adoption: an IAM policy someone else made is refused without adopt: true | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | 500 => converged
+adoption: an IAM policy someone else made is refused without adopt: true | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | 503 => converged
+adoption: an IAM policy someone else made is refused without adopt: true | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | lost => converged
+adoption: an IAM policy someone else made is refused without adopt: true | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | malformed => converged
+adoption: an IAM policy someone else made is refused without adopt: true | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | reset => converged
+adoption: an IAM policy someone else made is refused without adopt: true | iam-policy-1 create | POST iam.amazonaws.com/ Action=GetPolicy | timeout => converged
+adoption: an IAM policy someone else made is refused without adopt: true | iam-policy-1 create | POST iam.amazonaws.com/ Action=ListPolicyTags | 429 => converged
+adoption: an IAM policy someone else made is refused without adopt: true | iam-policy-1 create | POST iam.amazonaws.com/ Action=ListPolicyTags | 500 => converged
+adoption: an IAM policy someone else made is refused without adopt: true | iam-policy-1 create | POST iam.amazonaws.com/ Action=ListPolicyTags | 503 => converged
+adoption: an IAM policy someone else made is refused without adopt: true | iam-policy-1 create | POST iam.amazonaws.com/ Action=ListPolicyTags | lost => converged
+adoption: an IAM policy someone else made is refused without adopt: true | iam-policy-1 create | POST iam.amazonaws.com/ Action=ListPolicyTags | malformed => converged
+adoption: an IAM policy someone else made is refused without adopt: true | iam-policy-1 create | POST iam.amazonaws.com/ Action=ListPolicyTags | reset => converged
+adoption: an IAM policy someone else made is refused without adopt: true | iam-policy-1 create | POST iam.amazonaws.com/ Action=ListPolicyTags | timeout => converged
+adoption: an IAM policy someone else made is refused without adopt: true | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 429 => converged
+adoption: an IAM policy someone else made is refused without adopt: true | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 500 => converged
+adoption: an IAM policy someone else made is refused without adopt: true | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | 503 => converged
+adoption: an IAM policy someone else made is refused without adopt: true | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | lost => converged
+adoption: an IAM policy someone else made is refused without adopt: true | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | malformed => converged
+adoption: an IAM policy someone else made is refused without adopt: true | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | reset => converged
+adoption: an IAM policy someone else made is refused without adopt: true | iam-policy-1 create | POST sts.amazonaws.com/ Action=GetCallerIdentity | timeout => converged
+adoption: an IAM role someone else made is refused without adopt: true | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | 429 => converged
+adoption: an IAM role someone else made is refused without adopt: true | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | 500 => converged
+adoption: an IAM role someone else made is refused without adopt: true | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | 503 => converged
+adoption: an IAM role someone else made is refused without adopt: true | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | lost => converged
+adoption: an IAM role someone else made is refused without adopt: true | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | malformed => converged
+adoption: an IAM role someone else made is refused without adopt: true | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | reset => converged
+adoption: an IAM role someone else made is refused without adopt: true | iam-role-1 create | POST iam.amazonaws.com/ Action=GetRole | timeout => converged
+adoption: an IAM user someone else made is refused without adopt: true | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | 429 => converged
+adoption: an IAM user someone else made is refused without adopt: true | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | 500 => converged
+adoption: an IAM user someone else made is refused without adopt: true | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | 503 => converged
+adoption: an IAM user someone else made is refused without adopt: true | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | lost => converged
+adoption: an IAM user someone else made is refused without adopt: true | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | malformed => converged
+adoption: an IAM user someone else made is refused without adopt: true | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | reset => converged
+adoption: an IAM user someone else made is refused without adopt: true | iam-user-1 create | POST iam.amazonaws.com/ Action=GetUser | timeout => converged
+adoption: an IAM user someone else made is refused without adopt: true | iam-user-1 create | POST iam.amazonaws.com/ Action=ListUserTags | 429 => converged
+adoption: an IAM user someone else made is refused without adopt: true | iam-user-1 create | POST iam.amazonaws.com/ Action=ListUserTags | 500 => converged
+adoption: an IAM user someone else made is refused without adopt: true | iam-user-1 create | POST iam.amazonaws.com/ Action=ListUserTags | 503 => converged
+adoption: an IAM user someone else made is refused without adopt: true | iam-user-1 create | POST iam.amazonaws.com/ Action=ListUserTags | lost => converged
+adoption: an IAM user someone else made is refused without adopt: true | iam-user-1 create | POST iam.amazonaws.com/ Action=ListUserTags | malformed => converged
+adoption: an IAM user someone else made is refused without adopt: true | iam-user-1 create | POST iam.amazonaws.com/ Action=ListUserTags | reset => converged
+adoption: an IAM user someone else made is refused without adopt: true | iam-user-1 create | POST iam.amazonaws.com/ Action=ListUserTags | timeout => converged
 an unchanged policy document makes no new version | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | 429 => recovered
 an unchanged policy document makes no new version | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | 500 => converged
 an unchanged policy document makes no new version | iam-policy-1 create | POST iam.amazonaws.com/ Action=CreatePolicy | 503 => recovered

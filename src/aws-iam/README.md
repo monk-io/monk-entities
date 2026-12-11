@@ -35,6 +35,7 @@ The credentials need the IAM permissions for what the entities do, e.g.
 | `path` | no | Path, `/` by default; fixed once the policy exists |
 | `policy_description` | no | Description; fixed once the policy exists |
 | `tags` | no | Tags |
+| `adopt` | no | Use a policy of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such a policy is refused |
 | `region` | no | Not used by IAM; kept for compatibility |
 
 ### iam-role
@@ -48,6 +49,7 @@ The credentials need the IAM permissions for what the entities do, e.g.
 | `max_session_duration` | no | Longest session in seconds, 3600 to 43200 (3600 by default) |
 | `attached_policies` | no | ARNs of managed policies to attach |
 | `tags` | no | Tags |
+| `adopt` | no | Use a role of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such a role is refused |
 | `region` | no | Not used by IAM; kept for compatibility |
 
 ### iam-user
@@ -62,6 +64,7 @@ The credentials need the IAM permissions for what the entities do, e.g.
 | `access_key_id_secret_ref` | no | Monk secret for the key ID, `<user_name>-access-key-id` by default |
 | `secret_access_key_secret_ref` | no | Monk secret for the secret key, `<user_name>-secret-access-key` by default |
 | `tags` | no | Tags |
+| `adopt` | no | Use a user of this name that someone else made, as it is: Monk never changes or deletes it, nor gives it policies or keys. Without it, such a user is refused |
 | `region` | no | Printed by `get-credentials` only |
 
 Policy documents may be given as YAML maps. Monk turns a map key with a
@@ -91,8 +94,10 @@ entity. A create that finds a role, policy or user of its name already:
 
 - with its own owner tag (made by an earlier run whose answer was lost)
   takes it as its own;
-- otherwise uses it as it is (`existing: true`): its trust policy, document,
-  policies and access keys are not changed, and delete leaves it in place.
+- otherwise it is someone else's, and is refused unless the definition
+  sets `adopt: true`; then it is used as it is (`existing: true`): its trust
+  policy, document, tags, policies and access keys are not changed, and
+  delete leaves it in place.
 
 **iam-policy.** Update writes a new default version when the document
 differs from the one in force (comparing JSON, not text), deleting the

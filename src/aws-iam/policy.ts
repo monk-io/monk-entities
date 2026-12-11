@@ -1,8 +1,8 @@
 import cli from "cli";
 import { action, Args } from "monkec/base";
-import { ensureCreated, deleteIfExists } from "monkec/resilience";
+import { ensureOwned, leaveAdopted, deleteIfExists, OWNER_TAG } from "monkec/resilience";
 import {
-    AWSIAMEntity, AWSIAMDefinition, AWSIAMState, OWNER_TAG,
+    AWSIAMEntity, AWSIAMDefinition, AWSIAMState,
     xmlText, xmlMembers, decodeDocument, flatStrings, policyJson, canonicalJson, tagParams, isNoSuchEntity,
 } from "./iam-base.ts";
 
@@ -28,6 +28,8 @@ export interface IAMPolicyDefinition extends AWSIAMDefinition {
     policy_description?: string;
     /** @description Tags for the policy */
     tags?: Record<string, string>;
+    /** @description Use a policy of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such a policy is refused */
+    adopt?: boolean;
 }
 
 /**
@@ -54,8 +56,9 @@ export interface IAMPolicyState extends AWSIAMState {
  * Creates a customer managed IAM policy, writes a new default version when
  * the document changes (removing the oldest when IAM's limit of five is
  * reached), and on delete detaches it from everything and deletes it with
- * all its versions. A policy of that name that this entity did not make is
- * used but left alone.
+ * all its versions. A policy of that name that someone else made is
+ * refused, unless the definition sets `adopt: true`: then it is used as it
+ * is, never changed or deleted.
  *
  * ## Secrets
  * - Reads: none (authenticated via AWS provider)
@@ -76,7 +79,7 @@ export class IAMPolicy extends AWSIAMEntity<IAMPolicyDefinition, IAMPolicyState>
     override create(): void {
         const d = this.definition;
         const arn = this.policyArn();
-        const { resource: xml, adopted } = ensureCreated<string>({
+        const { resource: xml, existing, created } = ensureOwned<string>({
             find: () => this.iamGet("GetPolicy", { PolicyArn: arn }),
             create: () => this.iam("CreatePolicy", {
                 PolicyName: d.policy_name,
@@ -85,28 +88,23 @@ export class IAMPolicy extends AWSIAMEntity<IAMPolicyDefinition, IAMPolicyState>
                 Description: d.policy_description,
                 ...tagParams({ ...flatStrings(d.tags), [OWNER_TAG]: this.path }),
             }, false),
+            ownerOf: () => this.ownerOf("Policy", "PolicyArn", arn),
+            owner: this.path,
+            adopt: d.adopt,
+            ownedBefore: !!this.state.policy_arn && !this.state.existing,
             what: `IAM policy ${d.policy_name}`,
             verifyAttempts: 5,
         });
-        // A policy found first is this entity's only if it carries its owner tag:
-        // one made on an earlier run whose answer was lost.
-        const owned = !adopted || this.ownerOf("Policy", "PolicyArn", arn) === this.path;
         this.record(xml);
-        this.state.existing = !owned;
-        if (!owned) {
-            cli.output(`IAM policy ${d.policy_name} existed before; using it as it is and leaving it in place`);
-            return;
-        }
-        if (adopted) this.syncDocument();
-        cli.output(`${adopted ? "found" : "created"} IAM policy ${d.policy_name}`);
+        this.state.existing = existing;
+        if (existing) return;
+        if (!created) this.syncDocument();
+        cli.output(`${created ? "created" : "found"} IAM policy ${d.policy_name}`);
     }
 
     override update(): void {
         const d = this.definition;
-        if (this.state.existing) {
-            cli.output(`IAM policy ${d.policy_name} existed before; leaving it as it is`);
-            return;
-        }
+        if (leaveAdopted(this.state.existing, `IAM policy ${d.policy_name}`, "update")) return;
         const xml = this.state.policy_arn ? this.iamGet("GetPolicy", { PolicyArn: this.state.policy_arn }) : undefined;
         if (!xml) {
             this.create();
@@ -124,10 +122,7 @@ export class IAMPolicy extends AWSIAMEntity<IAMPolicyDefinition, IAMPolicyState>
             cli.output(`IAM policy ${d.policy_name} was never created; nothing to delete`);
             return;
         }
-        if (this.state.existing) {
-            cli.output(`IAM policy ${d.policy_name} existed before; leaving it in place`);
-            return;
-        }
+        if (leaveAdopted(this.state.existing, `IAM policy ${d.policy_name}`, "delete")) return;
         try {
             this.detachEverywhere(arn);
             for (const v of this.versions(arn).filter((v) => !v.isDefault)) {

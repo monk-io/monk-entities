@@ -23,7 +23,7 @@ that grant them permissions.
 - **Custom policies**: Write policy documents in YAML or JSON and attach them to roles and users
 - **Programmatic users**: Create a user with an access key; the key goes to Monk secrets, never to state or logs
 - **Key rotation**: `regenerate-access-keys` writes a new key to the secrets before deleting the old one
-- **Safe adoption**: A role, policy or user that exists already is used as it is and left in place on delete
+- **Adoption**: A role, policy or user of the same name that someone else made is refused, unless the definition sets `adopt: true`; then it is used read-only: never changed, and left in place on delete
 - **Costs**: IAM is free; there are no cost actions
 
 Steps:

@@ -1,10 +1,11 @@
 // Tests for the aws-iam entities, run by `monk entity test src/aws-iam`,
 // against the fake IAM API in fake-iam.ts.
 import { test, expect, Test } from "monk/test";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
 import { IAMRole, IAMRoleDefinition } from "../role.ts";
 import { IAMPolicy, IAMPolicyDefinition } from "../policy.ts";
 import { IAMUser, IAMUserDefinition } from "../user.ts";
-import { iam, sts, IAMState, FakeRole, FakeUser, ACCOUNT } from "./fake-iam.ts";
+import { iam, sts, IAMState, FakeRole, FakeUser, FakePolicy, ACCOUNT } from "./fake-iam.ts";
 
 const TRUST = {
     Version: "2012-10-17",
@@ -122,11 +123,11 @@ test("a role follows its definition on update", (t) => {
     if (!t.exploring) expect(api.state.changes.length).toBe(before);
 });
 
-test("a role that existed before is used, not changed, and left in place", (t) => {
+test("a role that existed before is used, not changed, and left in place, with adopt: true", (t) => {
     aws(t);
     const api = t.use(iam);
     const theirs = foreignRole(api.state);
-    const r = t.entity(IAMRole, ROLE);
+    const r = t.entity(IAMRole, { ...ROLE, adopt: true });
     r.create();
     expect(r.state.existing).toBe(true);
     expect(r.state.role_arn).toBe(theirs.arn);
@@ -134,7 +135,7 @@ test("a role that existed before is used, not changed, and left in place", (t) =
     // Its policies are its owner's business.
     expect(theirs.attached).toEqual(["arn:aws:iam::aws:policy/Theirs"]);
 
-    r.redefine({ ...ROLE, role_description: "mine now?" });
+    r.redefine({ ...ROLE, role_description: "mine now?", adopt: true });
     r.update();
     expect(theirs.description).toBe(undefined);
 
@@ -268,7 +269,7 @@ test("an unchanged policy document makes no new version", (t) => {
     expect(api.state.policies.get(POLICY_ARN)!.versions.length).toBe(1);
 });
 
-test("a policy that existed before is used, not changed, and left in place", (t) => {
+test("a policy that existed before is used, not changed, and left in place, with adopt: true", (t) => {
     aws(t);
     const api = t.use(iam);
     const other = t.entity(IAMPolicy, POLICY);
@@ -276,7 +277,7 @@ test("a policy that existed before is used, not changed, and left in place", (t)
     api.state.policies.get(POLICY_ARN)!.tags["monk.io/owner"] = "someone/else";
     api.state.changes = [];
 
-    const p = t.entity(IAMPolicy, { ...POLICY, policy_document: { Version: "2012-10-17", Statement: [{ Effect: "Deny", Action: "*", Resource: "*" }] } });
+    const p = t.entity(IAMPolicy, { ...POLICY, adopt: true, policy_document: { Version: "2012-10-17", Statement: [{ Effect: "Deny", Action: "*", Resource: "*" }] } });
     p.create();
     expect(p.state.existing).toBe(true);
     expect(p.state.policy_arn).toBe(POLICY_ARN);
@@ -325,18 +326,18 @@ test("a user gets its policies and an access key kept only in Monk secrets, and 
     expect(u.state.access_key_id ?? undefined).toBe(undefined);
 });
 
-test("a user that existed before gets no policies or keys and is left in place", (t) => {
+test("a user that existed before gets no policies or keys and is left in place, with adopt: true", (t) => {
     aws(t);
     const api = t.use(iam);
     const theirs = foreignUser(api.state);
-    const u = t.entity(IAMUser, USER);
+    const u = t.entity(IAMUser, { ...USER, adopt: true });
     u.create();
     u.waitReady();
     expect(u.state.existing).toBe(true);
     expect(u.state.access_key_id ?? undefined).toBe(undefined);
     expect(theirs.attached).toEqual(["arn:aws:iam::aws:policy/Theirs"]);
     expect(theirs.keys.map((k) => k.id)).toEqual(["AKIATHEIRS"]);
-    expect(() => u.do("create-access-keys")).toThrow(/existed before/);
+    expect(() => u.do("create-access-keys")).toThrow(/adopt: true/);
 
     u.update();
     u.delete();
@@ -399,3 +400,51 @@ test("a lost CreateAccessKey answer is not sent again in the same step", (t) => 
     expect(u.state.existing).toBe(false);
     expect(live.keys.map((k) => k.id)).toEqual([u.state.access_key_id!]);
 }, { explore: false });
+
+// ---- the adoption rule (doc/resilience.md): someone else's role, policy or
+// user is refused without adopt: true, used as it is with it, and one whose
+// create answer was lost is this entity's.
+
+/** A policy someone else made, before any entity. */
+function foreignPolicy(s: IAMState): FakePolicy {
+    const p: FakePolicy = {
+        name: "shop-read", arn: POLICY_ARN, id: "ANPAOTHER", path: "/shop/", tags: { owner: "someone" },
+        versions: [{ id: "v1", doc: '{"Version":"2012-10-17","Statement":[]}', isDefault: true, created: "2025-01-01T00:00:00Z" }], nextVersion: 2, hiddenFor: 0,
+    };
+    s.policies.set(p.arn, p);
+    return p;
+}
+
+const lose = (t: Test, action: string) =>
+    t.fault("POST https://iam.amazonaws.com/", "lost", { times: 1, when: (req) => req.body.indexOf(`Action=${action}&`) === 0 });
+
+let contractApi: any;
+adoptionContract("an IAM role", {
+    entity: IAMRole,
+    definition: ROLE,
+    setup: (t) => { aws(t); contractApi = t.use(iam); },
+    foreign: (_t) => { foreignRole(contractApi.state); },
+    exists: (_t) => contractApi.state.roles.has("shop-lambda"),
+    writes: (_t) => contractApi.state.changes.length,
+    loseCreate: (t) => lose(t, "CreateRole"),
+});
+
+adoptionContract("an IAM policy", {
+    entity: IAMPolicy,
+    definition: POLICY,
+    setup: (t) => { aws(t); contractApi = t.use(iam); },
+    foreign: (_t) => { foreignPolicy(contractApi.state); },
+    exists: (_t) => contractApi.state.policies.has(POLICY_ARN),
+    writes: (_t) => contractApi.state.changes.length,
+    loseCreate: (t) => lose(t, "CreatePolicy"),
+});
+
+adoptionContract("an IAM user", {
+    entity: IAMUser,
+    definition: USER,
+    setup: (t) => { aws(t); contractApi = t.use(iam); },
+    foreign: (_t) => { foreignUser(contractApi.state); },
+    exists: (_t) => contractApi.state.users.has("shop-ci"),
+    writes: (_t) => contractApi.state.changes.length,
+    loseCreate: (t) => lose(t, "CreateUser"),
+});

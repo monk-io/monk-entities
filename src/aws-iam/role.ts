@@ -1,8 +1,8 @@
 import cli from "cli";
 import { action, Args } from "monkec/base";
-import { ensureCreated, deleteIfExists } from "monkec/resilience";
+import { ensureOwned, leaveAdopted, deleteIfExists, OWNER_TAG } from "monkec/resilience";
 import {
-    AWSIAMEntity, AWSIAMDefinition, AWSIAMState, OWNER_TAG,
+    AWSIAMEntity, AWSIAMDefinition, AWSIAMState,
     xmlText, xmlTags, decodeDocument, flatStrings, policyJson, canonicalJson, tagParams, iamErrorCode, isNoSuchEntity,
 } from "./iam-base.ts";
 
@@ -33,6 +33,8 @@ export interface IAMRoleDefinition extends AWSIAMDefinition {
     tags?: Record<string, string>;
     /** @description ARNs of managed policies to attach to the role */
     attached_policies?: string[];
+    /** @description Use a role of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such a role is refused */
+    adopt?: boolean;
 }
 
 /**
@@ -53,7 +55,9 @@ export interface IAMRoleState extends AWSIAMState {
  * Creates an IAM role with a trust policy and attaches managed policies to
  * it; keeps both, the description, session length and tags in line with the
  * definition, and deletes the role (detaching its policies first) on delete.
- * A role of that name that this entity did not make is used but left alone.
+ * A role of that name that someone else made is refused, unless the
+ * definition sets `adopt: true`: then it is used as it is, never changed or
+ * deleted.
  *
  * ## Secrets
  * - Reads: none (authenticated via AWS provider)
@@ -76,7 +80,7 @@ export class IAMRole extends AWSIAMEntity<IAMRoleDefinition, IAMRoleState> {
 
     override create(): void {
         const d = this.definition;
-        const { resource: xml, adopted } = ensureCreated<string>({
+        const { resource: xml, existing, created } = ensureOwned<string>({
             find: () => this.getRole(),
             create: () => this.iam("CreateRole", {
                 RoleName: d.role_name,
@@ -86,29 +90,24 @@ export class IAMRole extends AWSIAMEntity<IAMRoleDefinition, IAMRoleState> {
                 MaxSessionDuration: d.max_session_duration,
                 ...tagParams({ ...flatStrings(d.tags), [OWNER_TAG]: this.path }),
             }, false),
+            ownerOf: (found) => xmlTags(found)[OWNER_TAG],
+            owner: this.path,
+            adopt: d.adopt,
+            ownedBefore: !!this.state.role_arn && !this.state.existing,
             what: `IAM role ${d.role_name}`,
             verifyAttempts: 5,
         });
-        // A role found first is this entity's only if it carries its owner tag:
-        // one made on an earlier run whose answer was lost.
-        const owned = !adopted || xmlTags(xml)[OWNER_TAG] === this.path;
         this.record(xml);
-        this.state.existing = !owned;
-        if (!owned) {
-            cli.output(`IAM role ${d.role_name} existed before; using it as it is and leaving it in place`);
-            return;
-        }
+        this.state.existing = existing;
+        if (existing) return;
         // A role just made has no policies, and IAM may not list it yet.
-        this.attachPolicies(adopted ? this.attachedPolicies() : []);
-        cli.output(`${adopted ? "found" : "created"} IAM role ${d.role_name}`);
+        this.attachPolicies(created ? [] : this.attachedPolicies());
+        cli.output(`${created ? "created" : "found"} IAM role ${d.role_name}`);
     }
 
     override update(): void {
         const d = this.definition;
-        if (this.state.existing) {
-            cli.output(`IAM role ${d.role_name} existed before; leaving it as it is`);
-            return;
-        }
+        if (leaveAdopted(this.state.existing, `IAM role ${d.role_name}`, "update")) return;
         const xml = this.state.role_arn ? this.getRole() : undefined;
         if (!xml) {
             this.create();
@@ -150,10 +149,7 @@ export class IAMRole extends AWSIAMEntity<IAMRoleDefinition, IAMRoleState> {
             cli.output(`IAM role ${d.role_name} was never created; nothing to delete`);
             return;
         }
-        if (this.state.existing) {
-            cli.output(`IAM role ${d.role_name} existed before; leaving it in place`);
-            return;
-        }
+        if (leaveAdopted(this.state.existing, `IAM role ${d.role_name}`, "delete")) return;
         try {
             for (const arn of this.attachedPolicies()) {
                 deleteIfExists(() => this.iam("DetachRolePolicy", { RoleName: d.role_name, PolicyArn: arn }, true));
