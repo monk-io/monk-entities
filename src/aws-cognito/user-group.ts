@@ -1,5 +1,5 @@
 import { action, Args } from "monkec/base";
-import { ensureCreated } from "monkec/resilience";
+import { ensureOwned, leaveAdopted } from "monkec/resilience";
 import cli from "cli";
 import { AWSCognitoEntity, cognitoErrorType, isNotFound, isoDate, type AWSCognitoDefinition, type AWSCognitoState } from "./cognito-base.ts";
 
@@ -36,7 +36,19 @@ export interface UserGroupDefinition extends AWSCognitoDefinition {
      * @description ARN of an IAM role the group's members get from an identity pool
      */
     role_arn?: string;
+
+    /**
+     * @description Use a group of this name in the pool that someone else made, as it is: Monk never changes or deletes it (add-user and remove-user still work). Without it, such a group is refused
+     */
+    adopt?: boolean;
 }
+
+// ownership: state-only. Groups carry no tags. Their description could hold
+// a marker, but it is the definition's group_description, shown to whoever
+// manages the pool, and a group's settings are the user's to set; so a group
+// with the definition's name found before the create is someone else's
+// (refused unless adopt: true), and only one this entity's state records, or
+// one a create whose answer was lost made in the same step, is its own.
 
 /**
  * State interface for AWS Cognito User Group entity.
@@ -75,8 +87,9 @@ interface GroupResponse {
  * Users are put in a group with the add-user action, and taken out with
  * remove-user; deleting the group takes everyone out of it.
  *
- * A group that already exists under the name is adopted as is: it is
- * neither changed nor deleted by this entity.
+ * A group of the same name that this entity didn't make is refused, unless
+ * the definition sets adopt: true; an adopted group is used as it is: neither
+ * changed nor deleted by this entity (add-user and remove-user still work).
  *
  * ## Secrets
  * - Reads: none (authenticated via AWS provider)
@@ -140,9 +153,12 @@ export class UserGroup extends AWSCognitoEntity<UserGroupDefinition, UserGroupSt
     override create(): void {
         this.validate();
         const { user_pool_id: userPoolId, group_name: name } = this.definition;
-        const { resource, adopted } = ensureCreated<GroupResponse>({
+        const { resource, existing } = ensureOwned<GroupResponse>({
             what: `group ${name}`,
             find: () => this.getGroup(userPoolId, name),
+            owner: this.path,
+            adopt: this.definition.adopt,
+            ownedBefore: this.state.group_name === name && this.state.user_pool_id === userPoolId && !this.state.existing,
             create: () => {
                 const response = this.makeCognitoIdpRequest("CreateGroup", { UserPoolId: userPoolId, GroupName: name, ...this.settings() });
                 const group = response.Group as GroupResponse | undefined;
@@ -150,13 +166,14 @@ export class UserGroup extends AWSCognitoEntity<UserGroupDefinition, UserGroupSt
                 return group;
             },
         });
-        this.setState(resource, adopted);
-        cli.output(adopted
-            ? `Group ${name} already exists in ${userPoolId}; adopted as is (it will not be changed or deleted by this entity)`
+        this.setState(resource, existing);
+        cli.output(existing
+            ? `Group ${name} in ${userPoolId} adopted as it is (it will not be changed or deleted by this entity)`
             : `Group ${name} created in ${userPoolId}`);
     }
 
     override update(): void {
+        if (leaveAdopted(this.state.existing, `group ${this.state.group_name ?? this.definition.group_name}`, "update")) return;
         if (!this.state.group_name) {
             this.create();
             return;
@@ -164,10 +181,6 @@ export class UserGroup extends AWSCognitoEntity<UserGroupDefinition, UserGroupSt
         this.validate();
         if (this.definition.group_name !== this.state.group_name || this.definition.user_pool_id !== this.state.user_pool_id) {
             throw new Error(`A group's name and user pool cannot be changed (it is ${this.state.group_name} in ${this.state.user_pool_id}); delete and recreate the entity instead`);
-        }
-        if (this.state.existing) {
-            cli.output(`Group ${this.state.group_name} was adopted, not created by this entity; leaving it as it is`);
-            return;
         }
         let response: Record<string, unknown>;
         try {
@@ -193,9 +206,7 @@ export class UserGroup extends AWSCognitoEntity<UserGroupDefinition, UserGroupSt
             cli.output("Group was never created; nothing to delete");
             return;
         }
-        if (this.state.existing) {
-            cli.output(`Group ${this.state.group_name} was adopted; leaving it in place`);
-        } else {
+        if (!leaveAdopted(this.state.existing, `group ${this.state.group_name}`, "delete")) {
             try {
                 this.makeCognitoIdpRequest("DeleteGroup", { UserPoolId: this.state.user_pool_id, GroupName: this.state.group_name });
                 cli.output(`Group ${this.state.group_name} deleted`);

@@ -95,7 +95,8 @@ test("a user pool with Lambda triggers is created, updated and deleted", (t) => 
     expect(updated.LambdaConfig).toEqual({ CustomMessage: CUSTOM_MESSAGE, PostConfirmation: POST_CONFIRM });
     expect(updated.MfaConfiguration).toBe("OPTIONAL");
     expect(updated.AutoVerifiedAttributes).toEqual(["email"]);
-    expect(updated.UserPoolTags).toEqual({ team: "shop" });
+    expect(updated.UserPoolTags).toEqual({ team: "shop", "monk.io/owner": updated.UserPoolTags["monk.io/owner"] });
+    expect(updated.UserPoolTags["monk.io/owner"]).toContain("user-pool");
 
     p.redefine({ ...POOL, lambda_config: undefined });
     p.update();
@@ -106,14 +107,18 @@ test("a user pool with Lambda triggers is created, updated and deleted", (t) => 
     expect(p.state.user_pool_id).toBeFalsy();
 });
 
-test("a user pool that already exists is adopted and left in place", (t) => {
+test("a user pool someone else made is refused, and with adopt: true used as it is and left in place", (t) => {
     aws(t);
     const api = t.use(cognito);
     readyPool(t);
-    const other = t.entity(UserPool, { ...POOL, mfa_configuration: "ON" });
+    const refused = t.entity(UserPool, { ...POOL, mfa_configuration: "ON" });
+    expect(() => refused.create()).toThrow(/adopt: true/);
+    const other = t.entity(UserPool, { ...POOL, mfa_configuration: "ON", adopt: true });
     other.create();
     expect(other.state.existing).toBe(true);
     other.update();
+    other.do("costs");
+    expect(JSON.parse(other.output[other.output.length - 1]).costs.month.amount).toBe("0");
     other.waitDeleted();
     expect(api.state.pools.size).toBe(1);
     expect([...api.state.pools.values()][0].MfaConfiguration).toBe("OFF");

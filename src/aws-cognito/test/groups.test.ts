@@ -94,13 +94,15 @@ test("a group is created, updated, gets members and is deleted", (t) => {
     expect(api.state.groups.size).toBe(0);
 });
 
-test("a group that exists already is adopted, left as it is and not deleted", (t) => {
+test("a group someone else made is refused, and with adopt: true left as it is and not deleted", (t) => {
     aws(t);
     const api = t.use(cognito);
     const p = poolWithUser(t);
     const theirs = group(t, p.state.user_pool_id!, { precedence: 1 });
     theirs.create();
-    const ours = group(t, p.state.user_pool_id!, { precedence: 9 });
+    const refused = group(t, p.state.user_pool_id!, { precedence: 9 });
+    expect(() => refused.create()).toThrow(/adopt: true/);
+    const ours = group(t, p.state.user_pool_id!, { precedence: 9, adopt: true });
     ours.create();
     ours.waitReady();
     expect(ours.state.existing).toBe(true);

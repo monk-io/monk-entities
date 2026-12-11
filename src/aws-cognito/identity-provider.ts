@@ -1,6 +1,13 @@
 import { AWSCognitoEntity, isoDate, type AWSCognitoDefinition, type AWSCognitoState } from "./cognito-base.ts";
 import { action } from "monkec/base";
+import { ensureOwned, leaveAdopted } from "monkec/resilience";
 import cli from "cli";
+
+// ownership: state-only. Identity providers carry no tags, and their name is
+// the definition's, so a provider with that name found before the create is
+// someone else's (refused unless adopt: true); only one this entity's state
+// records, or one a create whose answer was lost made in the same step, is
+// its own.
 
 /**
  * Interface for Identity Provider-specific definition properties
@@ -12,6 +19,10 @@ export interface IdentityProviderDefinition extends AWSCognitoDefinition {
     provider_details: Record<string, string>;
     attribute_mapping?: Record<string, string>;
     idp_identifiers?: string[];
+    /**
+     * @description Use a provider of this name in the pool that someone else made, as it is: Monk never changes or deletes it. Without it, such a provider is refused
+     */
+    adopt?: boolean;
 }
 
 /**
@@ -198,26 +209,26 @@ export class IdentityProvider extends AWSCognitoEntity<IdentityProviderDefinitio
             // Validate configuration first
             this.validateProviderConfiguration();
 
-            // Check if provider already exists (pre-existing)
-            const existingProvider = this.checkIdentityProviderExists(userPoolId, providerName);
-            if (existingProvider && existingProvider.IdentityProvider) {
-                console.log(`Found existing Identity Provider: ${providerName}`);
-                const state = formatIdentityProviderState(existingProvider.IdentityProvider as Record<string, unknown>, true);
-                Object.assign(this.state, state);
-                return;
-            }
-
-            // Create new provider
-            console.log(`Creating Identity Provider: ${providerName} of type ${this.getProviderType()} in User Pool: ${userPoolId}`);
-            const params = this.buildCreateIdentityProviderParams();
-            const response = this.makeCognitoIdpRequest('CreateIdentityProvider', params);
-
-            if (response.IdentityProvider) {
-                const state = formatIdentityProviderState(response.IdentityProvider as Record<string, unknown>, false);
-                Object.assign(this.state, state);
+            const { resource, existing, created } = ensureOwned<Record<string, unknown>>({
+                what: `Identity Provider ${providerName}`,
+                find: () => (this.checkIdentityProviderExists(userPoolId, providerName)?.IdentityProvider as Record<string, unknown> | undefined) ?? null,
+                create: () => {
+                    console.log(`Creating Identity Provider: ${providerName} of type ${this.getProviderType()} in User Pool: ${userPoolId}`);
+                    const response = this.makeCognitoIdpRequest('CreateIdentityProvider', this.buildCreateIdentityProviderParams());
+                    if (!response.IdentityProvider) {
+                        throw new Error('Identity Provider creation response missing IdentityProvider data');
+                    }
+                    return response.IdentityProvider as Record<string, unknown>;
+                },
+                owner: this.path,
+                adopt: this.definition.adopt,
+                ownedBefore: this.state.provider_name === providerName && !this.state.existing,
+            });
+            Object.assign(this.state, formatIdentityProviderState(resource, existing));
+            if (existing) {
+                console.log(`Identity Provider ${providerName} adopted as it is`);
+            } else if (created) {
                 console.log(`Successfully created Identity Provider: ${providerName}`);
-            } else {
-                throw new Error('Identity Provider creation response missing IdentityProvider data');
             }
         } catch (error) {
             throw new Error(`Failed to create Identity Provider ${providerName}: ${error instanceof Error ? error.message : 'Unknown error'}`);
@@ -228,6 +239,11 @@ export class IdentityProvider extends AWSCognitoEntity<IdentityProviderDefinitio
      * Update the Identity Provider
      */
     override update(): void {
+        if (leaveAdopted(this.state.existing, `Identity Provider ${this.state.provider_name ?? this.getProviderName()}`, "update")) return;
+        if (!this.state.provider_name) {
+            this.create();
+            return;
+        }
         const userPoolId = this.getUserPoolId();
         const providerName = this.getProviderName();
 
@@ -271,9 +287,13 @@ export class IdentityProvider extends AWSCognitoEntity<IdentityProviderDefinitio
      */
     override delete(): void {
         const userPoolId = this.getUserPoolId();
-        const providerName = this.state.provider_name || this.getProviderName();
+        // Only the provider this entity's state records: by the definition's
+        // name it could be someone else's, after a create that was refused.
+        const providerName = this.state.provider_name;
 
-        if (providerName && !this.state.existing) {
+        if (leaveAdopted(this.state.existing, `Identity Provider ${providerName}`, "delete")) {
+            // left in place
+        } else if (providerName) {
             try {
                 console.log(`Deleting Identity Provider: ${providerName}`);
                 this.makeCognitoIdpRequest('DeleteIdentityProvider', {
@@ -284,8 +304,6 @@ export class IdentityProvider extends AWSCognitoEntity<IdentityProviderDefinitio
             } catch (error) {
                 console.log(`Error deleting Identity Provider ${providerName}: ${error instanceof Error ? error.message : 'Unknown error'}`);
             }
-        } else if (this.state.existing) {
-            console.log(`Skipping deletion of pre-existing Identity Provider: ${providerName}`);
         }
 
         // Reset state

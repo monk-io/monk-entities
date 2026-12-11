@@ -1,5 +1,5 @@
 import { action } from "monkec/base";
-import { ensureCreated } from "monkec/resilience";
+import { ensureOwned, leaveAdopted } from "monkec/resilience";
 import cli from "cli";
 import { AWSCognitoEntity, isNotFound, type AWSCognitoDefinition, type AWSCognitoState } from "./cognito-base.ts";
 
@@ -47,7 +47,18 @@ export interface ResourceServerDefinition extends AWSCognitoDefinition {
      * @description Custom scopes the resource server defines (at most 100)
      */
     scopes?: ResourceServerScope[];
+
+    /**
+     * @description Use a resource server with this identifier that someone else made, as it is: Monk never changes or deletes it. Without it, such a resource server is refused
+     */
+    adopt?: boolean;
 }
+
+// ownership: state-only. Resource servers carry no tags, and their name is
+// the definition's, so one with the definition's identifier found before the
+// create is someone else's (refused unless adopt: true); only one this
+// entity's state records, or one a create whose answer was lost made in the
+// same step, is its own.
 
 /**
  * State interface for AWS Cognito Resource Server entity.
@@ -84,8 +95,9 @@ interface ResourceServerResponse {
  * - `state.identifier` - Resource server identifier (scope prefix)
  * - `state.scope_identifiers` - Full scope names, e.g. `api/read`, for a client's allowed_oauth_scopes
  *
- * A resource server that already exists with the same identifier is adopted as is:
- * it is neither changed nor deleted by this entity.
+ * A resource server with the same identifier that this entity didn't make is refused,
+ * unless the definition sets adopt: true; an adopted one is used as it is: neither
+ * changed nor deleted by this entity.
  *
  * ## Composing with Other Entities
  * Works with:
@@ -131,9 +143,12 @@ export class ResourceServer extends AWSCognitoEntity<ResourceServerDefinition, R
         if (!name) throw new Error("name is required");
         const scopes = this.scopesParam();
 
-        const { resource, adopted } = ensureCreated<ResourceServerResponse>({
+        const { resource, existing } = ensureOwned<ResourceServerResponse>({
             what: `resource server ${identifier}`,
             find: () => this.describe(userPoolId, identifier),
+            owner: this.path,
+            adopt: this.definition.adopt,
+            ownedBefore: !!this.state.identifier && !this.state.existing,
             create: () => {
                 const response = this.makeCognitoIdpRequest("CreateResourceServer", {
                     UserPoolId: userPoolId,
@@ -146,23 +161,20 @@ export class ResourceServer extends AWSCognitoEntity<ResourceServerDefinition, R
                 return server;
             },
         });
-        this.setState(resource, adopted);
-        cli.output(adopted
-            ? `Resource server ${identifier} already exists in ${userPoolId}; adopted as is`
+        this.setState(resource, existing);
+        cli.output(existing
+            ? `Resource server ${identifier} in ${userPoolId} adopted as it is`
             : `Resource server ${identifier} created in ${userPoolId}`);
     }
 
     override update(): void {
+        if (leaveAdopted(this.state.existing, `resource server ${this.state.identifier ?? this.definition.identifier}`, "update")) return;
         if (!this.state.identifier) {
             this.create();
             return;
         }
         if (this.definition.identifier !== this.state.identifier || this.definition.user_pool_id !== this.state.user_pool_id) {
             throw new Error(`A resource server's identifier and user pool cannot be changed (it is ${this.state.identifier} in ${this.state.user_pool_id}); delete and recreate the entity instead`);
-        }
-        if (this.state.existing) {
-            cli.output(`Resource server ${this.state.identifier} was adopted, not created by this entity; leaving it as it is`);
-            return;
         }
         const response = this.makeCognitoIdpRequest("UpdateResourceServer", {
             UserPoolId: this.state.user_pool_id,
@@ -182,9 +194,7 @@ export class ResourceServer extends AWSCognitoEntity<ResourceServerDefinition, R
 
     override delete(): void {
         if (!this.state.identifier || !this.state.user_pool_id) return;
-        if (this.state.existing) {
-            cli.output(`Resource server ${this.state.identifier} was pre-existing, not deleting`);
-        } else {
+        if (!leaveAdopted(this.state.existing, `resource server ${this.state.identifier}`, "delete")) {
             try {
                 this.makeCognitoIdpRequest("DeleteResourceServer", { UserPoolId: this.state.user_pool_id, Identifier: this.state.identifier });
                 cli.output(`Resource server ${this.state.identifier} deleted`);
