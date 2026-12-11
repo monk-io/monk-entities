@@ -1,5 +1,5 @@
 REPO aws-cloudfront
-VERSION_HASH d7705b86803d
+VERSION_HASH 84574920ac20
 DESCRIPTION Global CDN and edge delivery: distributions and origin access controls (OAC) for private S3 origins.
 HOSTING managed
 TAGS aws,cloudfront,cdn,edge,oac,static-site

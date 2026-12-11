@@ -54,7 +54,8 @@ const base = require("monkec/base");
 const MonkEntity = base.MonkEntity;
 const action = base.action;
 const resilience = require("monkec/resilience");
-const ensureCreated = resilience.ensureCreated;
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
 const httpFailure = resilience.httpFailure;
 const isRetryable = resilience.isRetryable;
 const retry = resilience.retry;
@@ -140,28 +141,24 @@ var _OriginAccessControl = class _OriginAccessControl extends (_a = MonkEntity, 
   }
   create() {
     const c = this.config();
-    const { resource, adopted } = ensureCreated({
+    const { resource, existing, created } = ensureOwned({
       find: /* @__PURE__ */ __name(() => this.findByName(c.name), "find"),
       create: /* @__PURE__ */ __name(() => this.createOac(c), "create"),
+      owner: this.path,
+      adopt: this.definition.adopt,
+      ownedBefore: !!this.state.id && this.state.name === c.name && !this.state.existing,
       what: `origin access control ${c.name}`
     });
     this.state.id = resource.id;
     this.state.name = c.name;
-    this.state.existing = adopted;
+    this.state.existing = existing;
     this.state.etag = resource.etag;
-    if (adopted) {
-      cli.output(`Using the existing origin access control ${c.name} (${resource.id}); it is left unchanged and in place on delete`);
-    } else {
-      cli.output(`Created origin access control ${c.name} (${resource.id})`);
-    }
+    if (created) cli.output(`Created origin access control ${c.name} (${resource.id})`);
   }
   update() {
+    if (leaveAdopted(this.state.existing, `origin access control ${this.state.name ?? this.definition.name}`, "update")) return;
     if (!this.state.id) {
       this.create();
-      return;
-    }
-    if (this.state.existing) {
-      cli.output(`Origin access control ${this.state.id} existed before this entity; leaving its configuration unchanged`);
       return;
     }
     const c = this.config();
@@ -195,8 +192,7 @@ var _OriginAccessControl = class _OriginAccessControl extends (_a = MonkEntity, 
   delete() {
     const id = this.state.id;
     if (!id) return;
-    if (this.state.existing) {
-      cli.output(`Origin access control ${id} existed before this entity; leaving it in place`);
+    if (leaveAdopted(this.state.existing, `origin access control ${this.state.name ?? id}`, "delete")) {
       this.state.id = void 0;
       this.state.etag = void 0;
       return;

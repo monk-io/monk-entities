@@ -42,6 +42,7 @@ var __decorateElement = (array, flags, name, decorators, target, extra) => {
   }
   return k || __decoratorMetadata(array, target), desc && __defProp(target, name, desc), p ? k ^ 4 ? extra : desc : target;
 };
+var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
 var __accessCheck = (obj, member, msg) => member.has(obj) || __typeError("Cannot " + msg);
 var __privateIn = (member, obj) => Object(obj) !== obj ? __typeError('Cannot use the "in" operator on this value') : member.has(obj);
 var __privateGet = (obj, member, getter) => (__accessCheck(obj, member, "read from private field"), getter ? getter.call(obj) : member.get(obj));
@@ -65,8 +66,11 @@ const s3Objects = require("aws-s3/s3-objects");
 const BucketClient = s3Objects.BucketClient;
 const checksumHeader = s3Objects.checksumHeader;
 const s3ErrorCode = s3Objects.s3ErrorCode;
+const unescapeXml = s3Objects.unescapeXml;
 const resilience = require("monkec/resilience");
-const ensureCreated = resilience.ensureCreated;
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
+const OWNER_TAG = resilience.OWNER_TAG;
 const httpFailure = resilience.httpFailure;
 const isRetryable = resilience.isRetryable;
 const retry = resilience.retry;
@@ -80,6 +84,8 @@ var _S3Bucket = class _S3Bucket extends (_a = AWSS3Entity, _getBucketInfo_dec = 
   constructor() {
     super(...arguments);
     __runInitializers(_init, 5, this);
+    /** Set once create() has tagged the bucket it made, so configureBucket doesn't tag it again. */
+    __publicField(this, "ownerTagged", false);
   }
   getBucketName() {
     return this.definition.bucket_name;
@@ -89,35 +95,29 @@ var _S3Bucket = class _S3Bucket extends (_a = AWSS3Entity, _getBucketInfo_dec = 
       throw new Error(`Invalid bucket name: ${this.getBucketName()}`);
     }
     const name = this.getBucketName();
-    if (this.state.bucket_name === name && this.state.existing === false) {
-      cli.output(`Configuring bucket ${name}, created earlier`);
-      this.configureBucket();
-      return;
-    }
     const client = new BucketClient(this.region, name);
-    const { adopted } = ensureCreated({
+    const { existing, created } = ensureOwned({
       find: /* @__PURE__ */ __name(() => this.findBucket(client), "find"),
       create: /* @__PURE__ */ __name(() => this.createOwnBucket(client), "create"),
-      what: `bucket ${name}`
+      ownerOf: /* @__PURE__ */ __name(() => this.bucketOwner(client), "ownerOf"),
+      owner: this.path,
+      adopt: this.definition.adopt,
+      ownedBefore: this.state.bucket_name === name && this.state.existing === false,
+      what: `S3 bucket ${name}`
     });
-    if (adopted) {
-      cli.output(`Bucket ${name} already exists, adopting it and applying configuration`);
-      this.state.existing = true;
-      this.state.bucket_name = name;
-      this.state.region = this.region;
+    this.state.existing = existing;
+    this.state.bucket_name = name;
+    this.state.region = this.region;
+    if (existing) {
       try {
         const location = this.getBucketLocation(name);
         this.state.location = location.LocationConstraint || this.region;
       } catch (error) {
         this.state.location = this.region;
       }
-      this.configureBucket();
       return;
     }
-    cli.output(`Created new bucket: ${name}`);
-    this.state.existing = false;
-    this.state.bucket_name = this.getBucketName();
-    this.state.region = this.region;
+    if (created) cli.output(`Created new bucket: ${name}`);
     this.state.location = this.region;
     cli.output(`Configuring new bucket: ${this.getBucketName()}`);
     this.configureBucket();
@@ -167,9 +167,27 @@ var _S3Bucket = class _S3Bucket extends (_a = AWSS3Entity, _getBucketInfo_dec = 
       this.state.bucket_policy_applied = false;
       cli.output(`Removed the bucket policy this entity had set`);
     }
-    if (this.definition.tags) {
-      this.setBucketTags(bucketName, this.definition.tags);
+    if (!this.ownerTagged) this.setBucketTags(bucketName, this.bucketTags());
+  }
+  /** The bucket's tags: the definition's (keys with slashes joined up again) and the owner tag. */
+  bucketTags() {
+    return { ...flatTags(this.definition.tags), [OWNER_TAG]: this.path };
+  }
+  /** The owner tag of the bucket, if it has one. */
+  bucketOwner(client) {
+    let body = "";
+    try {
+      body = client.send(`reading the tags of bucket ${client.bucket}`, "GET", "/?tagging").body || "";
+    } catch (err) {
+      if (httpFailure(err)?.status === 404) return void 0;
+      throw err;
     }
+    const re = /<Tag>\s*<Key>([^<]*)<\/Key>\s*<Value>([^<]*)<\/Value>\s*<\/Tag>/g;
+    let m;
+    while ((m = re.exec(body)) !== null) {
+      if (unescapeXml(m[1]) === OWNER_TAG) return unescapeXml(m[2]);
+    }
+    return void 0;
   }
   /** The bucket's versioning status: Enabled, Suspended, or "" when it never had versioning. */
   getBucketVersioningStatus(bucketName) {
@@ -192,7 +210,11 @@ var _S3Bucket = class _S3Bucket extends (_a = AWSS3Entity, _getBucketInfo_dec = 
       throw err;
     }
   }
-  /** CreateBucket; outside us-east-1 S3 answers a repeat with BucketAlreadyOwnedByYou. */
+  /**
+   * CreateBucket, then the tags with the owner tag at once, so a create
+   * that fails later is still known as this entity's; outside us-east-1 S3
+   * answers a repeat with BucketAlreadyOwnedByYou.
+   */
   createOwnBucket(client) {
     const body = this.region === "us-east-1" ? "" : `<CreateBucketConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><LocationConstraint>${this.region}</LocationConstraint></CreateBucketConfiguration>`;
     try {
@@ -204,21 +226,24 @@ var _S3Bucket = class _S3Bucket extends (_a = AWSS3Entity, _getBucketInfo_dec = 
     } catch (err) {
       if (s3ErrorCode(err) !== "BucketAlreadyOwnedByYou") throw err;
     }
+    this.setBucketTags(client.bucket, this.bucketTags());
+    this.ownerTagged = true;
     return true;
   }
   update() {
+    if (leaveAdopted(this.state.existing, `S3 bucket ${this.state.bucket_name ?? this.getBucketName()}`, "update")) return;
     if (!this.state.bucket_name) {
       throw new Error("Bucket name not available for update");
     }
     this.configureBucket();
   }
   delete() {
+    const name = this.state.bucket_name ?? this.getBucketName();
+    if (leaveAdopted(this.state.existing, `S3 bucket ${name}`, "delete")) return;
     if (!this.state.bucket_name) {
-      try {
-        if (!this.bucketExists(this.getBucketName())) {
-          return;
-        }
-      } catch (error) {
+      const client = new BucketClient(this.region, name);
+      if (this.findBucket(client) === null || this.bucketOwner(client) !== this.path) {
+        cli.output(`No bucket ${name} made by this entity; nothing to delete`);
         return;
       }
     }
@@ -1317,7 +1342,7 @@ ${JSON.stringify(costEstimate, null, 2)}`);
     }
   }
   costs() {
-    if (!this.state.bucket_name) {
+    if (!this.state.bucket_name || this.state.existing) {
       const result = {
         type: "aws-s3-bucket",
         costs: {
@@ -1433,6 +1458,16 @@ __decorateElement(_init, 1, "costs", _costs_dec, _S3Bucket);
 __decoratorMetadata(_init, _S3Bucket);
 __name(_S3Bucket, "S3Bucket");
 var S3Bucket = _S3Bucket;
+function flatTags(m, prefix = "") {
+  const out = {};
+  for (const [k, v] of Object.entries(m ?? {})) {
+    const key = prefix ? `${prefix}/${k}` : k;
+    if (v !== null && typeof v === "object" && !Array.isArray(v)) Object.assign(out, flatTags(v, key));
+    else if (v !== void 0 && v !== null) out[key] = String(v);
+  }
+  return out;
+}
+__name(flatTags, "flatTags");
 
 
 

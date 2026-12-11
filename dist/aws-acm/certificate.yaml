@@ -22,7 +22,7 @@ certificate:
       Works with:
       - `aws-route53/hosted-zone` - wire its `zone_id` into hosted_zone_id
       - `aws-cloudfront/cloudfront-distribution` - use certificate_arn (request in us-east-1)
-    version-hash: a2724aacd5f4
+    version-hash: f94722854d1e
   schema:
     region:
       type: string

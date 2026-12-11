@@ -56,18 +56,23 @@ const base = require("monkec/base");
 const action = base.action;
 const cli = require("cli");
 const aws = require("cloud/aws");
+const crypto = require("crypto");
 const common = require("aws-cloudfront/common");
 const validateDistributionConfig = common.validateDistributionConfig;
 const buildDistributionConfig = common.buildDistributionConfig;
 const formatDistributionState = common.formatDistributionState;
-const generateCallerReference = common.generateCallerReference;
 const cloudfrontApi = require("aws-cloudfront/cloudfront-api");
+const cloudFrontErrorCode = cloudfrontApi.cloudFrontErrorCode;
 const cloudFrontSend = cloudfrontApi.cloudFrontSend;
 const invalidationBatchXml = cloudfrontApi.invalidationBatchXml;
+const malformed = cloudfrontApi.malformed;
 const parsePaths = cloudfrontApi.parsePaths;
+const xmlBlocks = cloudfrontApi.xmlBlocks;
+const xmlText = cloudfrontApi.xmlText;
 const resilience = require("monkec/resilience");
 const retry = resilience.retry;
 const isRetryable = resilience.isRetryable;
+const OWNER_TAG = resilience.OWNER_TAG;
 var _costs_dec, _getCostEstimate_dec, _listInvalidations_dec, _createInvalidation_dec, _invalidate_dec, _getDistributionConfig_dec, _getDistributionInfo_dec, _waitDeployed_dec, _a, _init;
 var _CloudFrontDistribution = class _CloudFrontDistribution extends (_a = AWSCloudFrontEntity, _waitDeployed_dec = [action("wait-deployed")], _getDistributionInfo_dec = [action("get-distribution-info")], _getDistributionConfig_dec = [action("get-distribution-config")], _invalidate_dec = [action("invalidate")], _createInvalidation_dec = [action("create-invalidation")], _listInvalidations_dec = [action("list-invalidations")], _getCostEstimate_dec = [action("get-cost-estimate")], _costs_dec = [action("costs")], _a) {
   constructor() {
@@ -123,13 +128,8 @@ var _CloudFrontDistribution = class _CloudFrontDistribution extends (_a = AWSClo
     if (validationErrors.length > 0) {
       throw new Error(`Invalid distribution configuration: ${validationErrors.join(", ")}`);
     }
-    const callerReference = processedDefinition.caller_reference || generateCallerReference("monk-cf-dist");
     try {
-      const distributionConfig = buildDistributionConfig({
-        ...processedDefinition,
-        caller_reference: callerReference
-      });
-      const response = this.createDistribution({ DistributionConfig: distributionConfig });
+      const response = this.createOwn(processedDefinition);
       if (!response || !response.Distribution) {
         throw new Error("Invalid response: No Distribution object returned");
       }
@@ -435,6 +435,60 @@ var _CloudFrontDistribution = class _CloudFrontDistribution extends (_a = AWSClo
       throw new Error(`GetDistribution ${distributionId}: the answer holds no distribution`);
     }
     return response;
+  }
+  /** The prefix of the CallerReferences this entity creates with; the n-th try uses prefix + n. */
+  referencePrefix() {
+    return `monk-${crypto.sha256(this.path || "distribution").slice(0, 24)}-`;
+  }
+  /**
+   * Creates the distribution with this entity's CallerReference, tagged
+   * with the definition's tags and the owner tag. CloudFront refuses a
+   * CallerReference it has seen (DistributionAlreadyExists): then the
+   * distribution that has it, if there still is one, is this entity's, made
+   * by a create whose answer was lost; otherwise the reference belonged to
+   * a distribution deleted since, and the next one is tried.
+   */
+  createOwn(definition) {
+    const given = definition.caller_reference;
+    const tags = { ...flatTags(definition.tags), [OWNER_TAG]: this.path };
+    for (let n = 0; n < 20; n++) {
+      const ref = given || `${this.referencePrefix()}${n}`;
+      try {
+        return this.createDistribution({
+          DistributionConfig: buildDistributionConfig({ ...definition, caller_reference: ref }),
+          Tags: tags
+        });
+      } catch (err) {
+        if (cloudFrontErrorCode(err) !== "DistributionAlreadyExists") throw err;
+        const own = this.findByReference(ref, definition.comment || "");
+        if (own) {
+          cli.output(`Distribution ${own.Distribution.Id} was made by an earlier create of this entity; using it`);
+          return own;
+        }
+        if (given) throw new Error(`caller_reference ${given} was used by a distribution that is gone; set another one, or leave it out`);
+      }
+    }
+    throw new Error(`No free CallerReference for a distribution under ${this.referencePrefix()}`);
+  }
+  /** The distribution whose CallerReference is ref (looking at those with this comment), with its ETag; null if there is none. */
+  findByReference(ref, comment) {
+    let marker = "";
+    for (let page = 0; page < 100; page++) {
+      const path = `/distribution?MaxItems=100${marker ? `&Marker=${encodeURIComponent(marker)}` : ""}`;
+      const answer = cloudFrontSend("listing distributions", "GET", path);
+      if (!/<DistributionList[\s>]/.test(answer.body)) malformed("no DistributionList in the answer", "GET", path, answer);
+      for (const item of xmlBlocks(answer.body, "DistributionSummary")) {
+        const id = xmlText(item, "Id");
+        if (!id || (xmlText(item, "Comment") ?? "") !== comment) continue;
+        const config = this.getDistributionConfigForUpdate(id);
+        if (config.DistributionConfig?.CallerReference !== ref) continue;
+        return this.checkDistributionExists(id);
+      }
+      if (xmlText(answer.body, "IsTruncated") !== "true") return null;
+      marker = xmlText(answer.body, "NextMarker") ?? "";
+      if (!marker) return null;
+    }
+    return null;
   }
   createDistribution(params) {
     return retry(() => {
@@ -900,6 +954,16 @@ __publicField(_CloudFrontDistribution, "readiness", {
   // Up to 20 minutes of checking (40 * 30 seconds)
 });
 var CloudFrontDistribution = _CloudFrontDistribution;
+function flatTags(m, prefix = "") {
+  const out = {};
+  for (const [k, v] of Object.entries(m ?? {})) {
+    const key = prefix ? `${prefix}/${k}` : k;
+    if (v !== null && typeof v === "object" && !Array.isArray(v)) Object.assign(out, flatTags(v, key));
+    else if (v !== void 0 && v !== null) out[key] = String(v);
+  }
+  return out;
+}
+__name(flatTags, "flatTags");
 
 
 

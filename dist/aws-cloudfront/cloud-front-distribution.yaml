@@ -7,6 +7,10 @@ cloud-front-distribution:
       AWS CloudFront Distribution entity.
       Creates and manages Amazon CloudFront CDN distributions for global content delivery.
       Supports S3 origins, custom origins, SSL/TLS certificates, and cache behaviors.
+      Its CallerReference is made from the entity's path (unless caller_reference
+      is set), so a create whose answer was lost finds the distribution it made
+      rather than making a second one; it is created with the definition's tags
+      and the monk.io/owner tag.
 
       ## Secrets
       - Reads: none (authenticated via AWS provider)
@@ -22,14 +26,14 @@ cloud-front-distribution:
       Works with:
       - `aws-s3/bucket` - S3 bucket as origin for static content
       - `aws-lambda/function` - Lambda@Edge for request/response customization
-    version-hash: d7705b86803d
+    version-hash: 84574920ac20
   schema:
     region:
       type: string
       description: 'AWS region for CloudFront operations (global service, but required for API calls)'
     caller_reference:
       type: string
-      description: Caller reference for the distribution (must be unique)
+      description: 'Caller reference for the distribution (must be unique); left out, one made from the entity''s path is used, so a create whose answer was lost is not made twice'
     comment:
       type: string
       description: Comment for the distribution
@@ -427,6 +431,7 @@ cloud-front-distribution:
     - monkec/base
     - cli
     - cloud/aws
+    - crypto
     - aws-cloudfront/common
     - aws-cloudfront/cloudfront-api
     - monkec/resilience

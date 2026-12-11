@@ -63,7 +63,23 @@ var AWSCloudFrontEntity = class extends import_base.MonkEntity {
     let response;
     let requestUrl = url;
     if (action === "CreateDistribution") {
-      const body = this.buildDistributionConfigXml(params.DistributionConfig);
+      let body = this.buildDistributionConfigXml(params.DistributionConfig);
+      const tagItems = Object.entries(params.Tags ?? {});
+      if (tagItems.length > 0) {
+        requestUrl = `${url}?WithTags`;
+        const config = body.replace(/^<\?xml[^>]*\?>\s*/, "").replace(/^<DistributionConfig[^>]*>/, "<DistributionConfig>");
+        body = [
+          '<?xml version="1.0" encoding="UTF-8"?>',
+          '<DistributionConfigWithTags xmlns="http://cloudfront.amazonaws.com/doc/2020-05-31/">',
+          config,
+          "  <Tags>",
+          "    <Items>",
+          ...tagItems.map(([k, v]) => `      <Tag><Key>${this.escapeXml(k)}</Key><Value>${this.escapeXml(v)}</Value></Tag>`),
+          "    </Items>",
+          "  </Tags>",
+          "</DistributionConfigWithTags>"
+        ].join("\n");
+      }
       response = import_aws2.default.post(requestUrl, {
         service: "cloudfront",
         region: "us-east-1",

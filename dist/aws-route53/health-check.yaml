@@ -34,7 +34,7 @@ health-check:
       ## Composing with Other Entities
       Works with:
       - `aws-route53/record` - Associate via health_check_id for failover/weighted routing
-    version-hash: e9a338b5b410
+    version-hash: b8623dd803bf
   schema:
     region:
       type: string

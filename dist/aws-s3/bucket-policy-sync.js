@@ -55,6 +55,9 @@ const MonkEntity = base.MonkEntity;
 const action = base.action;
 const cli = require("cli");
 const crypto = require("crypto");
+const resilience = require("monkec/resilience");
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
 const s3Objects = require("aws-s3/s3-objects");
 const BucketClient = s3Objects.BucketClient;
 const site = require("aws-s3/site");
@@ -107,15 +110,40 @@ var _BucketPolicy = class _BucketPolicy extends (_a = MonkEntity, _getPolicy_dec
     cli.output(`Set the policy of bucket ${this.definition.bucket_name}`);
   }
   create() {
-    this.apply();
+    const bucket = this.bucket();
+    this.document();
+    const { existing, created } = ensureOwned({
+      find: /* @__PURE__ */ __name(() => bucket.getPolicy(), "find"),
+      create: /* @__PURE__ */ __name(() => {
+        this.apply();
+        return "";
+      }, "create"),
+      owner: this.path,
+      adopt: this.definition.adopt,
+      ownedBefore: !!this.state.applied && this.state.bucket_name === this.definition.bucket_name && !this.state.existing,
+      what: `the policy of S3 bucket ${this.definition.bucket_name}`
+    });
+    this.state.existing = existing;
+    this.state.bucket_name = this.definition.bucket_name;
+    if (!existing && !created) this.apply();
   }
   update() {
-    if (this.state.applied && this.state.bucket_name && this.state.bucket_name !== this.definition.bucket_name) {
+    if (leaveAdopted(this.state.existing, `the policy of S3 bucket ${this.state.bucket_name ?? this.definition.bucket_name}`, "update")) return;
+    if (!this.state.applied) {
+      this.create();
+      return;
+    }
+    if (this.state.bucket_name && this.state.bucket_name !== this.definition.bucket_name) {
       new BucketClient(this.definition.region, this.state.bucket_name).deletePolicy();
+      this.state.applied = false;
+      this.state.policy_hash = void 0;
+      this.create();
+      return;
     }
     this.apply();
   }
   delete() {
+    if (leaveAdopted(this.state.existing, `the policy of S3 bucket ${this.state.bucket_name ?? this.definition.bucket_name}`, "delete")) return;
     if (!this.state.applied) return;
     const name = this.state.bucket_name || this.definition.bucket_name;
     if (new BucketClient(this.definition.region, name).deletePolicy()) {
@@ -127,7 +155,7 @@ var _BucketPolicy = class _BucketPolicy extends (_a = MonkEntity, _getPolicy_dec
     this.state.policy_hash = void 0;
   }
   checkReadiness() {
-    if (!this.state.applied) return false;
+    if (!this.state.applied && !this.state.existing) return false;
     return this.bucket().getPolicy() !== null;
   }
   getPolicy(_args) {

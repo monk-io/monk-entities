@@ -35,7 +35,8 @@ __export(s3_objects_exports, {
   encodeKey: () => encodeKey,
   hexToBase64: () => hexToBase64,
   requestFailure: () => requestFailure,
-  s3ErrorCode: () => s3ErrorCode
+  s3ErrorCode: () => s3ErrorCode,
+  unescapeXml: () => unescapeXml
 });
 module.exports = __toCommonJS(s3_objects_exports);
 var import_aws = __toESM(require("cloud/aws"));
@@ -244,5 +245,6 @@ function unescapeXml(s) {
   encodeKey,
   hexToBase64,
   requestFailure,
-  s3ErrorCode
+  s3ErrorCode,
+  unescapeXml
 });

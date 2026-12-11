@@ -6,10 +6,10 @@ hosted-zone:
     description: |-
       AWS Route 53 Hosted Zone entity.
       Creates and manages DNS hosted zones (public and private) with tagging support.
-      Supports split-view DNS (same domain, public + private zones). A zone found
-      by name (and public/private kind) before creating one is used and left in place
-      on delete. A zone this entity made is deleted together with all its records
-      except the default SOA and NS.
+      Supports split-view DNS (same domain, public + private zones). A zone of the
+      same name (and public/private kind) that someone else made is refused unless
+      adopt: true; then it is used as it is, never changed or deleted. A zone this
+      entity made is deleted together with all its records except the default SOA and NS.
 
       ## Required Permissions
       - `route53:CreateHostedZone` — create new hosted zones
@@ -39,7 +39,7 @@ hosted-zone:
       - `aws-route53/record` - DNS records within this zone (wire zone_id via connection-target)
       - `aws-route53/health-check` - Health checks referenced by failover records
       - `aws-acm/certificate` - DNS validation records written into this zone
-    version-hash: e9a338b5b410
+    version-hash: b8623dd803bf
   schema:
     region:
       type: string
@@ -65,6 +65,9 @@ hosted-zone:
         type: string
         description: Resource tags
       description: Resource tags
+    adopt:
+      type: boolean
+      description: 'Use a hosted zone of this name (and public or private kind) that someone else made, as it is: Monk never changes or deletes it. Without it, such a zone is refused'
     required:
       - zone_name
   state-schema:

@@ -53,7 +53,8 @@ var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "acce
 const base = require("monkec/base");
 const action = base.action;
 const resilience = require("monkec/resilience");
-const ensureCreated = resilience.ensureCreated;
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
 const retry = resilience.retry;
 const isRetryable = resilience.isRetryable;
 const httpFailure = resilience.httpFailure;
@@ -76,6 +77,10 @@ const xmlBlock = common.xmlBlock;
 const xmlBlocks = common.xmlBlocks;
 const xmlText = common.xmlText;
 const xmlTexts = common.xmlTexts;
+function sameKey(a, b) {
+  return a.zoneId === b.zoneId && a.name === b.name && a.recordType === b.recordType && (a.setId ?? "") === (b.setId ?? "");
+}
+__name(sameKey, "sameKey");
 var _costs_dec, _getCostEstimate_dec, _getRecordInfo_dec, _a, _init;
 var _Record = class _Record extends (_a = AWSRoute53Entity, _getRecordInfo_dec = [action("get-record-info")], _getCostEstimate_dec = [action("get-cost-estimate")], _costs_dec = [action("costs")], _a) {
   constructor() {
@@ -85,29 +90,34 @@ var _Record = class _Record extends (_a = AWSRoute53Entity, _getRecordInfo_dec =
   create() {
     const key = this.wantedKey();
     this.validate();
-    const { resource, adopted } = ensureCreated({
+    const before = this.stateKey();
+    const { resource, existing, created } = ensureOwned({
       find: /* @__PURE__ */ __name(() => this.findRecord(key), "find"),
       create: /* @__PURE__ */ __name(() => ({ block: "", changeId: this.upsert(key) }), "create"),
-      what: `record ${key.name} ${key.recordType}`
+      owner: this.path,
+      adopt: this.definition.adopt,
+      ownedBefore: !!before && sameKey(before, key) && !this.state.existing,
+      what: `record set ${key.name} ${key.recordType}${key.setId ? ` [${key.setId}]` : ""} in hosted zone ${key.zoneId}`
     });
-    this.state.existing = adopted;
+    this.state.existing = existing;
     this.state.zone_id = key.zoneId;
     this.state.record_name = key.name;
     this.state.record_type = key.recordType;
     this.state.set_identifier = key.setId;
-    if (adopted) {
+    if (existing) {
       const values = xmlTexts(resource.block, "Value");
       this.state.record_values = values;
       this.state.ttl = parseInt(xmlText(resource.block, "TTL") ?? "0", 10) || void 0;
       this.state.is_alias = resource.block.indexOf("<AliasTarget>") >= 0;
       this.state.change_id = void 0;
-      cli.output(`Record ${key.name} ${key.recordType} already exists; using it as it is and leaving it in place on delete`);
       return;
     }
-    this.setFromDefinition(resource.changeId);
+    const changeId = created ? resource.changeId : this.upsert(key);
+    this.setFromDefinition(changeId);
     cli.output(`Record created: ${key.name} ${key.recordType}`);
   }
   update() {
+    if (leaveAdopted(this.state.existing, `record set ${this.state.record_name} ${this.state.record_type}`, "update")) return;
     if (!this.state.zone_id || !this.state.record_name || !this.state.record_type) {
       this.create();
       return;
@@ -120,26 +130,23 @@ var _Record = class _Record extends (_a = AWSRoute53Entity, _getRecordInfo_dec =
       recordType: this.state.record_type,
       setId: this.state.set_identifier
     };
-    const moved = old.zoneId !== key.zoneId || old.name !== key.name || old.recordType !== key.recordType || (old.setId ?? "") !== (key.setId ?? "");
-    if (moved && !this.state.existing) {
+    if (!sameKey(old, key)) {
       cli.output(`Record moved; deleting the old one: ${old.name} ${old.recordType}`);
       this.deleteRecord(old);
+      this.state.zone_id = void 0;
+      this.state.record_name = void 0;
+      this.state.record_type = void 0;
+      this.state.set_identifier = void 0;
+      this.state.change_id = void 0;
+      this.create();
+      return;
     }
-    const changeId = this.upsert(key);
-    if (moved) this.state.existing = false;
-    this.state.zone_id = key.zoneId;
-    this.state.record_name = key.name;
-    this.state.record_type = key.recordType;
-    this.state.set_identifier = key.setId;
-    this.setFromDefinition(changeId);
+    this.setFromDefinition(this.upsert(key));
     cli.output(`Record updated: ${key.name} ${key.recordType}`);
   }
   delete() {
     if (!this.state.zone_id || !this.state.record_name || !this.state.record_type) return;
-    if (this.state.existing) {
-      cli.output(`Record was pre-existing, leaving it in place: ${this.state.record_name}`);
-      return;
-    }
+    if (leaveAdopted(this.state.existing, `record set ${this.state.record_name} ${this.state.record_type}`, "delete")) return;
     const deleted = this.deleteRecord({
       zoneId: this.state.zone_id,
       name: this.state.record_name,
@@ -181,7 +188,7 @@ var _Record = class _Record extends (_a = AWSRoute53Entity, _getRecordInfo_dec =
       cli.output(`Values: ${xmlTexts(found.block, "Value").join(", ")}`);
     }
     if (this.state.change_id) cli.output(`Last change: ${this.state.change_id} (${changeStatus(this.state.change_id)})`);
-    cli.output(`Pre-existing: ${this.state.existing ?? false}`);
+    cli.output(`Adopted: ${this.state.existing ?? false}`);
   }
   getCostEstimate(_args) {
     cli.output(`=== Route 53 DNS Record Cost Estimate ===`);

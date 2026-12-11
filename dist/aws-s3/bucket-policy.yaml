@@ -8,7 +8,10 @@ bucket-policy:
       Sets the policy of an existing bucket (PutBucketPolicy) and removes it when
       deleted (DeleteBucketPolicy). Kept apart from aws-s3/s3-bucket so a policy
       can name resources made after the bucket, such as the CloudFront
-      distribution that serves it, without a dependency cycle.
+      distribution that serves it, without a dependency cycle. A bucket has one
+      policy: one that is there already and that this entity didn't set is
+      refused unless adopt: true, and then left as it is, never replaced or
+      removed.
 
       ## Secrets
       - Reads: none (authenticated via the AWS provider)
@@ -19,7 +22,7 @@ bucket-policy:
       - `aws-s3/s3-bucket` - the bucket the policy is set on
       - `aws-cloudfront/cloud-front-distribution` - `cloudfront_distribution_arn` from its `state.distribution_arn`
       - `aws-cloudfront/origin-access-control` - the OAC the distribution signs bucket requests with
-    version-hash: 5148fd9141de
+    version-hash: 8f4f5aab3dc9
   schema:
     region:
       type: string
@@ -37,6 +40,9 @@ bucket-policy:
       type: string
       description: 'Object keys the CloudFront distribution may read, as a pattern under the bucket ARN'
       default: '*'
+    adopt:
+      type: boolean
+      description: 'Leave a policy the bucket already has, which this entity didn''t set, as it is: Monk never replaces or removes it. Without it, a bucket that already has a policy is refused'
     required:
       - region
       - bucket_name
@@ -50,6 +56,9 @@ bucket-policy:
     policy_hash:
       type: string
       description: SHA-256 of the policy document last set
+    existing:
+      type: boolean
+      description: 'The bucket had a policy this entity didn''t set, and the definition adopts it: it is left as it is'
   lifecycle:
     sync: <<< bucket-policy-sync.js
     get-policy: ''
@@ -62,5 +71,6 @@ bucket-policy:
     - monkec/base
     - cli
     - crypto
+    - monkec/resilience
     - aws-s3/s3-objects
     - aws-s3/site

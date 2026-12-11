@@ -8,8 +8,9 @@ record:
       Creates and manages DNS record sets within a hosted zone. Supports all standard
       record types (A, AAAA, CNAME, MX, TXT, etc.), alias records, and routing policies
       (weighted, latency, failover, multi-value answer). Writes use UPSERT; the record
-      is ready once Route 53 reports the change INSYNC. A record set found under the same
-      name, type and set identifier before creating one is used and left in place on delete.
+      is ready once Route 53 reports the change INSYNC. A record set that is in the zone
+      already under the same name, type and set identifier is refused unless adopt: true;
+      then it is used as it is, never changed or deleted.
 
       ## Required Permissions
       - `route53:ChangeResourceRecordSets` — create, update (UPSERT), and delete records
@@ -31,7 +32,7 @@ record:
       Works with:
       - `aws-route53/hosted-zone` - Parent zone (wire zone_id via connection-target)
       - `aws-route53/health-check` - Associate health check for failover routing
-    version-hash: e9a338b5b410
+    version-hash: b8623dd803bf
   schema:
     region:
       type: string
@@ -80,6 +81,9 @@ record:
     multi_value_answer:
       type: boolean
       description: Whether this is a multi-value answer record
+    adopt:
+      type: boolean
+      description: 'Use a record set with this name, type and set identifier that is in the zone already (made by someone else, or by hand), as it is: Monk never changes or deletes it. Without it, such a record set is refused, even when its values are the same'
     required:
       - zone_id
       - record_name

@@ -53,7 +53,8 @@ var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "acce
 const base = require("monkec/base");
 const action = base.action;
 const resilience = require("monkec/resilience");
-const ensureCreated = resilience.ensureCreated;
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
 const deleteIfExists = resilience.deleteIfExists;
 const retry = resilience.retry;
 const isRetryable = resilience.isRetryable;
@@ -97,28 +98,27 @@ var _HostedZone = class _HostedZone extends (_a = AWSRoute53Entity, _getZoneInfo
     }
     const fqdn = normalizeName(zoneName);
     const ref = this.ownReferencePrefix() + Date.now().toString(36) + Math.floor(Math.random() * 1048576).toString(36);
-    const { resource, adopted } = ensureCreated({
+    const { resource, existing } = ensureOwned({
       find: /* @__PURE__ */ __name(() => this.findZone(fqdn), "find"),
       create: /* @__PURE__ */ __name(() => this.createZone(fqdn, ref), "create"),
+      ownerOf: /* @__PURE__ */ __name((z) => z.callerReference.startsWith(this.ownReferencePrefix()) ? this.path : void 0, "ownerOf"),
+      owner: this.path,
+      adopt: this.definition.adopt,
       what: `hosted zone ${fqdn}`
     });
-    const own = resource.callerReference.startsWith(this.ownReferencePrefix());
-    this.state.existing = adopted && !own;
+    this.state.existing = existing;
     this.state.zone_id = resource.zoneId;
     this.state.zone_name = resource.zoneName;
     this.state.name_servers = resource.nameServers;
     this.state.record_set_count = resource.recordSetCount;
     this.state.change_id = resource.changeId;
-    if (this.state.existing) {
-      cli.output(`Hosted zone ${fqdn} already exists (${resource.zoneId}); using it and leaving it in place on delete`);
-    } else {
-      cli.output(`Hosted zone ${fqdn}: ${resource.zoneId}`);
-    }
+    cli.output(`Hosted zone ${fqdn}: ${resource.zoneId}`);
     const tags = flatTags(this.definition.tags);
     if (Object.keys(tags).length > 0 && !this.state.existing) syncTags("hostedzone", resource.zoneId, tags, true);
     if (resource.nameServers.length > 0) cli.output(`Name servers: ${resource.nameServers.join(", ")}`);
   }
   update() {
+    if (leaveAdopted(this.state.existing, `hosted zone ${this.state.zone_name ?? this.definition.zone_name}`, "update")) return;
     if (!this.state.zone_id) {
       this.create();
       return;
@@ -137,19 +137,13 @@ var _HostedZone = class _HostedZone extends (_a = AWSRoute53Entity, _getZoneInfo
       route53Send("UpdateHostedZoneComment", "POST", `/hostedzone/${zoneId}`, xml, true);
       cli.output(`Updated hosted zone comment`);
     }
-    const tags = flatTags(this.definition.tags);
-    if (Object.keys(tags).length > 0 || !this.state.existing) {
-      syncTags("hostedzone", zoneId, tags, !this.state.existing);
-    }
+    syncTags("hostedzone", zoneId, flatTags(this.definition.tags), true);
     const zone = this.getZone(zoneId);
     if (zone) this.setFromZone(zone);
   }
   delete() {
     if (!this.state.zone_id) return;
-    if (this.state.existing) {
-      cli.output(`Hosted zone was pre-existing, leaving it in place: ${this.state.zone_id}`);
-      return;
-    }
+    if (leaveAdopted(this.state.existing, `hosted zone ${this.state.zone_name ?? this.state.zone_id}`, "delete")) return;
     const zoneId = this.state.zone_id;
     cli.output(`Deleting hosted zone: ${zoneId}`);
     const removed = retry(() => this.deleteNonDefaultRecords(zoneId), {
@@ -241,7 +235,7 @@ var _HostedZone = class _HostedZone extends (_a = AWSRoute53Entity, _getZoneInfo
     cli.output(`and domain registration are billed separately.`);
   }
   costs() {
-    if (!this.state.zone_id) {
+    if (!this.state.zone_id || this.state.existing) {
       cli.output(JSON.stringify({ type: "aws-route53-hosted-zone", costs: { month: { amount: "0", currency: "USD" } } }));
       return;
     }

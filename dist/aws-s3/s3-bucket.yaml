@@ -5,7 +5,10 @@ s3-bucket:
     name: S3Bucket
     description: |-
       AWS S3 Bucket entity.
-      Creates and manages Amazon S3 buckets for scalable object storage.
+      Creates and manages Amazon S3 buckets for scalable object storage. A bucket
+      it creates carries the monk.io/owner tag; a bucket of the same name that
+      someone else made is refused unless adopt: true, and then used as it is:
+      never configured, tagged or deleted.
 
       ## Secrets
       - Reads: none (authenticated via AWS provider)
@@ -21,7 +24,7 @@ s3-bucket:
       - `aws-iam/role` - Create IAM roles with S3 access permissions
       - `aws-lambda/function` - Store Lambda deployment packages
       - `aws-cloudfront/distribution` - Serve static content via CDN
-    version-hash: 5148fd9141de
+    version-hash: 8f4f5aab3dc9
   schema:
     region:
       type: string
@@ -228,6 +231,9 @@ s3-bucket:
         type: string
         description: Resource tags for the bucket
       description: Resource tags for the bucket
+    adopt:
+      type: boolean
+      description: 'Use a bucket of this name that someone else made, as it is: Monk never changes, configures or deletes it. Without it, such a bucket is refused'
     required:
       - region
       - bucket_name

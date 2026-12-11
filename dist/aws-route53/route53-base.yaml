@@ -3,5 +3,5 @@ namespace: aws-route53
 route53-base:
   defines: module
   metadata:
-    version-hash: e9a338b5b410
+    version-hash: b8623dd803bf
   source: <<< route53-base.js

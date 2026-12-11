@@ -7,7 +7,9 @@ origin-access-control:
       CloudFront origin access control (OAC).
       Lets a CloudFront distribution read from a private S3 bucket (or another
       supported origin) by signing its origin requests with SigV4. It replaces the
-      legacy origin access identity (OAI).
+      legacy origin access identity (OAI). An OAC of the same name that someone
+      else made is refused unless adopt: true; then it is used as it is, never
+      changed or deleted.
 
       ## Secrets
       - Reads: none (authenticated via the AWS provider)
@@ -20,7 +22,7 @@ origin-access-control:
       Works with:
       - `aws-cloudfront/cloud-front-distribution` - set `origin_access_control_id` on an S3 origin
       - `aws-s3/bucket-policy` - allow `cloudfront.amazonaws.com` to read the bucket for that distribution
-    version-hash: d7705b86803d
+    version-hash: 84574920ac20
   schema:
     name:
       type: string
@@ -50,6 +52,9 @@ origin-access-control:
       const: sigv4
       description: Signing protocol; sigv4 is the only one CloudFront supports
       default: sigv4
+    adopt:
+      type: boolean
+      description: 'Use an origin access control of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such an origin access control is refused'
     required:
       - name
   state-schema:
@@ -64,7 +69,7 @@ origin-access-control:
       description: ETag of the current configuration
     existing:
       type: boolean
-      description: Whether an OAC of this name existed before; such an OAC is left in place on delete and not changed
+      description: 'Someone else made the OAC and the definition adopts it: it is never changed, and left in place on delete'
   lifecycle:
     sync: <<< origin-access-control-sync.js
     get-info: ''
