@@ -465,8 +465,10 @@ async function syncYaml() {
     `Inserts: ${toInsert.length}, Updates: ${toUpdate.length}, Deletes: ${toDelete.length}`
   );
 
-  if (toDelete.length > 0) {
-    await collection.delete({ ids: toDelete });
+  // Chroma Cloud refuses a request with too many records (422 Unprocessable
+  // Entity), so deletes go in batches, as upserts do.
+  for (let i = 0; i < toDelete.length; i += 100) {
+    await collection.delete({ ids: toDelete.slice(i, i + 100) });
   }
 
   const upserts = [...toInsert, ...toUpdate];
