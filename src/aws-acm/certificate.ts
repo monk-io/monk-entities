@@ -1,10 +1,8 @@
+// adoption: none, it finds only a certificate carrying its own owner tag (a request whose answer was lost); ACM takes any number of certificates for a domain, so someone else's is never in the way and never used
 import { action, Args } from "monkec/base";
-import { ensureCreated } from "monkec/resilience";
+import { ensureCreated, OWNER_TAG } from "monkec/resilience";
 import cli from "cli";
 import { ACMEntity, ACMDefinition, DnsRecord, awsErrorType } from "./acm-base.ts";
-
-/** The tag that says which Monk entity requested a certificate. */
-const OWNER_TAG = "monk.io/owner";
 
 /** TTL of the validation records put in Route 53. */
 const RECORD_TTL = 300;

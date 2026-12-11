@@ -9,7 +9,6 @@
 k8s
 digitalocean-monitoring
 auth0
-aws-acm
 aws-cloudfront
 aws-route53
 aws-s3
