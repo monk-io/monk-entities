@@ -1,5 +1,5 @@
 import { AWSSESEntity, AWSSESDefinition, AWSSESState } from "./ses-base.ts";
-import { ensureCreated, deleteIfExists, httpFailure } from "monkec/resilience";
+import { ensureOwned, leaveAdopted, deleteIfExists, httpFailure } from "monkec/resilience";
 import cli from "cli";
 import type { VerificationStatus, SESEmailIdentityResponse } from "./common.ts";
 
@@ -8,6 +8,8 @@ export interface SESIdentityDefinition extends AWSSESDefinition {
     configuration_set_name?: string;
     /** @description Expected messages sent a month, for cost estimates */
     estimated_monthly_messages?: number;
+    /** @description Use an identity of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such an identity is refused */
+    adopt?: boolean;
 }
 
 export interface SESIdentityState extends AWSSESState {
@@ -32,10 +34,10 @@ export function identityPath(name: string): string {
  * Shared lifecycle of email address and domain identities: both are SES
  * "email identities", made and read through the same calls.
  *
- * An identity that exists already and wasn't made by this entity is adopted
- * (existing: true): it is read, never changed and never deleted. One this
- * entity made carries its monk.io/owner tag, so a create retried after a lost
- * answer finds its own identity rather than adopting it.
+ * One this entity made carries its monk.io/owner tag, so a create retried
+ * after a lost answer finds its own identity. An identity that exists already
+ * without it is someone else's, and is refused unless the definition sets
+ * adopt: true; then it is read, never changed and never deleted.
  *
  * Readiness doesn't wait for verification, which needs someone to click a
  * link or publish DNS records and may never happen: an identity is ready
@@ -63,22 +65,21 @@ export abstract class SESIdentityEntity<
         const name = this.desiredName();
         const body: any = { EmailIdentity: name, Tags: this.ownerTags() };
         if (this.definition.configuration_set_name) body.ConfigurationSetName = this.definition.configuration_set_name;
-        const { resource, adopted } = ensureCreated<any>({
+        const { existing, created } = ensureOwned<any>({
             find: () => this.find(identityPath(name)),
             create: () => this.send("POST", "/v2/email/identities", body),
+            ownerOf: (found) => this.ownerIn(found?.Tags),
+            owner: this.path,
+            adopt: this.definition.adopt,
+            ownedBefore: !!this.stateName() && !this.state.existing,
             what: `SES identity ${name}`,
         });
-        // An identity found first is this entity's only if it carries its
-        // owner tag: one it made on an earlier try whose answer was lost.
-        const owned = !adopted || this.madeByThis(resource?.Tags);
-        this.state.existing = !owned;
+        this.state.existing = existing;
         this.setStateName(name);
         let live = this.readIdentity(name);
-        if (owned) {
+        if (!existing) {
             if (this.reconcile(name, live)) live = this.readIdentity(name);
-            cli.output(`${this.label()} ${name} ${adopted ? "found (made by this entity earlier)" : "created"}; ${this.verificationHint(name)}`);
-        } else {
-            cli.output(`${this.label()} ${name} already exists; adopting it as is. It is not changed, and left in place on delete`);
+            cli.output(`${this.label()} ${name} ${created ? "created" : "found (made by this entity earlier)"}; ${this.verificationHint(name)}`);
         }
         this.fillState(name, live);
     }
@@ -92,16 +93,12 @@ export abstract class SESIdentityEntity<
     }
 
     override update(): void {
+        if (leaveAdopted(this.state.existing, `${this.label()} ${this.stateName() ?? this.desiredName()}`, "update")) return;
         const name = this.stateName();
         const live = name ? this.find(identityPath(name)) as SESEmailIdentityResponse | undefined : undefined;
         if (!name || live === undefined) {
             cli.output(`${this.label()} not found in SES; creating it`);
             this.create();
-            return;
-        }
-        if (this.state.existing) {
-            cli.output(`${this.label()} ${name} was adopted; leaving it unchanged`);
-            this.fillState(name, live);
             return;
         }
         const after = this.reconcile(name, live) ? this.readIdentity(name) : live;
@@ -115,8 +112,8 @@ export abstract class SESIdentityEntity<
             cli.output(`${this.label()} was never created; nothing to delete`);
             return;
         }
-        if (this.state.existing) {
-            cli.output(`${this.label()} ${name} was adopted; leaving it in place`);
+        if (leaveAdopted(this.state.existing, `${this.label()} ${name}`, "delete")) {
+            // left in place
         } else if (deleteIfExists(() => this.send("DELETE", identityPath(name)))) {
             cli.output(`${this.label()} ${name} deleted`);
         } else {

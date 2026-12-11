@@ -126,7 +126,7 @@ test("recorded: an identity that exists already is adopted and left alone", (t) 
     // Someone else's identity: made by another entity, so it has another owner tag.
     const theirs = t.entity(SESDomainIdentity, { region: "us-east-1", domain_name: `adopted.${DOMAIN}` });
     theirs.create();
-    const ours = t.entity(SESDomainIdentity, { region: "us-east-1", domain_name: `adopted.${DOMAIN}`, dkim_signing_enabled: false });
+    const ours = t.entity(SESDomainIdentity, { region: "us-east-1", domain_name: `adopted.${DOMAIN}`, dkim_signing_enabled: false, adopt: true });
     ours.create();
     expect(ours.state.existing).toBe(true);
     ours.update();

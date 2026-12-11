@@ -1,6 +1,7 @@
 // Tests for the aws-ses email and domain identities, run by
 // `monk entity test src/aws-ses`, against the fake in fake-ses.ts.
 import { test, expect, Test } from "monk/test";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
 import { SESEmailIdentity, SESEmailIdentityDefinition } from "../email-identity.ts";
 import { SESDomainIdentity, SESDomainIdentityDefinition } from "../domain-identity.ts";
 import { ses, pricing, FakeIdentity } from "./fake-ses.ts";
@@ -49,12 +50,12 @@ test("a bad email address or domain fails before any call", (t) => {
     expect(api.state.changes).toEqual([]);
 });
 
-test("an email identity that exists already is adopted, never changed, and left in place on delete", (t) => {
+test("an email identity that exists already is adopted with adopt: true, never changed, and left in place on delete", (t) => {
     aws(t);
     const api = t.use(ses);
     api.state.sets.set("transactional", { name: "transactional", options: {}, tags: [] });
     api.state.identities.set(EMAIL.email_address, someoneElses(EMAIL.email_address));
-    const id = t.entity(SESEmailIdentity, { ...EMAIL, configuration_set_name: "transactional" });
+    const id = t.entity(SESEmailIdentity, { ...EMAIL, configuration_set_name: "transactional", adopt: true });
     id.create();
     expect(id.state.existing).toBe(true);
     expect(id.state.verified).toBe(true);
@@ -225,7 +226,7 @@ test("an adopted domain keeps its DKIM and MAIL FROM settings", (t) => {
     aws(t);
     const api = t.use(ses);
     api.state.identities.set("shop.example", someoneElses("shop.example"));
-    const d = t.entity(SESDomainIdentity, { ...DOMAIN, dkim_signing_enabled: false, mail_from_domain: "mail.shop.example" });
+    const d = t.entity(SESDomainIdentity, { ...DOMAIN, dkim_signing_enabled: false, mail_from_domain: "mail.shop.example", adopt: true });
     d.create();
     expect(d.state.existing).toBe(true);
     expect(d.state.verified).toBe(true);
@@ -276,4 +277,28 @@ test("cost estimates fall back to list prices when the Price List API fails", (t
     id.do("get-cost-estimate");
     expect(id.output.join("\n")).toContain("us-east-1 list prices (Price List API failed");
     expect(id.output.join("\n")).toContain("Total: $0.10 per month");
+});
+
+// The adoption rule (doc/resilience.md): someone else's identity is refused
+// without adopt: true, used as it is with it, and one whose create answer
+// was lost is this entity's.
+let contractApi: any;
+adoptionContract("an SES email identity", {
+    entity: SESEmailIdentity,
+    definition: EMAIL,
+    setup: (t) => { aws(t); contractApi = t.use(ses); },
+    foreign: (_t) => { contractApi.state.identities.set(EMAIL.email_address, someoneElses(EMAIL.email_address)); },
+    exists: (_t) => contractApi.state.identities.has(EMAIL.email_address),
+    writes: (_t) => contractApi.state.changes.length,
+    loseCreate: (_t) => contractApi.fault("POST /identities", "lost", { times: 1 }),
+});
+
+adoptionContract("an SES domain identity", {
+    entity: SESDomainIdentity,
+    definition: DOMAIN,
+    setup: (t) => { aws(t); contractApi = t.use(ses); },
+    foreign: (_t) => { contractApi.state.identities.set(DOMAIN.domain_name, someoneElses(DOMAIN.domain_name)); },
+    exists: (_t) => contractApi.state.identities.has(DOMAIN.domain_name),
+    writes: (_t) => contractApi.state.changes.length,
+    loseCreate: (_t) => contractApi.fault("POST /identities", "lost", { times: 1 }),
 });

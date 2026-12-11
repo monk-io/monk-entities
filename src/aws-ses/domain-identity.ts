@@ -51,8 +51,9 @@ function mxFailureBehavior(v: string | undefined): string {
  * hours, or never come. `state.verified` says whether it can send.
  *
  * ## Adoption
- * A domain SES already has, not made by this entity, is adopted
- * (`state.existing`): read, never changed and never deleted.
+ * A domain SES already has, not made by this entity, is refused unless the
+ * definition sets `adopt: true`; then it is read, never changed and never
+ * deleted (`state.existing`).
  *
  * ## State Fields for Composition
  * - `state.domain_name` - Domain for sending emails
@@ -196,6 +197,6 @@ export class SESDomainIdentity extends SESIdentityEntity<SESDomainIdentityDefini
 
     @action("costs")
     costs(_args?: Args): void {
-        printCosts("aws-ses-domain-identity", this.region, this.definition.estimated_monthly_messages, !!this.state.domain_name);
+        printCosts("aws-ses-domain-identity", this.region, this.definition.estimated_monthly_messages, !!this.state.domain_name && !this.state.existing);
     }
 }

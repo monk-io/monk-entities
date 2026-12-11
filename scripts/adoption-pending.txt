@@ -23,7 +23,6 @@ aws-rds
 aws-route53
 aws-s3
 aws-secrets-manager
-aws-ses
 azure-cosmosdb
 azure-eventhubs
 azure-postgresql

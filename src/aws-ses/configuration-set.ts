@@ -1,6 +1,6 @@
 import { AWSSESEntity, AWSSESDefinition, AWSSESState } from "./ses-base.ts";
 import { action, Args } from "monkec/base";
-import { ensureCreated, deleteIfExists } from "monkec/resilience";
+import { ensureOwned, leaveAdopted, deleteIfExists } from "monkec/resilience";
 import cli from "cli";
 import type { SESConfigurationSet as SESConfigurationSetResponse } from "./common.ts";
 import { printCostEstimate, printCosts } from "./ses-pricing.ts";
@@ -20,6 +20,8 @@ export interface SESConfigurationSetDefinition extends AWSSESDefinition {
     suppression_list_reasons?: ("BOUNCE" | "COMPLAINT")[];
     /** @description Expected messages sent a month through the set, for cost estimates */
     estimated_monthly_messages?: number;
+    /** @description Use a configuration set of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such a set is refused */
+    adopt?: boolean;
 }
 
 export interface SESConfigurationSetState extends AWSSESState {
@@ -52,9 +54,10 @@ function sameReasons(a: readonly string[] | undefined, b: readonly string[] | un
  * - Writes: none
  *
  * ## Adoption
- * A configuration set SES already has, not made by this entity, is adopted
- * (`state.existing`): read, never changed and never deleted. Sets this entity
- * makes carry a `monk.io/owner` tag.
+ * Sets this entity makes carry a `monk.io/owner` tag. A configuration set SES
+ * already has without it is someone else's, and is refused unless the
+ * definition sets `adopt: true`; then it is read, never changed and never
+ * deleted (`state.existing`).
  *
  * ## State Fields for Composition
  * - `state.configuration_set_name` - Configuration set name
@@ -74,22 +77,21 @@ export class SESConfigurationSet extends AWSSESEntity<SESConfigurationSetDefinit
         if (!/^[a-zA-Z0-9_-]{1,64}$/.test(name)) {
             throw new Error(`Invalid configuration set name: ${name}. Must be 1-64 characters, letters, numbers, underscore, or dash.`);
         }
-        const { resource, adopted } = ensureCreated<any>({
+        const { existing, created } = ensureOwned<any>({
             find: () => this.find(setPath(name)),
             create: () => this.send("POST", "/v2/email/configuration-sets", this.createBody(name)),
+            ownerOf: (found) => this.ownerIn(found?.Tags),
+            owner: this.path,
+            adopt: this.definition.adopt,
+            ownedBefore: !!this.state.configuration_set_name && !this.state.existing,
             what: `SES configuration set ${name}`,
         });
-        // A set found first is this entity's only if it carries its owner
-        // tag: one it made on an earlier try whose answer was lost.
-        const owned = !adopted || this.madeByThis(resource?.Tags);
-        this.state.existing = !owned;
+        this.state.existing = existing;
         this.state.configuration_set_name = name;
         let live: SESConfigurationSetResponse = this.read(setPath(name));
-        if (owned) {
-            if (adopted && this.reconcile(name, live)) live = this.read(setPath(name));
-            cli.output(`Configuration set ${name} ${adopted ? "found (made by this entity earlier)" : "created"}`);
-        } else {
-            cli.output(`Configuration set ${name} already exists; adopting it as is. It is not changed, and left in place on delete`);
+        if (!existing) {
+            if (!created && this.reconcile(name, live)) live = this.read(setPath(name));
+            cli.output(`Configuration set ${name} ${created ? "created" : "found (made by this entity earlier)"}`);
         }
         this.fillState(live);
     }
@@ -103,16 +105,12 @@ export class SESConfigurationSet extends AWSSESEntity<SESConfigurationSetDefinit
     }
 
     override update(): void {
+        if (leaveAdopted(this.state.existing, `Configuration set ${this.state.configuration_set_name ?? this.definition.configuration_set_name}`, "update")) return;
         const name = this.state.configuration_set_name;
         const live: SESConfigurationSetResponse | undefined = name ? this.find(setPath(name)) : undefined;
         if (!name || live === undefined) {
             cli.output("Configuration set not found in SES; creating it");
             this.create();
-            return;
-        }
-        if (this.state.existing) {
-            cli.output(`Configuration set ${name} was adopted; leaving it unchanged`);
-            this.fillState(live);
             return;
         }
         this.fillState(this.reconcile(name, live) ? this.read(setPath(name)) : live);
@@ -125,8 +123,8 @@ export class SESConfigurationSet extends AWSSESEntity<SESConfigurationSetDefinit
             cli.output("Configuration set was never created; nothing to delete");
             return;
         }
-        if (this.state.existing) {
-            cli.output(`Configuration set ${name} was adopted; leaving it in place`);
+        if (leaveAdopted(this.state.existing, `Configuration set ${name}`, "delete")) {
+            // left in place
         } else if (deleteIfExists(() => this.send("DELETE", setPath(name)))) {
             cli.output(`Configuration set ${name} deleted`);
         } else {
@@ -244,6 +242,6 @@ export class SESConfigurationSet extends AWSSESEntity<SESConfigurationSetDefinit
 
     @action("costs")
     costs(_args?: Args): void {
-        printCosts("aws-ses-configuration-set", this.region, this.definition.estimated_monthly_messages, !!this.state.configuration_set_name);
+        printCosts("aws-ses-configuration-set", this.region, this.definition.estimated_monthly_messages, !!this.state.configuration_set_name && !this.state.existing);
     }
 }

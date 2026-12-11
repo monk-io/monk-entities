@@ -41,8 +41,9 @@ export interface SESEmailIdentityState extends SESIdentityState {
  * FAILED after 72 hours unverified; it is then not ready.
  *
  * ## Adoption
- * An address SES already has, not made by this entity, is adopted
- * (`state.existing`): read, never changed and never deleted.
+ * An address SES already has, not made by this entity, is refused unless
+ * the definition sets `adopt: true`; then it is read, never changed and never
+ * deleted (`state.existing`).
  *
  * ## State Fields for Composition
  * - `state.email_address` - Email address for sending
@@ -148,6 +149,6 @@ export class SESEmailIdentity extends SESIdentityEntity<SESEmailIdentityDefiniti
 
     @action("costs")
     costs(_args?: Args): void {
-        printCosts("aws-ses-email-identity", this.region, this.definition.estimated_monthly_messages, !!this.state.email_address);
+        printCosts("aws-ses-email-identity", this.region, this.definition.estimated_monthly_messages, !!this.state.email_address && !this.state.existing);
     }
 }

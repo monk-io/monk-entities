@@ -1,5 +1,5 @@
 import { MonkEntity } from "monkec/base";
-import { retry, isRetryable, httpFailure } from "monkec/resilience";
+import { retry, isRetryable, httpFailure, OWNER_TAG } from "monkec/resilience";
 import aws from "cloud/aws";
 
 export interface AWSSESDefinition {
@@ -8,12 +8,9 @@ export interface AWSSESDefinition {
 }
 
 export interface AWSSESState {
-    /** @description Indicates if the resource pre-existed before this entity managed it; such resources are left unchanged and in place on delete */
+    /** @description Someone else made the resource and the definition adopts it: Monk never changes or deletes it */
     existing: boolean;
 }
-
-/** The tag that says which Monk entity made an identity or configuration set. */
-export const OWNER_TAG = "monk.io/owner";
 
 /** An SES v2 tag, as the API sends and takes it. */
 export interface SESTag {
@@ -172,8 +169,8 @@ export abstract class AWSSESEntity<
         return this.path ? [{ Key: OWNER_TAG, Value: this.path }] : [];
     }
 
-    /** Whether a resource with these tags was made by this entity. */
-    protected madeByThis(tags: SESTag[] | undefined): boolean {
-        return !!this.path && tagValue(tags, OWNER_TAG) === this.path;
+    /** The owner tag among these tags, if there is one. */
+    protected ownerIn(tags: SESTag[] | undefined): string | undefined {
+        return tagValue(tags, OWNER_TAG);
     }
 }

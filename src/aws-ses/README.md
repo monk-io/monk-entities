@@ -14,9 +14,10 @@ need `permissions: { cloud: [aws] }`.
 
 Common to all three:
 
-- Something SES already has, not made by this entity, is adopted (`existing: true`): it is read,
-  never changed, and left in place on delete. What Monk makes carries a `monk.io/owner` tag, so a
-  create retried after a lost answer finds its own identity or set instead of adopting it.
+- What Monk makes carries a `monk.io/owner` tag, so a create retried after a lost answer finds its
+  own identity or set. Something SES already has without it is someone else's, and is refused
+  unless the definition sets `adopt: true`; then it is used as it is (`existing: true`): read,
+  never changed, left in place on delete, and its costs are 0.
 - Every `monk update` compares with SES: what was deleted outside Monk is made again and settings
   that differ from the definition are set. A setting left out of the definition is left as SES has
   it.
@@ -39,6 +40,7 @@ sender:
 | `email_address` | yes | Address to verify and send from |
 | `configuration_set_name` | no | Default configuration set of the identity |
 | `estimated_monthly_messages` | no | Messages sent a month, for cost estimates |
+| `adopt` | no | Use an identity of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such an identity is refused |
 | `dkim_signing_enabled` | no | Not used: an address is DKIM-signed by its domain's identity |
 
 State: `email_address`, `verification_status`, `verified`, `dkim_status`, `dkim_tokens`,
@@ -84,6 +86,7 @@ domain:
 | `mail_from_behavior_on_mx_failure` | no | `USE_DEFAULT_VALUE` (default) or `REJECT_MESSAGE`; `UseDefaultValue` and `RejectMessage` work too |
 | `configuration_set_name` | no | Default configuration set of the domain |
 | `estimated_monthly_messages` | no | Messages sent a month, for cost estimates |
+| `adopt` | no | Use an identity of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such an identity is refused |
 
 State: `domain_name`, `verification_status`, `verified`, `dkim_status`, `dkim_tokens`,
 `dkim_records` (`name`, `record_type`, `value`), `dkim_zone_records` (the same as zone file lines),
@@ -139,6 +142,7 @@ transactional:
 | `tls_policy` | no | `REQUIRE` or `OPTIONAL` |
 | `suppression_list_reasons` | no | `BOUNCE`, `COMPLAINT`; `[]` for none, leave out for the account's setting |
 | `estimated_monthly_messages` | no | Messages sent a month through the set, for cost estimates |
+| `adopt` | no | Use a configuration set of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such a configuration set is refused |
 
 State: `configuration_set_name`, `sending_enabled`, `reputation_metrics_enabled`, `tls_policy`,
 `existing`.

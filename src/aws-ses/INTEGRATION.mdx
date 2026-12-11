@@ -26,6 +26,7 @@ email sent through it.
 - **Configuration sets**: Require TLS, track reputation, suppress bounced and complaining recipients
 - **Testing**: Send a test email from a verified identity with `send-test-email`
 - **Costs**: Estimate monthly sending cost from expected volume
+- **Adoption**: An identity or configuration set that someone else made is refused, unless the definition sets `adopt: true`; then it is used read-only: never changed, and left in place on delete
 
 Steps:
 1) Ensure AWS provider is added: monk cluster provider add -p aws
