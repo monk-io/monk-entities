@@ -2,6 +2,7 @@
 // `monk entity test src/aws-secrets-manager`, against the fake in
 // fake-secretsmanager.ts.
 import { test, expect, Test } from "monk/test";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
 import { Secret, SecretDefinition } from "../secret.ts";
 import { secretsmanager, currentValue, SECRETS } from "./fake-secretsmanager.ts";
 
@@ -85,7 +86,7 @@ test("a missing Monk secret fails clearly, or is generated when asked", (t) => {
     expect(api.state.changes).toEqual(["CreateSecret shop/db-password"]);
 }, { explore: false });
 
-test("a secret that exists is refused unless adopted, and an adopted one stays", (t) => {
+test("a secret that exists is refused unless adopted, and an adopted one is left as it is", (t) => {
     aws(t);
     const api = t.use(secretsmanager);
     const other = t.entity(Secret, { ...SECRET, secret_ref: "other" });
@@ -94,14 +95,22 @@ test("a secret that exists is refused unless adopted, and an adopted one stays",
 
     const s = t.entity(Secret, SECRET);
     s.secret("shop-db-password", "ours");
-    expect(() => s.create()).toThrow(/already exists; set adopt: true/);
+    expect(() => s.create()).toThrow(/set adopt: true/);
 
-    const a = t.entity(Secret, { ...SECRET, adopt: true });
+    const before = api.state.changes.length;
+    const a = t.entity(Secret, { ...SECRET, adopt: true, secret_description: "mine now?" });
     a.secret("shop-db-password", "ours");
     a.create();
     expect(a.state.existing).toBe(true);
-    expect(currentValue(api.state, "shop/db-password")).toBe("ours");
+    // Its value, description and tags are its owner's.
+    expect(currentValue(api.state, "shop/db-password")).toBe("theirs");
+    a.update();
+    expect(currentValue(api.state, "shop/db-password")).toBe("theirs");
+    expect(api.state.secrets.get("shop/db-password")?.Description).toBe("shop database password");
+    a.do("costs");
+    expect(JSON.parse(a.output[a.output.length - 1]).costs.month.amount).toBe("0.00");
     a.waitDeleted();
+    expect(api.state.changes.length).toBe(before);
     expect(api.state.secrets.get("shop/db-password")?.DeletedDate).toBe(undefined);
 }, { explore: false });
 
@@ -162,3 +171,22 @@ test("costs report the monthly secret price", (t) => {
     expect(s.output.join("\n")).toContain("$0.90 per month");
     if (!t.exploring) expect(t.http.requests().every((r) => r.indexOf(SECRETS) >= 0)).toBe(true);
 }, { explore: false });
+
+// The adoption rule (doc/resilience.md): someone else's secret is refused
+// without adopt: true, used as it is with it (its value never written), and
+// a secret whose create answer was lost is this entity's.
+let contractApi: any;
+adoptionContract("a Secrets Manager secret", {
+    entity: Secret,
+    definition: { ...SECRET, generate_if_missing: true },
+    setup: (t) => { aws(t); contractApi = t.use(secretsmanager); },
+    foreign: (_t) => {
+        contractApi.state.secrets.set("shop/db-password", {
+            ARN: `arn:aws:secretsmanager:us-east-1:123456789012:secret:shop/db-password-AbCdEf`, Name: "shop/db-password",
+            Tags: { owner: "someone-else" }, versions: new Map([["v-theirs", "theirs"]]), current: "v-theirs",
+        });
+    },
+    exists: (_t) => contractApi.state.secrets.has("shop/db-password") && !contractApi.state.secrets.get("shop/db-password").DeletedDate,
+    writes: (_t) => contractApi.state.changes.length,
+    loseCreate: (_t) => contractApi.fault("POST /", "lost", { times: 1, when: (req: any) => (req.headers["X-Amz-Target"] ?? "").indexOf("CreateSecret") >= 0 }),
+});

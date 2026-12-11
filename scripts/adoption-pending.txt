@@ -22,7 +22,6 @@ aws-neptune
 aws-rds
 aws-route53
 aws-s3
-aws-secrets-manager
 azure-cosmosdb
 azure-eventhubs
 azure-postgresql
