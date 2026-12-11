@@ -82,7 +82,10 @@ names, add one record per entry in `validation_records`.
 
 - **create**: `RequestCertificate` with an `IdempotencyToken` and a
   `monk.io/owner` tag. If the answer is lost, the certificate is found again
-  by that tag rather than requested twice. Waits a few seconds for ACM to
+  by that tag rather than requested twice. Certificates someone else
+  requested for the same domain are never used or changed: ACM takes any
+  number of certificates for a domain, so this entity always has its own
+  (there is no `adopt`). Waits a few seconds for ACM to
   publish the validation records, and puts them in Route 53 if
   `hosted_zone_id` is set.
 - **readiness**: `DescribeCertificate` until `ISSUED`; a certificate that
