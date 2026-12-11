@@ -267,6 +267,7 @@ var _Cluster = class _Cluster extends (_a = AWSNeptuneEntity, _waitStatus_dec = 
     return p;
   }
   delete() {
+    const self = this;
     const id = this.state.db_cluster_identifier;
     if (!id) {
       cli.output("Neptune cluster was never created; nothing to delete");
@@ -297,7 +298,7 @@ var _Cluster = class _Cluster extends (_a = AWSNeptuneEntity, _waitStatus_dec = 
     }
     try {
       deleteIfExists(() => {
-        this.send("DeleteDBCluster", params, true);
+        self.send("DeleteDBCluster", params, true);
       });
     } catch (e) {
       if (!/^InvalidDBClusterState/.test(errorCode(e) ?? "") || this.describeCluster(id)?.status !== "deleting") throw e;
@@ -306,6 +307,7 @@ var _Cluster = class _Cluster extends (_a = AWSNeptuneEntity, _waitStatus_dec = 
   }
   /** The cluster is gone, and so is the security group made for it. */
   checkDeleted() {
+    const self = this;
     const id = this.state.db_cluster_identifier;
     if (id && !this.state.existing) {
       const live = this.describeCluster(id);
@@ -317,7 +319,7 @@ var _Cluster = class _Cluster extends (_a = AWSNeptuneEntity, _waitStatus_dec = 
     const sg = this.state.created_security_group_id;
     if (sg && !this.state.created_security_group_existing) {
       try {
-        const deleted = retry(() => deleteSecurityGroup(this.region, sg), {
+        const deleted = retry(() => deleteSecurityGroup(self.region, sg), {
           when: /* @__PURE__ */ __name((e) => errorCode(e) === "DependencyViolation", "when"),
           what: `deleting security group ${sg}`,
           attempts: 6,

@@ -188,16 +188,17 @@ var _IdentityProvider = class _IdentityProvider extends (_a = AWSCognitoEntity, 
    * Create the Identity Provider
    */
   create() {
+    const self = this;
     const userPoolId = this.getUserPoolId();
     const providerName = this.getProviderName();
     try {
       this.validateProviderConfiguration();
       const { resource, existing, created } = ensureOwned({
         what: `Identity Provider ${providerName}`,
-        find: /* @__PURE__ */ __name(() => this.checkIdentityProviderExists(userPoolId, providerName)?.IdentityProvider ?? null, "find"),
+        find: /* @__PURE__ */ __name(() => self.checkIdentityProviderExists(userPoolId, providerName)?.IdentityProvider ?? null, "find"),
         create: /* @__PURE__ */ __name(() => {
-          console.log(`Creating Identity Provider: ${providerName} of type ${this.getProviderType()} in User Pool: ${userPoolId}`);
-          const response = this.makeCognitoIdpRequest("CreateIdentityProvider", this.buildCreateIdentityProviderParams());
+          console.log(`Creating Identity Provider: ${providerName} of type ${self.getProviderType()} in User Pool: ${userPoolId}`);
+          const response = self.makeCognitoIdpRequest("CreateIdentityProvider", self.buildCreateIdentityProviderParams());
           if (!response.IdentityProvider) {
             throw new Error("Identity Provider creation response missing IdentityProvider data");
           }

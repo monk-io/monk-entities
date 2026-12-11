@@ -22,7 +22,7 @@ dynamo-db-table:
       Works with:
       - `aws-iam/role` - Grant table access to Lambda functions or other services
       - `aws-lambda/function` - Read/write data from serverless functions
-    version-hash: c65edac37768
+    version-hash: 2c6cbac626f0
   schema:
     region:
       type: string

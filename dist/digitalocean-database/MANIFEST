@@ -3,5 +3,5 @@ VERSION_HASH 2ddf4d9ca479
 DESCRIPTION Managed databases on DigitalOcean.
 HOSTING managed
 TAGS digitalocean,database,postgres,mysql,redis,mongodb
-LOAD do-provider-base.yaml digitalocean-base.yaml api-token.yaml common.yaml database.yaml
-RESOURCES common.js api-token-sync.js database-sync.js do-provider-base.js digitalocean-base.js
+LOAD database.yaml api-token.yaml do-provider-base.yaml common.yaml digitalocean-base.yaml
+RESOURCES digitalocean-base.js database-sync.js do-provider-base.js common.js api-token-sync.js

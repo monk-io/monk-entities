@@ -3,5 +3,5 @@ namespace: aws-api-gateway
 api-gateway-base:
   defines: module
   metadata:
-    version-hash: 93b5db44b2ca
+    version-hash: 750ebafe40aa
   source: <<< api-gateway-base.js

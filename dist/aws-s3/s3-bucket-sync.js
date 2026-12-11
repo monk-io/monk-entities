@@ -91,15 +91,16 @@ var _S3Bucket = class _S3Bucket extends (_a = AWSS3Entity, _getBucketInfo_dec = 
     return this.definition.bucket_name;
   }
   create() {
+    const self = this;
     if (!validateBucketName(this.getBucketName())) {
       throw new Error(`Invalid bucket name: ${this.getBucketName()}`);
     }
     const name = this.getBucketName();
     const client = new BucketClient(this.region, name);
     const { existing, created } = ensureOwned({
-      find: /* @__PURE__ */ __name(() => this.findBucket(client), "find"),
-      create: /* @__PURE__ */ __name(() => this.createOwnBucket(client), "create"),
-      ownerOf: /* @__PURE__ */ __name(() => this.bucketOwner(client), "ownerOf"),
+      find: /* @__PURE__ */ __name(() => self.findBucket(client), "find"),
+      create: /* @__PURE__ */ __name(() => self.createOwnBucket(client), "create"),
+      ownerOf: /* @__PURE__ */ __name(() => self.bucketOwner(client), "ownerOf"),
       owner: this.path,
       adopt: this.definition.adopt,
       ownedBefore: this.state.bucket_name === name && this.state.existing === false,
@@ -688,11 +689,12 @@ ${JSON.stringify(costEstimate, null, 2)}`);
     return objects;
   }
   deleteObjectsBatch(objectKeys) {
+    const self = this;
     if (objectKeys.length === 0) {
       return 0;
     }
     const deleteObjectsXml = objectKeys.map(
-      (key) => `<Object><Key>${this.escapeXml(key)}</Key></Object>`
+      (key) => `<Object><Key>${self.escapeXml(key)}</Key></Object>`
     ).join("");
     const deleteRequestXml = `<?xml version="1.0" encoding="UTF-8"?>
 <Delete xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
@@ -1144,6 +1146,7 @@ ${JSON.stringify(costEstimate, null, 2)}`);
    * using AllStorageTypes if per-class queries all return 0 (e.g. new bucket).
    */
   getCloudWatchBucketSizeBytes() {
+    const self = this;
     const bucketName = this.getBucketName();
     const url = `https://monitoring.${this.region}.amazonaws.com/`;
     const endTime = /* @__PURE__ */ new Date();
@@ -1168,7 +1171,7 @@ ${JSON.stringify(costEstimate, null, 2)}`);
         ];
         const response = aws.get(`${url}?${queryParams.join("&")}`, {
           service: "monitoring",
-          region: this.region
+          region: self.region
         });
         if (response.statusCode !== 200) return 0;
         const averages = [];

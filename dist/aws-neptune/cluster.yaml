@@ -29,7 +29,7 @@ cluster:
       - `aws-neptune/cluster-parameter-group` - Cluster parameter configuration
       - `aws-neptune/neptune-access-list` - Manage security group rules for client access
       - `aws-iam/iam-role` - Grant cluster access to Lambda or other services
-    version-hash: 4eb7d4e4b430
+    version-hash: bc9308d10b25
   schema:
     region:
       type: string

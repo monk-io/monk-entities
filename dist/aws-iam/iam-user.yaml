@@ -25,7 +25,7 @@ iam-user:
       ## Composing with Other Entities
       Works with:
       - `aws-iam/iam-policy` - Attach through `attached_policy_arns`
-    version-hash: a75a8c711fe0
+    version-hash: e9450f074ece
   schema:
     region:
       type: string

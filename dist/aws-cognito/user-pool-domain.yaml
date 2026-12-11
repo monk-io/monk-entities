@@ -22,7 +22,7 @@ user-pool-domain:
       Works with:
       - `aws-cognito/user-pool` - The parent user pool
       - `aws-cognito/user-pool-client` - App clients using this domain for OAuth
-    version-hash: cf67036e2819
+    version-hash: 1b2a452bd014
   schema:
     region:
       type: string

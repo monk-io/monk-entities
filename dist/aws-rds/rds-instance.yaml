@@ -27,7 +27,7 @@ rds-instance:
       carry the entity's monk.io/owner tag) is refused unless adopt: true, and
       then used as it is: its state is read, but it is never modified, its
       password is never changed, and it is not deleted.
-    version-hash: eac13255f803
+    version-hash: c4a38e4f1c17
   schema:
     region:
       type: string

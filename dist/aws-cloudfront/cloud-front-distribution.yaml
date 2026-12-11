@@ -26,7 +26,7 @@ cloud-front-distribution:
       Works with:
       - `aws-s3/bucket` - S3 bucket as origin for static content
       - `aws-lambda/function` - Lambda@Edge for request/response customization
-    version-hash: 84574920ac20
+    version-hash: 9b92b40df269
   schema:
     region:
       type: string

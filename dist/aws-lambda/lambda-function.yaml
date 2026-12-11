@@ -23,7 +23,7 @@ lambda-function:
       - `aws-api-gateway/api-gateway` - HTTP endpoints for Lambda functions
       - `aws-sqs/queue` - Event source mappings for queue processing
       - `aws-sns/topic` - Subscribe to topic notifications
-    version-hash: 1cb7fcfc688a
+    version-hash: cc9ba5e32ce0
   schema:
     region:
       type: string

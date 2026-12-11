@@ -22,7 +22,7 @@ bucket-policy:
       - `aws-s3/s3-bucket` - the bucket the policy is set on
       - `aws-cloudfront/cloud-front-distribution` - `cloudfront_distribution_arn` from its `state.distribution_arn`
       - `aws-cloudfront/origin-access-control` - the OAC the distribution signs bucket requests with
-    version-hash: d19b6a867f04
+    version-hash: a26479507704
   schema:
     region:
       type: string

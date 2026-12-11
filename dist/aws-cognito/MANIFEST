@@ -1,7 +1,7 @@
 REPO aws-cognito
-VERSION_HASH cf67036e2819
+VERSION_HASH 1b2a452bd014
 DESCRIPTION Identity and access management on AWS.
 HOSTING managed
 TAGS aws,identity,auth,oidc,oauth,cognito
-LOAD user-pool-domain.yaml cognito-base.yaml user-pool-client.yaml user-pool.yaml resource-server.yaml identity-provider.yaml identity-pool.yaml user-group.yaml
-RESOURCES cognito-base.js resource-server-sync.js identity-provider-sync.js user-pool-client-sync.js user-group-sync.js user-pool-domain-sync.js identity-pool-sync.js user-pool-sync.js
+LOAD user-pool-domain.yaml resource-server.yaml cognito-base.yaml user-pool-client.yaml user-group.yaml user-pool.yaml identity-pool.yaml identity-provider.yaml
+RESOURCES cognito-base.js identity-pool-sync.js resource-server-sync.js identity-provider-sync.js user-pool-domain-sync.js user-pool-client-sync.js user-group-sync.js user-pool-sync.js

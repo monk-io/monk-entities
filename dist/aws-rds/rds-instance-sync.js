@@ -324,6 +324,7 @@ var _RDSInstance = class _RDSInstance extends (_a = AWSRDSRegionalEntity, _waitS
     if (inst.arn) this.syncRdsTags(inst.arn, inst.tags, flatStrings(this.definition.tags));
   }
   delete() {
+    const self = this;
     if (leaveAdopted(this.state.existing, `RDS instance ${this.id}`, "delete")) return;
     if (!this.state.db_instance_identifier) {
       cli.output(`RDS instance ${this.id} was never created; nothing to delete`);
@@ -345,7 +346,7 @@ var _RDSInstance = class _RDSInstance extends (_a = AWSRDSRegionalEntity, _waitS
     }
     try {
       if (deleteIfExists(() => {
-        this.rds("DeleteDBInstance", params, true);
+        self.rds("DeleteDBInstance", params, true);
       })) {
         cli.output(`deleting RDS instance ${this.id}${skip ? "" : ` (final snapshot ${params.FinalDBSnapshotIdentifier})`}`);
       } else {

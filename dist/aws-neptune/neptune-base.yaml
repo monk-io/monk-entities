@@ -3,5 +3,5 @@ namespace: aws-neptune
 neptune-base:
   defines: module
   metadata:
-    version-hash: 4eb7d4e4b430
+    version-hash: bc9308d10b25
   source: <<< neptune-base.js

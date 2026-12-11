@@ -24,7 +24,7 @@ api-gateway:
       - `aws-lambda/lambda-function` - Backend integrations for API routes
       - `aws-cognito/user-pool` - JWT authorizers for authentication (issuer + app client IDs)
       - `aws-iam/role` - IAM authorization for API access
-    version-hash: 93b5db44b2ca
+    version-hash: 750ebafe40aa
   schema:
     region:
       type: string

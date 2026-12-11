@@ -318,13 +318,14 @@ var _DynamoDBTable = class _DynamoDBTable extends (_a = AWSDynamoDBEntity, _getT
     this.reconcileTimeToLive();
   }
   delete() {
+    const self = this;
     if (!this.state.table_name) {
       return;
     }
     if (leaveAdopted(this.state.existing, `DynamoDB table ${this.state.table_name}`, "delete")) return;
     const beingDeleted = /* @__PURE__ */ __name((e) => e instanceof Error && /being deleted/i.test(e.message), "beingDeleted");
     try {
-      retry(() => this.makeDynamoDBRequest("DeleteTable", { TableName: this.state.table_name }), {
+      retry(() => self.makeDynamoDBRequest("DeleteTable", { TableName: self.state.table_name }), {
         when: /* @__PURE__ */ __name((e) => isRetryable(e, "DELETE") || e?.code === "ResourceInUseException" && !beingDeleted(e), "when"),
         what: `deleting DynamoDB table ${this.state.table_name}`,
         budgetMs: 6e4
@@ -1075,6 +1076,7 @@ var _DynamoDBTable = class _DynamoDBTable extends (_a = AWSDynamoDBEntity, _getT
    * Get CloudWatch metrics for DynamoDB table
    */
   getCloudWatchDynamoDBMetrics() {
+    const self = this;
     try {
       const endTime = (/* @__PURE__ */ new Date()).toISOString();
       const startTime = new Date(Date.now() - 30 * 24 * 60 * 60 * 1e3).toISOString();
@@ -1090,12 +1092,12 @@ var _DynamoDBTable = class _DynamoDBTable extends (_a = AWSDynamoDBEntity, _getT
           `Period=${period.toString()}`,
           "Statistics.member.1=Sum",
           "Dimensions.member.1.Name=TableName",
-          `Dimensions.member.1.Value=${encodeURIComponent(this.state.table_name)}`
+          `Dimensions.member.1.Value=${encodeURIComponent(self.state.table_name)}`
         ];
-        const url = `https://monitoring.${this.region}.amazonaws.com/?${queryParams.join("&")}`;
-        const body = this.readAws(`CloudWatch ${metricName} of ${this.state.table_name}`, url, () => aws.get(url, {
+        const url = `https://monitoring.${self.region}.amazonaws.com/?${queryParams.join("&")}`;
+        const body = self.readAws(`CloudWatch ${metricName} of ${self.state.table_name}`, url, () => aws.get(url, {
           service: "monitoring",
-          region: this.region
+          region: self.region
         }), (text) => text.indexOf("</GetMetricStatisticsResponse>") >= 0);
         const sumMatch = body.match(/<Sum>([\d.]+)<\/Sum>/);
         return sumMatch ? parseFloat(sumMatch[1]) : 0;

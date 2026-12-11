@@ -3,5 +3,5 @@ namespace: aws-cloudfront
 cloudfront-api:
   defines: module
   metadata:
-    version-hash: 84574920ac20
+    version-hash: 9b92b40df269
   source: <<< cloudfront-api.js

@@ -314,15 +314,16 @@ The ECR repository must be in the same region as the Lambda function`
     };
   }
   create() {
+    const self = this;
     let result;
     try {
       result = ensureOwned({
-        find: /* @__PURE__ */ __name(() => this.checkFunctionExists(this.definition.function_name), "find"),
+        find: /* @__PURE__ */ __name(() => self.checkFunctionExists(self.definition.function_name), "find"),
         create: /* @__PURE__ */ __name(() => {
-          const request = this.buildCreateFunctionRequest();
-          return retry(() => this.makeAWSRequest("POST", "/2015-03-31/functions", request), {
+          const request = self.buildCreateFunctionRequest();
+          return retry(() => self.makeAWSRequest("POST", "/2015-03-31/functions", request), {
             when: roleNotYetAssumable,
-            what: `Creating Lambda function ${this.definition.function_name} (waiting for its role)`,
+            what: `Creating Lambda function ${self.definition.function_name} (waiting for its role)`,
             attempts: 8,
             delayMs: 2e3,
             maxDelayMs: 15e3,

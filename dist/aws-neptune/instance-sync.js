@@ -225,6 +225,7 @@ var _Instance = class _Instance extends (_a = AWSNeptuneEntity, _waitStatus_dec 
     cli.output(`Neptune instance ${live.id} is up to date`);
   }
   delete() {
+    const self = this;
     const id = this.state.db_instance_identifier;
     if (!id) {
       cli.output("Neptune instance was never created; nothing to delete");
@@ -243,7 +244,7 @@ var _Instance = class _Instance extends (_a = AWSNeptuneEntity, _waitStatus_dec 
     cli.output(`Deleting Neptune instance ${id}`);
     try {
       deleteIfExists(() => {
-        this.send("DeleteDBInstance", { DBInstanceIdentifier: id, SkipFinalSnapshot: "true" }, true);
+        self.send("DeleteDBInstance", { DBInstanceIdentifier: id, SkipFinalSnapshot: "true" }, true);
       });
     } catch (e) {
       if (!/^InvalidDBInstanceState/.test(errorCode(e) ?? "") || this.describeInstance(id)?.status !== "deleting") throw e;

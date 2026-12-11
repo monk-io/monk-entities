@@ -101,6 +101,7 @@ var _DBSubnetGroup = class _DBSubnetGroup extends AWSRDSRegionalEntity {
     if (g.arn) this.syncRdsTags(g.arn, this.rdsTagsOf(g.arn), flatStrings(this.definition.tags));
   }
   delete() {
+    const self = this;
     if (leaveAdopted(this.state.existing, `DB subnet group ${this.name}`, "delete")) return;
     if (!this.state.db_subnet_group_name) {
       cli.output(`DB subnet group ${this.name} was never created; nothing to delete`);
@@ -108,7 +109,7 @@ var _DBSubnetGroup = class _DBSubnetGroup extends AWSRDSRegionalEntity {
     }
     try {
       const deleted = deleteIfExists(() => {
-        this.rds("DeleteDBSubnetGroup", { DBSubnetGroupName: this.name }, true);
+        self.rds("DeleteDBSubnetGroup", { DBSubnetGroupName: self.name }, true);
       });
       cli.output(deleted ? `deleted DB subnet group ${this.name}` : `DB subnet group ${this.name} is already deleted`);
     } catch (e) {

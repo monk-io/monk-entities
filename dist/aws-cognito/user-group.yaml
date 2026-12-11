@@ -29,7 +29,7 @@ user-group:
       - `aws-cognito/user-pool` - The parent user pool; its create-user action makes the users
       - `aws-api-gateway/api-gateway` - A JWT authorizer passes cognito:groups on to the function
       - `aws-iam/iam-role` - A role for the group's members, through an identity pool
-    version-hash: cf67036e2819
+    version-hash: 1b2a452bd014
   schema:
     region:
       type: string

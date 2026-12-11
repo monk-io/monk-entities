@@ -24,7 +24,7 @@ resource-server:
       Works with:
       - `aws-cognito/user-pool` - The parent user pool
       - `aws-cognito/user-pool-client` - Clients allowed to request the scopes
-    version-hash: cf67036e2819
+    version-hash: 1b2a452bd014
   schema:
     region:
       type: string

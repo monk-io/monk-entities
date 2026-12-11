@@ -118,6 +118,7 @@ var _IAMUser = class _IAMUser extends (_a = AWSIAMEntity, _getUserInfo_dec = [ac
     this.syncAccessKey(false);
   }
   delete() {
+    const self = this;
     const name = this.userName();
     if (!this.state.user_arn) {
       cli.output(`IAM user ${name} was never created; nothing to delete`);
@@ -129,18 +130,18 @@ var _IAMUser = class _IAMUser extends (_a = AWSIAMEntity, _getUserInfo_dec = [ac
       this.forgetKey();
       for (const m of this.iamList("ListAttachedUserPolicies", { UserName: name }, "AttachedPolicies")) {
         const arn = xmlText(m, "PolicyArn");
-        if (arn) deleteIfExists(() => this.iam("DetachUserPolicy", { UserName: name, PolicyArn: arn }, true));
+        if (arn) deleteIfExists(() => self.iam("DetachUserPolicy", { UserName: name, PolicyArn: arn }, true));
       }
       this.state.attached_policies = void 0;
       for (const p of this.iamList("ListUserPolicies", { UserName: name }, "PolicyNames").map((m) => m.trim())) {
-        deleteIfExists(() => this.iam("DeleteUserPolicy", { UserName: name, PolicyName: p }, true));
+        deleteIfExists(() => self.iam("DeleteUserPolicy", { UserName: name, PolicyName: p }, true));
       }
       for (const m of this.iamList("ListGroupsForUser", { UserName: name }, "Groups")) {
         const group = xmlText(m, "GroupName");
-        if (group) deleteIfExists(() => this.iam("RemoveUserFromGroup", { UserName: name, GroupName: group }, true));
+        if (group) deleteIfExists(() => self.iam("RemoveUserFromGroup", { UserName: name, GroupName: group }, true));
       }
-      deleteIfExists(() => this.iam("DeleteLoginProfile", { UserName: name }, true));
-      if (deleteIfExists(() => this.iam("DeleteUser", { UserName: name }, true))) {
+      deleteIfExists(() => self.iam("DeleteLoginProfile", { UserName: name }, true));
+      if (deleteIfExists(() => self.iam("DeleteUser", { UserName: name }, true))) {
         cli.output(`deleted IAM user ${name}`);
       } else {
         cli.output(`IAM user ${name} was already deleted`);

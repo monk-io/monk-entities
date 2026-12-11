@@ -37,7 +37,7 @@ rds-access-list:
 
       Don't also set `allowed_cidr_blocks` / `allowed_security_group_names` on
       the rds-instance: both would keep the same rules.
-    version-hash: eac13255f803
+    version-hash: c4a38e4f1c17
   schema:
     region:
       type: string

@@ -3,5 +3,5 @@ namespace: aws-lambda
 lambda-base:
   defines: module
   metadata:
-    version-hash: 1cb7fcfc688a
+    version-hash: cc9ba5e32ce0
   source: <<< lambda-base.js

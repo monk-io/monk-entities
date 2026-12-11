@@ -3,5 +3,5 @@ VERSION_HASH d00a73b68b6d
 DESCRIPTION Networking primitives: VPCs, subnets, security groups, internet gateways and route tables.
 HOSTING managed
 TAGS aws,compute,ec2,vpc,subnet,security-group,internet-gateway,route-table
-LOAD route-table.yaml ec2-base.yaml subnet.yaml vpc.yaml internet-gateway.yaml security-group.yaml
-RESOURCES route-table-sync.js subnet-sync.js security-group-sync.js internet-gateway-sync.js vpc-sync.js ec2-base.js
+LOAD vpc.yaml route-table.yaml ec2-base.yaml subnet.yaml internet-gateway.yaml security-group.yaml
+RESOURCES subnet-sync.js security-group-sync.js internet-gateway-sync.js route-table-sync.js ec2-base.js vpc-sync.js

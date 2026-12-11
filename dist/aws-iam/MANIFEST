@@ -1,7 +1,7 @@
 REPO aws-iam
-VERSION_HASH a75a8c711fe0
+VERSION_HASH e9450f074ece
 DESCRIPTION AWS identity and access management (users, roles, policies).
 HOSTING managed
 TAGS aws,iam,identity,policy,role,user
-LOAD common.yaml iam-role.yaml iam-base.yaml iam-user.yaml iam-policy.yaml
-RESOURCES common.js iam-user-sync.js iam-base.js iam-role-sync.js iam-policy-sync.js
+LOAD iam-role.yaml iam-base.yaml common.yaml iam-user.yaml iam-policy.yaml
+RESOURCES iam-role-sync.js iam-base.js iam-user-sync.js iam-policy-sync.js common.js

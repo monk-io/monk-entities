@@ -21,7 +21,7 @@ identity-pool:
       Works with:
       - `aws-cognito/user-pool` - User Pool as identity provider
       - `aws-iam/role` - IAM roles for authenticated/unauthenticated access
-    version-hash: cf67036e2819
+    version-hash: 1b2a452bd014
   schema:
     region:
       type: string

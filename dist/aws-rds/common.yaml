@@ -3,5 +3,5 @@ namespace: aws-rds
 common:
   defines: module
   metadata:
-    version-hash: eac13255f803
+    version-hash: c4a38e4f1c17
   source: <<< common.js

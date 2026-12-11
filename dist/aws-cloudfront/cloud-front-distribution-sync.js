@@ -630,6 +630,7 @@ var _CloudFrontDistribution = class _CloudFrontDistribution extends (_a = AWSClo
    * Get CloudWatch metrics for CloudFront distribution (last 30 days)
    */
   getCloudFrontMetrics() {
+    const self = this;
     if (!this.state.distribution_id) return null;
     try {
       const endTime = (/* @__PURE__ */ new Date()).toISOString();
@@ -646,7 +647,7 @@ var _CloudFrontDistribution = class _CloudFrontDistribution extends (_a = AWSClo
           `Period=${period.toString()}`,
           `Statistics.member.1=${stat}`,
           "Dimensions.member.1.Name=DistributionId",
-          `Dimensions.member.1.Value=${encodeURIComponent(this.state.distribution_id)}`,
+          `Dimensions.member.1.Value=${encodeURIComponent(self.state.distribution_id)}`,
           "Dimensions.member.2.Name=Region",
           "Dimensions.member.2.Value=Global"
         ];

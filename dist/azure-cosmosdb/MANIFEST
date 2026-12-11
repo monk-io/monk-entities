@@ -1,4 +1,4 @@
 REPO azure-cosmosdb
 VERSION_HASH 50ab373ca587
-LOAD azure-cosmosdb-base.yaml database-account.yaml container.yaml database.yaml access-list.yaml
-RESOURCES access-list-sync.js container-sync.js azure-cosmosdb-base.js database-sync.js database-account-sync.js
+LOAD database.yaml container.yaml database-account.yaml access-list.yaml azure-cosmosdb-base.yaml
+RESOURCES database-account-sync.js access-list-sync.js container-sync.js azure-cosmosdb-base.js database-sync.js

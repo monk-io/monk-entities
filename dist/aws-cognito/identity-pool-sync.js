@@ -74,14 +74,15 @@ var _IdentityPool = class _IdentityPool extends (_a = AWSCognitoEntity, _getPool
     return this.state.identity_pool_id;
   }
   create() {
+    const self = this;
     const identityPoolName = this.getIdentityPoolName();
     try {
       const { resource, existing, created } = ensureOwned({
         what: `Identity Pool ${identityPoolName}`,
-        find: /* @__PURE__ */ __name(() => this.checkIdentityPoolExists(identityPoolName), "find"),
+        find: /* @__PURE__ */ __name(() => self.checkIdentityPoolExists(identityPoolName), "find"),
         create: /* @__PURE__ */ __name(() => {
           console.log(`Creating Identity Pool: ${identityPoolName}`);
-          const response = this.makeCognitoIdentityRequest("CreateIdentityPool", this.buildCreateIdentityPoolParams());
+          const response = self.makeCognitoIdentityRequest("CreateIdentityPool", self.buildCreateIdentityPoolParams());
           if (!response || typeof response !== "object" || !response.IdentityPoolId) {
             throw new Error("Invalid response from CreateIdentityPool API");
           }

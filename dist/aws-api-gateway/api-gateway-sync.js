@@ -407,13 +407,14 @@ var _APIGateway = class _APIGateway extends (_a = AWSAPIGatewayEntity, _syncRout
   }
   // ==================== STAGE ====================
   ensureDefaultStage(apiId) {
+    const self = this;
     const path = `/v2/apis/${encodeURIComponent(apiId)}/stages`;
-    const find = /* @__PURE__ */ __name(() => this.v2Find(`${path}/${encodeURIComponent("$default")}`), "find");
+    const find = /* @__PURE__ */ __name(() => self.v2Find(`${path}/${encodeURIComponent("$default")}`), "find");
     try {
       ensureCreated({
         // adoption: ok inside this entity's own API: an adopted API is never reconciled
         find,
-        create: /* @__PURE__ */ __name(() => this.v2("POST", path, { stageName: "$default", autoDeploy: true }), "create"),
+        create: /* @__PURE__ */ __name(() => self.v2("POST", path, { stageName: "$default", autoDeploy: true }), "create"),
         what: "stage $default"
       });
     } catch (err) {

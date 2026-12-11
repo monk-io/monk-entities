@@ -3,5 +3,5 @@ namespace: aws-dynamo-db
 dynamo-db-base:
   defines: module
   metadata:
-    version-hash: c65edac37768
+    version-hash: 2c6cbac626f0
   source: <<< dynamo-db-base.js

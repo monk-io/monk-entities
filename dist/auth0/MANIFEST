@@ -3,5 +3,5 @@ VERSION_HASH 62a7111c64cc
 DESCRIPTION Applications (OAuth clients) and resource servers (APIs) via the Auth0 Management API.
 HOSTING managed
 TAGS auth0,authentication,identity
-LOAD auth0-base.yaml common.yaml resource-server.yaml application.yaml
-RESOURCES resource-server-sync.js common.js auth0-base.js application-sync.js
+LOAD resource-server.yaml common.yaml auth0-base.yaml application.yaml
+RESOURCES auth0-base.js resource-server-sync.js application-sync.js common.js
