@@ -1,6 +1,7 @@
 // Tests for the aws-cloudfront entities, run by `monk entity test
 // src/aws-cloudfront`, against the fake CloudFront API in fake-cloudfront.ts.
 import { test, expect, Test } from "monk/test";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
 import { OriginAccessControl } from "../origin-access-control.ts";
 import { CloudFrontDistribution, CloudFrontDistributionDefinition } from "../distribution.ts";
 import { cloudfront, CF, tag, tags } from "./fake-cloudfront.ts";
@@ -68,12 +69,14 @@ test("an origin access control is created, updated and deleted", (t) => {
     expect(api.state.oacs.size).toBe(0);
 });
 
-test("an origin access control whose name is taken is used and left in place", (t) => {
+test("an origin access control whose name is taken is refused, and with adopt: true used and left in place", (t) => {
     aws(t);
     const api = t.use(cloudfront);
     const first = t.entity(OriginAccessControl, { name: "shared" });
     first.create();
-    const second = t.entity(OriginAccessControl, { name: "shared", signing_behavior: "never" });
+    const refused = t.entity(OriginAccessControl, { name: "shared", signing_behavior: "never" });
+    expect(() => refused.create()).toThrow(/origin access control shared exists already.*adopt: true/);
+    const second = t.entity(OriginAccessControl, { name: "shared", signing_behavior: "never", adopt: true });
     second.create();
     expect(second.state.id).toBe(first.state.id);
     expect(second.state.existing).toBe(true);
@@ -263,3 +266,75 @@ test("a distribution create whose response was lost makes one distribution", (t)
     d.create();
     expect(api.state.distributions.size).toBe(1);
 }, { explore: false });
+
+const WEB: CloudFrontDistributionDefinition = {
+    region: "us-east-1",
+    comment: "web",
+    origins: [{ id: "web", domain_name: "example.com", custom_origin_config: { origin_protocol_policy: "https-only" } }],
+    default_cache_behavior: { target_origin_id: "web", viewer_protocol_policy: "redirect-to-https" },
+    tags: { team: "web", "app/name": "shop" },
+};
+
+test("a distribution is created with a CallerReference from its path, its tags and the owner tag", (t) => {
+    aws(t);
+    const api = t.use(cloudfront);
+    const d = t.entity(CloudFrontDistribution, WEB);
+    d.create();
+    const dist = api.state.distributions.get(d.state.distribution_id as string)!;
+    expect(/^monk-[0-9a-f]{24}-0$/.test(dist.callerReference)).toBe(true);
+    expect(dist.tags.team).toBe("web");
+    expect(dist.tags["app/name"]).toBe("shop");
+    expect((dist.tags["monk.io/owner"] ?? "").length > 0).toBe(true);
+});
+
+test("a distribution whose create answer was lost on every try is found by its CallerReference, not made twice", (t) => {
+    aws(t);
+    const api = t.use(cloudfront);
+    // The create goes through, but every answer is lost: the step fails.
+    let losing = true;
+    api.fault("POST /distribution", "lost", { times: 100, when: () => losing });
+    const d = t.entity(CloudFrontDistribution, WEB);
+    expect(() => d.create()).toThrow();
+    expect(api.state.distributions.size).toBe(1);
+    losing = false;
+    // Run again with a changed config: CloudFront refuses the CallerReference,
+    // and the distribution that has it is this entity's.
+    d.redefine({ ...WEB, default_root_object: "index.html" });
+    d.create();
+    expect(api.state.distributions.size).toBe(1);
+    expect(d.state.distribution_id).toBe([...api.state.distributions.keys()][0]);
+}, { explore: false });
+
+test("a CallerReference left by a deleted distribution is skipped for the next one", (t) => {
+    aws(t);
+    const api = t.use(cloudfront);
+    const d = t.entity(CloudFrontDistribution, WEB);
+    d.create();
+    const first = d.state.distribution_id as string;
+    const ref = api.state.distributions.get(first)!.callerReference;
+    // As CloudFront may: the reference stays taken after its distribution is gone.
+    api.state.distributions.get(first)!.id = "EGONE";
+    api.state.distributions.set("EGONE", api.state.distributions.get(first)!);
+    api.state.distributions.delete(first);
+    t.http.use(`GET ${CF}/distribution`, (_req, _next) => ({ status: 200, headers: { "Content-Type": "text/xml" }, body: `<DistributionList><IsTruncated>false</IsTruncated><Items></Items></DistributionList>` }));
+    // Created again (as after the entity was deleted), with another config.
+    d.redefine({ ...WEB, default_root_object: "index.html" });
+    d.create();
+    expect(d.state.distribution_id).not.toBe("EGONE");
+    expect(api.state.distributions.get(d.state.distribution_id as string)!.callerReference).toBe(ref.replace(/-0$/, "-1"));
+}, { explore: false });
+
+// The adoption rule for origin access controls: someone else's is refused
+// without adopt: true, used as it is with it, and one whose create answer
+// was lost is this entity's. (Distributions have no name, so there is never
+// someone else's to find.)
+let oacApi: any;
+adoptionContract("a CloudFront origin access control", {
+    entity: OriginAccessControl,
+    definition: { name: "contract-oac", comment: "mine" },
+    setup: (t) => { aws(t); oacApi = t.use(cloudfront); },
+    foreign: (t) => { t.entity(OriginAccessControl, { name: "contract-oac" }).create(); },
+    exists: (_t) => [...oacApi.state.oacs.values()].some((o: any) => o.name === "contract-oac"),
+    writes: (_t) => oacApi.state.oacWrites.length,
+    loseCreate: (_t) => oacApi.fault("POST /origin-access-control", "lost", { times: 1 }),
+});

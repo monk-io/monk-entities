@@ -9,7 +9,6 @@
 k8s
 digitalocean-monitoring
 auth0
-aws-cloudfront
 azure-cosmosdb
 azure-eventhubs
 azure-postgresql

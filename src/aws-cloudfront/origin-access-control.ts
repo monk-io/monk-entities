@@ -1,5 +1,5 @@
 import { MonkEntity, action, Args } from "monkec/base";
-import { ensureCreated, httpFailure, isRetryable, retry } from "monkec/resilience";
+import { ensureOwned, leaveAdopted, httpFailure, isRetryable, retry } from "monkec/resilience";
 import cli from "cli";
 import {
     CLOUDFRONT_XMLNS,
@@ -40,6 +40,10 @@ export interface OriginAccessControlDefinition {
      * @default sigv4
      */
     signing_protocol?: "sigv4";
+    /**
+     * @description Use an origin access control of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such an origin access control is refused
+     */
+    adopt?: boolean;
 }
 
 /**
@@ -53,7 +57,7 @@ export interface OriginAccessControlState {
     name?: string;
     /** @description ETag of the current configuration */
     etag?: string;
-    /** @description Whether an OAC of this name existed before; such an OAC is left in place on delete and not changed */
+    /** @description Someone else made the OAC and the definition adopts it: it is never changed, and left in place on delete */
     existing?: boolean;
 }
 
@@ -69,7 +73,9 @@ interface OacConfig {
  * @description CloudFront origin access control (OAC).
  * Lets a CloudFront distribution read from a private S3 bucket (or another
  * supported origin) by signing its origin requests with SigV4. It replaces the
- * legacy origin access identity (OAI).
+ * legacy origin access identity (OAI). An OAC of the same name that someone
+ * else made is refused unless adopt: true; then it is used as it is, never
+ * changed or deleted.
  *
  * ## Secrets
  * - Reads: none (authenticated via the AWS provider)
@@ -158,29 +164,29 @@ export class OriginAccessControl extends MonkEntity<OriginAccessControlDefinitio
 
     override create(): void {
         const c = this.config();
-        const { resource, adopted } = ensureCreated({
+        // ownership: state-only. An OAC can't be tagged and has no field to
+        // mark it with, so one found by name before this entity creates it is
+        // someone else's, unless state records it as this entity's; a create
+        // whose answer was lost is found again by ensureOwned and is this entity's.
+        const { resource, existing, created } = ensureOwned<{ id: string; etag?: string }>({
             find: () => this.findByName(c.name),
             create: () => this.createOac(c),
+            owner: this.path,
+            adopt: this.definition.adopt,
+            ownedBefore: !!this.state.id && this.state.name === c.name && !this.state.existing,
             what: `origin access control ${c.name}`,
         });
         this.state.id = resource.id;
         this.state.name = c.name;
-        this.state.existing = adopted;
-        this.state.etag = (resource as any).etag;
-        if (adopted) {
-            cli.output(`Using the existing origin access control ${c.name} (${resource.id}); it is left unchanged and in place on delete`);
-        } else {
-            cli.output(`Created origin access control ${c.name} (${resource.id})`);
-        }
+        this.state.existing = existing;
+        this.state.etag = resource.etag;
+        if (created) cli.output(`Created origin access control ${c.name} (${resource.id})`);
     }
 
     override update(): void {
+        if (leaveAdopted(this.state.existing, `origin access control ${this.state.name ?? this.definition.name}`, "update")) return;
         if (!this.state.id) {
             this.create();
-            return;
-        }
-        if (this.state.existing) {
-            cli.output(`Origin access control ${this.state.id} existed before this entity; leaving its configuration unchanged`);
             return;
         }
         const c = this.config();
@@ -216,8 +222,7 @@ export class OriginAccessControl extends MonkEntity<OriginAccessControlDefinitio
     override delete(): void {
         const id = this.state.id;
         if (!id) return;
-        if (this.state.existing) {
-            cli.output(`Origin access control ${id} existed before this entity; leaving it in place`);
+        if (leaveAdopted(this.state.existing, `origin access control ${this.state.name ?? id}`, "delete")) {
             this.state.id = undefined;
             this.state.etag = undefined;
             return;

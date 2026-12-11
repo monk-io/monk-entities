@@ -29,6 +29,8 @@ export interface Distribution {
     reads: number;
     /** OAC IDs its origins use. */
     oacs: string[];
+    /** Tags it was created with (CreateDistributionWithTags). */
+    tags: Record<string, string>;
 }
 
 export interface CloudFrontState {
@@ -37,6 +39,8 @@ export interface CloudFrontState {
     invalidations: Map<string, { id: string; distributionId: string; callerReference: string; paths: string[] }>;
     /** Request bodies of the distribution writes, in order. */
     writes: string[];
+    /** Origin access control creates, updates and deletes, in order: "POST EOAC1", ... */
+    oacWrites: string[];
     next: number;
 }
 
@@ -116,7 +120,7 @@ function distribution(s: CloudFrontState, req: Request): Distribution | undefine
 }
 
 export const cloudfront = fakeApi(CF, () => {
-    const s: CloudFrontState = { oacs: new Map(), distributions: new Map(), invalidations: new Map(), writes: [], next: 0 };
+    const s: CloudFrontState = { oacs: new Map(), distributions: new Map(), invalidations: new Map(), writes: [], oacWrites: [], next: 0 };
     return {
         state: s,
         routes: {
@@ -128,6 +132,7 @@ export const cloudfront = fakeApi(CF, () => {
                 s.next++;
                 const o: Oac = { id: `EOAC${s.next}`, etag: newEtag(s), ...c };
                 s.oacs.set(o.id, o);
+                s.oacWrites.push(`POST ${o.id}`);
                 return xml(201, oacXml(o), { ETag: o.etag, Location: `${CF}/origin-access-control/${o.id}` });
             },
             "GET /origin-access-control": () => {
@@ -150,6 +155,7 @@ export const cloudfront = fakeApi(CF, () => {
                 if (ifMatch(req) !== o.etag) return error(412, "PreconditionFailed", "The If-Match version is missing or not valid.");
                 Object.assign(o, readOacConfig(req.body));
                 o.etag = newEtag(s);
+                s.oacWrites.push(`PUT ${o.id}`);
                 return xml(200, oacXml(o), { ETag: o.etag });
             },
             "DELETE /origin-access-control/:id": (req) => {
@@ -160,6 +166,7 @@ export const cloudfront = fakeApi(CF, () => {
                     if (d.oacs.includes(o.id)) return error(409, "OriginAccessControlInUse", "Cannot delete, this origin access control is in use.");
                 }
                 s.oacs.delete(o.id);
+                s.oacWrites.push(`DELETE ${o.id}`);
                 return { status: 204, headers: {}, body: "" };
             },
 
@@ -176,11 +183,16 @@ export const cloudfront = fakeApi(CF, () => {
                     if (!s.oacs.has(o)) return error(400, "NoSuchOriginAccessControl", `The origin access control ${o} does not exist.`);
                 }
                 s.next++;
-                const d: Distribution = { id: `EDIST${s.next}`, callerReference: ref, enabled: true, priceClass: "PriceClass_All", status: "InProgress", etag: newEtag(s), xml: "", reads: 0, oacs: [] };
+                const d: Distribution = { id: `EDIST${s.next}`, callerReference: ref, enabled: true, priceClass: "PriceClass_All", status: "InProgress", etag: newEtag(s), xml: "", reads: 0, oacs: [], tags: {} };
                 applyConfig(d, req.body);
+                for (const t of tags(tag(req.body, "Tags") ?? "", "Tag")) d.tags[tag(t, "Key") ?? ""] = tag(t, "Value") ?? "";
                 s.distributions.set(d.id, d);
                 s.writes.push(req.body);
                 return xml(201, distXml(d), { ETag: d.etag, Location: `${CF}/distribution/${d.id}` });
+            },
+            "GET /distribution": () => {
+                const items = [...s.distributions.values()].map((d) => `<DistributionSummary><Id>${d.id}</Id><ARN>arn:aws:cloudfront::123456789012:distribution/${d.id}</ARN><Status>${d.status}</Status><DomainName>${d.id.toLowerCase()}.cloudfront.net</DomainName><Comment>${tag(d.xml, "Comment") ?? ""}</Comment><Enabled>${d.enabled}</Enabled></DistributionSummary>`).join("");
+                return xml(200, `<DistributionList xmlns="${NS}"><Marker></Marker><MaxItems>100</MaxItems><IsTruncated>false</IsTruncated><Quantity>${s.distributions.size}</Quantity><Items>${items}</Items></DistributionList>`);
             },
             "GET /distribution/:id": (req) => {
                 const d = distribution(s, req);

@@ -247,11 +247,12 @@ a custom domain and `aws-s3/site-deployment` uploading the build.
 
 | Field | Default | Description |
 |-------|---------|-------------|
-| `name` | (required) | Name, unique in the account (1-64 characters). An existing OAC of this name is used and left in place on delete |
+| `name` | (required) | Name, unique in the account (1-64 characters). An OAC of this name that someone else made is refused, unless `adopt` is set |
 | `comment` | `""` | Description kept with the OAC |
 | `origin_type` | `s3` | `s3`, `mediastore`, `mediapackagev2` or `lambda` |
 | `signing_behavior` | `always` | `always`, `never` or `no-override` |
 | `signing_protocol` | `sigv4` | The only protocol CloudFront supports |
+| `adopt` | `false` | Use an OAC of this name that someone else made, as it is: Monk never changes or deletes it |
 
 State: `id` (for `origin_access_control_id`), `etag`, `existing`. Action: `get-info`.
 
@@ -390,14 +391,22 @@ The AWS user or role must have the following CloudFront permissions:
 }
 ```
 
-## Pre-existing Infrastructure Protection
+## Resources that exist already
 
-The entity automatically detects and protects pre-existing CloudFront distributions:
-
-- **Safe Detection**: Checks for existing distributions before creation
-- **State Tracking**: Marks pre-existing distributions with `existing: true`
-- **Deletion Protection**: Never deletes distributions that existed before entity management
-- **State Preservation**: Maintains tracking of distribution state without modifying pre-existing resources
+- **Distributions** have no name, so there is never someone else's
+  distribution in the way: an entity only ever uses a distribution it made.
+  It creates it with a CallerReference made from the entity's path
+  (`monk-<hash>-<n>`, unless `caller_reference` is set) and the definition's
+  `tags` plus a `monk.io/owner` tag naming the entity. When CloudFront
+  refuses that CallerReference as used, the distribution that has it, if
+  there still is one, is the entity's own, made by a create whose answer was
+  lost, and is used rather than made twice; a reference left by a
+  distribution deleted since is skipped for the next one. Tags are set when
+  the distribution is created.
+- **Origin access controls** have a name. One of the same name that someone
+  else made is refused, unless the definition sets `adopt: true`; then it is
+  used as it is (`existing: true`), and never changed or deleted. An OAC
+  can't be tagged, so the entity tells its own from its state.
 
 ## Performance and Optimization
 
