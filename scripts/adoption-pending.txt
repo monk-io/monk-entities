@@ -1,0 +1,54 @@
+# Packages whose entities don't follow the adoption rule yet
+# (doc/resilience.md, "Resources that exist already"). scripts/check-adoption.py
+# counts their findings without failing; each conversion removes its package.
+# A package here with no findings fails the check, so this list only shrinks.
+#
+# Listed by hand, as the check can't see what's wrong in them:
+#   k8s: adopted objects are applied (changed), not left as they are
+#   digitalocean-monitoring: adopts alert policies without recording it
+k8s
+digitalocean-monitoring
+auth0
+aws-acm
+aws-api-gateway
+aws-cloudfront
+aws-cognito
+aws-dynamo-db
+aws-ec2
+aws-ecr
+aws-eks
+aws-glue-schema-registry
+aws-iam
+aws-lambda
+aws-neptune
+aws-rds
+aws-route53
+aws-s3
+aws-secrets-manager
+aws-ses
+aws-sns
+aws-sqs
+azure-cosmosdb
+azure-eventhubs
+azure-postgresql
+azure-servicebus
+azure-storage-account
+clerk
+cloudflare
+digitalocean-agent
+digitalocean-container-registry
+digitalocean-database
+digitalocean-domains
+digitalocean-spaces
+gcp
+hetzner-storage-box
+mongodb-atlas
+neon
+netlify
+redis-cloud
+resend
+runpod
+stripe
+supabase
+vercel
+workos
