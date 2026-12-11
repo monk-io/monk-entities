@@ -13,7 +13,7 @@ Amazon CloudFront is a content delivery network that accelerates delivery of you
 
 ## What Monk manages
 - Distributions and related configuration (origins, cache behaviors, error pages, custom domains)
-- Origin access controls (OAC), so a distribution can serve a private S3 bucket
+- Origin access controls (OAC), so a distribution can serve a private S3 bucket; an OAC of the same name made elsewhere is refused unless the definition sets `adopt: true`, and then Monk uses it as it is and never changes or deletes it
 
 ## What the Agent can do and how to use it
 - **Distribution Management**: Create, update, and delete CloudFront distributions

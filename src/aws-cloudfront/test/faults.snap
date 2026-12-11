@@ -1,5 +1,19 @@
 # Fault exploration outcomes, written by monk entity test --explore --update.
 # A change to any of them fails the exploration until accepted again.
+a distribution is created with a CallerReference from its path, its tags and the owner tag | cloud-front-distribution-1 create | GET cloudfront.amazonaws.com/:id/distribution/:id | 429 => recovered
+a distribution is created with a CallerReference from its path, its tags and the owner tag | cloud-front-distribution-1 create | GET cloudfront.amazonaws.com/:id/distribution/:id | 500 => recovered
+a distribution is created with a CallerReference from its path, its tags and the owner tag | cloud-front-distribution-1 create | GET cloudfront.amazonaws.com/:id/distribution/:id | 503 => recovered
+a distribution is created with a CallerReference from its path, its tags and the owner tag | cloud-front-distribution-1 create | GET cloudfront.amazonaws.com/:id/distribution/:id | lost => recovered
+a distribution is created with a CallerReference from its path, its tags and the owner tag | cloud-front-distribution-1 create | GET cloudfront.amazonaws.com/:id/distribution/:id | malformed => recovered
+a distribution is created with a CallerReference from its path, its tags and the owner tag | cloud-front-distribution-1 create | GET cloudfront.amazonaws.com/:id/distribution/:id | reset => recovered
+a distribution is created with a CallerReference from its path, its tags and the owner tag | cloud-front-distribution-1 create | GET cloudfront.amazonaws.com/:id/distribution/:id | timeout => recovered
+a distribution is created with a CallerReference from its path, its tags and the owner tag | cloud-front-distribution-1 create | POST cloudfront.amazonaws.com/:id/distribution | 429 => recovered
+a distribution is created with a CallerReference from its path, its tags and the owner tag | cloud-front-distribution-1 create | POST cloudfront.amazonaws.com/:id/distribution | 500 => recovered
+a distribution is created with a CallerReference from its path, its tags and the owner tag | cloud-front-distribution-1 create | POST cloudfront.amazonaws.com/:id/distribution | 503 => recovered
+a distribution is created with a CallerReference from its path, its tags and the owner tag | cloud-front-distribution-1 create | POST cloudfront.amazonaws.com/:id/distribution | lost => duplicate
+a distribution is created with a CallerReference from its path, its tags and the owner tag | cloud-front-distribution-1 create | POST cloudfront.amazonaws.com/:id/distribution | malformed => duplicate
+a distribution is created with a CallerReference from its path, its tags and the owner tag | cloud-front-distribution-1 create | POST cloudfront.amazonaws.com/:id/distribution | reset => recovered
+a distribution is created with a CallerReference from its path, its tags and the owner tag | cloud-front-distribution-1 create | POST cloudfront.amazonaws.com/:id/distribution | timeout => recovered
 a distribution serves a private bucket through an OAC on a custom domain | cloud-front-distribution-2 check-readiness | GET cloudfront.amazonaws.com/:id/distribution/:id | 429 => converged
 a distribution serves a private bucket through an OAC on a custom domain | cloud-front-distribution-2 check-readiness | GET cloudfront.amazonaws.com/:id/distribution/:id | 500 => converged
 a distribution serves a private bucket through an OAC on a custom domain | cloud-front-distribution-2 check-readiness | GET cloudfront.amazonaws.com/:id/distribution/:id | 503 => converged
@@ -140,6 +154,27 @@ a legacy origin access identity is still sent as before | cloud-front-distributi
 a legacy origin access identity is still sent as before | cloud-front-distribution-1 create | POST cloudfront.amazonaws.com/:id/distribution | malformed => duplicate
 a legacy origin access identity is still sent as before | cloud-front-distribution-1 create | POST cloudfront.amazonaws.com/:id/distribution | reset => recovered
 a legacy origin access identity is still sent as before | cloud-front-distribution-1 create | POST cloudfront.amazonaws.com/:id/distribution | timeout => recovered
+adoption: a CloudFront origin access control someone else made is refused without adopt: true | origin-access-control-1 create | GET cloudfront.amazonaws.com/:id/origin-access-control | 429 => recovered
+adoption: a CloudFront origin access control someone else made is refused without adopt: true | origin-access-control-1 create | GET cloudfront.amazonaws.com/:id/origin-access-control | 500 => recovered
+adoption: a CloudFront origin access control someone else made is refused without adopt: true | origin-access-control-1 create | GET cloudfront.amazonaws.com/:id/origin-access-control | 503 => recovered
+adoption: a CloudFront origin access control someone else made is refused without adopt: true | origin-access-control-1 create | GET cloudfront.amazonaws.com/:id/origin-access-control | lost => recovered
+adoption: a CloudFront origin access control someone else made is refused without adopt: true | origin-access-control-1 create | GET cloudfront.amazonaws.com/:id/origin-access-control | malformed => converged
+adoption: a CloudFront origin access control someone else made is refused without adopt: true | origin-access-control-1 create | GET cloudfront.amazonaws.com/:id/origin-access-control | reset => recovered
+adoption: a CloudFront origin access control someone else made is refused without adopt: true | origin-access-control-1 create | GET cloudfront.amazonaws.com/:id/origin-access-control | timeout => recovered
+adoption: a CloudFront origin access control someone else made is refused without adopt: true | origin-access-control-1 create | POST cloudfront.amazonaws.com/:id/origin-access-control | 429 => recovered
+adoption: a CloudFront origin access control someone else made is refused without adopt: true | origin-access-control-1 create | POST cloudfront.amazonaws.com/:id/origin-access-control | 500 => converged
+adoption: a CloudFront origin access control someone else made is refused without adopt: true | origin-access-control-1 create | POST cloudfront.amazonaws.com/:id/origin-access-control | 503 => recovered
+adoption: a CloudFront origin access control someone else made is refused without adopt: true | origin-access-control-1 create | POST cloudfront.amazonaws.com/:id/origin-access-control | lost => recovered
+adoption: a CloudFront origin access control someone else made is refused without adopt: true | origin-access-control-1 create | POST cloudfront.amazonaws.com/:id/origin-access-control | malformed => recovered
+adoption: a CloudFront origin access control someone else made is refused without adopt: true | origin-access-control-1 create | POST cloudfront.amazonaws.com/:id/origin-access-control | reset => converged
+adoption: a CloudFront origin access control someone else made is refused without adopt: true | origin-access-control-1 create | POST cloudfront.amazonaws.com/:id/origin-access-control | timeout => converged
+adoption: a CloudFront origin access control someone else made is refused without adopt: true | origin-access-control-2 create | GET cloudfront.amazonaws.com/:id/origin-access-control | 429 => converged
+adoption: a CloudFront origin access control someone else made is refused without adopt: true | origin-access-control-2 create | GET cloudfront.amazonaws.com/:id/origin-access-control | 500 => converged
+adoption: a CloudFront origin access control someone else made is refused without adopt: true | origin-access-control-2 create | GET cloudfront.amazonaws.com/:id/origin-access-control | 503 => converged
+adoption: a CloudFront origin access control someone else made is refused without adopt: true | origin-access-control-2 create | GET cloudfront.amazonaws.com/:id/origin-access-control | lost => converged
+adoption: a CloudFront origin access control someone else made is refused without adopt: true | origin-access-control-2 create | GET cloudfront.amazonaws.com/:id/origin-access-control | malformed => converged
+adoption: a CloudFront origin access control someone else made is refused without adopt: true | origin-access-control-2 create | GET cloudfront.amazonaws.com/:id/origin-access-control | reset => converged
+adoption: a CloudFront origin access control someone else made is refused without adopt: true | origin-access-control-2 create | GET cloudfront.amazonaws.com/:id/origin-access-control | timeout => converged
 an origin access control is created, updated and deleted | origin-access-control-1 check-readiness | GET cloudfront.amazonaws.com/:id/origin-access-control/:id | 429 => recovered
 an origin access control is created, updated and deleted | origin-access-control-1 check-readiness | GET cloudfront.amazonaws.com/:id/origin-access-control/:id | 500 => recovered
 an origin access control is created, updated and deleted | origin-access-control-1 check-readiness | GET cloudfront.amazonaws.com/:id/origin-access-control/:id | 503 => recovered

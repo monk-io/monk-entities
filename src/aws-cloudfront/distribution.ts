@@ -1,15 +1,17 @@
+// adoption: none, a distribution has no name, so there is never someone else's to find: it finds only its own, by the CallerReference made from its path
+// ownership: CallerReference, monk-<hash of the entity's path>-<n>, and the monk.io/owner tag it is created with
 import { AWSCloudFrontEntity, AWSCloudFrontDefinition, AWSCloudFrontState } from "./cloudfront-base.ts";
 import { action, Args } from "monkec/base";
 import cli from "cli";
 import aws from "cloud/aws";
+import crypto from "crypto";
 import {
     validateDistributionConfig,
     buildDistributionConfig,
     formatDistributionState,
-    generateCallerReference
 } from "./common.ts";
-import { cloudFrontSend, invalidationBatchXml, parsePaths } from "./cloudfront-api.ts";
-import { retry, isRetryable } from "monkec/resilience";
+import { cloudFrontErrorCode, cloudFrontSend, invalidationBatchXml, malformed, parsePaths, xmlBlocks, xmlText } from "./cloudfront-api.ts";
+import { retry, isRetryable, OWNER_TAG } from "monkec/resilience";
 
 /**
  * Definition interface for AWS CloudFront Distribution entity.
@@ -32,7 +34,11 @@ export interface CloudFrontDistributionState extends AWSCloudFrontState {
  * @description AWS CloudFront Distribution entity.
  * Creates and manages Amazon CloudFront CDN distributions for global content delivery.
  * Supports S3 origins, custom origins, SSL/TLS certificates, and cache behaviors.
- * 
+ * Its CallerReference is made from the entity's path (unless caller_reference
+ * is set), so a create whose answer was lost finds the distribution it made
+ * rather than making a second one; it is created with the definition's tags
+ * and the monk.io/owner tag.
+ *
  * ## Secrets
  * - Reads: none (authenticated via AWS provider)
  * - Writes: none
@@ -133,23 +139,9 @@ export class CloudFrontDistribution extends AWSCloudFrontEntity<CloudFrontDistri
             throw new Error(`Invalid distribution configuration: ${validationErrors.join(', ')}`);
         }
 
-        // Generate caller reference if not provided
-        const callerReference = processedDefinition.caller_reference || generateCallerReference('monk-cf-dist');
-        
-        // Check if distribution already exists by trying to find it
-        // Note: CloudFront doesn't have a direct way to check by caller reference,
-        // so we'll assume it's a new distribution for now
-        
         try {
-            // Build distribution configuration
-            const distributionConfig = buildDistributionConfig({
-                ...processedDefinition,
-                caller_reference: callerReference
-            });
-            
-            // Create the distribution
-            const response = this.createDistribution({ DistributionConfig: distributionConfig });
-            
+            const response = this.createOwn(processedDefinition);
+
             if (!response || !response.Distribution) {
                 throw new Error('Invalid response: No Distribution object returned');
             }
@@ -606,6 +598,63 @@ export class CloudFrontDistribution extends AWSCloudFrontEntity<CloudFrontDistri
             throw new Error(`GetDistribution ${distributionId}: the answer holds no distribution`);
         }
         return response;
+    }
+
+    /** The prefix of the CallerReferences this entity creates with; the n-th try uses prefix + n. */
+    private referencePrefix(): string {
+        return `monk-${crypto.sha256(this.path || "distribution").slice(0, 24)}-`;
+    }
+
+    /**
+     * Creates the distribution with this entity's CallerReference, tagged
+     * with the definition's tags and the owner tag. CloudFront refuses a
+     * CallerReference it has seen (DistributionAlreadyExists): then the
+     * distribution that has it, if there still is one, is this entity's, made
+     * by a create whose answer was lost; otherwise the reference belonged to
+     * a distribution deleted since, and the next one is tried.
+     */
+    private createOwn(definition: any): any {
+        const given = definition.caller_reference as string | undefined;
+        const tags: Record<string, string> = { ...flatTags(definition.tags), [OWNER_TAG]: this.path };
+        for (let n = 0; n < 20; n++) {
+            const ref = given || `${this.referencePrefix()}${n}`;
+            try {
+                return this.createDistribution({
+                    DistributionConfig: buildDistributionConfig({ ...definition, caller_reference: ref }),
+                    Tags: tags,
+                });
+            } catch (err) {
+                if (cloudFrontErrorCode(err) !== 'DistributionAlreadyExists') throw err;
+                const own = this.findByReference(ref, definition.comment || '');
+                if (own) {
+                    cli.output(`Distribution ${own.Distribution.Id} was made by an earlier create of this entity; using it`);
+                    return own;
+                }
+                if (given) throw new Error(`caller_reference ${given} was used by a distribution that is gone; set another one, or leave it out`);
+            }
+        }
+        throw new Error(`No free CallerReference for a distribution under ${this.referencePrefix()}`);
+    }
+
+    /** The distribution whose CallerReference is ref (looking at those with this comment), with its ETag; null if there is none. */
+    private findByReference(ref: string, comment: string): any | null {
+        let marker = '';
+        for (let page = 0; page < 100; page++) {
+            const path = `/distribution?MaxItems=100${marker ? `&Marker=${encodeURIComponent(marker)}` : ''}`;
+            const answer = cloudFrontSend('listing distributions', 'GET', path);
+            if (!/<DistributionList[\s>]/.test(answer.body)) malformed('no DistributionList in the answer', 'GET', path, answer);
+            for (const item of xmlBlocks(answer.body, 'DistributionSummary')) {
+                const id = xmlText(item, 'Id');
+                if (!id || (xmlText(item, 'Comment') ?? '') !== comment) continue;
+                const config = this.getDistributionConfigForUpdate(id);
+                if (config.DistributionConfig?.CallerReference !== ref) continue;
+                return this.checkDistributionExists(id);
+            }
+            if (xmlText(answer.body, 'IsTruncated') !== 'true') return null;
+            marker = xmlText(answer.body, 'NextMarker') ?? '';
+            if (!marker) return null;
+        }
+        return null;
     }
 
     protected createDistribution(params: any): any {
@@ -1161,4 +1210,18 @@ export class CloudFrontDistribution extends AWSCloudFrontEntity<CloudFrontDistri
             cli.output(JSON.stringify(result));
         }
     }
+}
+
+/**
+ * A map of tags as given: Monk keeps a definition's maps as a tree, so a
+ * key with slashes comes back nested, and is joined up here.
+ */
+function flatTags(m: Record<string, any> | undefined, prefix = ""): Record<string, string> {
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(m ?? {})) {
+        const key = prefix ? `${prefix}/${k}` : k;
+        if (v !== null && typeof v === "object" && !Array.isArray(v)) Object.assign(out, flatTags(v, key));
+        else if (v !== undefined && v !== null) out[key] = String(v);
+    }
+    return out;
 }

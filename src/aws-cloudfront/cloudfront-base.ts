@@ -5,7 +5,7 @@ import { headerValue } from "./cloudfront-api.ts";
 export interface AWSCloudFrontDefinition {
     /** @description AWS region for CloudFront operations (global service, but required for API calls) */
     region: string;
-    /** @description Caller reference for the distribution (must be unique) */
+    /** @description Caller reference for the distribution (must be unique); left out, one made from the entity's path is used, so a create whose answer was lost is not made twice */
     caller_reference?: string;
     /** @description Comment for the distribution */
     comment?: string;
@@ -241,7 +241,24 @@ export abstract class AWSCloudFrontEntity<
         let requestUrl = url;
         
         if (action === 'CreateDistribution') {
-            const body = this.buildDistributionConfigXml(params.DistributionConfig);
+            let body = this.buildDistributionConfigXml(params.DistributionConfig);
+            const tagItems = Object.entries((params.Tags ?? {}) as Record<string, string>);
+            if (tagItems.length > 0) {
+                // CreateDistributionWithTags: the config and its tags in one request.
+                requestUrl = `${url}?WithTags`;
+                const config = body.replace(/^<\?xml[^>]*\?>\s*/, '').replace(/^<DistributionConfig[^>]*>/, '<DistributionConfig>');
+                body = [
+                    '<?xml version="1.0" encoding="UTF-8"?>',
+                    '<DistributionConfigWithTags xmlns="http://cloudfront.amazonaws.com/doc/2020-05-31/">',
+                    config,
+                    '  <Tags>',
+                    '    <Items>',
+                    ...tagItems.map(([k, v]) => `      <Tag><Key>${this.escapeXml(k)}</Key><Value>${this.escapeXml(v)}</Value></Tag>`),
+                    '    </Items>',
+                    '  </Tags>',
+                    '</DistributionConfigWithTags>',
+                ].join('\n');
+            }
             
             response = aws.post(requestUrl, {
                 service: 'cloudfront',
