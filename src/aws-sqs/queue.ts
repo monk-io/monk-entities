@@ -1,6 +1,6 @@
 import { AWSSQSEntity, AWSSQSDefinition, AWSSQSState, awsErrorType, isQueueMissing } from "./sqs-base.ts";
 import { action, Args } from "monkec/base";
-import { ensureCreated, retry, isRetryable } from "monkec/resilience";
+import { ensureOwned, leaveAdopted, retry, isRetryable, OWNER_TAG } from "monkec/resilience";
 import cli from "cli";
 import aws from "cloud/aws";
 import {
@@ -22,9 +22,6 @@ import {
     DEFAULT_STANDARD_QUEUE_ATTRIBUTES,
     DEFAULT_FIFO_QUEUE_ATTRIBUTES,
 } from "./common.ts";
-
-/** The tag that marks a queue as made by a given entity. */
-const OWNER_TAG = "monk.io/owner";
 
 /** Attributes SetQueueAttributes refuses: they are fixed when the queue is made. */
 const IMMUTABLE_ATTRIBUTES = ["FifoQueue"];
@@ -89,6 +86,8 @@ export interface SQSQueueDefinition extends AWSSQSDefinition {
     policy?: string;
     /** @description Resource tags for the queue */
     tags?: Record<string, string>;
+    /** @description Use a queue of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such a queue is refused */
+    adopt?: boolean;
 }
 
 /**
@@ -102,8 +101,9 @@ export interface SQSQueueState extends AWSSQSState {
  * @description AWS SQS Queue entity.
  * Creates and manages Amazon SQS queues for reliable message-based communication.
  * Supports both standard queues (high throughput) and FIFO queues (ordered, exactly-once delivery).
- * A queue that already exists under the name (and was not made by this entity)
- * is adopted: its settings are left as they are, and it is not deleted with the entity.
+ * A queue of that name that someone else made is refused, unless the
+ * definition sets `adopt: true`: then it is used as it is, its attributes and
+ * tags are never changed, and it is not deleted with the entity.
  *
  * ## Secrets
  * - Reads: none (authenticated via AWS provider)
@@ -175,7 +175,7 @@ export class SQSQueue extends AWSSQSEntity<SQSQueueDefinition, SQSQueueState> {
             throw new Error(`Invalid queue name: ${name} (1-80 letters, digits, hyphens or underscores; FIFO queues end with .fifo)`);
         }
         const attributes = this.buildQueueAttributes();
-        const { resource: url, adopted } = ensureCreated<string>({
+        const { resource: url, existing, created } = ensureOwned<string>({
             find: () => this.findQueueUrl(name),
             // A create that may have gone through is looked for, not sent again.
             create: () => {
@@ -187,23 +187,22 @@ export class SQSQueue extends AWSSQSEntity<SQSQueueDefinition, SQSQueueState> {
                 if (typeof res.QueueUrl !== "string") throw new Error(`SQS CreateQueue for ${name} returned no QueueUrl`);
                 return res.QueueUrl;
             },
+            ownerOf: (found) => this.queueTags(found)[OWNER_TAG],
+            owner: this.path,
+            adopt: this.definition.adopt,
+            ownedBefore: !!this.state.queue_url && !this.state.existing,
             what: `queue ${name}`,
         });
-
-        // A queue found first is this entity's only if it carries its owner
-        // tag: one it made in an earlier run whose step failed afterwards.
-        const owned = !adopted || this.queueTags(url)[OWNER_TAG] === this.path;
-        this.state.existing = !owned;
+        this.state.existing = existing;
         this.state.queue_name = name;
         this.state.queue_url = url;
         this.state.queue_arn = queueArnFromUrl(url, this.region);
-        if (!adopted) {
+        if (created) {
             cli.output(`created queue ${name}`);
-        } else if (owned) {
+        } else if (!existing) {
+            // This entity's own queue, from an earlier step that failed afterwards.
             this.applyAttributes(url);
             this.syncTags(url);
-        } else {
-            cli.output(`queue ${name} already exists; adopting it as it is (it will not be deleted with this entity)`);
         }
     }
 
@@ -216,6 +215,7 @@ export class SQSQueue extends AWSSQSEntity<SQSQueueDefinition, SQSQueueState> {
     }
 
     override update(): void {
+        if (leaveAdopted(this.state.existing, `queue ${this.state.queue_name ?? this.getQueueName()}`, "update")) return;
         if (!this.state.queue_url) {
             this.create();
             return;
@@ -241,10 +241,7 @@ export class SQSQueue extends AWSSQSEntity<SQSQueueDefinition, SQSQueueState> {
             cli.output("queue was never created; nothing to delete");
             return;
         }
-        if (this.state.existing) {
-            cli.output(`queue ${this.state.queue_name} was adopted; leaving it in place`);
-            return;
-        }
+        if (leaveAdopted(this.state.existing, `queue ${this.state.queue_name}`, "delete")) return;
         try {
             this.send("DeleteQueue", { QueueUrl: this.state.queue_url }, true);
             cli.output(`deleted queue ${this.state.queue_name}`);
@@ -533,6 +530,7 @@ export class SQSQueue extends AWSSQSEntity<SQSQueueDefinition, SQSQueueState> {
         const e = this.estimate();
         const first = e.prices.tiers[0]?.price ?? 0;
         cli.output(`Cost estimate for SQS queue ${this.state.queue_name}`);
+        if (this.state.existing) cli.output(`The queue was adopted (adopt: true): it is someone else's, and its cost is not counted as this entity's`);
         cli.output(`Queue type: ${fifo ? "FIFO" : "Standard"}`);
         cli.output(`Region: ${this.region}`);
         cli.output(`Prices: ${e.prices.source}`);
@@ -560,7 +558,8 @@ export class SQSQueue extends AWSSQSEntity<SQSQueueDefinition, SQSQueueState> {
      */
     @action("costs")
     costs(_args?: Args): void {
-        if (!this.state.queue_url) {
+        // An adopted queue is someone else's, and billed to them.
+        if (!this.state.queue_url || this.state.existing) {
             cli.output(JSON.stringify({ type: "aws-sqs-queue", costs: { month: { amount: "0", currency: "USD" } } }));
             return;
         }

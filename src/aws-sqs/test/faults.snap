@@ -28,13 +28,6 @@ a FIFO queue gets the .fifo suffix, and a .fifo name makes a FIFO queue | sqs-qu
 a FIFO queue gets the .fifo suffix, and a .fifo name makes a FIFO queue | sqs-queue-2 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | malformed => converged
 a FIFO queue gets the .fifo suffix, and a .fifo name makes a FIFO queue | sqs-queue-2 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | reset => recovered
 a FIFO queue gets the .fifo suffix, and a .fifo name makes a FIFO queue | sqs-queue-2 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | timeout => recovered
-a FIFO queue is billed at the FIFO price | sqs-queue-1 costs | GET monitoring.us-east-1.amazonaws.com/ | 429 => recovered
-a FIFO queue is billed at the FIFO price | sqs-queue-1 costs | GET monitoring.us-east-1.amazonaws.com/ | 500 => recovered
-a FIFO queue is billed at the FIFO price | sqs-queue-1 costs | GET monitoring.us-east-1.amazonaws.com/ | 503 => recovered
-a FIFO queue is billed at the FIFO price | sqs-queue-1 costs | GET monitoring.us-east-1.amazonaws.com/ | lost => recovered
-a FIFO queue is billed at the FIFO price | sqs-queue-1 costs | GET monitoring.us-east-1.amazonaws.com/ | malformed => recovered
-a FIFO queue is billed at the FIFO price | sqs-queue-1 costs | GET monitoring.us-east-1.amazonaws.com/ | reset => recovered
-a FIFO queue is billed at the FIFO price | sqs-queue-1 costs | GET monitoring.us-east-1.amazonaws.com/ | timeout => recovered
 a FIFO queue is billed at the FIFO price | sqs-queue-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 429 => recovered
 a FIFO queue is billed at the FIFO price | sqs-queue-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 500 => recovered
 a FIFO queue is billed at the FIFO price | sqs-queue-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 503 => recovered
@@ -42,6 +35,13 @@ a FIFO queue is billed at the FIFO price | sqs-queue-1 costs | POST api.pricing.
 a FIFO queue is billed at the FIFO price | sqs-queue-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | malformed => recovered
 a FIFO queue is billed at the FIFO price | sqs-queue-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | reset => recovered
 a FIFO queue is billed at the FIFO price | sqs-queue-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | timeout => recovered
+a FIFO queue is billed at the FIFO price | sqs-queue-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 429 => recovered
+a FIFO queue is billed at the FIFO price | sqs-queue-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 500 => recovered
+a FIFO queue is billed at the FIFO price | sqs-queue-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 503 => recovered
+a FIFO queue is billed at the FIFO price | sqs-queue-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | lost => recovered
+a FIFO queue is billed at the FIFO price | sqs-queue-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | malformed => recovered
+a FIFO queue is billed at the FIFO price | sqs-queue-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | reset => recovered
+a FIFO queue is billed at the FIFO price | sqs-queue-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | timeout => recovered
 a FIFO queue is billed at the FIFO price | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.CreateQueue | 429 => recovered
 a FIFO queue is billed at the FIFO price | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.CreateQueue | 500 => converged
 a FIFO queue is billed at the FIFO price | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.CreateQueue | 503 => recovered
@@ -56,13 +56,6 @@ a FIFO queue is billed at the FIFO price | sqs-queue-1 create | POST sqs.us-east
 a FIFO queue is billed at the FIFO price | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | malformed => converged
 a FIFO queue is billed at the FIFO price | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | reset => recovered
 a FIFO queue is billed at the FIFO price | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | timeout => recovered
-a FIFO queue is billed at the FIFO price | sqs-queue-1 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | 429 => recovered
-a FIFO queue is billed at the FIFO price | sqs-queue-1 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | 500 => recovered
-a FIFO queue is billed at the FIFO price | sqs-queue-1 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | 503 => recovered
-a FIFO queue is billed at the FIFO price | sqs-queue-1 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | lost => recovered
-a FIFO queue is billed at the FIFO price | sqs-queue-1 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | malformed => recovered
-a FIFO queue is billed at the FIFO price | sqs-queue-1 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | reset => recovered
-a FIFO queue is billed at the FIFO price | sqs-queue-1 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | timeout => recovered
 a FIFO queue is billed at the FIFO price | sqs-queue-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 429 => recovered
 a FIFO queue is billed at the FIFO price | sqs-queue-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 500 => recovered
 a FIFO queue is billed at the FIFO price | sqs-queue-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 503 => recovered
@@ -70,20 +63,27 @@ a FIFO queue is billed at the FIFO price | sqs-queue-1 get-cost-estimate | POST 
 a FIFO queue is billed at the FIFO price | sqs-queue-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | malformed => recovered
 a FIFO queue is billed at the FIFO price | sqs-queue-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | reset => recovered
 a FIFO queue is billed at the FIFO price | sqs-queue-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | timeout => recovered
-a queue that exists is adopted as it is, and left in place on delete | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | 429 => recovered
-a queue that exists is adopted as it is, and left in place on delete | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | 500 => recovered
-a queue that exists is adopted as it is, and left in place on delete | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | 503 => recovered
-a queue that exists is adopted as it is, and left in place on delete | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | lost => recovered
-a queue that exists is adopted as it is, and left in place on delete | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | malformed => recovered
-a queue that exists is adopted as it is, and left in place on delete | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | reset => recovered
-a queue that exists is adopted as it is, and left in place on delete | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | timeout => recovered
-a queue that exists is adopted as it is, and left in place on delete | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.ListQueueTags | 429 => recovered
-a queue that exists is adopted as it is, and left in place on delete | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.ListQueueTags | 500 => recovered
-a queue that exists is adopted as it is, and left in place on delete | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.ListQueueTags | 503 => recovered
-a queue that exists is adopted as it is, and left in place on delete | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.ListQueueTags | lost => recovered
-a queue that exists is adopted as it is, and left in place on delete | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.ListQueueTags | malformed => recovered
-a queue that exists is adopted as it is, and left in place on delete | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.ListQueueTags | reset => recovered
-a queue that exists is adopted as it is, and left in place on delete | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.ListQueueTags | timeout => recovered
+a FIFO queue is billed at the FIFO price | sqs-queue-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 429 => recovered
+a FIFO queue is billed at the FIFO price | sqs-queue-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 500 => recovered
+a FIFO queue is billed at the FIFO price | sqs-queue-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 503 => recovered
+a FIFO queue is billed at the FIFO price | sqs-queue-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | lost => recovered
+a FIFO queue is billed at the FIFO price | sqs-queue-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | malformed => recovered
+a FIFO queue is billed at the FIFO price | sqs-queue-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | reset => recovered
+a FIFO queue is billed at the FIFO price | sqs-queue-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | timeout => recovered
+a queue that exists is adopted as it is, and left in place on delete, with adopt: true | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | 429 => recovered
+a queue that exists is adopted as it is, and left in place on delete, with adopt: true | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | 500 => recovered
+a queue that exists is adopted as it is, and left in place on delete, with adopt: true | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | 503 => recovered
+a queue that exists is adopted as it is, and left in place on delete, with adopt: true | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | lost => recovered
+a queue that exists is adopted as it is, and left in place on delete, with adopt: true | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | malformed => recovered
+a queue that exists is adopted as it is, and left in place on delete, with adopt: true | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | reset => recovered
+a queue that exists is adopted as it is, and left in place on delete, with adopt: true | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | timeout => recovered
+a queue that exists is adopted as it is, and left in place on delete, with adopt: true | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.ListQueueTags | 429 => recovered
+a queue that exists is adopted as it is, and left in place on delete, with adopt: true | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.ListQueueTags | 500 => recovered
+a queue that exists is adopted as it is, and left in place on delete, with adopt: true | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.ListQueueTags | 503 => recovered
+a queue that exists is adopted as it is, and left in place on delete, with adopt: true | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.ListQueueTags | lost => recovered
+a queue that exists is adopted as it is, and left in place on delete, with adopt: true | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.ListQueueTags | malformed => recovered
+a queue that exists is adopted as it is, and left in place on delete, with adopt: true | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.ListQueueTags | reset => recovered
+a queue that exists is adopted as it is, and left in place on delete, with adopt: true | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.ListQueueTags | timeout => recovered
 a queue with a dead-letter queue gets its redrive policy | sqs-queue-1 check-readiness | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueAttributes | 429 => recovered
 a queue with a dead-letter queue gets its redrive policy | sqs-queue-1 check-readiness | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueAttributes | 500 => recovered
 a queue with a dead-letter queue gets its redrive policy | sqs-queue-1 check-readiness | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueAttributes | 503 => recovered
@@ -119,13 +119,6 @@ a queue with a dead-letter queue gets its redrive policy | sqs-queue-2 create | 
 a queue with a dead-letter queue gets its redrive policy | sqs-queue-2 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | malformed => converged
 a queue with a dead-letter queue gets its redrive policy | sqs-queue-2 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | reset => recovered
 a queue with a dead-letter queue gets its redrive policy | sqs-queue-2 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | timeout => recovered
-a standard queue is billed per request from CloudWatch usage | sqs-queue-1 costs | GET monitoring.us-east-1.amazonaws.com/ | 429 => recovered
-a standard queue is billed per request from CloudWatch usage | sqs-queue-1 costs | GET monitoring.us-east-1.amazonaws.com/ | 500 => recovered
-a standard queue is billed per request from CloudWatch usage | sqs-queue-1 costs | GET monitoring.us-east-1.amazonaws.com/ | 503 => recovered
-a standard queue is billed per request from CloudWatch usage | sqs-queue-1 costs | GET monitoring.us-east-1.amazonaws.com/ | lost => recovered
-a standard queue is billed per request from CloudWatch usage | sqs-queue-1 costs | GET monitoring.us-east-1.amazonaws.com/ | malformed => recovered
-a standard queue is billed per request from CloudWatch usage | sqs-queue-1 costs | GET monitoring.us-east-1.amazonaws.com/ | reset => recovered
-a standard queue is billed per request from CloudWatch usage | sqs-queue-1 costs | GET monitoring.us-east-1.amazonaws.com/ | timeout => recovered
 a standard queue is billed per request from CloudWatch usage | sqs-queue-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 429 => recovered
 a standard queue is billed per request from CloudWatch usage | sqs-queue-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 500 => recovered
 a standard queue is billed per request from CloudWatch usage | sqs-queue-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 503 => recovered
@@ -133,6 +126,13 @@ a standard queue is billed per request from CloudWatch usage | sqs-queue-1 costs
 a standard queue is billed per request from CloudWatch usage | sqs-queue-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | malformed => recovered
 a standard queue is billed per request from CloudWatch usage | sqs-queue-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | reset => recovered
 a standard queue is billed per request from CloudWatch usage | sqs-queue-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | timeout => recovered
+a standard queue is billed per request from CloudWatch usage | sqs-queue-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 429 => recovered
+a standard queue is billed per request from CloudWatch usage | sqs-queue-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 500 => recovered
+a standard queue is billed per request from CloudWatch usage | sqs-queue-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 503 => recovered
+a standard queue is billed per request from CloudWatch usage | sqs-queue-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | lost => recovered
+a standard queue is billed per request from CloudWatch usage | sqs-queue-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | malformed => recovered
+a standard queue is billed per request from CloudWatch usage | sqs-queue-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | reset => recovered
+a standard queue is billed per request from CloudWatch usage | sqs-queue-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | timeout => recovered
 a standard queue is billed per request from CloudWatch usage | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.CreateQueue | 429 => recovered
 a standard queue is billed per request from CloudWatch usage | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.CreateQueue | 500 => converged
 a standard queue is billed per request from CloudWatch usage | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.CreateQueue | 503 => recovered
@@ -147,13 +147,6 @@ a standard queue is billed per request from CloudWatch usage | sqs-queue-1 creat
 a standard queue is billed per request from CloudWatch usage | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | malformed => converged
 a standard queue is billed per request from CloudWatch usage | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | reset => recovered
 a standard queue is billed per request from CloudWatch usage | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | timeout => recovered
-a standard queue is billed per request from CloudWatch usage | sqs-queue-1 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | 429 => recovered
-a standard queue is billed per request from CloudWatch usage | sqs-queue-1 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | 500 => recovered
-a standard queue is billed per request from CloudWatch usage | sqs-queue-1 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | 503 => recovered
-a standard queue is billed per request from CloudWatch usage | sqs-queue-1 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | lost => recovered
-a standard queue is billed per request from CloudWatch usage | sqs-queue-1 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | malformed => recovered
-a standard queue is billed per request from CloudWatch usage | sqs-queue-1 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | reset => recovered
-a standard queue is billed per request from CloudWatch usage | sqs-queue-1 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | timeout => recovered
 a standard queue is billed per request from CloudWatch usage | sqs-queue-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 429 => recovered
 a standard queue is billed per request from CloudWatch usage | sqs-queue-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 500 => recovered
 a standard queue is billed per request from CloudWatch usage | sqs-queue-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 503 => recovered
@@ -161,6 +154,13 @@ a standard queue is billed per request from CloudWatch usage | sqs-queue-1 get-c
 a standard queue is billed per request from CloudWatch usage | sqs-queue-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | malformed => recovered
 a standard queue is billed per request from CloudWatch usage | sqs-queue-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | reset => recovered
 a standard queue is billed per request from CloudWatch usage | sqs-queue-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | timeout => recovered
+a standard queue is billed per request from CloudWatch usage | sqs-queue-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 429 => recovered
+a standard queue is billed per request from CloudWatch usage | sqs-queue-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 500 => recovered
+a standard queue is billed per request from CloudWatch usage | sqs-queue-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 503 => recovered
+a standard queue is billed per request from CloudWatch usage | sqs-queue-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | lost => recovered
+a standard queue is billed per request from CloudWatch usage | sqs-queue-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | malformed => recovered
+a standard queue is billed per request from CloudWatch usage | sqs-queue-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | reset => recovered
+a standard queue is billed per request from CloudWatch usage | sqs-queue-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | timeout => recovered
 a standard queue is created with its attributes and tags | sqs-queue-1 check-readiness | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueAttributes | 429 => recovered
 a standard queue is created with its attributes and tags | sqs-queue-1 check-readiness | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueAttributes | 500 => recovered
 a standard queue is created with its attributes and tags | sqs-queue-1 check-readiness | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueAttributes | 503 => recovered
@@ -182,6 +182,20 @@ a standard queue is created with its attributes and tags | sqs-queue-1 create | 
 a standard queue is created with its attributes and tags | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | malformed => converged
 a standard queue is created with its attributes and tags | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | reset => recovered
 a standard queue is created with its attributes and tags | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | timeout => recovered
+adoption: an SQS queue someone else made is refused without adopt: true | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | 429 => converged
+adoption: an SQS queue someone else made is refused without adopt: true | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | 500 => converged
+adoption: an SQS queue someone else made is refused without adopt: true | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | 503 => converged
+adoption: an SQS queue someone else made is refused without adopt: true | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | lost => converged
+adoption: an SQS queue someone else made is refused without adopt: true | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | malformed => converged
+adoption: an SQS queue someone else made is refused without adopt: true | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | reset => converged
+adoption: an SQS queue someone else made is refused without adopt: true | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | timeout => converged
+adoption: an SQS queue someone else made is refused without adopt: true | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.ListQueueTags | 429 => converged
+adoption: an SQS queue someone else made is refused without adopt: true | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.ListQueueTags | 500 => converged
+adoption: an SQS queue someone else made is refused without adopt: true | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.ListQueueTags | 503 => converged
+adoption: an SQS queue someone else made is refused without adopt: true | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.ListQueueTags | lost => converged
+adoption: an SQS queue someone else made is refused without adopt: true | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.ListQueueTags | malformed => converged
+adoption: an SQS queue someone else made is refused without adopt: true | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.ListQueueTags | reset => converged
+adoption: an SQS queue someone else made is refused without adopt: true | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.ListQueueTags | timeout => converged
 delete removes the queue, and a queue gone already counts as deleted | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.CreateQueue | 429 => recovered
 delete removes the queue, and a queue gone already counts as deleted | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.CreateQueue | 500 => converged
 delete removes the queue, and a queue gone already counts as deleted | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.CreateQueue | 503 => recovered
@@ -294,13 +308,6 @@ recorded: a FIFO queue takes a message once and is deleted | sqs-queue-1 create 
 recorded: a FIFO queue takes a message once and is deleted | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | malformed => converged
 recorded: a FIFO queue takes a message once and is deleted | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | reset => recovered
 recorded: a FIFO queue takes a message once and is deleted | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueUrl | timeout => recovered
-recorded: a FIFO queue takes a message once and is deleted | sqs-queue-1 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | 429 => recovered
-recorded: a FIFO queue takes a message once and is deleted | sqs-queue-1 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | 500 => recovered
-recorded: a FIFO queue takes a message once and is deleted | sqs-queue-1 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | 503 => recovered
-recorded: a FIFO queue takes a message once and is deleted | sqs-queue-1 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | lost => recovered
-recorded: a FIFO queue takes a message once and is deleted | sqs-queue-1 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | malformed => recovered
-recorded: a FIFO queue takes a message once and is deleted | sqs-queue-1 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | reset => recovered
-recorded: a FIFO queue takes a message once and is deleted | sqs-queue-1 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | timeout => recovered
 recorded: a FIFO queue takes a message once and is deleted | sqs-queue-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 429 => recovered
 recorded: a FIFO queue takes a message once and is deleted | sqs-queue-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 500 => recovered
 recorded: a FIFO queue takes a message once and is deleted | sqs-queue-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 503 => recovered
@@ -308,6 +315,13 @@ recorded: a FIFO queue takes a message once and is deleted | sqs-queue-1 get-cos
 recorded: a FIFO queue takes a message once and is deleted | sqs-queue-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | malformed => recovered
 recorded: a FIFO queue takes a message once and is deleted | sqs-queue-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | reset => recovered
 recorded: a FIFO queue takes a message once and is deleted | sqs-queue-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | timeout => recovered
+recorded: a FIFO queue takes a message once and is deleted | sqs-queue-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 429 => recovered
+recorded: a FIFO queue takes a message once and is deleted | sqs-queue-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 500 => recovered
+recorded: a FIFO queue takes a message once and is deleted | sqs-queue-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 503 => recovered
+recorded: a FIFO queue takes a message once and is deleted | sqs-queue-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | lost => recovered
+recorded: a FIFO queue takes a message once and is deleted | sqs-queue-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | malformed => recovered
+recorded: a FIFO queue takes a message once and is deleted | sqs-queue-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | reset => recovered
+recorded: a FIFO queue takes a message once and is deleted | sqs-queue-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | timeout => recovered
 recorded: a FIFO queue takes a message once and is deleted | sqs-queue-1 purge | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.DeleteQueue | 429 => recovered
 recorded: a FIFO queue takes a message once and is deleted | sqs-queue-1 purge | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.DeleteQueue | 500 => recovered
 recorded: a FIFO queue takes a message once and is deleted | sqs-queue-1 purge | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.DeleteQueue | 503 => recovered
@@ -364,13 +378,6 @@ recorded: a queue with a dead-letter queue is created, updated, used and deleted
 recorded: a queue with a dead-letter queue is created, updated, used and deleted | sqs-queue-2 check-readiness | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueAttributes | malformed => recovered
 recorded: a queue with a dead-letter queue is created, updated, used and deleted | sqs-queue-2 check-readiness | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueAttributes | reset => recovered
 recorded: a queue with a dead-letter queue is created, updated, used and deleted | sqs-queue-2 check-readiness | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.GetQueueAttributes | timeout => recovered
-recorded: a queue with a dead-letter queue is created, updated, used and deleted | sqs-queue-2 costs | GET monitoring.us-east-1.amazonaws.com/ | 429 => recovered
-recorded: a queue with a dead-letter queue is created, updated, used and deleted | sqs-queue-2 costs | GET monitoring.us-east-1.amazonaws.com/ | 500 => recovered
-recorded: a queue with a dead-letter queue is created, updated, used and deleted | sqs-queue-2 costs | GET monitoring.us-east-1.amazonaws.com/ | 503 => recovered
-recorded: a queue with a dead-letter queue is created, updated, used and deleted | sqs-queue-2 costs | GET monitoring.us-east-1.amazonaws.com/ | lost => recovered
-recorded: a queue with a dead-letter queue is created, updated, used and deleted | sqs-queue-2 costs | GET monitoring.us-east-1.amazonaws.com/ | malformed => recovered
-recorded: a queue with a dead-letter queue is created, updated, used and deleted | sqs-queue-2 costs | GET monitoring.us-east-1.amazonaws.com/ | reset => recovered
-recorded: a queue with a dead-letter queue is created, updated, used and deleted | sqs-queue-2 costs | GET monitoring.us-east-1.amazonaws.com/ | timeout => recovered
 recorded: a queue with a dead-letter queue is created, updated, used and deleted | sqs-queue-2 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 429 => recovered
 recorded: a queue with a dead-letter queue is created, updated, used and deleted | sqs-queue-2 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 500 => recovered
 recorded: a queue with a dead-letter queue is created, updated, used and deleted | sqs-queue-2 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 503 => recovered
@@ -378,6 +385,13 @@ recorded: a queue with a dead-letter queue is created, updated, used and deleted
 recorded: a queue with a dead-letter queue is created, updated, used and deleted | sqs-queue-2 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | malformed => recovered
 recorded: a queue with a dead-letter queue is created, updated, used and deleted | sqs-queue-2 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | reset => recovered
 recorded: a queue with a dead-letter queue is created, updated, used and deleted | sqs-queue-2 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | timeout => recovered
+recorded: a queue with a dead-letter queue is created, updated, used and deleted | sqs-queue-2 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 429 => recovered
+recorded: a queue with a dead-letter queue is created, updated, used and deleted | sqs-queue-2 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 500 => recovered
+recorded: a queue with a dead-letter queue is created, updated, used and deleted | sqs-queue-2 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 503 => recovered
+recorded: a queue with a dead-letter queue is created, updated, used and deleted | sqs-queue-2 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | lost => recovered
+recorded: a queue with a dead-letter queue is created, updated, used and deleted | sqs-queue-2 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | malformed => recovered
+recorded: a queue with a dead-letter queue is created, updated, used and deleted | sqs-queue-2 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | reset => recovered
+recorded: a queue with a dead-letter queue is created, updated, used and deleted | sqs-queue-2 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | timeout => recovered
 recorded: a queue with a dead-letter queue is created, updated, used and deleted | sqs-queue-2 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.CreateQueue | 429 => recovered
 recorded: a queue with a dead-letter queue is created, updated, used and deleted | sqs-queue-2 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.CreateQueue | 500 => converged
 recorded: a queue with a dead-letter queue is created, updated, used and deleted | sqs-queue-2 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.CreateQueue | 503 => recovered
@@ -553,13 +567,6 @@ update sets only the attributes that changed, never FifoQueue, and syncs tags | 
 update sets only the attributes that changed, never FifoQueue, and syncs tags | sqs-queue-1 update | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.UntagQueue | malformed => duplicate
 update sets only the attributes that changed, never FifoQueue, and syncs tags | sqs-queue-1 update | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.UntagQueue | reset => recovered
 update sets only the attributes that changed, never FifoQueue, and syncs tags | sqs-queue-1 update | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.UntagQueue | timeout => recovered
-without CloudWatch metrics the usage cost is left out | sqs-queue-1 costs | GET monitoring.us-east-1.amazonaws.com/ | 429 => recovered
-without CloudWatch metrics the usage cost is left out | sqs-queue-1 costs | GET monitoring.us-east-1.amazonaws.com/ | 500 => recovered
-without CloudWatch metrics the usage cost is left out | sqs-queue-1 costs | GET monitoring.us-east-1.amazonaws.com/ | 503 => recovered
-without CloudWatch metrics the usage cost is left out | sqs-queue-1 costs | GET monitoring.us-east-1.amazonaws.com/ | lost => recovered
-without CloudWatch metrics the usage cost is left out | sqs-queue-1 costs | GET monitoring.us-east-1.amazonaws.com/ | malformed => recovered
-without CloudWatch metrics the usage cost is left out | sqs-queue-1 costs | GET monitoring.us-east-1.amazonaws.com/ | reset => recovered
-without CloudWatch metrics the usage cost is left out | sqs-queue-1 costs | GET monitoring.us-east-1.amazonaws.com/ | timeout => recovered
 without CloudWatch metrics the usage cost is left out | sqs-queue-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 429 => recovered
 without CloudWatch metrics the usage cost is left out | sqs-queue-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 500 => recovered
 without CloudWatch metrics the usage cost is left out | sqs-queue-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 503 => recovered
@@ -567,6 +574,13 @@ without CloudWatch metrics the usage cost is left out | sqs-queue-1 costs | POST
 without CloudWatch metrics the usage cost is left out | sqs-queue-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | malformed => recovered
 without CloudWatch metrics the usage cost is left out | sqs-queue-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | reset => recovered
 without CloudWatch metrics the usage cost is left out | sqs-queue-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | timeout => recovered
+without CloudWatch metrics the usage cost is left out | sqs-queue-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 429 => recovered
+without CloudWatch metrics the usage cost is left out | sqs-queue-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 500 => recovered
+without CloudWatch metrics the usage cost is left out | sqs-queue-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 503 => recovered
+without CloudWatch metrics the usage cost is left out | sqs-queue-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | lost => recovered
+without CloudWatch metrics the usage cost is left out | sqs-queue-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | malformed => recovered
+without CloudWatch metrics the usage cost is left out | sqs-queue-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | reset => recovered
+without CloudWatch metrics the usage cost is left out | sqs-queue-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | timeout => recovered
 without CloudWatch metrics the usage cost is left out | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.CreateQueue | 429 => recovered
 without CloudWatch metrics the usage cost is left out | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.CreateQueue | 500 => converged
 without CloudWatch metrics the usage cost is left out | sqs-queue-1 create | POST sqs.us-east-1.amazonaws.com/ AmazonSQS.CreateQueue | 503 => recovered

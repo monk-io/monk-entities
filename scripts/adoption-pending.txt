@@ -25,7 +25,6 @@ aws-s3
 aws-secrets-manager
 aws-ses
 aws-sns
-aws-sqs
 azure-cosmosdb
 azure-eventhubs
 azure-postgresql
