@@ -1,6 +1,7 @@
 import { action, Args } from "monkec/base";
 import { ensureCreated } from "monkec/resilience";
 import cli from "cli";
+import secret from "secret";
 import { ECREntity, ECRDefinition, awsErrorType, flatStrings, tagList, tagMap } from "./ecr-base.ts";
 import { storagePrice } from "./ecr-pricing.ts";
 
@@ -64,6 +65,11 @@ export interface RepositoryDefinition extends ECRDefinition {
      * @description Delete the repository's images with it; without this, deleting a repository that holds images fails
      */
     force_delete?: boolean;
+
+    /**
+     * @description Name of a Monk secret the docker-login action writes the registry password to (valid 12 hours, as ECR passwords are); removed when the entity is deleted
+     */
+    docker_password_secret?: string;
 }
 
 /**
@@ -73,6 +79,12 @@ export interface RepositoryDefinition extends ECRDefinition {
 export interface RepositoryState {
     /** @description Repository name */
     repository_name?: string;
+
+    /** @description The Monk secret docker-login last wrote the registry password to */
+    docker_password_secret?: string;
+
+    /** @description When that password expires (ISO 8601) */
+    docker_password_expires_at?: string;
     /** @description URI to push and pull, e.g. 123456789012.dkr.ecr.us-east-1.amazonaws.com/my-app */
     repository_uri?: string;
     /** @description Repository ARN, for IAM policies */
@@ -182,6 +194,7 @@ export class Repository extends ECREntity<RepositoryDefinition, RepositoryState>
     }
 
     override delete(): void {
+        this.dropDockerPassword();
         const name = this.state.repository_name;
         if (!name || !this.state.repository_arn) {
             cli.output("repository was never created; nothing to delete");
@@ -210,6 +223,47 @@ export class Repository extends ECREntity<RepositoryDefinition, RepositoryState>
     override checkReadiness(): boolean {
         if (!this.state.repository_arn) return false;
         return this.describe(this.state.repository_name ?? this.definition.repository_name) !== null;
+    }
+
+    /**
+     * Writes a password for pushing to and pulling from the repository's
+     * registry to a Monk secret (args.secret, or docker_password_secret),
+     * so Docker can log in with nothing but Monk:
+     *   monk secrets get ... | docker login --username AWS --password-stdin <registry>
+     * The password is never printed or put in state. ECR passwords last 12
+     * hours; run the action again for a new one.
+     */
+    @action("docker-login")
+    dockerLogin(args?: Args): void {
+        const name = (args?.secret as string | undefined) || this.definition.docker_password_secret;
+        if (!name) throw new Error("say which Monk secret to write the password to: docker_password_secret, or the secret argument");
+        if (!this.state.repository_uri) throw new Error("the repository is not created yet");
+        const out = this.send("GetAuthorizationToken", {}, true);
+        const data = out?.authorizationData?.[0];
+        if (!data?.authorizationToken) throw new Error("ECR returned no authorization token");
+        const decoded = base64Decode(String(data.authorizationToken));
+        const colon = decoded.indexOf(":");
+        if (colon < 0) throw new Error("ECR returned an authorization token that is not user:password");
+        if (this.state.docker_password_secret && this.state.docker_password_secret !== name) this.dropDockerPassword();
+        secret.set(name, decoded.slice(colon + 1));
+        const registry = this.state.repository_uri.split("/")[0];
+        this.state.docker_password_secret = name;
+        this.state.docker_password_expires_at = data.expiresAt ? new Date(Number(data.expiresAt) * 1000).toISOString() : undefined;
+        cli.output(`wrote a password for ${registry} to secret ${name}, valid until ${this.state.docker_password_expires_at ?? "ECR's 12-hour limit"}`);
+        cli.output(`log in with: docker login --username ${decoded.slice(0, colon)} --password-stdin ${registry}`);
+    }
+
+    /** Removes the password secret docker-login wrote. */
+    private dropDockerPassword(): void {
+        const name = this.state.docker_password_secret;
+        if (!name) return;
+        try {
+            secret.remove(name);
+        } catch (_e) {
+            // Removed already.
+        }
+        this.state.docker_password_secret = undefined;
+        this.state.docker_password_expires_at = undefined;
     }
 
     @action("list-images")
@@ -486,4 +540,23 @@ export function canonicalJson(text: string): string {
         return x;
     };
     return JSON.stringify(sort(v));
+}
+
+const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+/** Decodes base64 to a string of byte values; the runtimes' atob differ. */
+export function base64Decode(input: string): string {
+    const clean = input.replace(/[^A-Za-z0-9+/]/g, "");
+    let out = "";
+    let bits = 0;
+    let value = 0;
+    for (let i = 0; i < clean.length; i++) {
+        value = (value << 6) | B64.indexOf(clean.charAt(i));
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            out += String.fromCharCode((value >> bits) & 0xff);
+        }
+    }
+    return out;
 }

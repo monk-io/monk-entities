@@ -47,7 +47,7 @@
       "method": "POST",
       "response": {
         "repository": {
-          "createdAt": 1796939705.074,
+          "createdAt": 1796950136.008,
           "encryptionConfiguration": {
             "encryptionType": "AES256"
           },
@@ -117,7 +117,7 @@
       "response": {
         "repositories": [
           {
-            "createdAt": 1796939705.074,
+            "createdAt": 1796950136.008,
             "encryptionConfiguration": {
               "encryptionType": "AES256"
             },
@@ -150,7 +150,7 @@
       "response": {
         "repositories": [
           {
-            "createdAt": 1796939705.074,
+            "createdAt": 1796950136.008,
             "encryptionConfiguration": {
               "encryptionType": "AES256"
             },
@@ -326,7 +326,7 @@
       "response": {
         "repositories": [
           {
-            "createdAt": 1796939705.074,
+            "createdAt": 1796950136.008,
             "encryptionConfiguration": {
               "encryptionType": "AES256"
             },
@@ -425,7 +425,7 @@
       "response": {
         "repositories": [
           {
-            "createdAt": 1796939705.074,
+            "createdAt": 1796950136.008,
             "encryptionConfiguration": {
               "encryptionType": "AES256"
             },
@@ -545,6 +545,26 @@
       },
       "status": 200,
       "step": "repository-1 update",
+      "url": "https://api.ecr.us-east-1.amazonaws.com/"
+    },
+    {
+      "body": {},
+      "call": "AmazonEC2ContainerRegistry_V20150921.GetAuthorizationToken",
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1"
+      },
+      "method": "POST",
+      "response": {
+        "authorizationData": [
+          {
+            "authorizationToken": "QVdTOmZha2UtcmVnaXN0cnktcGFzc3dvcmQ=",
+            "expiresAt": 1796993339.533,
+            "proxyEndpoint": "https://123456789012.dkr.ecr.us-east-1.amazonaws.com"
+          }
+        ]
+      },
+      "status": 200,
+      "step": "repository-1 docker-login",
       "url": "https://api.ecr.us-east-1.amazonaws.com/"
     },
     {
@@ -672,7 +692,7 @@
       "method": "POST",
       "response": {
         "repository": {
-          "createdAt": 1796939705.074,
+          "createdAt": 1796950136.008,
           "imageTagMutability": "IMMUTABLE",
           "registryId": "123456789012",
           "repositoryArn": "arn:aws:ecr:us-east-1:123456789012:repository/monk-entities-test/ecr-recorded",
@@ -685,5 +705,5 @@
       "url": "https://api.ecr.us-east-1.amazonaws.com/"
     }
   ],
-  "recorded": "2026-12-10T21:55:04Z"
+  "recorded": "2026-12-11T00:48:55Z"
 }

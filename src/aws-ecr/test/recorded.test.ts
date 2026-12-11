@@ -8,7 +8,10 @@
 // Record it again with:
 //   set -a; . <file with AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY>; set +a
 //   monk entity test --record --run recorded src/aws-ecr
-// then replace the account ID in test/recordings/ with 123456789012.
+// then replace the account ID in test/recordings/ with 123456789012. The
+// recorder redacts GetAuthorizationToken's authorizationToken; replace its
+// placeholder with QVdTOmZha2UtcmVnaXN0cnktcGFzc3dvcmQ= ("AWS:fake-registry-password"),
+// so docker-login can decode it on replay.
 import { test, expect, Test } from "monk/test";
 import { Repository, RepositoryDefinition } from "../repository.ts";
 
@@ -94,6 +97,12 @@ test("recorded: a repository is created with policies, changed, listed, costed a
         expect(r.output.join("\n")).toContain("removed the lifecycle policy");
         expect(r.output.join("\n")).toContain("removed the repository policy");
     }
+
+    // A registry password goes to a Monk secret, not to output or state.
+    // The recording's token is replaced with a fake one after recording.
+    r.do("docker-login", { secret: "monk-entities-test-ecr-password" });
+    expect(r.state.docker_password_secret).toBe("monk-entities-test-ecr-password");
+    expect(r.output.join("\n")).toContain("docker login --username AWS --password-stdin");
 
     r.do("list-images");
     expect(r.output.join("\n")).toContain("0 image(s)");
