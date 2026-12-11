@@ -18,6 +18,14 @@ This entity manages AWS Lambda functions using the AWS REST API. The Lambda code
 
 Manages individual AWS Lambda functions with their code, configuration, and lifecycle.
 
+A function is created with the tag `monk.io/owner` set to the entity's path. A
+function of the same name that is already there is this entity's if that tag
+says so (an earlier create whose answer was lost). Otherwise it is someone
+else's, and is refused unless the definition sets `adopt: true`; then it is
+used as it is (`existing: true`): its code and configuration are never
+changed (`update` does nothing and `update-code` fails), it is never deleted,
+and its costs are reported as 0. `invoke` and `get-logs` still work on it.
+
 ### Permission (`aws-lambda/permission`)
 
 Adds one statement to a function's resource-based policy (`lambda:AddPermission`), so a
@@ -36,9 +44,14 @@ another account, may invoke the function. The statement is removed on delete
 | `source_account` | no | Only allow calls from resources in this account |
 | `qualifier` | no | Version or alias |
 | `principal_org_id` | no | Only allow principals in this AWS Organization |
+| `adopt` | no | Use a statement with this ID that someone else added, as it is: Monk never changes or removes it. Without it, such a statement is refused |
 
-A statement that already exists with the same ID is adopted and left in place on delete.
-Changing the definition replaces the statement (Lambda can't edit one in place).
+A policy statement can't carry an owner tag, so a statement with the same ID
+found before the create is someone else's: it is refused, or with
+`adopt: true` used as it is and left in place on update and delete.
+Changing the definition replaces the statement this entity added (Lambda
+can't edit one in place); moving to a statement ID someone else uses is
+refused the same way.
 
 ```yaml
 cognito-pre-signup-permission:
@@ -234,6 +247,7 @@ container-lambda:
 - `snap_start`: SnapStart configuration
 - `logging_config`: CloudWatch Logs configuration
 - `publish`: Whether to publish a version (default: false)
+- `adopt`: Use a function of this name that someone else made, as it is: Monk never changes its code or configuration, or deletes it. Without it, such a function is refused
 
 #### Container Image Specific
 - `image_config`: Container image configuration (entry_point, command, working_directory)
@@ -301,6 +315,7 @@ function returns an error (`X-Amz-Function-Error`).
 ### update-code
 
 Updates the Lambda function code from the blob without changing configuration.
+Fails on an adopted function.
 
 ```bash
 monk do my-app/my-lambda update-code
@@ -343,7 +358,7 @@ The entity uses the `blobs.zip()` function to convert blob content to ZIP format
 
 The entity tracks the following state:
 
-- `existing`: Whether the function existed before creation
+- `existing`: Someone else made the function and the definition adopts it (`adopt: true`)
 - `function_name`: The function name
 - `function_arn`: The function ARN
 - `code_sha256`: SHA256 hash of the function code

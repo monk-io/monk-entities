@@ -3,6 +3,9 @@
  * deploy (e.g. a database migration or seed) and keeps the result.
  */
 
+// adoption: none, an invocation is an action run once per deploy, not a
+// resource: there is nothing to find, own or adopt.
+
 import { MonkEntity, action } from "monkec/base";
 import cli from "cli";
 import crypto from "crypto";

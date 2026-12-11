@@ -7,7 +7,7 @@ import { action, Args } from "monkec/base";
 import cli from "cli";
 import aws from "cloud/aws";
 import { invokeFunction } from "./lambda-api.ts";
-import { ensureCreated, retry, httpFailure } from "monkec/resilience";
+import { ensureOwned, leaveAdopted, OWNER_TAG, retry, httpFailure } from "monkec/resilience";
 
 /**
  * Whether Lambda refused a function because it can't assume its role yet:
@@ -19,9 +19,6 @@ function roleNotYetAssumable(err: unknown): boolean {
     const text = `${f.body ?? ""} ${err instanceof Error ? err.message : ""}`;
     return text.includes("cannot be assumed by Lambda");
 }
-
-/** The tag that says which Monk entity made a function. */
-const OWNER_TAG = "monk.io/owner";
 
 // AWS Lambda API interfaces (internal to this file)
 interface LambdaFunctionConfig {
@@ -183,6 +180,10 @@ export interface LambdaFunctionDefinition extends AWSLambdaDefinition {
      *  @default false
      */
     publish?: boolean;
+    /**
+     * @description Use a function of this name that someone else made, as it is: Monk never changes its code or configuration, or deletes it. Without it, such a function is refused
+     */
+    adopt?: boolean;
 }
 
 /**
@@ -533,12 +534,13 @@ export class LambdaFunction extends AWSLambdaEntity<LambdaFunctionDefinition, La
     }
 
     override create(): void {
-        const ours = (fn: any): boolean => !!this.path && (fn?.Tags ?? {})[OWNER_TAG] === this.path;
         let result;
         try {
             // Looks first; a create that may have gone through is looked
-            // up again rather than sent twice.
-            result = ensureCreated<any>({
+            // up again rather than sent twice. A function found is this
+            // entity's if its owner tag says so; someone else's is refused
+            // unless the definition adopts it.
+            result = ensureOwned<any>({
                 find: () => this.checkFunctionExists(this.definition.function_name),
                 create: () => {
                     const request = this.buildCreateFunctionRequest();
@@ -555,6 +557,10 @@ export class LambdaFunction extends AWSLambdaEntity<LambdaFunctionDefinition, La
                         budgetMs: 90000,
                     });
                 },
+                ownerOf: (fn) => (fn?.Tags ?? {})[OWNER_TAG],
+                owner: this.path,
+                adopt: this.definition.adopt,
+                ownedBefore: !!this.state.function_arn && !this.state.existing,
                 what: `Lambda function ${this.definition.function_name}`,
             });
         } catch (error) {
@@ -562,15 +568,11 @@ export class LambdaFunction extends AWSLambdaEntity<LambdaFunctionDefinition, La
             err.message = `Failed to create Lambda function ${this.definition.function_name}: ${err.message}`;
             throw err;
         }
-        // A function this entity made earlier (its tag says so) is its own.
-        const existing = result.adopted && !ours(result.resource);
-        if (existing) {
-            cli.output(`Lambda function ${this.definition.function_name} already exists, marking as existing`);
-        }
+        const existing = result.existing;
         this.updateStateFromResponse(result.resource);
         this.state.existing = existing;
         // A function this entity made runs the code it was made from; an
-        // adopted one gets its code uploaded on the first update.
+        // adopted one runs whatever code it has, and is never changed.
         this.state.code_source = existing ? undefined : this.getCodeSource(this.definition.package_type || "Zip");
     }
 
@@ -585,6 +587,7 @@ export class LambdaFunction extends AWSLambdaEntity<LambdaFunctionDefinition, La
     }
 
     override update(): void {
+        if (leaveAdopted(this.state.existing, `Lambda function ${this.definition.function_name}`, "update")) return;
         if (!this.state.function_name) {
             cli.output("Function does not exist, creating instead");
             this.create();
@@ -661,7 +664,8 @@ export class LambdaFunction extends AWSLambdaEntity<LambdaFunctionDefinition, La
             cli.output("Lambda function does not exist, nothing to delete");
             return;
         }
-        
+        if (leaveAdopted(this.state.existing, `Lambda function ${this.definition.function_name}`, "delete")) return;
+
         this.deleteLambdaFunction(this.definition.function_name);
     }
 
@@ -754,6 +758,9 @@ export class LambdaFunction extends AWSLambdaEntity<LambdaFunctionDefinition, La
         if (!this.state.function_name) {
             throw new Error("Function does not exist, cannot update code");
         }
+        if (this.state.existing) {
+            throw new Error(`Lambda function ${this.definition.function_name} was adopted (adopt: true); Monk doesn't change its code`);
+        }
 
         try {
             // Update function code based on package type
@@ -803,6 +810,10 @@ export class LambdaFunction extends AWSLambdaEntity<LambdaFunctionDefinition, La
     getCostEstimate(_args?: Args): void {
         if (!this.state.function_name) {
             throw new Error("Function does not exist, cannot get cost estimate");
+        }
+        if (this.state.existing) {
+            cli.output(`Lambda function ${this.definition.function_name} was adopted (adopt: true): someone else made it and pays for it, so this entity's cost is $0.00 per month`);
+            return;
         }
 
         try {
@@ -921,7 +932,7 @@ export class LambdaFunction extends AWSLambdaEntity<LambdaFunctionDefinition, La
      */
     @action("costs")
     costs(): void {
-        if (!this.state.function_name) {
+        if (!this.state.function_name || this.state.existing) {
             // Return zero cost if function doesn't exist
             const result = {
                 type: "aws-lambda-function",

@@ -21,6 +21,8 @@ export interface LambdaState {
     configs: Map<string, any>;
     /** code uploads (CreateFunction and UpdateFunctionCode), in order */
     uploads: { name: string; zip: string }[];
+    /** every call that changed a function or a policy: "POST /2015-03-31/functions/x/policy", ... */
+    changes: string[];
 }
 
 /** A stand-in for the SHA-256 Lambda reports of a ZIP. */
@@ -67,8 +69,13 @@ export const lambda = fakeApi<LambdaState>(LAMBDA, () => {
         pending: new Map(),
         configs: new Map(),
         uploads: [],
+        changes: [],
     };
     const notFound = (n: string) => error(404, "ResourceNotFoundException", `Function not found: ${ARN(n)}`);
+    const changing = (h: (req: Request) => Response) => (req: Request) => {
+        st.changes.push(`${req.method} ${req.path}`);
+        return h(req);
+    };
     return { state: st, routes: {
         "GET /2015-03-31/functions/:fn": (req) => {
             const n = fnName(param(req, "fn"));
@@ -77,7 +84,7 @@ export const lambda = fakeApi<LambdaState>(LAMBDA, () => {
             if (c) return json(200, { Configuration: c, Code: { RepositoryType: "S3", Location: "https://example.invalid/code.zip" }, Tags: c.Tags ?? {} });
             return json(200, { Configuration: { FunctionName: n, FunctionArn: ARN(n), State: "Active", LastUpdateStatus: "Successful", Runtime: "nodejs20.x" } });
         },
-        "POST /2015-03-31/functions": (req) => {
+        "POST /2015-03-31/functions": changing((req) => {
             const b = req.json();
             if (st.functions.has(b.FunctionName)) return error(409, "ResourceConflictException", `Function already exist: ${b.FunctionName}`);
             if (!b.Code?.ZipFile && !b.Code?.ImageUri) return error(400, "InvalidParameterValueException", "Code is required");
@@ -92,8 +99,8 @@ export const lambda = fakeApi<LambdaState>(LAMBDA, () => {
             if (b.Code.ZipFile) st.uploads.push({ name: b.FunctionName, zip: b.Code.ZipFile });
             const { Tags: _t, ...shown } = c;
             return json(201, shown);
-        },
-        "PUT /2015-03-31/functions/:fn/code": (req) => {
+        }),
+        "PUT /2015-03-31/functions/:fn/code": changing((req) => {
             const n = fnName(param(req, "fn"));
             const c = st.configs.get(n);
             if (!c) return notFound(n);
@@ -104,8 +111,8 @@ export const lambda = fakeApi<LambdaState>(LAMBDA, () => {
             if (b.ZipFile) st.uploads.push({ name: n, zip: b.ZipFile });
             const { Tags: _t, ...shown } = c;
             return json(200, shown);
-        },
-        "PUT /2015-03-31/functions/:fn/configuration": (req) => {
+        }),
+        "PUT /2015-03-31/functions/:fn/configuration": changing((req) => {
             const n = fnName(param(req, "fn"));
             const c = st.configs.get(n);
             if (!c) return notFound(n);
@@ -115,15 +122,15 @@ export const lambda = fakeApi<LambdaState>(LAMBDA, () => {
             }
             const { Tags: _t, ...shown } = c;
             return json(200, shown);
-        },
-        "DELETE /2015-03-31/functions/:fn": (req) => {
+        }),
+        "DELETE /2015-03-31/functions/:fn": changing((req) => {
             const n = fnName(param(req, "fn"));
             if (!st.functions.has(n)) return notFound(n);
             st.functions.delete(n);
             st.configs.delete(n);
             st.policies.delete(n);
             return text(204, "");
-        },
+        }),
         "GET /2015-03-31/functions/:fn/policy": (req) => {
             const n = fnName(param(req, "fn"));
             if (!st.functions.has(n)) return notFound(n);
@@ -131,7 +138,7 @@ export const lambda = fakeApi<LambdaState>(LAMBDA, () => {
             if (list.length === 0) return error(404, "ResourceNotFoundException", "The resource you requested does not exist.");
             return json(200, { Policy: JSON.stringify({ Version: "2012-10-17", Id: "default", Statement: list }), RevisionId: "r1" });
         },
-        "POST /2015-03-31/functions/:fn/policy": (req) => {
+        "POST /2015-03-31/functions/:fn/policy": changing((req) => {
             const n = fnName(param(req, "fn"));
             if (!st.functions.has(n)) return notFound(n);
             const b = req.json();
@@ -155,8 +162,8 @@ export const lambda = fakeApi<LambdaState>(LAMBDA, () => {
             list.push(s);
             st.policies.set(key, list);
             return json(201, { Statement: JSON.stringify(s) });
-        },
-        "DELETE /2015-03-31/functions/:fn/policy/:sid": (req) => {
+        }),
+        "DELETE /2015-03-31/functions/:fn/policy/:sid": changing((req) => {
             const n = fnName(param(req, "fn"));
             if (!st.functions.has(n)) return notFound(n);
             const list = st.policies.get(policyKey(req, n)) ?? [];
@@ -165,7 +172,7 @@ export const lambda = fakeApi<LambdaState>(LAMBDA, () => {
             if (at < 0) return error(404, "ResourceNotFoundException", "No policy is associated with the given resource.");
             list.splice(at, 1);
             return json(204, {});
-        },
+        }),
         "POST /2015-03-31/functions/:fn/invocations": (req) => {
             const n = fnName(param(req, "fn"));
             const handler = st.functions.get(n);

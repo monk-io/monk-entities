@@ -4,9 +4,15 @@
  */
 
 import { MonkEntity, action } from "monkec/base";
-import { ensureCreated, deleteIfExists, httpFailure } from "monkec/resilience";
+import { ensureOwned, leaveAdopted, deleteIfExists, httpFailure } from "monkec/resilience";
 import cli from "cli";
 import { findPolicyStatement, lambdaSend, PolicyStatement } from "./lambda-api.ts";
+
+// ownership: state-only. A policy statement carries no tags, and its Sid is
+// the name the definition gives it, so a statement with that Sid found before
+// the create is someone else's (refused unless adopt: true); only one this
+// entity's state records, or one a create whose answer was lost made in the
+// same step, is its own.
 
 /**
  * Definition of a Lambda permission.
@@ -52,6 +58,10 @@ export interface PermissionDefinition {
      * @description Only allow principals in this AWS Organization
      */
     principal_org_id?: string;
+    /**
+     * @description Use a statement with this ID that someone else added, as it is: Monk never changes or removes it. Without it, such a statement is refused
+     */
+    adopt?: boolean;
 }
 
 /**
@@ -59,7 +69,7 @@ export interface PermissionDefinition {
  * @interface PermissionState
  */
 export interface PermissionState {
-    /** @description Whether the statement existed before this entity, so it is left in place on delete */
+    /** @description Someone else added the statement and the definition adopts it: Monk never changes or removes it */
     existing?: boolean;
     /** @description Function the statement belongs to */
     function_name?: string;
@@ -164,42 +174,53 @@ export class Permission extends MonkEntity<PermissionDefinition, PermissionState
         this.state.statement = JSON.stringify(statement);
     }
 
+    /** Whether the state records the statement the definition names. */
+    private sameTarget(): boolean {
+        const d = this.definition;
+        return this.state.function_name === d.function_name
+            && this.state.statement_id === d.statement_id
+            && (this.state.qualifier || undefined) === (d.qualifier || undefined);
+    }
+
     override create(): void {
         const d = this.definition;
-        const { resource, adopted } = ensureCreated({
+        const { resource, existing } = ensureOwned<PolicyStatement>({
             find: () => this.find(),
             create: () => this.add(),
+            adopt: d.adopt,
+            owner: "",
+            ownedBefore: this.sameTarget() && !this.state.existing,
             what: `permission ${d.statement_id} on ${d.function_name}`,
         });
-        if (adopted && !this.matches(resource)) {
-            cli.output(`Warning: statement ${d.statement_id} on ${d.function_name} already exists and differs from the definition; it is left as it is (change statement_id to manage a new one)`);
+        if (existing && !this.matches(resource)) {
+            cli.output(`Warning: adopted statement ${d.statement_id} on ${d.function_name} differs from the definition; it is left as it is`);
         }
-        this.record(resource, adopted);
-        cli.output(`Permission ${d.statement_id} on ${d.function_name}: ${adopted ? "already present" : "added"}`);
+        this.record(resource, existing);
+        cli.output(`Permission ${d.statement_id} on ${d.function_name}: ${existing ? "adopted as it is" : "added"}`);
     }
 
     override update(): void {
         const d = this.definition;
-        const sameTarget = this.state.function_name === d.function_name
-            && this.state.statement_id === d.statement_id
-            && (this.state.qualifier || undefined) === (d.qualifier || undefined);
+        if (leaveAdopted(this.state.existing, `permission ${this.state.statement_id ?? d.statement_id} on ${this.state.function_name ?? d.function_name}`, "update")) return;
         const hadOld = !!(this.state.statement_id && this.state.function_name);
+        if (!this.sameTarget()) {
+            // Another statement ID, function or qualifier: a statement of its
+            // own (or one adopted), then the old one, which was this
+            // entity's, is removed.
+            const old = { fn: this.state.function_name, sid: this.state.statement_id, qualifier: this.state.qualifier };
+            this.create();
+            if (hadOld) this.removeOld(old.fn!, old.sid!, old.qualifier);
+            return;
+        }
         const current = this.find();
         if (current && this.matches(current)) {
-            if (!sameTarget && hadOld && !this.state.existing) {
-                this.removeOld(this.state.function_name!, this.state.statement_id!, this.state.qualifier);
-            }
-            this.record(current, sameTarget ? !!this.state.existing : true);
+            this.record(current, false);
             cli.output(`Permission ${d.statement_id} on ${d.function_name} is up to date`);
             return;
         }
-        // Lambda can't change a statement: remove the old one, add the new one.
+        // Lambda can't change a statement: remove this entity's, add the new one.
         if (hadOld) {
             this.removeOld(this.state.function_name!, this.state.statement_id!, this.state.qualifier);
-        }
-        if (current && !sameTarget) {
-            // Another statement already uses the new ID; replace it.
-            this.removeOld(d.function_name, d.statement_id, d.qualifier);
         }
         try {
             this.record(this.add(), false);
@@ -221,10 +242,7 @@ export class Permission extends MonkEntity<PermissionDefinition, PermissionState
             cli.output("Permission was never added; nothing to delete");
             return;
         }
-        if (this.state.existing) {
-            cli.output(`Permission ${this.state.statement_id} existed before; leaving it in place`);
-            return;
-        }
+        if (leaveAdopted(this.state.existing, `permission ${this.state.statement_id} on ${this.state.function_name}`, "delete")) return;
         const removed = deleteIfExists(() => {
             lambdaSend(this.region, "DELETE", this.policyPath(this.state.function_name!, this.state.qualifier, this.state.statement_id));
         });

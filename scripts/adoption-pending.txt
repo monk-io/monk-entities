@@ -15,7 +15,6 @@ aws-cloudfront
 aws-cognito
 aws-ec2
 aws-eks
-aws-lambda
 aws-neptune
 aws-rds
 aws-route53
