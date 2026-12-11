@@ -139,6 +139,13 @@ function failure(message: string, kind: string, status: number, url: string, bod
 	return err;
 }
 
+/** A resource a Describe doesn't show yet. */
+class NotVisibleYet extends Error {
+	constructor(what: string) {
+		super(`${what} is not visible yet`);
+	}
+}
+
 export abstract class AWSEC2Entity<
 	TDefinition extends AWSEC2Definition,
 	TState extends AWSEC2State
@@ -301,6 +308,24 @@ export abstract class AWSEC2Entity<
 			owner: this.path,
 			what,
 		}).resource;
+	}
+
+	/**
+	 * read's answer, waiting up to about 30 seconds while it is null: EC2 is
+	 * eventually consistent, so a resource just created can be missing from
+	 * a Describe for a few seconds. Null if it stays missing.
+	 */
+	protected whenVisible<T>(what: string, read: () => T | null): T | null {
+		try {
+			return retry(() => {
+				const found = read();
+				if (found === null) throw new NotVisibleYet(what);
+				return found;
+			}, { when: (e) => e instanceof NotVisibleYet, attempts: 8, delayMs: 1000, maxDelayMs: 8000, budgetMs: 35000, what: `looking up ${what}` });
+		} catch (err) {
+			if (err instanceof NotVisibleYet) return null;
+			throw err;
+		}
 	}
 
 	/** Runs del, which counts as done if the resource is already gone (notFoundCode). */

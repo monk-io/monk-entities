@@ -184,7 +184,7 @@ export class SecurityGroup extends AWSEC2Entity<SecurityGroupDefinition, Securit
 	 * allowed, others revoked, except the allow-all outbound rule.
 	 */
 	private sync(groupId: string): void {
-		const live = this.describe(groupId);
+		const live = this.whenVisible(`security group ${groupId}`, () => this.describe(groupId));
 		if (!live) throw new Error(`Security group ${groupId} not found`);
 		this.syncDirection('Ingress', groupId, live.ingress, grants(this.definition.ingress));
 		this.syncDirection('Egress', groupId, live.egress, grants(this.definition.egress));
