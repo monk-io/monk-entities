@@ -15,7 +15,7 @@ Amazon SQS offers a reliable, scalable message queue for decoupling microservice
 - Queue (`aws-sqs/sqs-queue`): create, update attributes and tags, delete. Standard and FIFO queues.
 
 ## What the Agent can do and how to use it
-- **Queue Management**: Create, configure and delete queues; a queue that already exists is adopted and left in place on delete
+- **Queue Management**: Create, configure and delete queues; a queue of the same name that someone else made is refused, unless the definition sets `adopt: true`; then it is used read-only: never changed, and left in place on delete
 - **Queue Types**: Standard queues (at-least-once delivery) and FIFO queues (exactly-once, ordered)
 - **Dead Letter Queues**: Point `redrive_policy` at another queue's `queue_arn` through a connection
 - **Messages**: Send (`send-message`), receive and optionally delete (`receive-messages`), purge (`purge-messages`)

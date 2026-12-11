@@ -16,7 +16,7 @@ export interface AWSSQSDefinition {
  * @interface AWSSQSState
  */
 export interface AWSSQSState {
-    /** @description The queue existed before this entity and was adopted; it is left in place on delete */
+    /** @description Someone else made the queue and the definition adopts it: Monk never changes or deletes it */
     existing?: boolean;
     /** @description Queue name */
     queue_name?: string;

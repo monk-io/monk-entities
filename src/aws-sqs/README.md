@@ -83,6 +83,7 @@ More in `example.yaml`.
 | `redrive_allow_policy` | | `redrive_permission` (`allowAll`, `denyAll`, `byQueue`), `source_queue_arns` |
 | `policy` | | queue policy JSON |
 | `tags` | | queue tags |
+| `adopt` | | use a queue of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such a queue is refused |
 
 The defaults are set on every queue. On update only the attributes that
 differ from the queue's are sent; an attribute removed from the definition
@@ -92,12 +93,14 @@ default). Tags follow the definition.
 ## State
 
 - `queue_url`, `queue_arn`, `queue_name`
-- `existing` - the queue was there before the entity and was adopted
+- `existing` - someone else made the queue and the definition adopts it
 
-A queue the entity made carries a `monk.io/owner` tag. If a queue of that
-name exists without the entity's tag, it is adopted as it is: its attributes
-are not changed on create, and it is left in place when the entity is
-deleted.
+A queue the entity made carries a `monk.io/owner` tag. A queue of that name
+with the entity's own tag (an earlier create that failed partway) is its
+own, and is brought to the definition. A queue of that name without it is
+someone else's, and is refused unless the definition sets `adopt: true`;
+then it is used as it is: its attributes and tags are never changed, it is
+left in place when the entity is deleted, and its costs are reported as 0.
 
 ## Actions
 

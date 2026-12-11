@@ -1,6 +1,7 @@
 // Tests for the aws-sqs queue, run by `monk entity test src/aws-sqs`,
 // against the fake SQS API in fake-sqs.ts.
 import { test, expect, json, Test } from "monk/test";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
 import { SQSQueue, SQSQueueDefinition } from "../queue.ts";
 import { sqs, preexisting, SQS } from "./fake-sqs.ts";
 
@@ -91,16 +92,23 @@ test("a queue_name change is refused", (t) => {
     expect(() => q.update()).toThrow(/cannot be renamed/);
 }, { explore: false });
 
-test("a queue that exists is adopted as it is, and left in place on delete", (t) => {
+test("a queue that exists is adopted as it is, and left in place on delete, with adopt: true", (t) => {
     aws(t);
     const api = t.use(sqs);
     preexisting(api.state, "orders", { VisibilityTimeout: "10" });
-    const q = t.entity(SQSQueue, QUEUE);
+    const q = t.entity(SQSQueue, { ...QUEUE, adopt: true });
     q.create();
     expect(q.state.existing).toBe(true);
     expect(q.state.queue_url).toBe(`${SQS}/123456789012/orders`);
     expect(api.state.queues.get("orders")?.attributes.VisibilityTimeout).toBe("10");
     expect(api.state.queues.get("orders")?.tags["monk.io/owner"]).toBe(undefined);
+    // Update leaves its attributes and tags as they are.
+    q.redefine({ ...QUEUE, adopt: true, visibility_timeout: 90 });
+    q.update();
+    expect(api.state.queues.get("orders")?.attributes.VisibilityTimeout).toBe("10");
+    expect(api.state.queues.get("orders")?.tags.team).toBe("someone-else");
+    q.do("costs");
+    expect(JSON.parse(q.output[q.output.length - 1]).costs.month.amount).toBe("0");
     q.waitDeleted();
     expect(api.state.queues.has("orders")).toBe(true);
     if (!t.exploring) expect(api.state.changes).toEqual([]);
@@ -256,3 +264,17 @@ test("an AWS error is reported with its type and message", (t) => {
     const q = t.entity(SQSQueue, QUEUE);
     expect(() => q.create()).toThrow(/403 AccessDeniedException: not allowed/);
 }, { explore: false });
+
+// The adoption rule (doc/resilience.md): someone else's queue is refused
+// without adopt: true, used as it is with it, and a queue whose create
+// answer was lost is this entity's.
+let contractApi: any;
+adoptionContract("an SQS queue", {
+    entity: SQSQueue,
+    definition: QUEUE,
+    setup: (t) => { aws(t); contractApi = t.use(sqs); },
+    foreign: (_t) => { preexisting(contractApi.state, "orders"); },
+    exists: (_t) => contractApi.state.queues.has("orders"),
+    writes: (_t) => contractApi.state.changes.length,
+    loseCreate: (_t) => contractApi.fault("POST /", "lost", { times: 1, when: (req: any) => (req.headers["X-Amz-Target"] ?? "").indexOf("CreateQueue") >= 0 }),
+});
