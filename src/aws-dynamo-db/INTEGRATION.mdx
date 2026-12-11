@@ -13,6 +13,7 @@ Amazon DynamoDB is a fast, flexible NoSQL database service for any scale.
 
 ## What Monk manages
 - Table: create, update, delete
+- A table of the same name that someone else made is refused unless the definition sets `adopt: true`; an adopted table is used as it is and never changed or deleted
 
 ## What the Agent can do and how to use it
 - **Table Management**: Create, update, and delete DynamoDB tables with custom schemas

@@ -13,7 +13,6 @@ aws-acm
 aws-api-gateway
 aws-cloudfront
 aws-cognito
-aws-dynamo-db
 aws-ec2
 aws-eks
 aws-lambda

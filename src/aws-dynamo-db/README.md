@@ -91,8 +91,9 @@ monk purge my-app/test-table
 | `table_class` | string | `STANDARD` | Table class (`STANDARD` or `STANDARD_INFREQUENT_ACCESS`) |
 | `sse_specification` | object | - | Server-side encryption configuration |
 | `stream_specification` | object | - | DynamoDB Streams configuration |
-| `tags` | object | - | Key-value tags for the table |
+| `tags` | object | - | Key-value tags for the table (the `monk.io/owner` tag is added) |
 | `time_to_live` | object | - | Time to Live: `attribute_name` (epoch-seconds expiry attribute) and `enabled` (default `true`) |
+| `adopt` | boolean | `false` | Use a table of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such a table is refused |
 
 ### Time to Live
 
@@ -138,7 +139,14 @@ key_schema!1:
 ## Lifecycle Methods
 
 ### `create()`
-Creates the DynamoDB table if it doesn't exist. If the table already exists, adopts it into the entity state.
+Creates the DynamoDB table, tagged `monk.io/owner` with the entity's path. A
+table of that name that is already there is this entity's if its owner tag
+says so (an earlier create whose answer was lost). Otherwise it is someone
+else's, and is refused unless the definition sets `adopt: true`; then it is
+used as it is (`existing: true`): Time to Live, point-in-time recovery,
+throughput and tags are never changed, it is never deleted, and its costs
+are reported as 0. Actions (items, queries, backups, restores to a new
+table) still work on an adopted table.
 
 ### `start()`
 Waits for the table to reach `ACTIVE` status. Essential for ensuring the table is ready for operations.
@@ -147,10 +155,10 @@ Waits for the table to reach `ACTIVE` status. Essential for ensuring the table i
 No-op for DynamoDB tables (tables don't have a "stopped" state).
 
 ### `update()`
-Updates table configuration. Limited to certain properties like billing mode, provisioned throughput, and global secondary indexes.
+Updates table configuration. Limited to certain properties like billing mode, provisioned throughput, and global secondary indexes. An adopted table is left as it is.
 
 ### `delete()`
-Deletes the DynamoDB table. This operation is irreversible.
+Deletes the DynamoDB table. This operation is irreversible. An adopted table is left in place.
 
 ### `checkReadiness()`
 Checks if the table exists and is in `ACTIVE` status.
@@ -544,7 +552,7 @@ The entity maintains minimal state:
 - `table_name`: The actual table name in AWS
 - `table_arn`: The table's ARN for tagging and permissions
 - `table_status`: Current table status (CREATING, ACTIVE, etc.)
-- `existing`: Whether the table existed before entity creation
+- `existing`: Someone else made the table and the definition adopts it (`adopt: true`)
 
 All other table information is retrieved dynamically from AWS APIs.
 
