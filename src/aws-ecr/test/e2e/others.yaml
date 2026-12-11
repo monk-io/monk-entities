@@ -1,0 +1,21 @@
+# Two entities naming the repository repository.yaml made, as someone else
+# would: one without adopt, which must be refused, and one with adopt: true,
+# which uses it as it is and leaves it in place when deleted. Used by
+# repository.e2e.ts, which fills in {{ id }}.
+namespace: aws-ecr-others-e2e
+
+refused:
+  defines: aws-ecr/repository
+  region: us-east-1
+  repository_name: monk-entities-test/e2e-{{ id }}
+  permissions:
+    cloud: [aws]
+
+adopted:
+  defines: aws-ecr/repository
+  region: us-east-1
+  repository_name: monk-entities-test/e2e-{{ id }}
+  adopt: true
+  image_tag_mutability: MUTABLE
+  permissions:
+    cloud: [aws]

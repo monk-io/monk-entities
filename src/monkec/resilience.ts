@@ -294,6 +294,13 @@ export interface Owned<T> {
      * state.existing and never change or delete it.
      */
     existing: boolean;
+    /**
+     * This call created it (it may have been found again after a create
+     * whose answer was lost): it has just the settings the create sent.
+     * False when it was found: this entity's own from an earlier run, or
+     * adopted.
+     */
+    created: boolean;
 }
 
 /**
@@ -313,15 +320,15 @@ export function ensureOwned<T>(spec: EnsureOwned<T>): Owned<T> {
         const marker = spec.ownerOf ? spec.ownerOf(found) : undefined;
         if (marker === spec.owner || spec.ownedBefore) {
             cli.output(`${what} exists already and is this entity's; using it`);
-            return { resource: found, existing: false };
+            return { resource: found, existing: false, created: false };
         }
         if (spec.adopt) {
             cli.output(`adopting ${what} as it is: Monk won't change or delete it`);
-            return { resource: found, existing: true };
+            return { resource: found, existing: true, created: false };
         }
         throw new ForeignResourceError(what, marker);
     }
-    return { resource: createVerified(spec, what), existing: false };
+    return { resource: createVerified(spec, what), existing: false, created: true };
 }
 
 /**

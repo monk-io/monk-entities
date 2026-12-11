@@ -43,6 +43,7 @@ Uses the AWS provider credentials of the Monk cluster
 | `tags` | map | no | Tags for the repository |
 | `force_delete` | bool | no | Delete the repository's images with it (default false) |
 | `docker_password_secret` | string | no | Monk secret `docker-login` writes the registry password to; removed with the entity |
+| `adopt` | bool | no | Use a repository of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such a repository is refused |
 
 Changing `encryption_type` or `kms_key` after the repository exists fails
 with an error: ECR can't change a repository's encryption. Delete the entity
@@ -60,7 +61,7 @@ repository.
 | `repository_uri` | `<account>.dkr.ecr.<region>.amazonaws.com/<name>`, to push to and pull from, e.g. a Lambda `image_uri` (with a tag) |
 | `repository_arn` | Repository ARN, for IAM policies |
 | `registry_id` | The account ID of the registry |
-| `existing` | The repository was there already and not made by this entity |
+| `existing` | Someone else made the repository and the definition adopts it |
 | `encryption_type`, `kms_key` | Encryption it was created with |
 | `image_count` | Images, as last counted by `list-images` or a cost action |
 
@@ -72,11 +73,13 @@ repository.
   instead of created twice. A repository of that name that is already there
   is this entity's if its owner tag says so (an earlier create that failed
   partway), and is then brought to the definition. Otherwise it is someone
-  else's: `existing: true`, and it is never changed or deleted.
+  else's, and is refused unless the definition sets `adopt: true`; then it
+  is used as it is (`existing: true`), and never changed or deleted.
 - **update**: runs on every `monk update`, so changes made outside Monk are
   put back: tag mutability, scan on push, the lifecycle and repository
   policies (put, replaced or deleted), and tags (the owner tag is kept). A
-  repository deleted outside Monk is created again.
+  repository deleted outside Monk is created again. An adopted repository
+  is left as it is.
 - **delete**: `DeleteRepository`. A repository that still holds images is
   not deleted: the delete fails, saying so, unless `force_delete` is set. A
   repository that is gone already counts as deleted. A repository with
