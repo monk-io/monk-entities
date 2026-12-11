@@ -1,9 +1,9 @@
 import {
-    AWSSNSEntity, AWSSNSDefinition, AWSSNSState, OWNER_TAG,
+    AWSSNSEntity, AWSSNSDefinition, AWSSNSState,
     isNotFound, sameJson, snsErrorCode, xmlBlocks, xmlValue, xmlEntries, flatStrings, entryParams, tagParams,
 } from "./sns-base.ts";
 import { action, Args } from "monkec/base";
-import { ensureCreated, deleteIfExists } from "monkec/resilience";
+import { ensureOwned, leaveAdopted, deleteIfExists, OWNER_TAG } from "monkec/resilience";
 import cli from "cli";
 import { validateTopicName, parseTopicArn, isSubscriptionArn, TopicAttributes, type SNSProtocol } from "./common.ts";
 import { fetchSNSRates, topicMetric, SNSRates } from "./sns-pricing.ts";
@@ -32,6 +32,8 @@ export interface SNSTopicDefinition extends AWSSNSDefinition {
     tags?: Record<string, string>;
     /** @description Expected messages published per month, for cost estimates; CloudWatch usage of the last 30 days is used when left out */
     estimated_monthly_messages?: number;
+    /** @description Use a topic of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such a topic is refused */
+    adopt?: boolean;
 }
 
 /**
@@ -60,6 +62,9 @@ export interface TopicSubscription {
  * @description AWS SNS Topic entity.
  * Creates and manages Amazon SNS topics for publish/subscribe messaging patterns.
  * Supports standard topics (high throughput) and FIFO topics (ordered delivery).
+ * A topic of that name that someone else made is refused, unless the
+ * definition sets `adopt: true`: then it is used as it is, never changed or
+ * deleted.
  *
  * ## Secrets
  * - Reads: none (authenticated via AWS provider)
@@ -88,26 +93,24 @@ export class SNSTopic extends AWSSNSEntity<SNSTopicDefinition, SNSTopicState> {
     override create(): void {
         const name = this.topicName();
         const isFifo = this.definition.fifo_topic === true;
-        const { resource: arn, adopted } = ensureCreated<string>({
+        const { resource: arn, existing, created } = ensureOwned<string>({
             find: () => this.findTopic(name),
             create: () => this.createTopic(name, isFifo),
+            ownerOf: (found) => this.ownerOf(found),
+            owner: this.path,
+            adopt: this.definition.adopt,
+            ownedBefore: !!this.state.topic_arn && !this.state.existing,
             what: `SNS topic ${name}`,
         });
-        // A topic found first is this entity's only if it carries its owner
-        // tag: one it made on an earlier try whose answer was lost.
-        const owned = !adopted || this.ownerOf(arn) === this.path;
-        this.state.existing = !owned;
+        this.state.existing = existing;
         this.state.topic_name = name;
         this.state.topic_arn = arn;
         this.state.is_fifo = name.endsWith(".fifo");
-        if (adopted && !owned) {
-            cli.output(`SNS topic ${name} already exists (${arn}); adopting it, it is left in place on delete`);
-        } else {
-            cli.output(`SNS topic created: ${arn}`);
-        }
+        if (created) cli.output(`SNS topic created: ${arn}`);
     }
 
     override update(): void {
+        if (leaveAdopted(this.state.existing, `SNS topic ${this.state.topic_name ?? this.definition.topic_name}`, "update")) return;
         const arn = this.state.topic_arn;
         const live = arn ? this.getTopicAttributes(arn) : null;
         if (!arn || live === null) {
@@ -126,10 +129,7 @@ export class SNSTopic extends AWSSNSEntity<SNSTopicDefinition, SNSTopicState> {
             cli.output("SNS topic was never created; nothing to delete");
             return;
         }
-        if (this.state.existing) {
-            cli.output(`SNS topic ${arn} existed before; leaving it in place`);
-            return;
-        }
+        if (leaveAdopted(this.state.existing, `SNS topic ${arn}`, "delete")) return;
         const deleted = deleteIfExists(() => { this.send("DeleteTopic", { TopicArn: arn }, true); });
         cli.output(deleted ? `SNS topic ${arn} deleted` : `SNS topic ${arn} is gone already`);
         this.state.topic_name = undefined;
@@ -226,8 +226,7 @@ export class SNSTopic extends AWSSNSEntity<SNSTopicDefinition, SNSTopicState> {
     private syncTags(arn: string): void {
         const want = flatStrings(this.definition.tags);
         const have = this.listTags(arn);
-        // Tags of a topic that existed before are someone else's too: only add.
-        const remove = this.state.existing ? [] : Object.keys(have).filter((k) => k !== OWNER_TAG && !(k in want));
+        const remove = Object.keys(have).filter((k) => k !== OWNER_TAG && !(k in want));
         const set: Record<string, string> = {};
         for (const k of Object.keys(want)) if (have[k] !== want[k]) set[k] = want[k];
         if (remove.length > 0) {
@@ -455,6 +454,7 @@ export class SNSTopic extends AWSSNSEntity<SNSTopicDefinition, SNSTopicState> {
         const e = this.estimate(rates);
         const total = e.publishCost + e.deliveryCost;
         cli.output(`Cost estimate for SNS topic ${this.state.topic_name ?? this.definition.topic_name} (${fifo ? "FIFO" : "standard"}, ${this.region})`);
+        if (this.state.existing) cli.output("The topic was adopted (adopt: true): it is someone else's, and its cost is not counted as this entity's");
         cli.output(`Prices (${rates.source}):`);
         cli.output(`  Publish:              $${((fifo ? rates.fifoPublish : rates.publish) * 1e6).toFixed(2)} per million`);
         cli.output(`  HTTP/HTTPS delivery:  $${(rates.http * 1e5).toFixed(2)} per 100,000`);
@@ -486,7 +486,8 @@ export class SNSTopic extends AWSSNSEntity<SNSTopicDefinition, SNSTopicState> {
     costs(_args?: Args): void {
         let amount = 0;
         let error: string | undefined;
-        if (this.state.topic_arn) {
+        // An adopted topic is someone else's, and billed to them.
+        if (this.state.topic_arn && !this.state.existing) {
             try {
                 const e = this.estimate(fetchSNSRates(this.region));
                 amount = e.publishCost + e.deliveryCost;

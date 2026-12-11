@@ -21,20 +21,20 @@ a FIFO topic gets .fifo appended and publishes with a message group | sns-topic-
 a FIFO topic gets .fifo appended and publishes with a message group | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | malformed => duplicate
 a FIFO topic gets .fifo appended and publishes with a message group | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | reset => converged
 a FIFO topic gets .fifo appended and publishes with a message group | sns-topic-1 publish | POST sns.us-east-1.amazonaws.com/ Action=Publish | timeout => converged
-a confirmed subscription that exists already is adopted and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 429 => recovered
-a confirmed subscription that exists already is adopted and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 500 => recovered
-a confirmed subscription that exists already is adopted and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 503 => recovered
-a confirmed subscription that exists already is adopted and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | lost => recovered
-a confirmed subscription that exists already is adopted and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | malformed => recovered
-a confirmed subscription that exists already is adopted and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | reset => recovered
-a confirmed subscription that exists already is adopted and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | timeout => recovered
-a confirmed subscription that exists already is adopted and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 429 => recovered
-a confirmed subscription that exists already is adopted and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 500 => recovered
-a confirmed subscription that exists already is adopted and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 503 => recovered
-a confirmed subscription that exists already is adopted and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | lost => recovered
-a confirmed subscription that exists already is adopted and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | malformed => recovered
-a confirmed subscription that exists already is adopted and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | reset => recovered
-a confirmed subscription that exists already is adopted and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | timeout => recovered
+a confirmed subscription that exists already is adopted with adopt: true and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 429 => recovered
+a confirmed subscription that exists already is adopted with adopt: true and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 500 => recovered
+a confirmed subscription that exists already is adopted with adopt: true and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 503 => recovered
+a confirmed subscription that exists already is adopted with adopt: true and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | lost => recovered
+a confirmed subscription that exists already is adopted with adopt: true and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | malformed => recovered
+a confirmed subscription that exists already is adopted with adopt: true and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | reset => recovered
+a confirmed subscription that exists already is adopted with adopt: true and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | timeout => recovered
+a confirmed subscription that exists already is adopted with adopt: true and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 429 => recovered
+a confirmed subscription that exists already is adopted with adopt: true and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 500 => recovered
+a confirmed subscription that exists already is adopted with adopt: true and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 503 => recovered
+a confirmed subscription that exists already is adopted with adopt: true and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | lost => recovered
+a confirmed subscription that exists already is adopted with adopt: true and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | malformed => recovered
+a confirmed subscription that exists already is adopted with adopt: true and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | reset => recovered
+a confirmed subscription that exists already is adopted with adopt: true and left in place | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | timeout => recovered
 a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 429 => recovered
 a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 500 => recovered
 a pending subscription, which SNS won't unsubscribe, is left to expire on delete | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 503 => recovered
@@ -161,48 +161,20 @@ a topic is created with its attributes and tags, and is ready | sns-topic-1 crea
 a topic is created with its attributes and tags, and is ready | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | malformed => recovered
 a topic is created with its attributes and tags, and is ready | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | reset => recovered
 a topic is created with its attributes and tags, and is ready | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | timeout => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | 429 => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | 500 => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | 503 => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | lost => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | malformed => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | reset => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | timeout => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 429 => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 500 => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 503 => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | lost => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | malformed => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | reset => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | timeout => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 429 => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 500 => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | 503 => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | lost => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | malformed => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | reset => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=GetTopicAttributes | timeout => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | 429 => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | 500 => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | 503 => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | lost => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | malformed => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | reset => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | timeout => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetTopicAttributes | 429 => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetTopicAttributes | 500 => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetTopicAttributes | 503 => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetTopicAttributes | lost => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetTopicAttributes | malformed => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetTopicAttributes | reset => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=SetTopicAttributes | timeout => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=TagResource | 429 => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=TagResource | 500 => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=TagResource | 503 => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=TagResource | lost => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=TagResource | malformed => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=TagResource | reset => recovered
-a topic that exists already is adopted, keeps its tags, and is left in place on delete | sns-topic-1 update | POST sns.us-east-1.amazonaws.com/ Action=TagResource | timeout => recovered
+a topic that exists already is adopted with adopt: true, left as it is, and left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | 429 => recovered
+a topic that exists already is adopted with adopt: true, left as it is, and left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | 500 => recovered
+a topic that exists already is adopted with adopt: true, left as it is, and left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | 503 => recovered
+a topic that exists already is adopted with adopt: true, left as it is, and left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | lost => recovered
+a topic that exists already is adopted with adopt: true, left as it is, and left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | malformed => recovered
+a topic that exists already is adopted with adopt: true, left as it is, and left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | reset => recovered
+a topic that exists already is adopted with adopt: true, left as it is, and left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | timeout => recovered
+a topic that exists already is adopted with adopt: true, left as it is, and left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 429 => recovered
+a topic that exists already is adopted with adopt: true, left as it is, and left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 500 => recovered
+a topic that exists already is adopted with adopt: true, left as it is, and left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 503 => recovered
+a topic that exists already is adopted with adopt: true, left as it is, and left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | lost => recovered
+a topic that exists already is adopted with adopt: true, left as it is, and left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | malformed => recovered
+a topic that exists already is adopted with adopt: true, left as it is, and left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | reset => recovered
+a topic that exists already is adopted with adopt: true, left as it is, and left in place on delete | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | timeout => recovered
 a topic this entity made earlier is its own, not adopted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 429 => recovered
 a topic this entity made earlier is its own, not adopted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 500 => converged
 a topic this entity made earlier is its own, not adopted | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=CreateTopic | 503 => recovered
@@ -294,6 +266,27 @@ actions: attributes, subscriptions, publish and permissions | sns-topic-1 unsubs
 actions: attributes, subscriptions, publish and permissions | sns-topic-1 unsubscribe | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | malformed => recovered
 actions: attributes, subscriptions, publish and permissions | sns-topic-1 unsubscribe | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | reset => recovered
 actions: attributes, subscriptions, publish and permissions | sns-topic-1 unsubscribe | POST sns.us-east-1.amazonaws.com/ Action=Unsubscribe | timeout => recovered
+adoption: an SNS subscription someone else made is refused without adopt: true | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 429 => converged
+adoption: an SNS subscription someone else made is refused without adopt: true | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 500 => converged
+adoption: an SNS subscription someone else made is refused without adopt: true | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | 503 => converged
+adoption: an SNS subscription someone else made is refused without adopt: true | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | lost => converged
+adoption: an SNS subscription someone else made is refused without adopt: true | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | malformed => converged
+adoption: an SNS subscription someone else made is refused without adopt: true | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | reset => converged
+adoption: an SNS subscription someone else made is refused without adopt: true | sns-subscription-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | timeout => converged
+adoption: an SNS topic someone else made is refused without adopt: true | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | 429 => converged
+adoption: an SNS topic someone else made is refused without adopt: true | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | 500 => converged
+adoption: an SNS topic someone else made is refused without adopt: true | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | 503 => converged
+adoption: an SNS topic someone else made is refused without adopt: true | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | lost => converged
+adoption: an SNS topic someone else made is refused without adopt: true | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | malformed => converged
+adoption: an SNS topic someone else made is refused without adopt: true | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | reset => converged
+adoption: an SNS topic someone else made is refused without adopt: true | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTagsForResource | timeout => converged
+adoption: an SNS topic someone else made is refused without adopt: true | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 429 => converged
+adoption: an SNS topic someone else made is refused without adopt: true | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 500 => converged
+adoption: an SNS topic someone else made is refused without adopt: true | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | 503 => converged
+adoption: an SNS topic someone else made is refused without adopt: true | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | lost => converged
+adoption: an SNS topic someone else made is refused without adopt: true | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | malformed => converged
+adoption: an SNS topic someone else made is refused without adopt: true | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | reset => converged
+adoption: an SNS topic someone else made is refused without adopt: true | sns-topic-1 create | POST sns.us-east-1.amazonaws.com/ Action=ListTopics | timeout => converged
 an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 429 => recovered
 an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 500 => recovered
 an SQS subscription is confirmed at once, with its attributes, and is deleted | sns-subscription-1 check-readiness | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 503 => recovered
@@ -666,12 +659,12 @@ recorded: a topic fans a message out to an SQS subscription | sns-subscription-2
 recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | reset => recovered
 recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=ListSubscriptionsByTopic | timeout => recovered
 recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 429 => recovered
-recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 500 => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 500 => converged
 recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | 503 => recovered
 recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | lost => recovered
 recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | malformed => recovered
-recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | reset => recovered
-recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | timeout => recovered
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | reset => converged
+recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 create | POST sns.us-east-1.amazonaws.com/ Action=Subscribe | timeout => converged
 recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 429 => recovered
 recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 500 => recovered
 recorded: a topic fans a message out to an SQS subscription | sns-subscription-2 get-attributes | POST sns.us-east-1.amazonaws.com/ Action=GetSubscriptionAttributes | 503 => recovered

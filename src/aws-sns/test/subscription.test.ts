@@ -1,8 +1,9 @@
 // Tests for the aws-sns subscription, run by `monk entity test src/aws-sns`,
 // against the fake in fake-sns.ts.
 import { test, expect, Test } from "monk/test";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
 import { SNSSubscription, SNSSubscriptionDefinition } from "../subscription.ts";
-import { sns, SNSState } from "./fake-sns.ts";
+import { sns, SNSState, SNS, form } from "./fake-sns.ts";
 
 const TOPIC = "arn:aws:sns:us-east-1:123456789012:orders";
 const QUEUE = "arn:aws:sqs:us-east-1:123456789012:orders-queue";
@@ -92,7 +93,7 @@ test("a pending subscription, which SNS won't unsubscribe, is left to expire on 
     expect(api.state.subscriptions.size).toBe(1);
 });
 
-test("a confirmed subscription that exists already is adopted and left in place", (t) => {
+test("a confirmed subscription that exists already is adopted with adopt: true and left in place", (t) => {
     aws(t);
     const api = t.use(sns);
     withTopic(api.state);
@@ -101,10 +102,13 @@ test("a confirmed subscription that exists already is adopted and left in place"
         const arn = `${TOPIC}:pre-${i}`;
         api.state.subscriptions.set(arn, { arn, topic: TOPIC, protocol: "sqs", endpoint, attributes: {}, pending: false, n: 100 + i });
     }
-    const sub = t.entity(SNSSubscription, { region: "us-east-1", topic_arn: TOPIC, protocol: "sqs", endpoint: QUEUE });
+    const sub = t.entity(SNSSubscription, { region: "us-east-1", topic_arn: TOPIC, protocol: "sqs", endpoint: QUEUE, adopt: true });
     sub.create();
     expect(sub.state.subscription_arn).toBe(`${TOPIC}:pre-1`);
     expect(sub.state.existing).toBe(true);
+    sub.redefine({ region: "us-east-1", topic_arn: TOPIC, protocol: "sqs", endpoint: QUEUE, adopt: true, raw_message_delivery: true });
+    sub.update();
+    expect(api.state.subscriptions.get(`${TOPIC}:pre-1`)?.attributes).toEqual({});
     sub.delete();
     expect(api.state.subscriptions.size).toBe(2);
     if (!t.exploring) expect(api.state.changes).toEqual([]);
@@ -154,4 +158,21 @@ test("subscribing to a topic that does not exist fails clearly", (t) => {
     t.use(sns);
     const sub = t.entity(SNSSubscription, SQS_SUB);
     expect(() => sub.create()).toThrow(/NotFound: Topic does not exist/);
+});
+
+// The adoption rule (doc/resilience.md): someone else's subscription of the
+// same endpoint is refused without adopt: true, used as it is with it, and a
+// subscription whose Subscribe answer was lost is this entity's.
+let contractApi: any;
+adoptionContract("an SNS subscription", {
+    entity: SNSSubscription,
+    definition: SQS_SUB,
+    setup: (t) => { aws(t); contractApi = t.use(sns); withTopic(contractApi.state); },
+    foreign: (_t) => {
+        const arn = `${TOPIC}:theirs`;
+        contractApi.state.subscriptions.set(arn, { arn, topic: TOPIC, protocol: "sqs", endpoint: QUEUE, attributes: {}, pending: false, n: 100 });
+    },
+    exists: (_t) => [...contractApi.state.subscriptions.values()].some((s: any) => s.endpoint === QUEUE),
+    writes: (_t) => contractApi.state.changes.length,
+    loseCreate: (t) => t.fault(`POST ${SNS}/`, "lost", { times: 1, when: (req) => form(req).Action === "Subscribe" }),
 });

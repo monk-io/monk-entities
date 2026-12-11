@@ -39,12 +39,14 @@ orders:
 | `delivery_policy` | no | Delivery retry policy for HTTP/HTTPS subscriptions (JSON) |
 | `tags` | no | Tags |
 | `estimated_monthly_messages` | no | Messages a month, for cost estimates (CloudWatch's last 30 days otherwise) |
+| `adopt` | no | Use a topic of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such a topic is refused |
 
 State: `topic_arn`, `topic_name`, `is_fifo`, `existing`.
 
-- A topic that exists already, made outside Monk, is adopted (`existing: true`) and left in place
-  on delete; Monk only adds tags to it, never removes them. Topics Monk makes carry a
-  `monk.io/owner` tag, so a create retried after a lost answer recognises its own topic.
+- Topics Monk makes carry a `monk.io/owner` tag, so a create retried after a lost answer
+  recognises its own topic. A topic of that name without it is someone else's, and is refused
+  unless the definition sets `adopt: true`; then it is used as it is (`existing: true`): its
+  attributes and tags are never changed, it is left in place on delete, and its costs are 0.
 - Every `monk update` brings the topic back to the definition: a topic deleted outside Monk is made
   again, attributes that differ are set, and tags follow the definition.
 
@@ -104,6 +106,7 @@ queue-subscription:
 | `raw_message_delivery` | no | Deliver the message as published, without the SNS envelope (SQS, HTTP/S, Firehose) |
 | `attributes` | no | Other subscription attributes, e.g. `FilterPolicyScope`, `SubscriptionRoleArn` |
 | `wait_for_confirmation` | no | Be ready only once the endpoint has confirmed |
+| `adopt` | no | Use a subscription of this endpoint to the topic that someone else made, as it is: Monk never changes or deletes it. Without it, such a subscription is refused |
 
 State: `subscription_arn`, `pending_confirmation`, `protocol`, `endpoint`, `topic_arn`, `existing`.
 
@@ -118,8 +121,11 @@ State: `subscription_arn`, `pending_confirmation`, `protocol`, `endpoint`, `topi
   a few days (even when its topic is deleted), and says so.
 - Attributes of a pending subscription can't be set; `monk update` sets them once it is confirmed.
   Changing `topic_arn`, `protocol` or `endpoint` replaces the subscription.
-- A confirmed subscription of the same endpoint that exists already is adopted
-  (`existing: true`) and left in place on delete.
+- Subscriptions take no tags, so a subscription is this entity's when its ARN is the one in its
+  state. A confirmed subscription of the same endpoint that exists already is someone else's, and
+  is refused unless the definition sets `adopt: true`; then it is used as it is (`existing: true`):
+  its attributes are never changed and it is left in place on delete. A pending one can't be
+  told apart (SNS lists it without an ARN), and is taken as this entity's.
 
 Actions: `get-attributes`, `set-filter-policy` (`filter_policy`), `set-redrive-policy`
 (`redrive_policy`), `confirm-subscription` (`token`).
