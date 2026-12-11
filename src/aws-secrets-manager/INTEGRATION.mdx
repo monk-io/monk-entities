@@ -21,6 +21,7 @@ applications and AWS services through IAM-controlled API calls.
 - **Generated values**: Generate a random value when the Monk secret is empty
 - **Encryption**: Use the default key or your own KMS key
 - **Costs**: Report the monthly cost of each secret
+- **Adoption**: A secret that someone else made is refused, unless the definition sets `adopt: true`; then it is used read-only: its value is never written, it is never changed, and it is left in place on delete
 
 Steps:
 1) Ensure AWS provider is added: monk cluster provider add -p aws

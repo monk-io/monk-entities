@@ -35,7 +35,7 @@ you set one.
 | `tags` | map | no | Tags for the secret |
 | `recovery_window_in_days` | number | no | 7 to 30 days before a deleted secret is gone for good (default `30`) |
 | `force_delete` | boolean | no | Delete at once, with no recovery window |
-| `adopt` | boolean | no | Take over a secret of this name that exists already (it is left in place on delete) |
+| `adopt` | boolean | no | Use a secret of this name that someone else made, as it is: Monk never writes its value, changes or deletes it. Without it, such a secret is refused |
 | `estimated_monthly_api_calls` | number | no | For cost estimates |
 
 ## State
@@ -46,18 +46,22 @@ you set one.
 | `name` | Secret name |
 | `version_id` | Version this entity last wrote (labelled `AWSCURRENT`) |
 | `value_hash` | Salted SHA-256 of the value last written |
-| `existing` | The secret was adopted |
+| `existing` | Someone else made the secret and the definition adopts it |
 
 ## Lifecycle
 
 - **create**: reads the Monk secret (generating it if allowed), then
-  `CreateSecret` with a `ClientRequestToken`. If the secret exists already
-  it is refused unless `adopt: true`, except when it carries this entity's
-  `monk.io/owner` tag: a create whose answer was lost, or a secret this
-  entity scheduled for deletion, which is restored.
+  `CreateSecret` with a `ClientRequestToken`. A secret of that name that
+  carries this entity's `monk.io/owner` tag is its own: a create whose
+  answer was lost, or a secret this entity scheduled for deletion, which is
+  restored; its value is written. Any other secret of that name is refused
+  unless `adopt: true`; then it is used as it is (`existing: true`): **its
+  value is not written** (the Monk secret isn't read), and its description,
+  KMS key and tags are left as they are.
 - **update**: runs on every `monk update` (the value is not part of the
   definition). Updates description, KMS key and tags, and writes a new
-  version with `PutSecretValue` when the Monk secret's value changed.
+  version with `PutSecretValue` when the Monk secret's value changed. An
+  adopted secret is left as it is.
 - **delete**: `DeleteSecret` with `RecoveryWindowInDays`, or
   `ForceDeleteWithoutRecovery` when `force_delete` is set. Adopted secrets
   are left in place. A secret already gone or scheduled counts as deleted.

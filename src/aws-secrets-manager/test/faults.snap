@@ -49,6 +49,13 @@ a secret is created from the Monk secret, and state holds no value | secret-1 cr
 a secret is created from the Monk secret, and state holds no value | secret-1 create | POST secretsmanager.us-east-1.amazonaws.com/ secretsmanager.DescribeSecret | malformed => converged
 a secret is created from the Monk secret, and state holds no value | secret-1 create | POST secretsmanager.us-east-1.amazonaws.com/ secretsmanager.DescribeSecret | reset => recovered
 a secret is created from the Monk secret, and state holds no value | secret-1 create | POST secretsmanager.us-east-1.amazonaws.com/ secretsmanager.DescribeSecret | timeout => recovered
+adoption: a Secrets Manager secret someone else made is refused without adopt: true | secret-1 create | POST secretsmanager.us-east-1.amazonaws.com/ secretsmanager.DescribeSecret | 429 => converged
+adoption: a Secrets Manager secret someone else made is refused without adopt: true | secret-1 create | POST secretsmanager.us-east-1.amazonaws.com/ secretsmanager.DescribeSecret | 500 => converged
+adoption: a Secrets Manager secret someone else made is refused without adopt: true | secret-1 create | POST secretsmanager.us-east-1.amazonaws.com/ secretsmanager.DescribeSecret | 503 => converged
+adoption: a Secrets Manager secret someone else made is refused without adopt: true | secret-1 create | POST secretsmanager.us-east-1.amazonaws.com/ secretsmanager.DescribeSecret | lost => converged
+adoption: a Secrets Manager secret someone else made is refused without adopt: true | secret-1 create | POST secretsmanager.us-east-1.amazonaws.com/ secretsmanager.DescribeSecret | malformed => converged
+adoption: a Secrets Manager secret someone else made is refused without adopt: true | secret-1 create | POST secretsmanager.us-east-1.amazonaws.com/ secretsmanager.DescribeSecret | reset => converged
+adoption: a Secrets Manager secret someone else made is refused without adopt: true | secret-1 create | POST secretsmanager.us-east-1.amazonaws.com/ secretsmanager.DescribeSecret | timeout => converged
 delete schedules the secret for deletion, and creating it again restores it | secret-1 create | POST secretsmanager.us-east-1.amazonaws.com/ secretsmanager.CreateSecret | 429 => recovered
 delete schedules the secret for deletion, and creating it again restores it | secret-1 create | POST secretsmanager.us-east-1.amazonaws.com/ secretsmanager.CreateSecret | 500 => recovered
 delete schedules the secret for deletion, and creating it again restores it | secret-1 create | POST secretsmanager.us-east-1.amazonaws.com/ secretsmanager.CreateSecret | 503 => recovered

@@ -1,12 +1,9 @@
 import { action, Args } from "monkec/base";
-import { ensureCreated } from "monkec/resilience";
+import { ensureOwned, leaveAdopted, OWNER_TAG } from "monkec/resilience";
 import secret from "secret";
 import crypto from "crypto";
 import cli from "cli";
 import { SecretsManagerEntity, SecretsManagerDefinition, awsErrorType, tagList, tagMap } from "./secrets-manager-base.ts";
-
-/** The tag that says which Monk entity made a secret. */
-const OWNER_TAG = "monk.io/owner";
 
 /** Secrets Manager list prices (USD), the same in most regions. */
 const PRICE_PER_SECRET_MONTH = 0.40;
@@ -69,7 +66,7 @@ export interface SecretDefinition extends SecretsManagerDefinition {
     force_delete?: boolean;
 
     /**
-     * @description Take over a secret of this name that exists already; it is left in place on delete
+     * @description Use a secret of this name that someone else made, as it is: Monk never writes its value, changes or deletes it. Without it, such a secret is refused
      */
     adopt?: boolean;
 
@@ -94,7 +91,7 @@ export interface SecretState {
     value_hash?: string;
     /** @description KMS key last asked for */
     kms_key_id?: string;
-    /** @description The secret existed and was adopted; it is left in place on delete */
+    /** @description Someone else made the secret and the definition adopts it: Monk never writes its value, changes or deletes it */
     existing?: boolean;
 }
 
@@ -103,7 +100,9 @@ export interface SecretState {
  * Creates a secret whose value is read from a Monk secret, writes a new
  * version whenever that Monk secret changes, and schedules the secret for
  * deletion when the entity is deleted. Only a salted hash of the value is
- * kept in state.
+ * kept in state. A secret of that name that someone else made is refused,
+ * unless the definition sets `adopt: true`: then it is used as it is, and its
+ * value is never written, nor is it changed or deleted.
  *
  * ## Secrets
  * - Reads: `secret_ref` - the value to store
@@ -129,46 +128,53 @@ export class Secret extends SecretsManagerEntity<SecretDefinition, SecretState> 
 
     override create(): void {
         const d = this.definition;
-        const value = this.value();
-        const { resource: found, adopted } = ensureCreated<any>({
+        // Read only when it is written: an adopted secret's value is left alone.
+        let value: string | undefined;
+        const { resource: found, existing, created } = ensureOwned<any>({
             find: () => this.describe(d.name),
-            create: () => this.send("CreateSecret", defined({
-                Name: d.name,
-                SecretString: value,
-                KmsKeyId: d.kms_key_id,
-                Description: d.secret_description,
-                Tags: tagList({ ...flatStrings(d.tags), [OWNER_TAG]: this.path }),
-                ClientRequestToken: requestToken(),
-            }), true),
+            create: () => {
+                value = value ?? this.value();
+                return this.send("CreateSecret", defined({
+                    Name: d.name,
+                    SecretString: value,
+                    KmsKeyId: d.kms_key_id,
+                    Description: d.secret_description,
+                    Tags: tagList({ ...flatStrings(d.tags), [OWNER_TAG]: this.path }),
+                    ClientRequestToken: requestToken(),
+                }), true);
+            },
+            // A secret of its own found first: a create whose answer was lost, or one it scheduled for deletion.
+            ownerOf: (s) => tagMap(s.Tags)[OWNER_TAG],
+            owner: this.path,
+            adopt: d.adopt,
+            ownedBefore: !!this.state.arn && !this.state.existing,
             what: `secret ${d.name}`,
         });
-        // A secret found first is this entity's only if it carries its owner tag:
-        // a create of its own whose answer was lost, or one it scheduled for deletion.
-        const owned = !adopted || tagMap(found.Tags)[OWNER_TAG] === this.path;
-        if (!owned && !d.adopt) {
-            throw new Error(`secret ${d.name} already exists; set adopt: true to take it over`);
+        this.state.arn = found.ARN;
+        this.state.name = found.Name ?? d.name;
+        this.state.existing = existing;
+        if (existing) {
+            if (found.DeletedDate) cli.output(`secret ${d.name} is scheduled for deletion by its owner; it is left so`);
+            return;
         }
+        this.state.kms_key_id = d.kms_key_id;
         if (found.DeletedDate) {
             cli.output(`secret ${d.name} is scheduled for deletion; restoring it`);
             this.send("RestoreSecret", { SecretId: found.ARN }, true);
         }
-        this.state.arn = found.ARN;
-        this.state.name = found.Name ?? d.name;
-        this.state.existing = !owned;
-        this.state.kms_key_id = d.kms_key_id;
-        if (adopted) {
-            // Found, not made now: its value may be anything, so write ours.
-            if (!owned) cli.output(`adopting secret ${d.name}`);
-            this.writeValue(value);
-        } else {
+        if (created) {
             this.state.version_id = found.VersionId;
-            this.state.value_hash = this.hash(value);
+            this.state.value_hash = this.hash(value!);
             cli.output(`created secret ${d.name}`);
+        } else {
+            // Its own, found: its value may be an older one, so write the current one.
+            this.writeValue(this.value());
         }
     }
 
     override update(): void {
         const d = this.definition;
+        if (leaveAdopted(this.state.existing, `secret ${this.state.name ?? d.name}`, "update")) return;
         const live = this.state.arn ? this.describe(this.state.arn) : null;
         if (!live || live.DeletedDate) {
             this.create();
@@ -199,10 +205,7 @@ export class Secret extends SecretsManagerEntity<SecretDefinition, SecretState> 
             cli.output("secret was never created; nothing to delete");
             return;
         }
-        if (this.state.existing) {
-            cli.output(`secret ${this.state.name} was adopted; leaving it in place`);
-            return;
-        }
+        if (leaveAdopted(this.state.existing, `secret ${this.state.name}`, "delete")) return;
         const d = this.definition;
         const body: Record<string, unknown> = { SecretId: this.state.arn };
         if (d.force_delete) body.ForceDeleteWithoutRecovery = true;
@@ -261,7 +264,7 @@ export class Secret extends SecretsManagerEntity<SecretDefinition, SecretState> 
     getCostEstimate(_args?: Args): void {
         const calls = this.definition.estimated_monthly_api_calls ?? 0;
         const callCost = (calls / 10000) * PRICE_PER_10K_CALLS;
-        const total = this.state.arn ? PRICE_PER_SECRET_MONTH + callCost : 0;
+        const total = this.state.arn && !this.state.existing ? PRICE_PER_SECRET_MONTH + callCost : 0;
         cli.output("AWS Secrets Manager cost estimate");
         cli.output(`  Secret:     ${this.definition.name} (${this.definition.region})`);
         cli.output(`  Storage:    $${PRICE_PER_SECRET_MONTH.toFixed(2)} per secret per month`);
@@ -269,6 +272,7 @@ export class Secret extends SecretsManagerEntity<SecretDefinition, SecretState> 
         cli.output(`  Total:      $${total.toFixed(2)} per month`);
         cli.output("Notes: list prices; new secrets have a 30-day free trial; a secret scheduled for deletion is not billed.");
         if (!calls) cli.output("Set estimated_monthly_api_calls to include API call costs.");
+        if (this.state.existing) cli.output("The secret was adopted (adopt: true): it is someone else's, and its cost is not counted as this entity's.");
     }
 
     @action("costs")
