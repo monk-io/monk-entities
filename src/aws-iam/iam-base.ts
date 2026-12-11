@@ -1,14 +1,11 @@
 import { MonkEntity } from "monkec/base";
-import { retry, isRetryable } from "monkec/resilience";
+import { retry, isRetryable, OWNER_TAG } from "monkec/resilience";
 import aws from "cloud/aws";
 
 /** The IAM API: one global endpoint, signed for us-east-1. */
 export const IAM_API = "https://iam.amazonaws.com/";
 /** STS, for the account ID policy ARNs are built with. */
 export const STS_API = "https://sts.amazonaws.com/";
-
-/** The tag that says which Monk entity made a role, policy or user. */
-export const OWNER_TAG = "monk.io/owner";
 
 export interface AWSIAMDefinition {
     /**
@@ -18,7 +15,7 @@ export interface AWSIAMDefinition {
 }
 
 export interface AWSIAMState {
-    /** @description The resource existed before this entity and was not made by it; it is left alone */
+    /** @description Someone else made the resource and the definition adopts it: Monk never changes or deletes it */
     existing?: boolean;
 }
 

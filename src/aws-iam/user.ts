@@ -1,9 +1,9 @@
 import cli from "cli";
 import secret from "secret";
 import { action, Args } from "monkec/base";
-import { ensureCreated, deleteIfExists } from "monkec/resilience";
+import { ensureOwned, leaveAdopted, deleteIfExists, OWNER_TAG } from "monkec/resilience";
 import {
-    AWSIAMEntity, AWSIAMDefinition, AWSIAMState, OWNER_TAG,
+    AWSIAMEntity, AWSIAMDefinition, AWSIAMState,
     xmlText, xmlTags, flatStrings, tagParams, formatIAMResourceName, iamErrorCode, isNoSuchEntity,
 } from "./iam-base.ts";
 
@@ -33,6 +33,8 @@ export interface IAMUserDefinition extends AWSIAMDefinition {
     access_key_id_secret_ref?: string;
     /** @description Monk secret the secret access key is written to (<user_name>-secret-access-key when left out) */
     secret_access_key_secret_ref?: string;
+    /** @description Use a user of this name that someone else made, as it is: Monk never changes or deletes it, nor gives it policies or keys. Without it, such a user is refused */
+    adopt?: boolean;
 }
 
 /**
@@ -60,8 +62,9 @@ export interface IAMUserState extends AWSIAMState {
  * makes an access key whose ID and secret are written to Monk secrets (the
  * secret is never kept in state or printed). On delete it removes the
  * user's access keys, policies, inline policies, group memberships and
- * login profile, then the user. A user of that name that this entity did
- * not make is used but left alone: no policies or keys are added to it.
+ * login profile, then the user. A user of that name that someone else
+ * made is refused, unless the definition sets `adopt: true`: then it is
+ * used as it is, and no policies or keys are added to it.
  *
  * ## Secrets
  * - Reads: none (authenticated via AWS provider)
@@ -82,7 +85,7 @@ export class IAMUser extends AWSIAMEntity<IAMUserDefinition, IAMUserState> {
     override create(): void {
         const d = this.definition;
         const name = this.userName();
-        const { resource: xml, adopted } = ensureCreated<string>({
+        const { resource: xml, existing, created } = ensureOwned<string>({
             find: () => this.getUser(),
             create: () => this.iam("CreateUser", {
                 UserName: name,
@@ -90,33 +93,30 @@ export class IAMUser extends AWSIAMEntity<IAMUserDefinition, IAMUserState> {
                 PermissionsBoundary: d.permissions_boundary,
                 ...tagParams({ ...flatStrings(d.tags), [OWNER_TAG]: this.path }),
             }, false),
+            ownerOf: (found) => xmlTags(found)[OWNER_TAG] ?? this.ownerOf("User", "UserName", name),
+            owner: this.path,
+            adopt: d.adopt,
+            ownedBefore: !!this.state.user_arn && !this.state.existing,
             what: `IAM user ${name}`,
             verifyAttempts: 5,
         });
-        // A user found first is this entity's only if it carries its owner tag:
-        // one made on an earlier run whose answer was lost.
-        const owned = !adopted || xmlTags(xml)[OWNER_TAG] === this.path || this.ownerOf("User", "UserName", name) === this.path;
         this.record(xml);
-        this.state.existing = !owned;
-        if (!owned) {
-            cli.output(`IAM user ${name} existed before; using it as it is and leaving it in place`);
+        this.state.existing = existing;
+        if (existing) {
             if (d.create_access_keys || (d.attached_policy_arns ?? []).length > 0) {
                 cli.output("its policies and access keys are not changed: this entity only manages users it made");
             }
             return;
         }
-        cli.output(`${adopted ? "found" : "created"} IAM user ${name}`);
+        cli.output(`${created ? "created" : "found"} IAM user ${name}`);
         // A user just made has no policies or keys, and IAM may not list it yet.
-        this.syncPolicies(!adopted);
-        this.syncAccessKey(!adopted);
+        this.syncPolicies(created);
+        this.syncAccessKey(created);
     }
 
     override update(): void {
         const name = this.userName();
-        if (this.state.existing) {
-            cli.output(`IAM user ${name} existed before; leaving it as it is`);
-            return;
-        }
+        if (leaveAdopted(this.state.existing, `IAM user ${name}`, "update")) return;
         const xml = this.state.user_arn ? this.getUser() : undefined;
         if (!xml) {
             this.create();
@@ -134,10 +134,7 @@ export class IAMUser extends AWSIAMEntity<IAMUserDefinition, IAMUserState> {
             cli.output(`IAM user ${name} was never created; nothing to delete`);
             return;
         }
-        if (this.state.existing) {
-            cli.output(`IAM user ${name} existed before; leaving it in place`);
-            return;
-        }
+        if (leaveAdopted(this.state.existing, `IAM user ${name}`, "delete")) return;
         try {
             for (const id of this.accessKeyIds()) this.deleteKey(id);
             this.forgetKey();
@@ -266,7 +263,7 @@ export class IAMUser extends AWSIAMEntity<IAMUserDefinition, IAMUserState> {
 
     private mustOwn(): void {
         if (!this.state.user_arn) throw new Error(`IAM user ${this.userName()} is not created yet`);
-        if (this.state.existing) throw new Error(`IAM user ${this.userName()} existed before; this entity does not manage its access keys`);
+        if (this.state.existing) throw new Error(`IAM user ${this.userName()} was adopted (adopt: true); this entity does not manage its access keys`);
     }
 
     private attachedPolicies(): string[] {
