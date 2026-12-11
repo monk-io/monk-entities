@@ -24,7 +24,7 @@ vpc:
       - `aws-ec2/security-group` - Define network access rules
       - `aws-rds/instance` - Place databases in VPC subnets
       - `aws-lambda/function` - Connect Lambda to VPC resources
-    version-hash: 557e7072276d
+    version-hash: d00a73b68b6d
   schema:
     region:
       type: string

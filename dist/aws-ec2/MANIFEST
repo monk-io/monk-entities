@@ -1,5 +1,5 @@
 REPO aws-ec2
-VERSION_HASH 557e7072276d
+VERSION_HASH d00a73b68b6d
 DESCRIPTION Networking primitives: VPCs, subnets, security groups, internet gateways and route tables.
 HOSTING managed
 TAGS aws,compute,ec2,vpc,subnet,security-group,internet-gateway,route-table

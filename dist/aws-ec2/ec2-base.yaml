@@ -3,5 +3,5 @@ namespace: aws-ec2
 ec2-base:
   defines: module
   metadata:
-    version-hash: 557e7072276d
+    version-hash: d00a73b68b6d
   source: <<< ec2-base.js

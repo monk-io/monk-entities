@@ -121,6 +121,11 @@ function failure(message, kind, status, url, body, headers, code) {
   if (code) err.code = code;
   return err;
 }
+var NotVisibleYet = class extends Error {
+  constructor(what) {
+    super(`${what} is not visible yet`);
+  }
+};
 var AWSEC2Entity = class extends import_base.MonkEntity {
   constructor() {
     super(...arguments);
@@ -264,6 +269,23 @@ var AWSEC2Entity = class extends import_base.MonkEntity {
       owner: this.path,
       what
     }).resource;
+  }
+  /**
+   * read's answer, waiting up to about 30 seconds while it is null: EC2 is
+   * eventually consistent, so a resource just created can be missing from
+   * a Describe for a few seconds. Null if it stays missing.
+   */
+  whenVisible(what, read) {
+    try {
+      return (0, import_resilience.retry)(() => {
+        const found = read();
+        if (found === null) throw new NotVisibleYet(what);
+        return found;
+      }, { when: (e) => e instanceof NotVisibleYet, attempts: 8, delayMs: 1e3, maxDelayMs: 8e3, budgetMs: 35e3, what: `looking up ${what}` });
+    } catch (err) {
+      if (err instanceof NotVisibleYet) return null;
+      throw err;
+    }
   }
   /** Runs del, which counts as done if the resource is already gone (notFoundCode). */
   deleteIfExists(notFoundCode, del) {

@@ -29,7 +29,7 @@ security-group:
       - `aws-ec2/vpc` - The VPC containing this security group
       - `aws-rds/instance` - Assign to database instances
       - `aws-lambda/function` - Assign to Lambda functions in VPC
-    version-hash: 557e7072276d
+    version-hash: d00a73b68b6d
   schema:
     region:
       type: string
