@@ -39,7 +39,7 @@ function prices(t: Test) {
 }
 
 function queries(t: Test, sums: number[]) {
-    t.http.handle(`GET ${MONITORING}/`, () => text(200,
+    t.http.handle(`POST ${MONITORING}/`, () => text(200,
         `<GetMetricStatisticsResponse><GetMetricStatisticsResult><Datapoints>${sums.map((n) => `<member><Sum>${n}</Sum></member>`).join("")}</Datapoints></GetMetricStatisticsResult></GetMetricStatisticsResponse>`));
 }
 
@@ -403,7 +403,7 @@ test("costs fall back to built-in prices when the Price List API can't be read",
     aws(t);
     t.use(route53);
     t.http.handle(`POST ${PRICING}/`, () => json(403, { message: "denied" }));
-    t.http.handle(`GET ${MONITORING}/`, () => text(403, "<ErrorResponse/>"));
+    t.http.handle(`POST ${MONITORING}/`, () => text(403, "<ErrorResponse/>"));
     const hc = t.entity(HealthCheck, { check_type: "HTTP", ip_address: "198.51.100.7", endpoint_in_aws: true, request_interval: 10 });
     hc.create();
     hc.do("costs");

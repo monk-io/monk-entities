@@ -362,19 +362,28 @@ export function cloudWatchSum(namespace: string, metric: string, dimensions: { N
         params.push(`Dimensions.member.${i + 1}.Name=${encodeURIComponent(d.Name)}`);
         params.push(`Dimensions.member.${i + 1}.Value=${encodeURIComponent(d.Value)}`);
     });
-    const url = `https://monitoring.${region}.amazonaws.com/?${params.join("&")}`;
+    // A form POST, as SQS and SNS do: the time window, which moves every
+    // day, goes in the body rather than the URL.
+    const url = `https://monitoring.${region}.amazonaws.com/`;
+    const form = params.join("&");
     try {
         // GetMetricStatistics only reads, so it is safe to send again.
         const text = retry(() => {
             let response: any;
             try {
-                response = aws.get(url, { service: "monitoring", region, timeout: 30 });
+                response = aws.post(url, {
+                    service: "monitoring",
+                    region,
+                    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                    body: form,
+                    timeout: 30,
+                });
             } catch (e) {
-                throw requestFailure(`CloudWatch: ${e instanceof Error ? e.message : String(e)}`, "transport", 0, "GET", url, "", {});
+                throw requestFailure(`CloudWatch: ${e instanceof Error ? e.message : String(e)}`, "transport", 0, "POST", url, "", {});
             }
-            if (!response || !response.statusCode) throw requestFailure(`CloudWatch: ${response?.error ?? "no response"}`, "transport", 0, "GET", url, "", {});
-            if (response.statusCode !== 200) throw requestFailure(`CloudWatch answered ${response.statusCode}`, "status", response.statusCode, "GET", url, response.body ?? "", response.headers ?? {});
-            if (!/<GetMetricStatisticsResponse[\s>]/.test(response.body ?? "")) throw requestFailure("CloudWatch: not a GetMetricStatistics answer", "malformed", 200, "GET", url, response.body ?? "", response.headers ?? {});
+            if (!response || !response.statusCode) throw requestFailure(`CloudWatch: ${response?.error ?? "no response"}`, "transport", 0, "POST", url, "", {});
+            if (response.statusCode !== 200) throw requestFailure(`CloudWatch answered ${response.statusCode}`, "status", response.statusCode, "POST", url, response.body ?? "", response.headers ?? {});
+            if (!/<GetMetricStatisticsResponse[\s>]/.test(response.body ?? "")) throw requestFailure("CloudWatch: not a GetMetricStatistics answer", "malformed", 200, "POST", url, response.body ?? "", response.headers ?? {});
             return response.body as string;
         }, { when: (e) => isRetryable(e, "GET"), what: "CloudWatch GetMetricStatistics", attempts: 3, budgetMs: 10000 });
         let sum = 0;
