@@ -4,11 +4,10 @@ Manages private container image repositories in Amazon Elastic Container
 Registry (ECR): tag mutability, scan on push, lifecycle and repository
 policies, and tags.
 
-> **Needs a Monk with monk-io/monk#3489.** Monk 4.0.2 signs requests to
-> ECR for the service `api.ecr`, and ECR only accepts `ecr`, so every call
-> fails with `InvalidSignatureException: Credential should be scoped to
-> correct service: 'ecr'`. #3489 signs them as `ecr`; the recorded test was
-> recorded with it. The offline tests run on any Monk.
+> **Needs Monk 4.0.3 or later.** Monk 4.0.2 signs requests to ECR for the
+> service `api.ecr`, and ECR only accepts `ecr`, so every call fails with
+> `InvalidSignatureException: Credential should be scoped to correct
+> service: 'ecr'`.
 
 ## Entity
 
@@ -43,6 +42,7 @@ Uses the AWS provider credentials of the Monk cluster
 | `repository_policy` | object or string | no | Repository policy as YAML or a JSON string. Left out: none |
 | `tags` | map | no | Tags for the repository |
 | `force_delete` | bool | no | Delete the repository's images with it (default false) |
+| `docker_password_secret` | string | no | Monk secret `docker-login` writes the registry password to; removed with the entity |
 
 Changing `encryption_type` or `kms_key` after the repository exists fails
 with an error: ECR can't change a repository's encryption. Delete the entity
@@ -86,10 +86,26 @@ Throttling is retried. Calls that are safe to send again are retried after
 timeouts and 5xx answers. `CreateRepository` is not: a lost create is
 checked by looking the repository up.
 
+## Pushing images without the AWS CLI
+
+`docker-login` gets a password for the repository's registry from ECR and
+writes it to a Monk secret; Docker then logs in with it, and pushes:
+
+```bash
+monk do my-app/repository/docker-login secret=registry-password
+monk secrets get --runnable my-app/repository registry-password \
+  | docker login --username AWS --password-stdin 123456789012.dkr.ecr.us-east-1.amazonaws.com
+docker push 123456789012.dkr.ecr.us-east-1.amazonaws.com/my-app:v1
+```
+
+The password lasts 12 hours, as ECR passwords do; run the action again for
+a new one. It is never printed or put in state.
+
 ## Actions
 
 | Action | Description |
 |--------|-------------|
+| `docker-login` | Writes a registry password, valid 12 hours, to a Monk secret (`docker_password_secret`, or `secret=<name>`), and prints the `docker login` to use it with |
 | `list-images` | Images with their tags, digests, sizes and push times |
 | `get-cost-estimate` | Monthly storage cost from the images' sizes |
 | `costs` | Monthly cost as JSON for billing |

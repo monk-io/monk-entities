@@ -294,3 +294,33 @@ test("costs fall back to the built-in price when the Price List API fails", (t) 
     expect(printed(r.output).costs.month.amount).toBe("0.50");
     if (!t.exploring) expect(t.http.requests().every((x) => x.indexOf(ECR) >= 0 || x.indexOf(PRICING) >= 0)).toBe(true);
 });
+
+test("docker-login writes the registry password to a Monk secret, never to state or output", (t) => {
+    aws(t);
+    t.use(ecr);
+    const r = t.entity(Repository, { ...REPO, docker_password_secret: "shop-registry-password" });
+    r.create();
+    r.waitReady();
+    r.do("docker-login");
+    expect(r.state.docker_password_secret).toBe("shop-registry-password");
+    expect(r.state.docker_password_expires_at).toBe("2025-12-11T12:00:00.000Z");
+    expect(r.output.join("\n")).toContain("docker login --username AWS --password-stdin 123456789012.dkr.ecr.us-east-1.amazonaws.com");
+    expect(r.output.join("\n")).not.toContain("fake-registry-password");
+    expect(JSON.stringify(r.state)).not.toContain("fake-registry-password");
+
+    // Another secret named by argument replaces the first.
+    r.do("docker-login", { secret: "other-password" });
+    expect(r.state.docker_password_secret).toBe("other-password");
+
+    r.waitDeleted();
+    expect(r.state.docker_password_secret).toBeFalsy();
+});
+
+test("docker-login needs a secret name", (t) => {
+    aws(t);
+    t.use(ecr);
+    const r = t.entity(Repository, REPO);
+    r.create();
+    r.waitReady();
+    expect(() => r.do("docker-login")).toThrow("which Monk secret");
+});

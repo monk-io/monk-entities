@@ -184,6 +184,13 @@ function call(s: ECRState, req: Request): Response {
             s.repositories.delete(r.repositoryName);
             s.changes.push(`DeleteRepository ${r.repositoryName}`);
             return json(200, { repository: view(r) });
+        case "GetAuthorizationToken":
+            s.changes.push("GetAuthorizationToken");
+            return json(200, { authorizationData: [{
+                authorizationToken: "QVdTOmZha2UtcmVnaXN0cnktcGFzc3dvcmQ=",
+                expiresAt: 1765454400,
+                proxyEndpoint: `https://${ACCOUNT}.dkr.ecr.us-east-1.amazonaws.com`,
+            }] });
         default:
             return error("UnknownOperationException", `unknown operation ${action}`);
     }
