@@ -532,13 +532,6 @@ costs fall back to built-in prices when the Price List API can't be read | healt
 costs fall back to built-in prices when the Price List API can't be read | health-check-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | malformed => recovered
 costs fall back to built-in prices when the Price List API can't be read | health-check-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | reset => recovered
 costs fall back to built-in prices when the Price List API can't be read | health-check-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | timeout => recovered
-costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 costs | GET monitoring.us-east-1.amazonaws.com/ | 429 => recovered
-costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 costs | GET monitoring.us-east-1.amazonaws.com/ | 500 => recovered
-costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 costs | GET monitoring.us-east-1.amazonaws.com/ | 503 => recovered
-costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 costs | GET monitoring.us-east-1.amazonaws.com/ | lost => recovered
-costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 costs | GET monitoring.us-east-1.amazonaws.com/ | malformed => recovered
-costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 costs | GET monitoring.us-east-1.amazonaws.com/ | reset => recovered
-costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 costs | GET monitoring.us-east-1.amazonaws.com/ | timeout => recovered
 costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 429 => recovered
 costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 500 => recovered
 costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 503 => recovered
@@ -546,6 +539,13 @@ costs fall back to built-in prices when the Price List API can't be read | hoste
 costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | malformed => recovered
 costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | reset => recovered
 costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | timeout => recovered
+costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 429 => recovered
+costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 500 => recovered
+costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 503 => recovered
+costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | lost => recovered
+costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | malformed => recovered
+costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | reset => recovered
+costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | timeout => recovered
 costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 create | GET route53.amazonaws.com/:id/hostedzonesbyname | 429 => recovered
 costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 create | GET route53.amazonaws.com/:id/hostedzonesbyname | 500 => recovered
 costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 create | GET route53.amazonaws.com/:id/hostedzonesbyname | 503 => recovered
@@ -560,13 +560,6 @@ costs fall back to built-in prices when the Price List API can't be read | hoste
 costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 create | POST route53.amazonaws.com/:id/hostedzone | malformed => recovered
 costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 create | POST route53.amazonaws.com/:id/hostedzone | reset => converged
 costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 create | POST route53.amazonaws.com/:id/hostedzone | timeout => converged
-costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | 429 => recovered
-costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | 500 => recovered
-costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | 503 => recovered
-costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | lost => recovered
-costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | malformed => recovered
-costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | reset => recovered
-costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | timeout => recovered
 costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 429 => recovered
 costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 500 => recovered
 costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 503 => recovered
@@ -574,13 +567,13 @@ costs fall back to built-in prices when the Price List API can't be read | hoste
 costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | malformed => recovered
 costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | reset => recovered
 costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | timeout => recovered
-costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 costs | GET monitoring.us-east-1.amazonaws.com/ | 429 => recovered
-costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 costs | GET monitoring.us-east-1.amazonaws.com/ | 500 => recovered
-costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 costs | GET monitoring.us-east-1.amazonaws.com/ | 503 => recovered
-costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 costs | GET monitoring.us-east-1.amazonaws.com/ | lost => recovered
-costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 costs | GET monitoring.us-east-1.amazonaws.com/ | malformed => recovered
-costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 costs | GET monitoring.us-east-1.amazonaws.com/ | reset => recovered
-costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 costs | GET monitoring.us-east-1.amazonaws.com/ | timeout => recovered
+costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 429 => recovered
+costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 500 => recovered
+costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 503 => recovered
+costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | lost => recovered
+costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | malformed => recovered
+costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | reset => recovered
+costs fall back to built-in prices when the Price List API can't be read | hosted-zone-2 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | timeout => recovered
 costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 429 => recovered
 costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 500 => recovered
 costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 503 => recovered
@@ -588,6 +581,13 @@ costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-
 costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | malformed => recovered
 costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | reset => recovered
 costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | timeout => recovered
+costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 429 => recovered
+costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 500 => recovered
+costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 503 => recovered
+costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | lost => recovered
+costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | malformed => recovered
+costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | reset => recovered
+costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | timeout => recovered
 costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 create | GET route53.amazonaws.com/:id/hostedzonesbyname | 429 => recovered
 costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 create | GET route53.amazonaws.com/:id/hostedzonesbyname | 500 => recovered
 costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 create | GET route53.amazonaws.com/:id/hostedzonesbyname | 503 => recovered
@@ -602,13 +602,6 @@ costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-
 costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 create | POST route53.amazonaws.com/:id/hostedzone | malformed => recovered
 costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 create | POST route53.amazonaws.com/:id/hostedzone | reset => converged
 costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 create | POST route53.amazonaws.com/:id/hostedzone | timeout => converged
-costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | 429 => recovered
-costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | 500 => recovered
-costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | 503 => recovered
-costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | lost => recovered
-costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | malformed => recovered
-costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | reset => recovered
-costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 get-cost-estimate | GET monitoring.us-east-1.amazonaws.com/ | timeout => recovered
 costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 429 => recovered
 costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 500 => recovered
 costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 503 => recovered
@@ -616,6 +609,13 @@ costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-
 costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | malformed => recovered
 costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | reset => recovered
 costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 get-cost-estimate | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | timeout => recovered
+costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 429 => recovered
+costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 500 => recovered
+costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 503 => recovered
+costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | lost => recovered
+costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | malformed => recovered
+costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | reset => recovered
+costs: a zone is $0.50 a month plus its queries; records are free | hosted-zone-1 get-cost-estimate | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | timeout => recovered
 costs: health checks are priced by endpoint and optional features | health-check-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 429 => recovered
 costs: health checks are priced by endpoint and optional features | health-check-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 500 => recovered
 costs: health checks are priced by endpoint and optional features | health-check-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 503 => recovered
@@ -707,13 +707,13 @@ health checks need a target, and one that is gone counts as deleted | health-che
 health checks need a target, and one that is gone counts as deleted | health-check-2 purge | DELETE route53.amazonaws.com/:id/healthcheck/:id | malformed => recovered
 health checks need a target, and one that is gone counts as deleted | health-check-2 purge | DELETE route53.amazonaws.com/:id/healthcheck/:id | reset => recovered
 health checks need a target, and one that is gone counts as deleted | health-check-2 purge | DELETE route53.amazonaws.com/:id/healthcheck/:id | timeout => recovered
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 check-readiness | GET route53.amazonaws.com/:id/healthcheck/:id | 429 => unreached
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 check-readiness | GET route53.amazonaws.com/:id/healthcheck/:id | 500 => unreached
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 check-readiness | GET route53.amazonaws.com/:id/healthcheck/:id | 503 => unreached
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 check-readiness | GET route53.amazonaws.com/:id/healthcheck/:id | lost => unreached
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 check-readiness | GET route53.amazonaws.com/:id/healthcheck/:id | malformed => unreached
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 check-readiness | GET route53.amazonaws.com/:id/healthcheck/:id | reset => unreached
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 check-readiness | GET route53.amazonaws.com/:id/healthcheck/:id | timeout => unreached
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 check-readiness | GET route53.amazonaws.com/:id/healthcheck/:id | 429 => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 check-readiness | GET route53.amazonaws.com/:id/healthcheck/:id | 500 => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 check-readiness | GET route53.amazonaws.com/:id/healthcheck/:id | 503 => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 check-readiness | GET route53.amazonaws.com/:id/healthcheck/:id | lost => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 check-readiness | GET route53.amazonaws.com/:id/healthcheck/:id | malformed => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 check-readiness | GET route53.amazonaws.com/:id/healthcheck/:id | reset => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 check-readiness | GET route53.amazonaws.com/:id/healthcheck/:id | timeout => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 429 => unreached
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 500 => unreached
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 503 => unreached
@@ -728,13 +728,13 @@ recorded: a zone gets A, CNAME and TXT records, a record update, a health check,
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | GET route53.amazonaws.com/:id/healthcheck | malformed => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | GET route53.amazonaws.com/:id/healthcheck | reset => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | GET route53.amazonaws.com/:id/healthcheck | timeout => recovered
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | GET route53.amazonaws.com/:id/tags/healthcheck/:id | 429 => unreached
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | GET route53.amazonaws.com/:id/tags/healthcheck/:id | 500 => unreached
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | GET route53.amazonaws.com/:id/tags/healthcheck/:id | 503 => unreached
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | GET route53.amazonaws.com/:id/tags/healthcheck/:id | lost => unreached
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | GET route53.amazonaws.com/:id/tags/healthcheck/:id | malformed => unreached
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | GET route53.amazonaws.com/:id/tags/healthcheck/:id | reset => unreached
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | GET route53.amazonaws.com/:id/tags/healthcheck/:id | timeout => unreached
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | GET route53.amazonaws.com/:id/tags/healthcheck/:id | 429 => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | GET route53.amazonaws.com/:id/tags/healthcheck/:id | 500 => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | GET route53.amazonaws.com/:id/tags/healthcheck/:id | 503 => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | GET route53.amazonaws.com/:id/tags/healthcheck/:id | lost => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | GET route53.amazonaws.com/:id/tags/healthcheck/:id | malformed => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | GET route53.amazonaws.com/:id/tags/healthcheck/:id | reset => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | GET route53.amazonaws.com/:id/tags/healthcheck/:id | timeout => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | POST route53.amazonaws.com/:id/healthcheck | 429 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | POST route53.amazonaws.com/:id/healthcheck | 500 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | POST route53.amazonaws.com/:id/healthcheck | 503 => recovered
@@ -742,13 +742,13 @@ recorded: a zone gets A, CNAME and TXT records, a record update, a health check,
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | POST route53.amazonaws.com/:id/healthcheck | malformed => duplicate
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | POST route53.amazonaws.com/:id/healthcheck | reset => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | POST route53.amazonaws.com/:id/healthcheck | timeout => recovered
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | POST route53.amazonaws.com/:id/tags/healthcheck/:id | 429 => unreached
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | POST route53.amazonaws.com/:id/tags/healthcheck/:id | 500 => unreached
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | POST route53.amazonaws.com/:id/tags/healthcheck/:id | 503 => unreached
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | POST route53.amazonaws.com/:id/tags/healthcheck/:id | lost => unreached
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | POST route53.amazonaws.com/:id/tags/healthcheck/:id | malformed => unreached
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | POST route53.amazonaws.com/:id/tags/healthcheck/:id | reset => unreached
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | POST route53.amazonaws.com/:id/tags/healthcheck/:id | timeout => unreached
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | POST route53.amazonaws.com/:id/tags/healthcheck/:id | 429 => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | POST route53.amazonaws.com/:id/tags/healthcheck/:id | 500 => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | POST route53.amazonaws.com/:id/tags/healthcheck/:id | 503 => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | POST route53.amazonaws.com/:id/tags/healthcheck/:id | lost => duplicate
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | POST route53.amazonaws.com/:id/tags/healthcheck/:id | malformed => duplicate
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | POST route53.amazonaws.com/:id/tags/healthcheck/:id | reset => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 create | POST route53.amazonaws.com/:id/tags/healthcheck/:id | timeout => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 purge | DELETE route53.amazonaws.com/:id/healthcheck/:id | 429 => unreached
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 purge | DELETE route53.amazonaws.com/:id/healthcheck/:id | 500 => unreached
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | health-check-7 purge | DELETE route53.amazonaws.com/:id/healthcheck/:id | 503 => unreached
@@ -787,24 +787,24 @@ recorded: a zone gets A, CNAME and TXT records, a record update, a health check,
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id | 429 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id | 500 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id | 503 => recovered
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id | lost => recovered
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id | malformed => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id | lost => duplicate
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id | malformed => duplicate
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id | reset => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id | timeout => recovered
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 costs | GET monitoring.us-east-1.amazonaws.com/ | 429 => recovered
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 costs | GET monitoring.us-east-1.amazonaws.com/ | 500 => recovered
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 costs | GET monitoring.us-east-1.amazonaws.com/ | 503 => recovered
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 costs | GET monitoring.us-east-1.amazonaws.com/ | lost => duplicate
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 costs | GET monitoring.us-east-1.amazonaws.com/ | malformed => duplicate
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 costs | GET monitoring.us-east-1.amazonaws.com/ | reset => recovered
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 costs | GET monitoring.us-east-1.amazonaws.com/ | timeout => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 429 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 500 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | 503 => recovered
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | lost => duplicate
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | malformed => duplicate
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | lost => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | malformed => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | reset => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 costs | POST api.pricing.us-east-1.amazonaws.com/ AWSPriceListService.GetProducts | timeout => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 429 => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 500 => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | 503 => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | lost => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | malformed => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | reset => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 costs | POST monitoring.us-east-1.amazonaws.com/ Action=GetMetricStatistics | timeout => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 create | GET route53.amazonaws.com/:id/hostedzonesbyname | 429 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 create | GET route53.amazonaws.com/:id/hostedzonesbyname | 500 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 create | GET route53.amazonaws.com/:id/hostedzonesbyname | 503 => recovered
@@ -843,8 +843,8 @@ recorded: a zone gets A, CNAME and TXT records, a record update, a health check,
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 list-records | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | 429 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 list-records | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | 500 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 list-records | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | 503 => recovered
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 list-records | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | lost => duplicate
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 list-records | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | malformed => duplicate
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 list-records | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | lost => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 list-records | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | malformed => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 list-records | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | reset => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 list-records | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | timeout => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | hosted-zone-1 purge | DELETE route53.amazonaws.com/:id/hostedzone/:id | 429 => unreached
@@ -879,7 +879,7 @@ recorded: a zone gets A, CNAME and TXT records, a record update, a health check,
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | 500 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | 503 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | lost => recovered
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | malformed => converged
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | malformed => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | reset => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | timeout => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 create | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | 429 => recovered
@@ -892,15 +892,15 @@ recorded: a zone gets A, CNAME and TXT records, a record update, a health check,
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 create | POST route53.amazonaws.com/:id/hostedzone/:id/rrset | 429 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 create | POST route53.amazonaws.com/:id/hostedzone/:id/rrset | 500 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 create | POST route53.amazonaws.com/:id/hostedzone/:id/rrset | 503 => recovered
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 create | POST route53.amazonaws.com/:id/hostedzone/:id/rrset | lost => recovered
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 create | POST route53.amazonaws.com/:id/hostedzone/:id/rrset | malformed => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 create | POST route53.amazonaws.com/:id/hostedzone/:id/rrset | lost => duplicate
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 create | POST route53.amazonaws.com/:id/hostedzone/:id/rrset | malformed => duplicate
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 create | POST route53.amazonaws.com/:id/hostedzone/:id/rrset | reset => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 create | POST route53.amazonaws.com/:id/hostedzone/:id/rrset | timeout => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 get-record-info | GET route53.amazonaws.com/:id/change/:id | 429 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 get-record-info | GET route53.amazonaws.com/:id/change/:id | 500 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 get-record-info | GET route53.amazonaws.com/:id/change/:id | 503 => recovered
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 get-record-info | GET route53.amazonaws.com/:id/change/:id | lost => recovered
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 get-record-info | GET route53.amazonaws.com/:id/change/:id | malformed => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 get-record-info | GET route53.amazonaws.com/:id/change/:id | lost => duplicate
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 get-record-info | GET route53.amazonaws.com/:id/change/:id | malformed => duplicate
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 get-record-info | GET route53.amazonaws.com/:id/change/:id | reset => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 get-record-info | GET route53.amazonaws.com/:id/change/:id | timeout => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 get-record-info | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | 429 => recovered
@@ -928,21 +928,21 @@ recorded: a zone gets A, CNAME and TXT records, a record update, a health check,
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 update | POST route53.amazonaws.com/:id/hostedzone/:id/rrset | 500 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 update | POST route53.amazonaws.com/:id/hostedzone/:id/rrset | 503 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 update | POST route53.amazonaws.com/:id/hostedzone/:id/rrset | lost => recovered
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 update | POST route53.amazonaws.com/:id/hostedzone/:id/rrset | malformed => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 update | POST route53.amazonaws.com/:id/hostedzone/:id/rrset | malformed => converged
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 update | POST route53.amazonaws.com/:id/hostedzone/:id/rrset | reset => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-2 update | POST route53.amazonaws.com/:id/hostedzone/:id/rrset | timeout => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-3 check-readiness | GET route53.amazonaws.com/:id/change/:id | 429 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-3 check-readiness | GET route53.amazonaws.com/:id/change/:id | 500 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-3 check-readiness | GET route53.amazonaws.com/:id/change/:id | 503 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-3 check-readiness | GET route53.amazonaws.com/:id/change/:id | lost => recovered
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-3 check-readiness | GET route53.amazonaws.com/:id/change/:id | malformed => converged
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-3 check-readiness | GET route53.amazonaws.com/:id/change/:id | malformed => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-3 check-readiness | GET route53.amazonaws.com/:id/change/:id | reset => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-3 check-readiness | GET route53.amazonaws.com/:id/change/:id | timeout => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-3 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | 429 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-3 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | 500 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-3 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | 503 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-3 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | lost => recovered
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-3 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | malformed => converged
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-3 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | malformed => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-3 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | reset => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-3 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | timeout => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-3 create | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | 429 => recovered
@@ -976,15 +976,15 @@ recorded: a zone gets A, CNAME and TXT records, a record update, a health check,
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-4 check-readiness | GET route53.amazonaws.com/:id/change/:id | 429 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-4 check-readiness | GET route53.amazonaws.com/:id/change/:id | 500 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-4 check-readiness | GET route53.amazonaws.com/:id/change/:id | 503 => recovered
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-4 check-readiness | GET route53.amazonaws.com/:id/change/:id | lost => duplicate
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-4 check-readiness | GET route53.amazonaws.com/:id/change/:id | malformed => duplicate
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-4 check-readiness | GET route53.amazonaws.com/:id/change/:id | lost => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-4 check-readiness | GET route53.amazonaws.com/:id/change/:id | malformed => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-4 check-readiness | GET route53.amazonaws.com/:id/change/:id | reset => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-4 check-readiness | GET route53.amazonaws.com/:id/change/:id | timeout => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-4 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | 429 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-4 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | 500 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-4 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | 503 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-4 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | lost => recovered
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-4 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | malformed => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-4 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | malformed => converged
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-4 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | reset => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-4 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | timeout => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-4 create | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | 429 => recovered
@@ -1018,8 +1018,8 @@ recorded: a zone gets A, CNAME and TXT records, a record update, a health check,
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-5 check-readiness | GET route53.amazonaws.com/:id/change/:id | 429 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-5 check-readiness | GET route53.amazonaws.com/:id/change/:id | 500 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-5 check-readiness | GET route53.amazonaws.com/:id/change/:id | 503 => recovered
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-5 check-readiness | GET route53.amazonaws.com/:id/change/:id | lost => duplicate
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-5 check-readiness | GET route53.amazonaws.com/:id/change/:id | malformed => duplicate
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-5 check-readiness | GET route53.amazonaws.com/:id/change/:id | lost => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-5 check-readiness | GET route53.amazonaws.com/:id/change/:id | malformed => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-5 check-readiness | GET route53.amazonaws.com/:id/change/:id | reset => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-5 check-readiness | GET route53.amazonaws.com/:id/change/:id | timeout => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-5 check-readiness | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | 429 => recovered
@@ -1046,8 +1046,8 @@ recorded: a zone gets A, CNAME and TXT records, a record update, a health check,
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-6 create | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | 429 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-6 create | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | 500 => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-6 create | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | 503 => recovered
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-6 create | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | lost => duplicate
-recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-6 create | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | malformed => duplicate
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-6 create | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | lost => recovered
+recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-6 create | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | malformed => converged
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-6 create | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | reset => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-6 create | GET route53.amazonaws.com/:id/hostedzone/:id/rrset | timeout => recovered
 recorded: a zone gets A, CNAME and TXT records, a record update, a health check, and is torn down | record-8 check-readiness | GET route53.amazonaws.com/:id/change/:id | 429 => unreached
