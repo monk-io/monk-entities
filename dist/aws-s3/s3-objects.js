@@ -188,13 +188,14 @@ var BucketClient = class {
   }
   /** The bucket policy, or null when the bucket has none. */
   getPolicy() {
+    const self = this;
     try {
       return (0, import_resilience.retry)(() => {
-        const answer = this.request("GET", "/?policy");
+        const answer = self.request("GET", "/?policy");
         try {
           JSON.parse(answer.body);
         } catch (_e) {
-          throw requestFailure(`S3 GET policy of ${this.bucket}: the answer is not JSON`, "malformed", answer.status, "GET", this.url("/?policy"), answer.body, answer.headers);
+          throw requestFailure(`S3 GET policy of ${self.bucket}: the answer is not JSON`, "malformed", answer.status, "GET", self.url("/?policy"), answer.body, answer.headers);
         }
         return answer.body;
       }, { when: (e) => (0, import_resilience.isRetryable)(e, "GET"), what: `reading the policy of bucket ${this.bucket}`, budgetMs: 3e4 });

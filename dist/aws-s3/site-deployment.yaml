@@ -20,7 +20,7 @@ site-deployment:
       Works with:
       - `aws-s3/s3-bucket` - the bucket the site is uploaded to
       - `aws-cloudfront/cloud-front-distribution` - invalidated after each deployment
-    version-hash: 8f4f5aab3dc9
+    version-hash: d19b6a867f04
   schema:
     region:
       type: string
