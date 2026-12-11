@@ -1,6 +1,7 @@
 // Tests for the aws-ses configuration set, run by
 // `monk entity test src/aws-ses`, against the fake in fake-ses.ts.
 import { test, expect, Test } from "monk/test";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
 import { SESConfigurationSet, SESConfigurationSetDefinition } from "../configuration-set.ts";
 import { ses } from "./fake-ses.ts";
 
@@ -41,15 +42,17 @@ test("a bad configuration set name fails before any call", (t) => {
     expect(api.state.changes).toEqual([]);
 });
 
-test("a configuration set that exists already is adopted and never changed", (t) => {
+test("a configuration set that exists already is adopted with adopt: true and never changed", (t) => {
     aws(t);
     const api = t.use(ses);
     api.state.sets.set("transactional", { name: "transactional", options: { SendingOptions: { SendingEnabled: false } }, tags: [] });
-    const s = t.entity(SESConfigurationSet, SET);
+    const s = t.entity(SESConfigurationSet, { ...SET, adopt: true, estimated_monthly_messages: 1000 });
     s.create();
     expect(s.state.existing).toBe(true);
     expect(s.state.sending_enabled).toBe(false);
     s.update();
+    s.do("costs");
+    expect(JSON.parse(s.output[s.output.length - 1]).costs.month.amount).toBe("0.00");
     s.delete();
     expect(api.state.changes).toEqual([]);
     expect(api.state.sets.has("transactional")).toBe(true);
@@ -131,4 +134,18 @@ test("a configuration set has no cost without estimated_monthly_messages", (t) =
     s.create();
     s.do("costs");
     expect(JSON.parse(s.output[s.output.length - 1])).toEqual({ type: "aws-ses-configuration-set", costs: { month: { amount: "0.00", currency: "USD" } } });
+});
+
+// The adoption rule (doc/resilience.md): someone else's configuration set is
+// refused without adopt: true, used as it is with it, and one whose create
+// answer was lost is this entity's.
+let contractApi: any;
+adoptionContract("an SES configuration set", {
+    entity: SESConfigurationSet,
+    definition: SET,
+    setup: (t) => { aws(t); contractApi = t.use(ses); },
+    foreign: (_t) => { contractApi.state.sets.set("transactional", { name: "transactional", options: {}, tags: [{ Key: "owner", Value: "someone-else" }] }); },
+    exists: (_t) => contractApi.state.sets.has("transactional"),
+    writes: (_t) => contractApi.state.changes.length,
+    loseCreate: (_t) => contractApi.fault("POST /configuration-sets", "lost", { times: 1 }),
 });
