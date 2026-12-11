@@ -19,7 +19,7 @@ e2e("a cluster's kubeconfig in a Monk secret lets a k8s entity make a namespace"
     const cluster = c.entity(Cluster, "aws-eks-e2e/cluster");
     expect(cluster.ready).toBe(true);
     expect(cluster.state.status).toBe("ACTIVE");
-    expect(cluster.state.adopted ?? false).toBe(false);
+    expect(cluster.state.existing ?? false).toBe(false);
     expect(cluster.state.name).toBe(`monk-entities-test-eks-e2e-${c.id}`);
     expect(cluster.state.kubeconfig_secret).toBe(`monk-entities-test-eks-kubeconfig-${c.id}`);
     // The kubeconfig is in the secret only.
