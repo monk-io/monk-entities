@@ -1,6 +1,7 @@
 // Tests for the aws-sns topic, run by `monk entity test src/aws-sns`,
 // against the fake in fake-sns.ts.
 import { test, expect, Test, json, text } from "monk/test";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
 import { SNSTopic, SNSTopicDefinition } from "../topic.ts";
 import { sns, SNS, form } from "./fake-sns.ts";
 
@@ -56,7 +57,7 @@ test("a topic name that ends with .fifo needs fifo_topic, and a bad name fails b
     expect(api.state.topics.size).toBe(0);
 });
 
-test("a topic that exists already is adopted, keeps its tags, and is left in place on delete", (t) => {
+test("a topic that exists already is adopted with adopt: true, left as it is, and left in place on delete", (t) => {
     aws(t);
     const api = t.use(sns);
     api.state.pageSize = 1;
@@ -64,17 +65,19 @@ test("a topic that exists already is adopted, keeps its tags, and is left in pla
         const arn = `arn:aws:sns:us-east-1:123456789012:${name}`;
         api.state.topics.set(arn, { arn, name, attributes: {}, tags: { owner: "someone-else" } });
     }
-    const topic = t.entity(SNSTopic, TOPIC);
+    const topic = t.entity(SNSTopic, { ...TOPIC, adopt: true });
     topic.create();
     expect(topic.state.topic_arn).toBe(ARN);
     expect(topic.state.existing).toBe(true);
     topic.update();
     const live = api.state.topics.get(ARN);
-    expect(live?.tags.owner).toBe("someone-else");
-    expect(live?.tags.team).toBe("shop");
-    expect(live?.attributes.DisplayName).toBe("Orders");
+    expect(live?.tags).toEqual({ owner: "someone-else" });
+    expect(live?.attributes.DisplayName).toBe(undefined);
+    topic.do("costs");
+    expect(JSON.parse(topic.output[topic.output.length - 1]).costs.month.amount).toBe("0.00");
     topic.delete();
     expect(api.state.topics.has(ARN)).toBe(true);
+    if (!t.exploring) expect(api.state.changes).toEqual([]);
 });
 
 test("a topic this entity made earlier is its own, not adopted", (t) => {
@@ -284,4 +287,18 @@ test("costs of a topic not created yet are zero", (t) => {
     const topic = t.entity(SNSTopic, TOPIC);
     topic.do("costs");
     expect(JSON.parse(topic.output[topic.output.length - 1])).toEqual({ type: "aws-sns-topic", costs: { month: { amount: "0.00", currency: "USD" } } });
+});
+
+// The adoption rule (doc/resilience.md): someone else's topic is refused
+// without adopt: true, used as it is with it, and a topic whose create
+// answer was lost is this entity's.
+let contractApi: any;
+adoptionContract("an SNS topic", {
+    entity: SNSTopic,
+    definition: TOPIC,
+    setup: (t) => { aws(t); contractApi = t.use(sns); },
+    foreign: (_t) => { contractApi.state.topics.set(ARN, { arn: ARN, name: "orders", attributes: {}, tags: { owner: "someone-else" } }); },
+    exists: (_t) => contractApi.state.topics.has(ARN),
+    writes: (_t) => contractApi.state.changes.length,
+    loseCreate: (t) => t.fault(`POST ${SNS}/`, "lost", { times: 1, when: (req) => form(req).Action === "CreateTopic" }),
 });

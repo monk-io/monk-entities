@@ -67,10 +67,18 @@ function rememberCreated(t: Test): void {
                 return { ...resp, body: body.replace("<Topics/>", "<Topics></Topics>").replace("<Topics>", `<Topics>${add}`) };
             }
             case "ListSubscriptionsByTopic": {
-                const missing = subs.filter((s) => s.topic === p.TopicArn && body.indexOf(s.arn) < 0);
-                if (missing.length === 0) return resp;
+                // The topics are made by the tests, so a confirmed subscription
+                // no Subscribe of this run made isn't there yet: a later
+                // recorded listing, served when an earlier one was lost.
+                const known = (a: string) => subs.some((s) => s.arn === a);
+                const trimmed = body.replace(/<member>[\s\S]*?<\/member>/g, (m) => {
+                    const a = /<SubscriptionArn>(arn:[^<]*)<\/SubscriptionArn>/.exec(m)?.[1];
+                    return a && /<Protocol>sqs<\/Protocol>/.test(m) && !known(a) ? "" : m;
+                });
+                const missing = subs.filter((s) => s.topic === p.TopicArn && trimmed.indexOf(s.arn) < 0);
+                if (missing.length === 0) return trimmed === body ? resp : { ...resp, body: trimmed };
                 const add = missing.map((s) => `<member><TopicArn>${s.topic}</TopicArn><Protocol>${s.protocol}</Protocol><SubscriptionArn>${s.arn}</SubscriptionArn><Endpoint>${s.endpoint}</Endpoint></member>`).join("");
-                return { ...resp, body: body.replace("<Subscriptions/>", "<Subscriptions></Subscriptions>").replace("<Subscriptions>", `<Subscriptions>${add}`) };
+                return { ...resp, body: trimmed.replace("<Subscriptions/>", "<Subscriptions></Subscriptions>").replace("<Subscriptions>", `<Subscriptions>${add}`) };
             }
         }
         return resp;

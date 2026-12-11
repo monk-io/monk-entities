@@ -2,9 +2,15 @@
  * @fileoverview AWS SNS Subscription entity for managing topic subscriptions.
  */
 
+// ownership: state-only. SNS subscriptions take no tags; one is this entity's
+// when its ARN is the one state records (and not as adopted). Any other
+// confirmed subscription of the same topic, protocol and endpoint is someone
+// else's. A pending subscription isn't listed with an ARN, so it can't be
+// told apart: Subscribe returns its ARN, and it is taken as made here.
+
 import { AWSSNSEntity, AWSSNSDefinition, AWSSNSState, isNotFound, snsErrorCode, sameJson, xmlValue, xmlEntries, flatStrings, entryParams } from "./sns-base.ts";
 import { action, Args } from "monkec/base";
-import { ensureCreated, deleteIfExists } from "monkec/resilience";
+import { ensureOwned, leaveAdopted, deleteIfExists } from "monkec/resilience";
 import { isSubscriptionArn } from "./common.ts";
 import cli from "cli";
 
@@ -54,6 +60,9 @@ export interface SNSSubscriptionDefinition extends AWSSNSDefinition {
 
     /** @description Report the subscription ready only once its endpoint has confirmed it (email, HTTP/HTTPS); by default a pending subscription is ready */
     wait_for_confirmation?: boolean;
+
+    /** @description Use a subscription of this endpoint to the topic that someone else made, as it is: Monk never changes or deletes it. Without it, such a subscription is refused */
+    adopt?: boolean;
 }
 
 /**
@@ -94,6 +103,9 @@ const JSON_ATTRIBUTES = ["FilterPolicy", "DeliveryPolicy", "RedrivePolicy"];
  * Supports protocols: HTTP/HTTPS, email, SMS, SQS, Lambda, application, and Firehose.
  * Email and HTTP/HTTPS subscriptions stay pending until their endpoint confirms them;
  * SQS and Lambda subscriptions are confirmed at once.
+ * A confirmed subscription of the same endpoint to the topic that someone else
+ * made is refused, unless the definition sets `adopt: true`: then it is used
+ * as it is, never changed or deleted.
  *
  * ## Secrets
  * - Reads: none (authenticated via AWS provider)
@@ -129,24 +141,25 @@ export class SNSSubscription extends AWSSNSEntity<SNSSubscriptionDefinition, SNS
      */
     override create(): void {
         const { topic_arn, protocol, endpoint } = this.definition;
-        const { resource: arn, adopted } = ensureCreated<string>({
+        const recorded = this.state.existing ? undefined : this.state.subscription_arn;
+        const { resource: arn, existing, created } = ensureOwned<string>({
             find: () => this.findSubscription()?.arn,
             create: () => this.subscribe(),
+            ownerOf: (found) => (recorded && found === recorded ? this.path : undefined),
+            owner: this.path,
+            adopt: this.definition.adopt,
             what: `subscription ${protocol}:${endpoint} of ${topic_arn}`,
         });
-        const attrs = this.getSubscriptionAttributes(arn) ?? {};
-        const pending = attrs.PendingConfirmation === "true";
+        // Recorded before anything else can fail, so a retry knows it as this entity's.
         this.state.subscription_arn = arn;
-        this.state.pending_confirmation = pending;
+        this.state.existing = existing;
         this.state.protocol = protocol;
         this.state.endpoint = endpoint;
         this.state.topic_arn = topic_arn;
-        this.state.existing = adopted;
-        if (adopted) {
-            cli.output(`Subscription already exists (${arn}); adopting it, it is left in place on delete`);
-        } else {
-            cli.output(`SNS subscription created: ${arn}`);
-        }
+        const attrs = this.getSubscriptionAttributes(arn) ?? {};
+        const pending = attrs.PendingConfirmation === "true";
+        this.state.pending_confirmation = pending;
+        if (created) cli.output(`SNS subscription created: ${arn}`);
         if (pending) {
             cli.output(`The subscription is pending until ${endpoint} confirms it.`);
         }
@@ -158,6 +171,7 @@ export class SNSSubscription extends AWSSNSEntity<SNSSubscriptionDefinition, SNS
     override update(): void {
         const d = this.definition;
         const arn = this.state.subscription_arn;
+        if (leaveAdopted(this.state.existing, `subscription ${arn}`, "update")) return;
         if (!isSubscriptionArn(arn)) {
             this.create();
             return;
@@ -167,7 +181,7 @@ export class SNSSubscription extends AWSSNSEntity<SNSSubscriptionDefinition, SNS
             || (this.state.endpoint !== undefined && this.state.endpoint !== d.endpoint);
         if (moved) {
             cli.output("Topic, protocol or endpoint changed; replacing the subscription");
-            if (!this.state.existing) this.unsubscribe(arn);
+            this.unsubscribe(arn);
             this.create();
             return;
         }
@@ -201,10 +215,7 @@ export class SNSSubscription extends AWSSNSEntity<SNSSubscriptionDefinition, SNS
             cli.output("No subscription to delete");
             return;
         }
-        if (this.state.existing) {
-            cli.output(`Subscription ${arn} existed before; leaving it in place`);
-            return;
-        }
+        if (leaveAdopted(this.state.existing, `subscription ${arn}`, "delete")) return;
         if (!isSubscriptionArn(arn)) {
             cli.output("Subscription has no ARN (it was never confirmed); SNS removes unconfirmed subscriptions itself after a few days");
             return;

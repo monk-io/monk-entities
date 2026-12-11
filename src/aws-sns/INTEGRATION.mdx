@@ -23,6 +23,7 @@ queues, Lambda functions, HTTP/HTTPS endpoints, email addresses, phone numbers a
 - **Publishing**: Publish messages to a topic with the `publish` action
 - **Encryption**: Encrypt topics with a KMS key
 - **Costs**: Estimate a topic's monthly cost from its usage
+- **Adoption**: A topic or subscription that someone else made is refused, unless the definition sets `adopt: true`; then it is used read-only: never changed, and left in place on delete
 
 Steps:
 1) Ensure AWS provider is added: monk cluster provider add -p aws

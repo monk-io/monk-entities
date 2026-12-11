@@ -8,12 +8,9 @@ export interface AWSSNSDefinition {
 }
 
 export interface AWSSNSState {
-    /** @description Indicates if the resource pre-existed before this entity managed it; such resources are left in place on delete */
+    /** @description Someone else made the resource and the definition adopts it: Monk never changes or deletes it */
     existing: boolean;
 }
-
-/** The tag that says which Monk entity made a topic. */
-export const OWNER_TAG = "monk.io/owner";
 
 /** The AWS error code of a failed SNS call, e.g. NotFound. */
 export function snsErrorCode(err: unknown): string | undefined {
