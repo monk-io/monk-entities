@@ -67,6 +67,7 @@ Private hosted zones also need `ec2:DescribeVpcs` and
 | `vpc_region` | string | No | VPC region for private hosted zones (default: us-east-1) |
 | `zone_comment` | string | No | Comment for the hosted zone |
 | `tags` | map | No | Resource tags |
+| `adopt` | boolean | No | Use a zone of this name and kind that someone else made, as it is: Monk never changes or deletes it. Without it, such a zone is refused |
 | `region` | string | No | Ignored (Route 53 is global) |
 
 State: `zone_id` (without the `/hostedzone/` prefix), `zone_name` (with a
@@ -92,6 +93,7 @@ Wire `zone_id` into `aws-route53/record` or `aws-acm/certificate`
 | `latency_region` | string | No | Region for latency-based routing |
 | `health_check_id` | string | No | Associated health check ID |
 | `multi_value_answer` | boolean | No | Multi-value answer routing |
+| `adopt` | boolean | No | Use a record set with this name, type and set identifier that is in the zone already, as it is: Monk never changes or deletes it. Without it, such a record set is refused, even if its values are the same |
 | `region` | string | No | Ignored (Route 53 is global) |
 
 ## Health Check Configuration
@@ -119,10 +121,25 @@ Wire `zone_id` into `aws-route53/record` or `aws-acm/certificate`
   asynchronous in Route 53; the entities keep the change ID in
   `state.change_id` and are ready once `GetChange` reports `INSYNC`
   (usually under a minute).
-- **Existing resources.** A zone with the same name (and the same
-  public/private kind) or a record set with the same name, type and set
-  identifier that exists before the entity creates one is used as it is
-  (`state.existing: true`) and left in place on delete.
+- **Resources that exist already.** A zone with the same name (and the
+  same public/private kind) that someone else made, or a record set with the
+  same name, type and set identifier that is in the zone before the entity
+  writes it, is refused: the create fails with an error that says
+  `adopt: true`. A record set is refused even when its values are the same
+  as the definition's, since Route 53 can't tag a record set to say who made
+  it. With `adopt: true` it is used as it is (`state.existing: true`): an
+  update leaves it alone (a record's values are not UPSERTed over it, a
+  zone's comment and tags are not set), delete leaves it in place, and its
+  costs count as 0. A zone this entity made is told apart by its caller
+  reference; a record set by this entity's state. A record moved to a new
+  name, type or set identifier is refused there the same way when someone
+  else's record set is in the way.
+- **Adopting a record you made by hand.** To take over a record set that
+  is already in the zone, set `adopt: true`; Monk then reads it but never
+  changes or deletes it. To have Monk manage it instead, delete it in Route
+  53 (or let the entity create it under another name) and create the entity
+  without `adopt`. Entities whose state already records a resource as
+  adopted (from before `adopt` existed) keep it adopted.
 - **Deleting a zone** this entity made deletes every record left in it except
   the SOA and apex NS records, then the zone.
 - **No duplicates on retries.** Requests Route 53 throttles

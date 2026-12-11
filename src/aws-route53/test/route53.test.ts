@@ -1,6 +1,7 @@
 // Tests for the aws-route53 entities, run by `monk entity test
 // src/aws-route53`, against the fake Route 53 API in fake-route53.ts.
 import { test, expect, Test, json, text } from "monk/test";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
 import { HostedZone } from "../hosted-zone.ts";
 import { Record as DnsRecord, RecordDefinition } from "../record.ts";
 import { HealthCheck, HealthCheckDefinition } from "../health-check.ts";
@@ -89,18 +90,41 @@ test("a hosted zone is created, waits for INSYNC, is updated, and is deleted wit
     expect(api.state.zones.size).toBe(0);
 });
 
-test("a zone named like one that exists is used and left in place", (t) => {
+test("a zone someone else made is refused, and with adopt: true used as it is and left in place", (t) => {
     aws(t);
     const api = t.use(route53);
-    const theirs = t.entity(HostedZone, { zone_name: "shared.example" });
+    const theirs = t.entity(HostedZone, { zone_name: "shared.example", zone_comment: "theirs" });
     theirs.create();
-    const ours = t.entity(HostedZone, { zone_name: "shared.example", tags: { mine: "no" } });
+    const refused = t.entity(HostedZone, { zone_name: "shared.example" });
+    expect(() => refused.create()).toThrow(/adopt: true/);
+    const ours = t.entity(HostedZone, { zone_name: "shared.example", zone_comment: "mine", tags: { mine: "no" }, adopt: true });
     ours.create();
     expect(ours.state.existing).toBe(true);
     expect(ours.state.zone_id).toBe(theirs.state.zone_id);
-    // Its tags are not touched on adoption.
-    expect(api.state.zones.get(theirs.state.zone_id as string)!.tags).toEqual({});
+    // Neither its comment nor its tags are touched, on adoption or update.
+    ours.update();
+    const zone = api.state.zones.get(theirs.state.zone_id as string)!;
+    expect(zone.tags).toEqual({});
+    expect(zone.comment).toBe("theirs");
+    ours.do("costs");
+    expect(lastJson(ours.output).costs.month.amount).toBe("0");
     ours.waitDeleted();
+    expect(api.state.zones.size).toBe(1);
+});
+
+test("a zone recorded as adopted stays adopted and left alone without adopt: true", (t) => {
+    aws(t);
+    const api = t.use(route53);
+    const theirs = t.entity(HostedZone, { zone_name: "legacy.example" });
+    theirs.create();
+    // As a zone an earlier version adopted by itself is: existing in state.
+    const ours = t.entity(HostedZone, { zone_name: "legacy.example", adopt: true });
+    ours.create();
+    ours.redefine({ zone_name: "legacy.example", zone_comment: "mine", tags: { a: "b" } });
+    const before = api.state.writes.length;
+    ours.update();
+    ours.delete();
+    expect(api.state.writes.length).toBe(before);
     expect(api.state.zones.size).toBe(1);
 });
 
@@ -225,18 +249,66 @@ test("a record moved to a new name or type replaces the old one; a CNAME can tak
     expect(r.state.record_name).toBe("api2.move.example.");
 });
 
-test("a record set that exists is used as it is and left in place", (t) => {
+test("a record set that exists is refused, and with adopt: true used as it is and left in place", (t) => {
     aws(t);
     const api = t.use(route53);
     const zoneId = zoneFor(t, "adopt.example");
     const theirs = t.entity(DnsRecord, { zone_id: zoneId, record_name: "mail.adopt.example", record_type: "MX", record_values: ["10 mx.adopt.example"] });
     theirs.create();
-    const ours = t.entity(DnsRecord, { zone_id: zoneId, record_name: "mail.adopt.example", record_type: "MX", record_values: ["20 other.adopt.example"] });
+    const refused = t.entity(DnsRecord, { zone_id: zoneId, record_name: "mail.adopt.example", record_type: "MX", record_values: ["20 other.adopt.example"] });
+    expect(() => refused.create()).toThrow(/adopt: true/);
+    const ours = t.entity(DnsRecord, { zone_id: zoneId, record_name: "mail.adopt.example", record_type: "MX", record_values: ["20 other.adopt.example"], adopt: true });
     ours.create();
     expect(ours.state.existing).toBe(true);
     expect(ours.state.record_values).toEqual(["10 mx.adopt.example"]);
+    // update() leaves it as it is, rather than UPSERTing the definition's values over it.
+    ours.update();
+    expect(recordLines(api.state, "adopt.example")).toContain("mail.adopt.example. MX 10 mx.adopt.example");
     ours.waitDeleted();
     expect(recordLines(api.state, "adopt.example")).toContain("mail.adopt.example. MX 10 mx.adopt.example");
+});
+
+test("a record set that exists with the same values is refused too, and adopt: true takes it", (t) => {
+    aws(t);
+    const api = t.use(route53);
+    const zoneId = zoneFor(t, "same.example");
+    const def: RecordDefinition = { zone_id: zoneId, record_name: "www.same.example", record_type: "A", record_values: ["192.0.2.1"] };
+    t.entity(DnsRecord, def).create();
+    const twin = t.entity(DnsRecord, def);
+    expect(() => twin.create()).toThrow(/record set www\.same\.example\. A in hosted zone .*adopt: true/);
+    const adopted = t.entity(DnsRecord, { ...def, adopt: true });
+    adopted.create();
+    expect(adopted.state.existing).toBe(true);
+    adopted.waitReady();
+    adopted.waitDeleted();
+    expect(recordLines(api.state, "same.example")).toContain("www.same.example. A 192.0.2.1");
+});
+
+test("a record moved onto a record set someone else has there is refused, not overwritten", (t) => {
+    aws(t);
+    const api = t.use(route53);
+    const zoneId = zoneFor(t, "clash.example");
+    t.entity(DnsRecord, { zone_id: zoneId, record_name: "b.clash.example", record_type: "A", record_values: ["192.0.2.9"] }).create();
+    const r = t.entity(DnsRecord, { zone_id: zoneId, record_name: "a.clash.example", record_type: "A", record_values: ["192.0.2.1"] });
+    r.create();
+    r.redefine({ zone_id: zoneId, record_name: "b.clash.example", record_type: "A", record_values: ["192.0.2.1"] });
+    expect(() => r.update()).toThrow(/adopt: true/);
+    expect(recordLines(api.state, "clash.example")).toContain("b.clash.example. A 192.0.2.9");
+});
+
+test("a record written before adopt: existed is still this entity's on a create run again", (t) => {
+    aws(t);
+    const api = t.use(route53);
+    const zoneId = zoneFor(t, "again.example");
+    const def: RecordDefinition = { zone_id: zoneId, record_name: "x.again.example", record_type: "A", record_values: ["192.0.2.1"] };
+    const r = t.entity(DnsRecord, def);
+    r.create();
+    r.redefine({ ...def, record_values: ["192.0.2.2"] });
+    r.create();
+    expect(r.state.existing).toBe(false);
+    expect(recordLines(api.state, "again.example")).toContain("x.again.example. A 192.0.2.2");
+    r.waitDeleted();
+    expect(recordLines(api.state, "again.example").some((l) => l.startsWith("x.again.example."))).toBe(false);
 });
 
 test("weighted records are told apart by set identifier, and a plain record matches none of them", (t) => {
@@ -417,4 +489,30 @@ test("costs fall back to built-in prices when the Price List API can't be read",
     expect(lastJson(z.output).costs.month.amount).toBe("0.50");
     z.do("get-cost-estimate");
     expect(z.output.join("\n")).toContain("not available from CloudWatch");
+});
+
+// The adoption rule (doc/resilience.md): someone else's zone or record set
+// is refused without adopt: true, used as it is with it, and one whose
+// create answer was lost is this entity's.
+let zoneApi: any;
+adoptionContract("a hosted zone", {
+    entity: HostedZone,
+    definition: { zone_name: "contract.example", zone_comment: "mine", tags: { team: "web" } },
+    setup: (t) => { aws(t); zoneApi = t.use(route53); },
+    foreign: (t) => { t.entity(HostedZone, { zone_name: "contract.example" }).create(); },
+    exists: (_t) => [...zoneApi.state.zones.values()].some((z: any) => z.name === "contract.example."),
+    writes: (_t) => zoneApi.state.writes.length,
+    loseCreate: (_t) => zoneApi.fault("POST /hostedzone", "lost", { times: 1 }),
+});
+
+// The record's zone is the first the fake makes, in setup.
+let recordApi: any;
+adoptionContract("a record set", {
+    entity: DnsRecord,
+    definition: { zone_id: "Z000000000001", record_name: "www.contract.example", record_type: "A", record_values: ["192.0.2.1"] } as RecordDefinition,
+    setup: (t) => { aws(t); recordApi = t.use(route53); zoneFor(t, "contract.example"); },
+    foreign: (t) => { t.entity(DnsRecord, { zone_id: "Z000000000001", record_name: "www.contract.example", record_type: "A", record_values: ["192.0.2.9"] }).create(); },
+    exists: (_t) => recordLines(recordApi.state, "contract.example").some((l) => l.startsWith("www.contract.example. A")),
+    writes: (_t) => recordApi.state.writes.length,
+    loseCreate: (_t) => recordApi.fault("POST /hostedzone/:id/rrset", "lost", { times: 1 }),
 });

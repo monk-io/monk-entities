@@ -16,6 +16,7 @@ their records, and can route traffic by weight, latency or endpoint health.
 - Hosted zones: public and private (VPC) zones, with comments and tags
 - Record sets: A, AAAA, CNAME, MX, TXT and other types, alias records, and weighted, latency, failover and multi-value routing
 - Health checks: HTTP, HTTPS, TCP and string-match checks of an IP or domain name
+- A zone or record set that is there already and was not made by the entity is refused, unless the definition sets `adopt: true`; then Monk uses it as it is and never changes or deletes it
 
 ## What the Agent can do and how to use it
 - **DNS for an app**: Create a zone and records whose values come from other entities (load balancers, CloudFront distributions) through connections

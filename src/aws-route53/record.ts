@@ -1,5 +1,5 @@
 import { action, Args } from "monkec/base";
-import { ensureCreated, retry, isRetryable, httpFailure } from "monkec/resilience";
+import { ensureOwned, leaveAdopted, retry, isRetryable, httpFailure } from "monkec/resilience";
 import cli from "cli";
 import {
     AWSRoute53Entity,
@@ -66,6 +66,11 @@ export interface RecordDefinition extends AWSRoute53Definition {
 
     /** @description Whether this is a multi-value answer record */
     multi_value_answer?: boolean;
+
+    /**
+     * @description Use a record set with this name, type and set identifier that is in the zone already (made by someone else, or by hand), as it is: Monk never changes or deletes it. Without it, such a record set is refused, even when its values are the same
+     */
+    adopt?: boolean;
 }
 
 export interface RecordState extends AWSRoute53State {
@@ -102,6 +107,11 @@ interface RecordKey {
     setId?: string;
 }
 
+/** Whether a and b name the same record set. */
+function sameKey(a: RecordKey, b: RecordKey): boolean {
+    return a.zoneId === b.zoneId && a.name === b.name && a.recordType === b.recordType && (a.setId ?? "") === (b.setId ?? "");
+}
+
 /** A record set as Route 53 lists it. */
 interface Found {
     block: string;
@@ -113,8 +123,9 @@ interface Found {
  * Creates and manages DNS record sets within a hosted zone. Supports all standard
  * record types (A, AAAA, CNAME, MX, TXT, etc.), alias records, and routing policies
  * (weighted, latency, failover, multi-value answer). Writes use UPSERT; the record
- * is ready once Route 53 reports the change INSYNC. A record set found under the same
- * name, type and set identifier before creating one is used and left in place on delete.
+ * is ready once Route 53 reports the change INSYNC. A record set that is in the zone
+ * already under the same name, type and set identifier is refused unless adopt: true;
+ * then it is used as it is, never changed or deleted.
  *
  * ## Required Permissions
  * - `route53:ChangeResourceRecordSets` — create, update (UPSERT), and delete records
@@ -145,31 +156,41 @@ export class Record extends AWSRoute53Entity<RecordDefinition, RecordState> {
         const key = this.wantedKey();
         this.validate();
 
-        const { resource, adopted } = ensureCreated<Found>({
+        // ownership: state-only. Record sets can't be tagged, so one that is
+        // in the zone before this entity writes it is someone else's (unless
+        // state already records it as this entity's); a write whose answer
+        // was lost is found again by ensureOwned and is this entity's.
+        const before = this.stateKey();
+        const { resource, existing, created } = ensureOwned<Found>({
             find: () => this.findRecord(key),
             create: () => ({ block: "", changeId: this.upsert(key) }),
-            what: `record ${key.name} ${key.recordType}`,
+            owner: this.path,
+            adopt: this.definition.adopt,
+            ownedBefore: !!before && sameKey(before, key) && !this.state.existing,
+            what: `record set ${key.name} ${key.recordType}${key.setId ? ` [${key.setId}]` : ""} in hosted zone ${key.zoneId}`,
         });
 
-        this.state.existing = adopted;
+        this.state.existing = existing;
         this.state.zone_id = key.zoneId;
         this.state.record_name = key.name;
         this.state.record_type = key.recordType;
         this.state.set_identifier = key.setId;
-        if (adopted) {
+        if (existing) {
             const values = xmlTexts(resource.block, "Value");
             this.state.record_values = values;
             this.state.ttl = parseInt(xmlText(resource.block, "TTL") ?? "0", 10) || undefined;
             this.state.is_alias = resource.block.indexOf("<AliasTarget>") >= 0;
             this.state.change_id = undefined;
-            cli.output(`Record ${key.name} ${key.recordType} already exists; using it as it is and leaving it in place on delete`);
             return;
         }
-        this.setFromDefinition(resource.changeId);
+        // Found as this entity's own from an earlier run: bring it to the definition.
+        const changeId = created ? resource.changeId : this.upsert(key);
+        this.setFromDefinition(changeId);
         cli.output(`Record created: ${key.name} ${key.recordType}`);
     }
 
     override update(): void {
+        if (leaveAdopted(this.state.existing, `record set ${this.state.record_name} ${this.state.record_type}`, "update")) return;
         if (!this.state.zone_id || !this.state.record_name || !this.state.record_type) {
             this.create();
             return;
@@ -182,33 +203,31 @@ export class Record extends AWSRoute53Entity<RecordDefinition, RecordState> {
             recordType: this.state.record_type,
             setId: this.state.set_identifier,
         };
-        const moved = old.zoneId !== key.zoneId || old.name !== key.name || old.recordType !== key.recordType || (old.setId ?? "") !== (key.setId ?? "");
 
         // UPSERT writes the record set in place. One under a new name, type
-        // or set identifier replaces the old one, which is deleted first
-        // (a CNAME can't sit beside other types) when it was this entity's
-        // own; a failed step leaves state as it was, and the next try finds
-        // the old one gone.
-        if (moved && !this.state.existing) {
+        // or set identifier replaces the old one, which is deleted first (a
+        // CNAME can't sit beside other types); the new one is then created
+        // as create() does, so a record set someone else has there is
+        // refused rather than overwritten. A failed step leaves state
+        // without the old one, and the next try creates the new one.
+        if (!sameKey(old, key)) {
             cli.output(`Record moved; deleting the old one: ${old.name} ${old.recordType}`);
             this.deleteRecord(old);
+            this.state.zone_id = undefined;
+            this.state.record_name = undefined;
+            this.state.record_type = undefined;
+            this.state.set_identifier = undefined;
+            this.state.change_id = undefined;
+            this.create();
+            return;
         }
-        const changeId = this.upsert(key);
-        if (moved) this.state.existing = false;
-        this.state.zone_id = key.zoneId;
-        this.state.record_name = key.name;
-        this.state.record_type = key.recordType;
-        this.state.set_identifier = key.setId;
-        this.setFromDefinition(changeId);
+        this.setFromDefinition(this.upsert(key));
         cli.output(`Record updated: ${key.name} ${key.recordType}`);
     }
 
     override delete(): void {
         if (!this.state.zone_id || !this.state.record_name || !this.state.record_type) return;
-        if (this.state.existing) {
-            cli.output(`Record was pre-existing, leaving it in place: ${this.state.record_name}`);
-            return;
-        }
+        if (leaveAdopted(this.state.existing, `record set ${this.state.record_name} ${this.state.record_type}`, "delete")) return;
         const deleted = this.deleteRecord({
             zoneId: this.state.zone_id,
             name: this.state.record_name,
@@ -255,7 +274,7 @@ export class Record extends AWSRoute53Entity<RecordDefinition, RecordState> {
             cli.output(`Values: ${xmlTexts(found.block, "Value").join(", ")}`);
         }
         if (this.state.change_id) cli.output(`Last change: ${this.state.change_id} (${changeStatus(this.state.change_id)})`);
-        cli.output(`Pre-existing: ${this.state.existing ?? false}`);
+        cli.output(`Adopted: ${this.state.existing ?? false}`);
     }
 
     @action("get-cost-estimate")

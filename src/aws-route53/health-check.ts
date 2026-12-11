@@ -1,3 +1,4 @@
+// adoption: none, it looks only for a health check carrying its own caller reference (made from its path), left by a create whose answer was lost; health checks have no name, so someone else's is never found or used
 import { action, Args } from "monkec/base";
 import { deleteIfExists, httpFailure } from "monkec/resilience";
 import cli from "cli";

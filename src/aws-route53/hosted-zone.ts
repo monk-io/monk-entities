@@ -1,5 +1,5 @@
 import { action, Args } from "monkec/base";
-import { ensureCreated, deleteIfExists, retry, isRetryable, httpFailure } from "monkec/resilience";
+import { ensureOwned, leaveAdopted, deleteIfExists, retry, isRetryable, httpFailure } from "monkec/resilience";
 import cli from "cli";
 import {
     AWSRoute53Entity,
@@ -46,6 +46,11 @@ export interface HostedZoneDefinition extends AWSRoute53Definition {
 
     /** @description Resource tags */
     tags?: Record<string, string>;
+
+    /**
+     * @description Use a hosted zone of this name (and public or private kind) that someone else made, as it is: Monk never changes or deletes it. Without it, such a zone is refused
+     */
+    adopt?: boolean;
 }
 
 export interface HostedZoneState extends AWSRoute53State {
@@ -79,10 +84,10 @@ interface ZoneInfo {
 /**
  * @description AWS Route 53 Hosted Zone entity.
  * Creates and manages DNS hosted zones (public and private) with tagging support.
- * Supports split-view DNS (same domain, public + private zones). A zone found
- * by name (and public/private kind) before creating one is used and left in place
- * on delete. A zone this entity made is deleted together with all its records
- * except the default SOA and NS.
+ * Supports split-view DNS (same domain, public + private zones). A zone of the
+ * same name (and public/private kind) that someone else made is refused unless
+ * adopt: true; then it is used as it is, never changed or deleted. A zone this
+ * entity made is deleted together with all its records except the default SOA and NS.
  *
  * ## Required Permissions
  * - `route53:CreateHostedZone` — create new hosted zones
@@ -128,26 +133,23 @@ export class HostedZone extends AWSRoute53Entity<HostedZoneDefinition, HostedZon
         const fqdn = normalizeName(zoneName);
         const ref = this.ownReferencePrefix() + Date.now().toString(36) + Math.floor(Math.random() * 0x100000).toString(36);
 
-        const { resource, adopted } = ensureCreated<ZoneInfo>({
+        // ownership: the caller reference, which starts with a prefix made from this entity's path.
+        const { resource, existing } = ensureOwned<ZoneInfo>({
             find: () => this.findZone(fqdn),
             create: () => this.createZone(fqdn, ref),
+            ownerOf: (z) => (z.callerReference.startsWith(this.ownReferencePrefix()) ? this.path : undefined),
+            owner: this.path,
+            adopt: this.definition.adopt,
             what: `hosted zone ${fqdn}`,
         });
-        // A zone whose caller reference this entity made is its own: left by
-        // an earlier create whose step failed after the zone was made.
-        const own = resource.callerReference.startsWith(this.ownReferencePrefix());
-        this.state.existing = adopted && !own;
+        this.state.existing = existing;
         this.state.zone_id = resource.zoneId;
         this.state.zone_name = resource.zoneName;
         this.state.name_servers = resource.nameServers;
         this.state.record_set_count = resource.recordSetCount;
         this.state.change_id = resource.changeId;
 
-        if (this.state.existing) {
-            cli.output(`Hosted zone ${fqdn} already exists (${resource.zoneId}); using it and leaving it in place on delete`);
-        } else {
-            cli.output(`Hosted zone ${fqdn}: ${resource.zoneId}`);
-        }
+        cli.output(`Hosted zone ${fqdn}: ${resource.zoneId}`);
 
         const tags = flatTags(this.definition.tags);
         if (Object.keys(tags).length > 0 && !this.state.existing) syncTags("hostedzone", resource.zoneId, tags, true);
@@ -155,6 +157,7 @@ export class HostedZone extends AWSRoute53Entity<HostedZoneDefinition, HostedZon
     }
 
     override update(): void {
+        if (leaveAdopted(this.state.existing, `hosted zone ${this.state.zone_name ?? this.definition.zone_name}`, "update")) return;
         if (!this.state.zone_id) {
             this.create();
             return;
@@ -175,10 +178,7 @@ export class HostedZone extends AWSRoute53Entity<HostedZoneDefinition, HostedZon
             cli.output(`Updated hosted zone comment`);
         }
 
-        const tags = flatTags(this.definition.tags);
-        if (Object.keys(tags).length > 0 || !this.state.existing) {
-            syncTags("hostedzone", zoneId, tags, !this.state.existing);
-        }
+        syncTags("hostedzone", zoneId, flatTags(this.definition.tags), true);
 
         const zone = this.getZone(zoneId);
         if (zone) this.setFromZone(zone);
@@ -186,10 +186,7 @@ export class HostedZone extends AWSRoute53Entity<HostedZoneDefinition, HostedZon
 
     override delete(): void {
         if (!this.state.zone_id) return;
-        if (this.state.existing) {
-            cli.output(`Hosted zone was pre-existing, leaving it in place: ${this.state.zone_id}`);
-            return;
-        }
+        if (leaveAdopted(this.state.existing, `hosted zone ${this.state.zone_name ?? this.state.zone_id}`, "delete")) return;
         const zoneId = this.state.zone_id;
         cli.output(`Deleting hosted zone: ${zoneId}`);
 
@@ -296,7 +293,7 @@ export class HostedZone extends AWSRoute53Entity<HostedZoneDefinition, HostedZon
 
     @action("costs")
     costs(): void {
-        if (!this.state.zone_id) {
+        if (!this.state.zone_id || this.state.existing) {
             cli.output(JSON.stringify({ type: "aws-route53-hosted-zone", costs: { month: { amount: "0", currency: "USD" } } }));
             return;
         }
@@ -412,7 +409,7 @@ export class HostedZone extends AWSRoute53Entity<HostedZoneDefinition, HostedZon
             parts.push(`  </HostedZoneConfig>`);
         }
         parts.push(`</CreateHostedZoneRequest>`);
-        // Not resent when its answer is lost: ensureCreated looks the zone up instead.
+        // Not resent when its answer is lost: ensureOwned looks the zone up instead.
         const answer = route53Send("CreateHostedZone", "POST", "/hostedzone", parts.join("\n"));
         const zone = this.zoneFrom(answer.body);
         if (!zone) malformed("CreateHostedZone answer has no zone", "POST", "/hostedzone", answer);
