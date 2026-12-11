@@ -1,6 +1,7 @@
 // Tests for the registry entity, run by `monk entity test src/aws-glue-schema-registry`,
 // against the fake Glue API in fake-glue.ts.
 import { test, expect, json, Test } from "monk/test";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
 import { Registry, RegistryDefinition } from "../registry.ts";
 import { glue, preexistingRegistry, isCall, GLUE } from "./fake-glue.ts";
 
@@ -75,11 +76,11 @@ test("a registry_name change is refused", (t) => {
     expect(() => r.update()).toThrow(/cannot be renamed/);
 }, { explore: false });
 
-test("a registry that exists is adopted as it is, and left in place on delete", (t) => {
+test("a registry that exists is adopted as it is with adopt: true, and left in place on delete", (t) => {
     aws(t);
     const api = t.use(glue);
     preexistingRegistry(api.state, "events");
-    const r = t.entity(Registry, REGISTRY);
+    const r = t.entity(Registry, { ...REGISTRY, adopt: true });
     r.create();
     expect(r.state.existing).toBe(true);
     expect(api.state.registries.get("events")?.description).toBe("someone else's");
@@ -182,3 +183,17 @@ test("an AWS error is reported with its type and message", (t) => {
     const r = t.entity(Registry, REGISTRY);
     expect(() => r.create()).toThrow(/400 AccessDeniedException: not allowed/);
 }, { explore: false });
+
+// The adoption rule (doc/resilience.md): someone else's registry is refused
+// without adopt: true, used as it is with it, and a registry whose create
+// answer was lost is this entity's.
+let contractApi: any;
+adoptionContract("a Glue schema registry", {
+    entity: Registry,
+    definition: REGISTRY,
+    setup: (t) => { aws(t); contractApi = t.use(glue); },
+    foreign: (_t) => { preexistingRegistry(contractApi.state, "events"); },
+    exists: (_t) => contractApi.state.registries.has("events"),
+    writes: (_t) => contractApi.state.changes.length,
+    loseCreate: (_t) => contractApi.fault("POST /", "lost", { times: 1, when: (req: any) => isCall(req, "CreateRegistry") }),
+});

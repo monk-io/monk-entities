@@ -1,5 +1,6 @@
 // Tests for the schema entity, against the fake Glue API in fake-glue.ts.
 import { test, expect, Test } from "monk/test";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
 import { Schema, SchemaDefinition } from "../schema.ts";
 import { glue, preexistingRegistry, preexistingSchema, isCall } from "./fake-glue.ts";
 import { V1, V2, BAD } from "./defs.ts";
@@ -128,15 +129,18 @@ test("schema_name, registry_name and data_format cannot change", (t) => {
     expect(() => s.update()).toThrow(/cannot be changed/);
 }, { explore: false });
 
-test("a schema that exists is adopted as it is, and left in place on delete", (t) => {
+test("a schema that exists is adopted as it is with adopt: true, and left in place on delete", (t) => {
     aws(t);
     const api = t.use(glue);
     preexistingSchema(api.state, "events", "clicks", V1);
-    const s = t.entity(Schema, { ...SCHEMA, schema_definition: V2 });
+    const s = t.entity(Schema, { ...SCHEMA, schema_definition: V2, adopt: true });
     s.create();
     s.waitReady();
     expect(s.state.existing).toBe(true);
     expect(s.state.schema_version_number).toBe(1);
+    expect(api.state.schemas.get("events/clicks")!.versions.length).toBe(1);
+    // Update registers no version and changes nothing in it.
+    s.update();
     expect(api.state.schemas.get("events/clicks")!.versions.length).toBe(1);
     s.waitDeleted();
     expect(api.state.schemas.has("events/clicks")).toBe(true);
@@ -221,3 +225,17 @@ test("actions on a schema not created say so", (t) => {
     const s = t.entity(Schema, SCHEMA);
     expect(() => s.do("get-info")).toThrow(/not created/);
 }, { explore: false });
+
+// The adoption rule (doc/resilience.md): someone else's schema is refused
+// without adopt: true, used as it is with it, and a schema whose create
+// answer was lost is this entity's.
+let contractApi: any;
+adoptionContract("a Glue schema", {
+    entity: Schema,
+    definition: SCHEMA,
+    setup: (t) => { aws(t); contractApi = t.use(glue); preexistingRegistry(contractApi.state, "events"); },
+    foreign: (_t) => { preexistingSchema(contractApi.state, "events", "clicks", V1); },
+    exists: (_t) => contractApi.state.schemas.has("events/clicks"),
+    writes: (_t) => contractApi.state.changes.length,
+    loseCreate: (_t) => contractApi.fault("POST /", "lost", { times: 1, when: (req: any) => isCall(req, "CreateSchema") }),
+});

@@ -134,7 +134,7 @@ function versionView(s: FakeSchema, v: FakeVersion) {
     };
 }
 
-function addVersion(st: GlueState, s: FakeSchema, def: string): FakeVersion {
+export function addVersion(st: GlueState, s: FakeSchema, def: string): FakeVersion {
     const v: FakeVersion = {
         id: `00000000-0000-0000-0000-${String(++st.next).padStart(12, "0")}`,
         number: s.next++,

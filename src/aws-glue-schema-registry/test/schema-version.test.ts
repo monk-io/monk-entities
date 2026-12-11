@@ -1,7 +1,8 @@
 // Tests for the schema-version entity, against the fake Glue API in fake-glue.ts.
 import { test, expect, Test } from "monk/test";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
 import { SchemaVersion, SchemaVersionDefinition } from "../schema-version.ts";
-import { glue, preexistingSchema, isCall, GlueState, FakeVersion } from "./fake-glue.ts";
+import { glue, preexistingSchema, addVersion, isCall, GlueState, FakeVersion } from "./fake-glue.ts";
 import { V1, V2, V3, BAD } from "./defs.ts";
 
 const VERSION: SchemaVersionDefinition = {
@@ -66,15 +67,17 @@ test("an incompatible version is refused, and the failed version removed", (t) =
     expect(schema.versions.length).toBe(1);
 }, { explore: false });
 
-test("a version that holds the definition already is adopted and kept on delete", (t) => {
+test("a version that holds the definition already is adopted with adopt: true and kept on delete", (t) => {
     aws(t);
     const api = t.use(glue);
     const schema = setup(api.state);
-    const v = t.entity(SchemaVersion, { ...VERSION, schema_definition: V1 });
+    const v = t.entity(SchemaVersion, { ...VERSION, schema_definition: V1, adopt: true });
     v.create();
     v.waitReady();
     expect(v.state.existing).toBe(true);
     expect(v.state.version_number).toBe(1);
+    expect(schema.versions[0].metadata.length).toBe(0);
+    v.update();
     expect(schema.versions[0].metadata.length).toBe(0);
     v.waitDeleted();
     expect(schema.versions.length).toBe(1);
@@ -206,3 +209,17 @@ test("actions on a version not registered say so", (t) => {
     const v = t.entity(SchemaVersion, VERSION);
     expect(() => v.do("get-info")).toThrow(/not created/);
 }, { explore: false });
+
+// The adoption rule (doc/resilience.md): a version holding the definition
+// that someone else registered is refused without adopt: true, used as it is
+// with it, and a version whose register answer was lost is this entity's.
+let contractApi: any;
+adoptionContract("a Glue schema version", {
+    entity: SchemaVersion,
+    definition: VERSION,
+    setup: (t) => { aws(t); contractApi = t.use(glue); setup(contractApi.state); },
+    foreign: (_t) => { addVersion(contractApi.state, contractApi.state.schemas.get("events/clicks"), V2); },
+    exists: (_t) => contractApi.state.schemas.get("events/clicks").versions.some((v: FakeVersion) => v.definition === V2),
+    writes: (_t) => contractApi.state.changes.length,
+    loseCreate: (_t) => contractApi.fault("POST /", "lost", { times: 1, when: (req: any) => isCall(req, "RegisterSchemaVersion") }),
+});
