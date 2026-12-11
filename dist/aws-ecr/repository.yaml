@@ -24,7 +24,7 @@ repository:
       Works with:
       - `aws-lambda/lambda-function` - container image functions pull from `state.repository_uri` (let lambda.amazonaws.com pull in repository_policy)
       - `aws-iam/iam-policy` - grant push or pull on `state.repository_arn`
-    version-hash: 142ebace2e9e
+    version-hash: 18f2fb0723b0
   schema:
     region:
       type: string
@@ -65,6 +65,9 @@ repository:
     force_delete:
       type: boolean
       description: 'Delete the repository''s images with it; without this, deleting a repository that holds images fails'
+    docker_password_secret:
+      type: string
+      description: 'Name of a Monk secret the docker-login action writes the registry password to (valid 12 hours, as ECR passwords are); removed when the entity is deleted'
     required:
       - region
       - repository_name
@@ -72,6 +75,12 @@ repository:
     repository_name:
       type: string
       description: Repository name
+    docker_password_secret:
+      type: string
+      description: The Monk secret docker-login last wrote the registry password to
+    docker_password_expires_at:
+      type: string
+      description: When that password expires (ISO 8601)
     repository_uri:
       type: string
       description: 'URI to push and pull, e.g. 123456789012.dkr.ecr.us-east-1.amazonaws.com/my-app'
@@ -95,6 +104,7 @@ repository:
       description: 'Number of images, as last counted by list-images or the cost actions'
   lifecycle:
     sync: <<< repository-sync.js
+    docker-login: ''
     list-images: ''
     get-cost-estimate: ''
     costs: ''
@@ -107,5 +117,6 @@ repository:
     - monkec/base
     - monkec/resilience
     - cli
+    - secret
     - aws-ecr/ecr-base
     - aws-ecr/ecr-pricing

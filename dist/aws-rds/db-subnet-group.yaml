@@ -21,7 +21,7 @@ db-subnet-group:
 
       A subnet group that exists already and was not made by this entity is
       adopted: it is not modified and not deleted.
-    version-hash: 8cc13cdf608f
+    version-hash: b4a1ffe19500
   schema:
     region:
       type: string

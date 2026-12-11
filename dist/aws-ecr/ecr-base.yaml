@@ -3,5 +3,5 @@ namespace: aws-ecr
 ecr-base:
   defines: module
   metadata:
-    version-hash: 142ebace2e9e
+    version-hash: 18f2fb0723b0
   source: <<< ecr-base.js

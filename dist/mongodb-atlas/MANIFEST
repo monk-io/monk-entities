@@ -1,4 +1,4 @@
 REPO mongodb-atlas
 VERSION_HASH c8b3ca89814c
-LOAD cluster.yaml cluster-identity.yaml access-list-key.yaml common.yaml user.yaml ip-access-list-entry.yaml atlas-base.yaml access-list-attrs.yaml project.yaml
-RESOURCES project-sync.js user-sync.js common.js cluster-sync.js ip-access-list-entry-sync.js cluster-identity.js access-list-attrs.js atlas-base.js access-list-key.js
+LOAD access-list-key.yaml atlas-base.yaml common.yaml cluster.yaml project.yaml ip-access-list-entry.yaml cluster-identity.yaml user.yaml access-list-attrs.yaml
+RESOURCES cluster-identity.js project-sync.js user-sync.js cluster-sync.js atlas-base.js access-list-attrs.js ip-access-list-entry-sync.js common.js access-list-key.js

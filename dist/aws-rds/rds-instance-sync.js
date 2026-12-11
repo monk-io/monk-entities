@@ -137,6 +137,7 @@ var _RDSInstance = class _RDSInstance extends (_a = AWSRDSRegionalEntity, _waitS
     }
     generated = generated.slice(0, 20);
     secret.set(this.secretRef, generated);
+    this.state.password_generated = true;
     return generated;
   }
   createParams(password, securityGroupIds) {
@@ -362,6 +363,25 @@ var _RDSInstance = class _RDSInstance extends (_a = AWSRDSRegionalEntity, _waitS
       throw e;
     }
   }
+  /**
+   * Removes the password secret once the instance is gone, if this entity
+   * generated the password and no final snapshot was kept: an instance
+   * restored from a snapshot has its master password, so it stays then.
+   * A password the user put in the secret is theirs, and stays too.
+   */
+  removeGeneratedPassword() {
+    if (!this.state.password_generated || this.state.existing) return;
+    if (!(this.definition.skip_final_snapshot ?? true)) {
+      cli.output(`kept Monk secret ${this.secretRef}: it holds the password of the final snapshot`);
+      return;
+    }
+    try {
+      secret.remove(this.secretRef);
+      cli.output(`removed Monk secret ${this.secretRef}`);
+    } catch (_e) {
+    }
+    this.state.password_generated = void 0;
+  }
   /** Deleted once the instance is gone and its own security group with it. */
   checkDeleted() {
     if (!this.state.existing && this.state.db_instance_identifier) {
@@ -386,6 +406,7 @@ var _RDSInstance = class _RDSInstance extends (_a = AWSRDSRegionalEntity, _waitS
     }
     this.state.created_security_group_id = void 0;
     this.state.created_security_group_existing = void 0;
+    this.removeGeneratedPassword();
     this.state.db_instance_identifier = void 0;
     this.state.db_instance_status = void 0;
     this.state.endpoint_address = void 0;

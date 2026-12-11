@@ -3,5 +3,5 @@ VERSION_HASH d7705b86803d
 DESCRIPTION Global CDN and edge delivery: distributions and origin access controls (OAC) for private S3 origins.
 HOSTING managed
 TAGS aws,cloudfront,cdn,edge,oac,static-site
-LOAD cloud-front-distribution.yaml common.yaml origin-access-control.yaml cloudfront-api.yaml cloudfront-base.yaml
-RESOURCES common.js cloudfront-base.js cloudfront-api.js cloud-front-distribution-sync.js origin-access-control-sync.js
+LOAD cloud-front-distribution.yaml cloudfront-api.yaml common.yaml cloudfront-base.yaml origin-access-control.yaml
+RESOURCES cloudfront-base.js origin-access-control-sync.js cloudfront-api.js cloud-front-distribution-sync.js common.js

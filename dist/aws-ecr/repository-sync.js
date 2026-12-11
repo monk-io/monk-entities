@@ -55,6 +55,7 @@ const action = base.action;
 const resilience = require("monkec/resilience");
 const ensureCreated = resilience.ensureCreated;
 const cli = require("cli");
+const secret = require("secret");
 const ecrBase = require("aws-ecr/ecr-base");
 const ECREntity = ecrBase.ECREntity;
 const awsErrorType = ecrBase.awsErrorType;
@@ -66,8 +67,8 @@ const storagePrice = ecrPricing.storagePrice;
 var OWNER_TAG = "monk.io/owner";
 var NAME_PATTERN = /^(?:[a-z0-9]+(?:[._-][a-z0-9]+)*\/)*[a-z0-9]+(?:[._-][a-z0-9]+)*$/;
 var GB = 1024 * 1024 * 1024;
-var _costs_dec, _getCostEstimate_dec, _listImagesAction_dec, _a, _init;
-var _Repository = class _Repository extends (_a = ECREntity, _listImagesAction_dec = [action("list-images")], _getCostEstimate_dec = [action("get-cost-estimate")], _costs_dec = [action("costs")], _a) {
+var _costs_dec, _getCostEstimate_dec, _listImagesAction_dec, _dockerLogin_dec, _a, _init;
+var _Repository = class _Repository extends (_a = ECREntity, _dockerLogin_dec = [action("docker-login")], _listImagesAction_dec = [action("list-images")], _getCostEstimate_dec = [action("get-cost-estimate")], _costs_dec = [action("costs")], _a) {
   constructor() {
     super(...arguments);
     __runInitializers(_init, 5, this);
@@ -135,6 +136,7 @@ var _Repository = class _Repository extends (_a = ECREntity, _listImagesAction_d
     this.converge(live, false);
   }
   delete() {
+    this.dropDockerPassword();
     const name = this.state.repository_name;
     if (!name || !this.state.repository_arn) {
       cli.output("repository was never created; nothing to delete");
@@ -162,6 +164,35 @@ var _Repository = class _Repository extends (_a = ECREntity, _listImagesAction_d
   checkReadiness() {
     if (!this.state.repository_arn) return false;
     return this.describe(this.state.repository_name ?? this.definition.repository_name) !== null;
+  }
+  dockerLogin(args) {
+    const name = args?.secret || this.definition.docker_password_secret;
+    if (!name) throw new Error("say which Monk secret to write the password to: docker_password_secret, or the secret argument");
+    if (!this.state.repository_uri) throw new Error("the repository is not created yet");
+    const out = this.send("GetAuthorizationToken", {}, true);
+    const data = out?.authorizationData?.[0];
+    if (!data?.authorizationToken) throw new Error("ECR returned no authorization token");
+    const decoded = base64Decode(String(data.authorizationToken));
+    const colon = decoded.indexOf(":");
+    if (colon < 0) throw new Error("ECR returned an authorization token that is not user:password");
+    if (this.state.docker_password_secret && this.state.docker_password_secret !== name) this.dropDockerPassword();
+    secret.set(name, decoded.slice(colon + 1));
+    const registry = this.state.repository_uri.split("/")[0];
+    this.state.docker_password_secret = name;
+    this.state.docker_password_expires_at = data.expiresAt ? new Date(Number(data.expiresAt) * 1e3).toISOString() : void 0;
+    cli.output(`wrote a password for ${registry} to secret ${name}, valid until ${this.state.docker_password_expires_at ?? "ECR's 12-hour limit"}`);
+    cli.output(`log in with: docker login --username ${decoded.slice(0, colon)} --password-stdin ${registry}`);
+  }
+  /** Removes the password secret docker-login wrote. */
+  dropDockerPassword() {
+    const name = this.state.docker_password_secret;
+    if (!name) return;
+    try {
+      secret.remove(name);
+    } catch (_e) {
+    }
+    this.state.docker_password_secret = void 0;
+    this.state.docker_password_expires_at = void 0;
   }
   listImagesAction(_args) {
     if (!this.state.repository_arn) {
@@ -338,6 +369,7 @@ var _Repository = class _Repository extends (_a = ECREntity, _listImagesAction_d
   }
 };
 _init = __decoratorStart(_a);
+__decorateElement(_init, 1, "dockerLogin", _dockerLogin_dec, _Repository);
 __decorateElement(_init, 1, "listImagesAction", _listImagesAction_dec, _Repository);
 __decorateElement(_init, 1, "getCostEstimate", _getCostEstimate_dec, _Repository);
 __decorateElement(_init, 1, "costs", _costs_dec, _Repository);
@@ -411,6 +443,23 @@ function canonicalJson(text) {
   return JSON.stringify(sort(v));
 }
 __name(canonicalJson, "canonicalJson");
+var B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+function base64Decode(input) {
+  const clean = input.replace(/[^A-Za-z0-9+/]/g, "");
+  let out = "";
+  let bits = 0;
+  let value = 0;
+  for (let i = 0; i < clean.length; i++) {
+    value = value << 6 | B64.indexOf(clean.charAt(i));
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      out += String.fromCharCode(value >> bits & 255);
+    }
+  }
+  return out;
+}
+__name(base64Decode, "base64Decode");
 
 
 
