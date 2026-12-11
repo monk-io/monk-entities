@@ -41,6 +41,8 @@ namespace: aws-acm-examples
 
 site-cert:
   defines: aws-acm/certificate
+  permissions:
+    cloud: [aws]
   region: us-east-1
   domain_name: example.com
   subject_alternative_names:

@@ -2,6 +2,8 @@
 
 This directory contains **production-ready** AWS S3 (Simple Storage Service) entities for the Monk orchestrator platform. The entities provide complete lifecycle management for S3 buckets and static file deployments including creation, configuration, deletion, readiness checks, and comprehensive S3 operations.
 
+> **AWS credentials:** every instance needs `permissions: {cloud: [aws]}`, as in the examples here. Monk 4 gives an entity only the cloud access its own instance grants, so without it the entity fails at its first AWS call (the error says it "may not use cloud"). Deploying with monk-agent, also put a `PROVIDER aws` line in your MANIFEST.
+
 ## 🎯 Status: Production Ready ✅
 
 - ✅ **Fully Functional**: All lifecycle operations and custom actions working
@@ -53,6 +55,8 @@ The S3 bucket entity (`aws-s3/s3-bucket`) provides comprehensive bucket lifecycl
 ```yaml
 my-bucket:
   defines: aws-s3/s3-bucket
+  permissions:
+    cloud: [aws]
   region: us-east-1
   bucket_name: my-unique-bucket-name
   versioning: false
@@ -68,6 +72,8 @@ my-bucket:
 ```yaml
 my-website-bucket:
   defines: aws-s3/s3-bucket
+  permissions:
+    cloud: [aws]
   region: us-west-2
   bucket_name: my-website-assets
   versioning: true
@@ -90,6 +96,8 @@ my-website-bucket:
 ```yaml
 my-data-bucket:
   defines: aws-s3/s3-bucket
+  permissions:
+    cloud: [aws]
   region: us-east-1
   bucket_name: my-data-archive
   versioning: true
@@ -119,6 +127,8 @@ my-data-bucket:
 ```yaml
 my-secure-bucket:
   defines: aws-s3/s3-bucket
+  permissions:
+    cloud: [aws]
   region: us-east-1
   bucket_name: my-secure-documents
   versioning: true
@@ -221,6 +231,8 @@ while the distribution waits for the bucket.
 ```yaml
 site-bucket-policy:
   defines: aws-s3/bucket-policy
+  permissions:
+    cloud: [aws]
   region: us-east-1
   bucket_name: my-site-bucket
   cloudfront_distribution_arn: <- connection-target("cdn") entity-state get-member("distribution_arn")
@@ -279,6 +291,8 @@ own.
 ```yaml
 site:
   defines: aws-s3/site-deployment
+  permissions:
+    cloud: [aws]
   region: us-east-1
   bucket_name: my-site-bucket
   blob_name: my-site-build

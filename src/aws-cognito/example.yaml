@@ -7,6 +7,8 @@ namespace: my-app
 # The Lambda function the CustomMessage trigger invokes.
 custom-message-fn:
   defines: aws-lambda/lambda-function
+  permissions:
+    cloud: [aws]
   region: us-east-1
   blob_name: custom-message-code
   function_name: my-app-custom-message
@@ -19,6 +21,8 @@ custom-message-fn:
 # User Pool
 user-pool:
   defines: aws-cognito/user-pool
+  permissions:
+    cloud: [aws]
   region: us-east-1
   pool_name: my-app-users
   mfa_configuration: "OFF"
@@ -60,6 +64,8 @@ user-pool:
 # Cognito must be allowed to invoke the trigger function.
 custom-message-permission:
   defines: aws-lambda/permission
+  permissions:
+    cloud: [aws]
   region: us-east-1
   function_name: my-app-custom-message
   statement_id: cognito-custom-message
@@ -80,6 +86,8 @@ custom-message-permission:
 # Resource server for the API, with custom scopes api/read and api/write
 api-resource-server:
   defines: aws-cognito/resource-server
+  permissions:
+    cloud: [aws]
   region: us-east-1
   user_pool_id: <- connection-target("pool") entity-state get-member("user_pool_id")
   identifier: api
@@ -102,6 +110,8 @@ api-resource-server:
 # Hosted UI / OAuth token endpoint (needed for client_credentials)
 auth-domain:
   defines: aws-cognito/user-pool-domain
+  permissions:
+    cloud: [aws]
   region: us-east-1
   user_pool_id: <- connection-target("pool") entity-state get-member("user_pool_id")
   domain: my-app-auth-example
@@ -118,6 +128,8 @@ auth-domain:
 # Public web client (SPA): no secret, authorization code flow
 web-client:
   defines: aws-cognito/user-pool-client
+  permissions:
+    cloud: [aws]
   region: us-east-1
   user_pool_id: <- connection-target("pool") entity-state get-member("user_pool_id")
   client_name: my-app-web
@@ -155,6 +167,8 @@ web-client:
 # state holds only that name (client_secret_ref), never the secret.
 m2m-client:
   defines: aws-cognito/user-pool-client
+  permissions:
+    cloud: [aws]
   region: us-east-1
   user_pool_id: <- connection-target("pool") entity-state get-member("user_pool_id")
   client_name: my-app-m2m
@@ -233,6 +247,8 @@ api-service:
 # Identity Pool federating the user pool for temporary AWS credentials
 identity-pool:
   defines: aws-cognito/identity-pool
+  permissions:
+    cloud: [aws]
   region: us-east-1
   identity_pool_name: my_app_identities
   allow_unauthenticated_identities: false
@@ -256,6 +272,8 @@ identity-pool:
 # Google social sign-in for the user pool
 google-identity-provider:
   defines: aws-cognito/identity-provider
+  permissions:
+    cloud: [aws]
   region: us-east-1
   user_pool_id: <- connection-target("pool") entity-state get-member("user_pool_id")
   provider_name: Google

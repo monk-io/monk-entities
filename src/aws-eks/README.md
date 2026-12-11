@@ -7,6 +7,8 @@ and the k8s entities reach it as that identity with `eks_cluster` and
 `eks_region`. A cluster can also write a kubeconfig to a Monk secret
 (`kubeconfig_secret`) for k8s entities that take one; it holds no token.
 
+> **AWS credentials:** every instance needs `permissions: {cloud: [aws]}`, as in the examples here. Monk 4 gives an entity only the cloud access its own instance grants, so without it the entity fails at its first AWS call (the error says it "may not use cloud"). Deploying with monk-agent, also put a `PROVIDER aws` line in your MANIFEST.
+
 The package runs on Monk's TypeScript runtime (paserati); it is not built
 with monkec.
 

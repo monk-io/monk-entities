@@ -14,6 +14,8 @@ namespace: ecommerce-prod
 # Main website CDN with multiple origins
 ecommerce-cdn:
   defines: aws-cloudfront/distribution
+  permissions:
+    cloud: [aws]
   region: us-east-1
   comment: "E-commerce site CDN with API and static content"
   enabled: true
@@ -156,6 +158,8 @@ namespace: spa-prod
 # SPA distribution with API proxy
 spa-app-cdn:
   defines: aws-cloudfront/distribution
+  permissions:
+    cloud: [aws]
   region: us-east-1
   comment: "React SPA with API backend"
   enabled: true
@@ -256,6 +260,8 @@ namespace: streaming-prod
 # Video streaming CDN
 video-streaming-cdn:
   defines: aws-cloudfront/distribution
+  permissions:
+    cloud: [aws]
   region: us-east-1
   comment: "Video streaming platform CDN"
   enabled: true
@@ -355,6 +361,8 @@ namespace: api-prod
 # API acceleration CDN
 api-acceleration-cdn:
   defines: aws-cloudfront/distribution
+  permissions:
+    cloud: [aws]
   region: us-east-1
   comment: "Global API acceleration"
   enabled: true
@@ -444,6 +452,8 @@ namespace: myapp-deploy
 # Environment-specific CDN
 myapp-cdn:
   defines: aws-cloudfront/distribution
+  permissions:
+    cloud: [aws]
   region: us-east-1
   comment: "Application CDN - ${ENVIRONMENT}"
   enabled: true
@@ -486,6 +496,8 @@ namespace: bluegreen-deploy
 # Blue environment CDN
 app-cdn-blue:
   defines: aws-cloudfront/distribution
+  permissions:
+    cloud: [aws]
   region: us-east-1
   comment: "Blue environment CDN"
   enabled: true
@@ -517,6 +529,8 @@ app-cdn-blue:
 # Green environment CDN
 app-cdn-green:
   defines: aws-cloudfront/distribution
+  permissions:
+    cloud: [aws]
   region: us-east-1
   comment: "Green environment CDN"
   enabled: false  # Start disabled
@@ -586,11 +600,15 @@ monk logs myapp-prod/app-cdn
 # Cost-optimized for regional audience
 regional-cdn:
   defines: aws-cloudfront/distribution
+  permissions:
+    cloud: [aws]
   price_class: "PriceClass_100"  # US, Canada, Europe
   
 # Global reach for international business
 global-cdn:
   defines: aws-cloudfront/distribution
+  permissions:
+    cloud: [aws]
   price_class: "PriceClass_All"  # All edge locations
 ```
 
@@ -600,6 +618,8 @@ global-cdn:
 # Optimized TTL settings for different content types
 optimized-cdn:
   defines: aws-cloudfront/distribution
+  permissions:
+    cloud: [aws]
   
   cache_behaviors:
     # Static assets - long caching
@@ -629,6 +649,8 @@ optimized-cdn:
 # Secure S3 origin access
 secure-s3-cdn:
   defines: aws-cloudfront/distribution
+  permissions:
+    cloud: [aws]
   
   origins:
     - id: "secure-s3"
@@ -644,6 +666,8 @@ secure-s3-cdn:
 # Security-focused distribution
 security-cdn:
   defines: aws-cloudfront/distribution
+  permissions:
+    cloud: [aws]
   
   default_cache_behavior:
     target_origin_id: "app-origin"
@@ -670,6 +694,8 @@ security-cdn:
 # Primary region CDN
 primary-cdn:
   defines: aws-cloudfront/distribution
+  permissions:
+    cloud: [aws]
   
   origins:
     - id: "primary-origin"
@@ -697,6 +723,8 @@ primary-cdn:
 # CDN for microservices with path-based routing
 microservices-cdn:
   defines: aws-cloudfront/distribution
+  permissions:
+    cloud: [aws]
   
   origins:
     - id: "user-service"

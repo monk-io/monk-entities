@@ -5,6 +5,8 @@ It creates the queue, keeps its attributes and tags in line with the
 definition, deletes it with the entity, and has actions to send, receive and
 purge messages and to estimate costs.
 
+> **AWS credentials:** every instance needs `permissions: {cloud: [aws]}`, as in the examples here. Monk 4 gives an entity only the cloud access its own instance grants, so without it the entity fails at its first AWS call (the error says it "may not use cloud"). Deploying with monk-agent, also put a `PROVIDER aws` line in your MANIFEST.
+
 Requests go to the SQS JSON API (`X-Amz-Target: AmazonSQS.<Action>`), signed
 with the cluster's AWS credentials (`monk cluster provider add -p aws`).
 

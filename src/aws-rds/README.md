@@ -5,6 +5,8 @@ that let clients reach an instance. All requests go to the RDS and EC2 Query
 APIs in the entity's region, signed with the Monk cluster's AWS credentials
 (`monk cluster provider add -p aws`); entities need `permissions: cloud: [aws]`.
 
+> **AWS credentials:** every instance needs `permissions: {cloud: [aws]}`, as in the examples here. Monk 4 gives an entity only the cloud access its own instance grants, so without it the entity fails at its first AWS call (the error says it "may not use cloud"). Deploying with monk-agent, also put a `PROVIDER aws` line in your MANIFEST.
+
 | Entity | What it manages |
 |---|---|
 | `aws-rds/rds-instance` | A DB instance (MySQL, PostgreSQL, MariaDB, Oracle, SQL Server), its master password in a Monk secret, and optionally its own security group |

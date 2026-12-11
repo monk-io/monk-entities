@@ -2,6 +2,8 @@
 
 This entity manages AWS Lambda functions using the AWS REST API. The Lambda code is stored in blobs and deployed using the built-in blob storage system.
 
+> **AWS credentials:** every instance needs `permissions: {cloud: [aws]}`, as in the examples here. Monk 4 gives an entity only the cloud access its own instance grants, so without it the entity fails at its first AWS call (the error says it "may not use cloud"). Deploying with monk-agent, also put a `PROVIDER aws` line in your MANIFEST.
+
 ## Features
 
 - **Function Lifecycle Management**: Create, update, and delete Lambda functions
@@ -56,6 +58,8 @@ refused the same way.
 ```yaml
 cognito-pre-signup-permission:
   defines: aws-lambda/permission
+  permissions:
+    cloud: [aws]
   region: us-east-1
   function_name: <- connection-target("fn") entity-state get-member("function_name")
   statement_id: allow-cognito-pre-signup
@@ -99,6 +103,8 @@ retried.
 ```yaml
 run-migrations:
   defines: aws-lambda/invocation
+  permissions:
+    cloud: [aws]
   region: us-east-1
   function_name: <- connection-target("fn") entity-state get-member("function_name")
   payload: '{"action": "migrate"}'
@@ -125,6 +131,8 @@ namespace: my-app
 
 my-lambda:
   defines: aws-lambda/function
+  permissions:
+    cloud: [aws]
   region: us-east-1
   blob_name: my-lambda-code
   function_name: my-lambda-function
@@ -143,6 +151,8 @@ namespace: my-app
 
 advanced-lambda:
   defines: aws-lambda/function
+  permissions:
+    cloud: [aws]
   region: us-west-2
   blob_name: advanced-lambda-code
   function_name: advanced-lambda-function
@@ -187,6 +197,8 @@ namespace: my-app
 
 container-lambda:
   defines: aws-lambda/function
+  permissions:
+    cloud: [aws]
   region: eu-west-1
   image_uri: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/my-lambda:latest
   function_name: container-lambda-function
@@ -403,6 +415,8 @@ namespace: hello-world
 
 hello-lambda:
   defines: aws-lambda/function
+  permissions:
+    cloud: [aws]
   region: us-east-1
   blob_name: hello-world-code
   function_name: hello-world
@@ -420,6 +434,8 @@ namespace: data-processor
 
 processor-lambda:
   defines: aws-lambda/function
+  permissions:
+    cloud: [aws]
   region: us-west-2
   blob_name: processor-code
   function_name: data-processor
@@ -445,6 +461,8 @@ namespace: api
 
 api-lambda:
   defines: aws-lambda/function
+  permissions:
+    cloud: [aws]
   region: eu-central-1
   blob_name: api-code
   function_name: api-handler

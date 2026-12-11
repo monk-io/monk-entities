@@ -3,6 +3,8 @@
 Requests public TLS certificates from AWS Certificate Manager (ACM),
 validated by DNS. The certificate is ready once ACM has issued it.
 
+> **AWS credentials:** every instance needs `permissions: {cloud: [aws]}`, as in the examples here. Monk 4 gives an entity only the cloud access its own instance grants, so without it the entity fails at its first AWS call (the error says it "may not use cloud"). Deploying with monk-agent, also put a `PROVIDER aws` line in your MANIFEST.
+
 ## Entity
 
 | Entity | Description |
@@ -61,6 +63,8 @@ changes, the records move to the new zone.
 ```yaml
 site-cert:
   defines: aws-acm/certificate
+  permissions:
+    cloud: [aws]
   domain_name: example.com
   subject_alternative_names: ["*.example.com"]
   hosted_zone_id: <- connection-target("zone") entity-state get-member("zone_id")
