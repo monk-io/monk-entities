@@ -8,16 +8,10 @@
 // the endpoints it was given, and the test checks them against the
 // entities' state and calls their actions.
 //
-// Takes about 40 minutes and costs about $0.10. It needs two subnets in
-// different availability zones of a VPC (the default VPC's will do):
+// Its VPC and two subnets are made in the same stack by aws-ec2 entities,
+// from the catalog. Takes about 20 to 40 minutes and costs about $0.10:
 //
-//   NEPTUNE_TEST_SUBNET_IDS=subnet-...,subnet-... monk entity test --e2e src/aws-neptune
-//
-// With monk 4.0.2 the harness's session token expired during the
-// 10-minute waits, failing the run and its cleanup while the stack itself
-// came up (the probe printed the endpoints): if that happens, delete the
-// run's runnables (probe, access-list, instance, cluster, subnet-group)
-// with `monk delete --force`, in that order.
+//   monk entity test --e2e src/aws-neptune
 import { e2e, expect } from "monk/e2e";
 import { Cluster } from "../cluster.ts";
 import { Instance } from "../instance.ts";
@@ -27,10 +21,9 @@ import { NeptuneAccessList } from "../access-list.ts";
 const NS = "aws-neptune-e2e";
 
 e2e("a cluster with an instance gives an app its endpoints", (c) => {
-    const [subnetA, subnetB] = c.env("NEPTUNE_TEST_SUBNET_IDS").split(",");
-    c.load("e2e/graph.yaml", { vars: { subnet_a: subnetA, subnet_b: subnetB } });
+    c.load("e2e/graph.yaml");
     // Run without waiting, so what was made is deleted even if it fails.
-    for (const name of ["subnet-group", "cluster", "instance", "access-list", "probe"]) {
+    for (const name of ["vpc", "subnet-a", "subnet-b", "subnet-group", "cluster", "instance", "access-list", "probe"]) {
         c.run(`${NS}/${name}`, { wait: false });
     }
     c.waitReady(`${NS}/subnet-group`, { timeout: 300 });
@@ -67,10 +60,13 @@ e2e("a cluster with an instance gives an app its endpoints", (c) => {
     c.do(`${NS}/instance`, "get-info");
     c.do(`${NS}/instance`, "costs");
 
-    // Delete in order: what uses the cluster, the instance, then the cluster and its subnet group.
+    // Delete in order: what uses the cluster, the instance, then the cluster, its subnet group and its network.
     c.delete(`${NS}/probe`);
     c.delete(`${NS}/access-list`);
     c.delete(`${NS}/instance`);
     c.delete(`${NS}/cluster`);
     c.delete(`${NS}/subnet-group`);
+    c.delete(`${NS}/subnet-a`);
+    c.delete(`${NS}/subnet-b`);
+    c.delete(`${NS}/vpc`);
 });

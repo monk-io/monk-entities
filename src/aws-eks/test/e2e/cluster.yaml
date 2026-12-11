@@ -1,17 +1,98 @@
 # An EKS cluster whose kubeconfig goes to a Monk secret, and a namespace a
 # k8s entity makes in it with that kubeconfig. No node groups: a namespace
-# needs none. Used by cluster.e2e.ts, which fills in {{ id }}, the cluster's
-# IAM role and two subnets in AZs EKS takes.
+# needs none. The cluster's IAM role and its network (a VPC with two subnets
+# in AZs EKS takes) are made by the aws-iam and aws-ec2 entities, so nothing
+# outside Monk is needed. Used by cluster.e2e.ts, which fills in {{ id }}.
 namespace: aws-eks-e2e
+
+role:
+  defines: aws-iam/iam-role
+  role_name: monk-entities-test-eks-e2e-{{ id }}
+  role_description: EKS cluster role for the monk-entities e2e test
+  assume_role_policy_document:
+    Version: "2012-10-17"
+    Statement:
+      - Effect: Allow
+        Principal:
+          Service: eks.amazonaws.com
+        Action: sts:AssumeRole
+  attached_policies:
+    - arn:aws:iam::aws:policy/AmazonEKSClusterPolicy
+  tags:
+    purpose: monk-entities-test
+  permissions:
+    cloud: [aws]
+  services:
+    role:
+      protocol: custom
+
+vpc:
+  defines: aws-ec2/vpc
+  region: us-east-1
+  cidr_block: 10.233.0.0/16
+  enable_dns_support: true
+  enable_dns_hostnames: true
+  tags:
+    Name: monk-entities-test-eks-e2e-{{ id }}
+    purpose: monk-entities-test
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
+
+subnet-a:
+  defines: aws-ec2/subnet
+  region: us-east-1
+  vpc_id: <- connection-target("vpc") entity-state get-member("vpc_id")
+  cidr_block: 10.233.1.0/24
+  availability_zone: us-east-1a
+  tags:
+    Name: monk-entities-test-eks-e2e-{{ id }}-a
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
+  connections:
+    vpc:
+      runnable: aws-eks-e2e/vpc
+      service: data
+  depends:
+    wait-for:
+      runnables: [aws-eks-e2e/vpc]
+      timeout: 300
+
+subnet-b:
+  defines: aws-ec2/subnet
+  region: us-east-1
+  vpc_id: <- connection-target("vpc") entity-state get-member("vpc_id")
+  cidr_block: 10.233.2.0/24
+  availability_zone: us-east-1b
+  tags:
+    Name: monk-entities-test-eks-e2e-{{ id }}-b
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
+  connections:
+    vpc:
+      runnable: aws-eks-e2e/vpc
+      service: data
+  depends:
+    wait-for:
+      runnables: [aws-eks-e2e/vpc]
+      timeout: 300
 
 cluster:
   defines: aws-eks/cluster
   region: us-east-1
   name: monk-entities-test-eks-e2e-{{ id }}
-  role_arn: "{{ role_arn }}"
+  role_arn: <- connection-target("role") entity-state get-member("role_arn")
   subnet_ids:
-    - "{{ subnet_a }}"
-    - "{{ subnet_b }}"
+    - <- connection-target("subnet-a") entity-state get-member("subnet_id")
+    - <- connection-target("subnet-b") entity-state get-member("subnet_id")
   kubeconfig_secret: monk-entities-test-eks-kubeconfig-{{ id }}
   tags:
     purpose: monk-entities-test
@@ -21,6 +102,20 @@ cluster:
   services:
     cluster:
       protocol: custom
+  connections:
+    role:
+      runnable: aws-eks-e2e/role
+      service: role
+    subnet-a:
+      runnable: aws-eks-e2e/subnet-a
+      service: data
+    subnet-b:
+      runnable: aws-eks-e2e/subnet-b
+      service: data
+  depends:
+    wait-for:
+      runnables: [aws-eks-e2e/role, aws-eks-e2e/subnet-a, aws-eks-e2e/subnet-b]
+      timeout: 300
 
 # The kubeconfig's user runs aws eks get-token, which Monk answers with the
 # cluster's AWS credentials: hence cloud: [aws] here too.
@@ -43,5 +138,9 @@ ns:
 stack:
   defines: group
   members:
+    - aws-eks-e2e/role
+    - aws-eks-e2e/vpc
+    - aws-eks-e2e/subnet-a
+    - aws-eks-e2e/subnet-b
     - aws-eks-e2e/cluster
     - aws-eks-e2e/ns

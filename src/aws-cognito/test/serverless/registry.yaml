@@ -1,0 +1,27 @@
+# The ECR repository the container test function's image is pushed to,
+# with a policy letting Lambda pull from it. push-image.sh runs it, gets a
+# registry password from its docker-login action, and pushes; with
+# --delete it deletes it, images and all.
+namespace: monk-entities-test-serverless
+
+repository:
+  defines: aws-ecr/repository
+  region: us-east-1
+  repository_name: monk-entities-test-customers-api
+  force_delete: true
+  docker_password_secret: monk-entities-test-ecr-password
+  repository_policy:
+    Version: "2012-10-17"
+    Statement:
+      - Sid: LambdaPull
+        Effect: Allow
+        Principal:
+          Service: lambda.amazonaws.com
+        Action:
+          - ecr:BatchGetImage
+          - ecr:GetDownloadUrlForLayer
+  tags:
+    purpose: monk-entities-test
+  permissions:
+    cloud: [aws]
+    secrets: [monk-entities-test-ecr-password]

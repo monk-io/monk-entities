@@ -3,17 +3,77 @@
 # cluster's and instance's endpoints by connections. Neptune is VPC-only, so
 # the probe (on the Monk cluster, outside that VPC) can't open a connection
 # to it: it prints the endpoints it was given.
-# Used by graph.e2e.ts; {{ id }}, {{ subnet_a }} and {{ subnet_b }} are
-# filled in when it is loaded.
+# Its network, a VPC with two subnets in different availability zones, is
+# made by aws-ec2 entities, so nothing outside Monk is needed. Used by
+# graph.e2e.ts, which fills in {{ id }}.
 namespace: aws-neptune-e2e
+
+vpc:
+  defines: aws-ec2/vpc
+  region: us-east-1
+  cidr_block: 10.234.0.0/16
+  enable_dns_support: true
+  enable_dns_hostnames: true
+  tags:
+    Name: monk-entities-test-neptune-{{ id }}
+    purpose: monk-entities-test
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
+
+subnet-a:
+  defines: aws-ec2/subnet
+  region: us-east-1
+  vpc_id: <- connection-target("vpc") entity-state get-member("vpc_id")
+  cidr_block: 10.234.1.0/24
+  availability_zone: us-east-1a
+  tags:
+    Name: monk-entities-test-neptune-{{ id }}-a
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
+  connections:
+    vpc:
+      runnable: aws-neptune-e2e/vpc
+      service: data
+  depends:
+    wait-for:
+      runnables: [aws-neptune-e2e/vpc]
+      timeout: 300
+
+subnet-b:
+  defines: aws-ec2/subnet
+  region: us-east-1
+  vpc_id: <- connection-target("vpc") entity-state get-member("vpc_id")
+  cidr_block: 10.234.2.0/24
+  availability_zone: us-east-1b
+  tags:
+    Name: monk-entities-test-neptune-{{ id }}-b
+  permissions:
+    cloud: [aws]
+  services:
+    data:
+      protocol: custom
+  connections:
+    vpc:
+      runnable: aws-neptune-e2e/vpc
+      service: data
+  depends:
+    wait-for:
+      runnables: [aws-neptune-e2e/vpc]
+      timeout: 300
 
 subnet-group:
   defines: aws-neptune/subnet-group
   region: us-east-1
   db_subnet_group_name: monk-entities-test-neptune-{{ id }}
   subnet_ids:
-    - "{{ subnet_a }}"
-    - "{{ subnet_b }}"
+    - <- connection-target("subnet-a") entity-state get-member("subnet_id")
+    - <- connection-target("subnet-b") entity-state get-member("subnet_id")
   tags:
     purpose: monk-entities-test
   services:
@@ -21,6 +81,17 @@ subnet-group:
       protocol: custom
   permissions:
     cloud: [aws]
+  connections:
+    subnet-a:
+      runnable: aws-neptune-e2e/subnet-a
+      service: data
+    subnet-b:
+      runnable: aws-neptune-e2e/subnet-b
+      service: data
+  depends:
+    wait-for:
+      runnables: [aws-neptune-e2e/subnet-a, aws-neptune-e2e/subnet-b]
+      timeout: 300
 
 cluster:
   defines: aws-neptune/cluster
