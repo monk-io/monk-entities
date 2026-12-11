@@ -8,6 +8,8 @@ When deploying RDS databases, agents often use a **simple but insecure approach*
 # ❌ WRONG: Hardcoded CIDR blocks
 database:
   defines: aws-rds/rds-instance
+  permissions:
+    cloud: [aws]
   publicly_accessible: false
   auto_create_security_group: true
   allowed_cidr_blocks:
@@ -30,12 +32,16 @@ Use two separate entities:
 # ✅ CORRECT: Dynamic security group discovery
 database:
   defines: aws-rds/rds-instance
+  permissions:
+    cloud: [aws]
   publicly_accessible: false
   auto_create_security_group: true
   # NO allowed_cidr_blocks here - access-list manages this
 
 access-list:
   defines: aws-rds/rds-access-list
+  permissions:
+    cloud: [aws]
   allowed_security_group_names: <- runnable-peers("ns/client")  # Dynamic discovery
 ```
 
@@ -87,6 +93,7 @@ mysql-database:
   skip_final_snapshot: true
   deletion_protection: false
   permissions:
+    cloud: [aws]
     secrets: [my-mysql-password]
   services:
     default:
@@ -136,6 +143,8 @@ mysql-client:
 ```yaml
 mysql-access-list:
   defines: aws-rds/rds-access-list
+  permissions:
+    cloud: [aws]
   region: <- connection-target("db") entity get-member("region")
   security_group_id: <- connection-target("db") entity-state get-member("created_security_group_id")
   port: <- connection-target("db") entity-state get-member("endpoint_port")
@@ -166,6 +175,8 @@ mysql-access-list:
 ```yaml
 postgres-database:
   defines: aws-rds/rds-instance
+  permissions:
+    cloud: [aws]
   region: us-east-1
   db_instance_identifier: my-postgres-db
   engine: postgres
@@ -181,6 +192,8 @@ postgres-database:
 ```yaml
 postgres-access-list:
   defines: aws-rds/rds-access-list
+  permissions:
+    cloud: [aws]
   region: <- connection-target("db") entity get-member("region")
   security_group_id: <- connection-target("db") entity-state get-member("created_security_group_id")
   port: <- connection-target("db") entity-state get-member("endpoint_port")
@@ -332,6 +345,8 @@ Add these RDS-specific permissions:
 # WRONG - static, insecure
 database:
   defines: aws-rds/rds-instance
+  permissions:
+    cloud: [aws]
   allowed_cidr_blocks:
     - "172.31.0.0/16"
 ```
@@ -344,6 +359,8 @@ database:
 # WRONG - access-list deploys before client exists
 access-list:
   defines: aws-rds/rds-access-list
+  permissions:
+    cloud: [aws]
   depends:
     wait-for:
       runnables:

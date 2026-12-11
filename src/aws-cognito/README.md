@@ -4,6 +4,8 @@ Monk entities for Amazon Cognito: user pools with Lambda triggers, user groups,
 app clients (public and machine-to-machine), OAuth resource servers, hosted UI
 domains, identity providers and identity pools.
 
+> **AWS credentials:** every instance needs `permissions: {cloud: [aws]}`, as in the examples here. Monk 4 gives an entity only the cloud access its own instance grants, so without it the entity fails at its first AWS call (the error says it "may not use cloud"). Deploying with monk-agent, also put a `PROVIDER aws` line in your MANIFEST.
+
 | Entity | Manages |
 |---|---|
 | `aws-cognito/user-pool` | User pool, including Lambda triggers (`lambda_config`) |
@@ -67,6 +69,8 @@ user_pool_id: <- connection-target("pool") entity-state get-member("user_pool_id
 ```yaml
 user-pool:
   defines: aws-cognito/user-pool
+  permissions:
+    cloud: [aws]
   region: us-east-1
   pool_name: my-app-users
   username_attributes: [email]
@@ -121,6 +125,8 @@ scoped to the pool's ARN, e.g. with an `aws-lambda/permission` entity:
 ```yaml
 custom-message-permission:
   defines: aws-lambda/permission
+  permissions:
+    cloud: [aws]
   region: us-east-1
   function_name: my-app-custom-message
   statement_id: cognito-custom-message
@@ -138,6 +144,8 @@ custom-message-permission:
 ```yaml
 admins:
   defines: aws-cognito/user-group
+  permissions:
+    cloud: [aws]
   region: us-east-1
   user_pool_id: <- connection-target("pool") entity-state get-member("user_pool_id")
   group_name: admin
@@ -167,6 +175,8 @@ monk do my-app/admins/add-user username=alice
 ```yaml
 api-resource-server:
   defines: aws-cognito/resource-server
+  permissions:
+    cloud: [aws]
   region: us-east-1
   user_pool_id: <- connection-target("pool") entity-state get-member("user_pool_id")
   identifier: api
@@ -186,6 +196,8 @@ Public web client (no secret):
 ```yaml
 web-client:
   defines: aws-cognito/user-pool-client
+  permissions:
+    cloud: [aws]
   region: us-east-1
   user_pool_id: <- connection-target("pool") entity-state get-member("user_pool_id")
   client_name: my-app-web
@@ -202,6 +214,8 @@ Machine-to-machine client (client_credentials):
 ```yaml
 m2m-client:
   defines: aws-cognito/user-pool-client
+  permissions:
+    cloud: [aws]
   region: us-east-1
   user_pool_id: <- connection-target("pool") entity-state get-member("user_pool_id")
   client_name: my-app-m2m

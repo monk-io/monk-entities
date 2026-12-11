@@ -4,6 +4,8 @@ Manages private container image repositories in Amazon Elastic Container
 Registry (ECR): tag mutability, scan on push, lifecycle and repository
 policies, and tags.
 
+> **AWS credentials:** every instance needs `permissions: {cloud: [aws]}`, as in the examples here. Monk 4 gives an entity only the cloud access its own instance grants, so without it the entity fails at its first AWS call (the error says it "may not use cloud"). Deploying with monk-agent, also put a `PROVIDER aws` line in your MANIFEST.
+
 > **Needs Monk 4.0.3 or later.** Monk 4.0.2 signs requests to ECR for the
 > service `api.ecr`, and ECR only accepts `ecr`, so every call fails with
 > `InvalidSignatureException: Credential should be scoped to correct

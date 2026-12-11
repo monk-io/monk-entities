@@ -47,6 +47,8 @@ namespace: aws-dynamo-db-example
 
 simple-table:
   defines: aws-dynamo-db/dynamo-db-table
+  permissions:
+    cloud: [aws]
   region: us-east-1
   table_name: simple-example-table
   attribute_definitions:
@@ -105,6 +107,8 @@ monk do my-app/my-table/get-restore-status target_table="restored-table"
 ```yaml
 my-table:
   defines: aws-dynamo-db/dynamo-db-table
+  permissions:
+    cloud: [aws]
   region: us-east-1
   table_name: production-table
   point_in_time_recovery_enabled: true  # Enable 35-day continuous backup

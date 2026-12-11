@@ -3,6 +3,8 @@
 Networking primitives for composing AWS stacks, on the EC2 Query API with
 the Monk cluster's AWS credentials:
 
+> **AWS credentials:** every instance needs `permissions: {cloud: [aws]}`, as in the examples here. Monk 4 gives an entity only the cloud access its own instance grants, so without it the entity fails at its first AWS call (the error says it "may not use cloud"). Deploying with monk-agent, also put a `PROVIDER aws` line in your MANIFEST.
+
 | Entity | What it does |
 |---|---|
 | `aws-ec2/vpc` | Creates a VPC (or uses someone else's by `vpc_id` with `adopt: true`), sets DNS support/hostnames and tags |

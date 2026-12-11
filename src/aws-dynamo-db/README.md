@@ -2,6 +2,8 @@
 
 A comprehensive TypeScript entity for managing AWS DynamoDB tables in the Monk orchestrator.
 
+> **AWS credentials:** every instance needs `permissions: {cloud: [aws]}`, as in the examples here. Monk 4 gives an entity only the cloud access its own instance grants, so without it the entity fails at its first AWS call (the error says it "may not use cloud"). Deploying with monk-agent, also put a `PROVIDER aws` line in your MANIFEST.
+
 ## Features
 
 - **Complete Lifecycle Management**: Create, update, delete, and manage DynamoDB tables
@@ -38,6 +40,8 @@ A comprehensive TypeScript entity for managing AWS DynamoDB tables in the Monk o
 namespace: my-app
 test-table:
   defines: aws-dynamo-db/dynamo-db-table
+  permissions:
+    cloud: [aws]
   region: us-east-1
   table_name: my-test-table
   attribute_definitions!0:
@@ -308,6 +312,8 @@ Enable Point-in-Time Recovery in your table definition:
 ```yaml
 my-table:
   defines: aws-dynamo-db/dynamo-db-table
+  permissions:
+    cloud: [aws]
   region: us-east-1
   table_name: my-production-table
   # ... key schema ...
@@ -330,6 +336,8 @@ my-table:
 namespace: blog
 posts-table:
   defines: aws-dynamo-db/dynamo-db-table
+  permissions:
+    cloud: [aws]
   region: us-west-2
   table_name: blog-posts
   attribute_definitions!0:
@@ -351,6 +359,8 @@ posts-table:
 namespace: analytics
 events-table:
   defines: aws-dynamo-db/dynamo-db-table
+  permissions:
+    cloud: [aws]
   region: us-east-1
   table_name: user-events
   
@@ -408,6 +418,8 @@ events-table:
 namespace: ecommerce
 orders-table:
   defines: aws-dynamo-db/dynamo-db-table
+  permissions:
+    cloud: [aws]
   region: eu-west-1
   table_name: customer-orders
   

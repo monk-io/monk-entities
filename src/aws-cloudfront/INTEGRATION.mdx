@@ -48,6 +48,8 @@ namespace: aws-cloudfront-examples
 
 basic-s3-distribution:
   defines: aws-cloudfront/distribution
+  permissions:
+    cloud: [aws]
   region: us-east-1
   enabled: true
   default_root_object: index.html
@@ -76,10 +78,14 @@ namespace: my-app
 
 site-oac:
   defines: aws-cloudfront/origin-access-control
+  permissions:
+    cloud: [aws]
   name: my-site-bucket
 
 site-cdn:
   defines: aws-cloudfront/cloud-front-distribution
+  permissions:
+    cloud: [aws]
   region: us-east-1
   default_root_object: index.html
   origins:

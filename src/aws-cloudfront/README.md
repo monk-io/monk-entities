@@ -2,6 +2,8 @@
 
 This directory contains a **production-ready** AWS CloudFront CDN entity implementation for the Monk orchestrator platform. The entity provides complete lifecycle management for CloudFront distributions including creation, updates, deletion, readiness checks, and comprehensive distribution management operations.
 
+> **AWS credentials:** every instance needs `permissions: {cloud: [aws]}`, as in the examples here. Monk 4 gives an entity only the cloud access its own instance grants, so without it the entity fails at its first AWS call (the error says it "may not use cloud"). Deploying with monk-agent, also put a `PROVIDER aws` line in your MANIFEST.
+
 ## 🎯 Status: Production Ready ✅
 
 - ✅ **Fully Functional**: All lifecycle operations and custom actions working
@@ -49,6 +51,8 @@ namespace: my-app
 
 my-website-cdn:
   defines: aws-cloudfront/cloud-front-distribution
+  permissions:
+    cloud: [aws]
   region: us-east-1
   comment: "CDN for my website"
   enabled: true
@@ -88,6 +92,8 @@ namespace: my-app
 
 advanced-cdn:
   defines: aws-cloudfront/cloud-front-distribution
+  permissions:
+    cloud: [aws]
   region: us-east-1
   comment: "Advanced CDN with API and static content"
   enabled: true
@@ -182,11 +188,15 @@ namespace: my-app
 
 site-oac:
   defines: aws-cloudfront/origin-access-control
+  permissions:
+    cloud: [aws]
   name: my-site-bucket
   comment: "CloudFront access to my-site-bucket"
 
 site-cdn:
   defines: aws-cloudfront/cloud-front-distribution
+  permissions:
+    cloud: [aws]
   region: us-east-1
   default_root_object: index.html
   origins:
@@ -210,6 +220,8 @@ site-cdn:
 
 site-bucket-policy:
   defines: aws-s3/bucket-policy
+  permissions:
+    cloud: [aws]
   region: us-east-1
   bucket_name: my-site-bucket
   cloudfront_distribution_arn: <- connection-target("cdn") entity-state get-member("distribution_arn")

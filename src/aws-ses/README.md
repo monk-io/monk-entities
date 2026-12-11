@@ -3,6 +3,8 @@
 Amazon Simple Email Service identities and configuration sets, managed by Monk through the SES v2
 API.
 
+> **AWS credentials:** every instance needs `permissions: {cloud: [aws]}`, as in the examples here. Monk 4 gives an entity only the cloud access its own instance grants, so without it the entity fails at its first AWS call (the error says it "may not use cloud"). Deploying with monk-agent, also put a `PROVIDER aws` line in your MANIFEST.
+
 | Entity | What it manages |
 |--------|-----------------|
 | `aws-ses/ses-email-identity` | An email address SES may send from, once its owner verifies it |

@@ -75,6 +75,8 @@ monk do entity-name/sync-rules
 ```yaml
 database-access:
   defines: aws-rds/access
+  permissions:
+    cloud: [aws]
   region: us-east-1
   security_group_id: sg-12345678
   port: 3306
@@ -90,6 +92,8 @@ database-access:
 ```yaml
 postgres-access:
   defines: aws-rds/access
+  permissions:
+    cloud: [aws]
   region: us-west-2
   security_group_id: sg-87654321
   port: 5432
@@ -104,6 +108,8 @@ postgres-access:
 ```yaml
 secure-access:
   defines: aws-rds/access
+  permissions:
+    cloud: [aws]
   region: eu-west-1
   security_group_id: sg-abcdef12
   port: 3306
@@ -121,6 +127,8 @@ The RDS Access entity is designed to work alongside the RDS Instance entity for 
 # RDS Instance with basic security group
 mysql-database:
   defines: aws-rds/instance
+  permissions:
+    cloud: [aws]
   region: us-east-1
   db_instance_identifier: my-mysql-db
   # ... other RDS configuration
@@ -132,6 +140,8 @@ mysql-database:
 # Additional access management
 additional-access:
   defines: aws-rds/access
+  permissions:
+    cloud: [aws]
   region: us-east-1
   security_group_id: sg-mysql-from-rds-instance  # Get from RDS instance
   port: 3306

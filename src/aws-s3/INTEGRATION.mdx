@@ -67,6 +67,8 @@ namespace: my-app-storage
 # Production-ready bucket with security best practices
 app-data-bucket:
   defines: aws-s3/s3-bucket
+  permissions:
+    cloud: [aws]
   region: us-east-1
   bucket_name: my-app-production-data-2024
   versioning: true
@@ -92,6 +94,8 @@ app-data-bucket:
 # Static assets bucket for a website
 website-assets:
   defines: aws-s3/s3-bucket
+  permissions:
+    cloud: [aws]
   region: us-east-1
   bucket_name: my-app-static-assets
   block_public_access: false
@@ -150,11 +154,15 @@ namespace: global-storage
 
 us-east-bucket:
   defines: aws-s3/s3-bucket
+  permissions:
+    cloud: [aws]
   region: us-east-1
   bucket_name: my-app-east-data
 
 us-west-bucket:
   defines: aws-s3/s3-bucket
+  permissions:
+    cloud: [aws]
   region: us-west-2
   bucket_name: my-app-west-data
   replication_configuration:
@@ -173,6 +181,8 @@ namespace: data-lake
 
 analytics-bucket:
   defines: aws-s3/s3-bucket
+  permissions:
+    cloud: [aws]
   region: us-east-1
   bucket_name: my-company-data-lake
 
@@ -233,6 +243,8 @@ monk cluster providers  # Check provider status
 # Example of cost-optimized bucket configuration
 cost-effective-bucket:
   defines: aws-s3/s3-bucket
+  permissions:
+    cloud: [aws]
   region: us-east-1
   bucket_name: my-app-cost-optimized
 
@@ -277,6 +289,8 @@ namespace: my-app
 
 site-bucket-policy:
   defines: aws-s3/bucket-policy
+  permissions:
+    cloud: [aws]
   region: us-east-1
   bucket_name: my-site-bucket
   cloudfront_distribution_arn: <- connection-target("cdn") entity-state get-member("distribution_arn")
@@ -287,6 +301,8 @@ site-bucket-policy:
 
 site:
   defines: aws-s3/site-deployment
+  permissions:
+    cloud: [aws]
   region: us-east-1
   bucket_name: my-site-bucket
   blob_name: my-site-build

@@ -6,6 +6,8 @@ Secrets Manager, writes a new version whenever the Monk secret changes, and
 schedules the secret for deletion when the entity is deleted. State holds
 only a salted SHA-256 of the value, never the value itself.
 
+> **AWS credentials:** every instance needs `permissions: {cloud: [aws]}`, as in the examples here. Monk 4 gives an entity only the cloud access its own instance grants, so without it the entity fails at its first AWS call (the error says it "may not use cloud"). Deploying with monk-agent, also put a `PROVIDER aws` line in your MANIFEST.
+
 ## Entity
 
 | Entity | Description |

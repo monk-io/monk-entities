@@ -85,6 +85,9 @@ if [ "$#" -eq 0 ]; then
     # Entities refuse resources they didn't make unless the definition says
     # adopt: true, and leave adopted ones alone (doc/resilience.md).
     python3 scripts/check-adoption.py || failed=1
+    # Instances of cloud entities in examples and docs grant themselves the
+    # cloud (permissions: {cloud: [aws]}); Monk 4 refuses them otherwise.
+    python3 scripts/check-cloud-grant.py || failed=1
     [ "$failed" -eq 0 ] || exit 1
 fi
 

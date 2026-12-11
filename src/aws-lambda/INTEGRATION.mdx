@@ -47,6 +47,8 @@ namespace: aws-lambda-examples
 
 hello-world:
   defines: aws-lambda/lambda-function
+  permissions:
+    cloud: [aws]
   region: us-east-1
   blob_name: hello-world-code
   function_name: hello-world-function
@@ -59,6 +61,8 @@ Optionally let Cognito invoke it, and invoke it once per deploy:
 ```yaml
 hello-world-cognito-permission:
   defines: aws-lambda/permission
+  permissions:
+    cloud: [aws]
   region: us-east-1
   function_name: hello-world-function
   statement_id: allow-cognito
@@ -67,6 +71,8 @@ hello-world-cognito-permission:
 
 hello-world-once:
   defines: aws-lambda/invocation
+  permissions:
+    cloud: [aws]
   region: us-east-1
   function_name: hello-world-function
   payload: '{"name": "Monk"}'

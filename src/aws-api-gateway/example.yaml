@@ -4,6 +4,8 @@ namespace: aws-api-gateway-examples
 # The entity also allows API Gateway to invoke the function (lambda:AddPermission).
 minimal-api:
   defines: aws-api-gateway/api-gateway
+  permissions:
+    cloud: [aws]
   region: us-east-1
   name: minimal-http-api
   protocol_type: HTTP
@@ -30,6 +32,8 @@ minimal-api:
 # POST /orders needs a token from one of the app clients; GET /health stays public.
 secured-api:
   defines: aws-api-gateway/api-gateway
+  permissions:
+    cloud: [aws]
   region: us-east-1
   name: secured-http-api
   protocol_type: HTTP
@@ -85,6 +89,8 @@ secured-api:
 # Sample Lambda function to integrate with API Gateway
 hello-function:
   defines: aws-lambda/lambda-function
+  permissions:
+    cloud: [aws]
   region: us-east-1
   blob_name: hello-world-code
   function_name: api-gw-hello-function
