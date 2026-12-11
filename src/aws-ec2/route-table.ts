@@ -1,5 +1,8 @@
 import { AWSEC2Entity, AWSEC2Definition, AWSEC2State, ec2ErrorCode, xmlValue, xmlItems } from "./ec2-base.ts";
 
+// adoption: none, route tables have no name to collide with: it finds
+// only the table it made itself, by its owner tag (a create whose answer was lost).
+
 /**
  * A route: traffic for a CIDR block goes to a gateway.
  * @interface Route
@@ -85,7 +88,6 @@ export class RouteTable extends AWSEC2Entity<RouteTableDefinition, RouteTableSta
 	override create(): void {
 		const id = this.ensureOwn('route table', 'DescribeRouteTables', 'routeTableId', () => this.make());
 		this.state.route_table_id = id;
-		this.state.existing = false;
 		this.sync(id);
 	}
 
@@ -101,7 +103,7 @@ export class RouteTable extends AWSEC2Entity<RouteTableDefinition, RouteTableSta
 
 	override delete(): void {
 		const id = this.state.route_table_id;
-		if (!id || this.state.existing) return;
+		if (!id) return;
 		const live = this.describe(id);
 		if (live) {
 			for (const a of live.associations) this.disassociate(a.association_id);

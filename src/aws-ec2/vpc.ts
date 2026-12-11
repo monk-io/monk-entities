@@ -1,4 +1,5 @@
-import { AWSEC2Entity, AWSEC2Definition, AWSEC2State, xmlValue, isNotFound } from "./ec2-base.ts";
+import { ensureOwned, leaveAdopted } from "monkec/resilience";
+import { AWSEC2Entity, AWSEC2Definition, AWSEC2State, OWNER_TAG, xmlValue, xmlTags, isNotFound } from "./ec2-base.ts";
 
 /**
  * Definition interface for AWS EC2 VPC entity.
@@ -6,7 +7,7 @@ import { AWSEC2Entity, AWSEC2Definition, AWSEC2State, xmlValue, isNotFound } fro
  * @interface VPCDefinition
  */
 export interface VPCDefinition extends AWSEC2Definition {
-	/** Optional existing VPC ID to adopt */
+	/** @description ID of a VPC someone else made, to use as it is with adopt: true; left out, a new VPC is made */
 	vpc_id?: string;
 	/** CIDR block for the VPC, e.g. 10.0.0.0/16 */
 	cidr_block?: string;
@@ -16,6 +17,16 @@ export interface VPCDefinition extends AWSEC2Definition {
 	enable_dns_hostnames?: boolean;
 	/** Resource tags */
 	tags?: Record<string, string>;
+	/** @description Use the VPC vpc_id names, made by someone else, as it is: Monk never changes or deletes it. Without it, such a VPC is refused */
+	adopt?: boolean;
+}
+
+/** A VPC as DescribeVpcs shows it. */
+interface VpcInfo {
+	vpcId: string;
+	state: string;
+	cidr: string;
+	tags: Record<string, string>;
 }
 
 /**
@@ -35,7 +46,8 @@ export interface VPCState extends AWSEC2State {
 /**
  * @description AWS EC2 VPC entity.
  * Creates and manages Amazon VPC (Virtual Private Cloud) for isolated network environments.
- * Supports custom CIDR blocks, DNS configuration, and can adopt existing VPCs.
+ * Supports custom CIDR blocks, DNS configuration, and can use a VPC someone
+ * else made (vpc_id with adopt: true), which it never changes or deletes.
  * 
  * ## Secrets
  * - Reads: none (authenticated via AWS provider)
@@ -62,16 +74,22 @@ export class VPC extends AWSEC2Entity<VPCDefinition, VPCState> {
 	}
 
 	override create(): void {
-		// If adopting an existing VPC by ID, just fetch and store state
+		// A VPC named by vpc_id is someone else's unless it carries this
+		// entity's owner tag, and is used only with adopt: true.
 		if (this.definition.vpc_id) {
-			const info = this.describeVpcById(this.definition.vpc_id);
-			if (!info) {
-				throw new Error(`VPC ${this.definition.vpc_id} not found`);
-			}
-			this.state.existing = true;
-			this.state.vpc_id = info.vpcId;
-			this.state.state = info.state;
-			this.state.cidr_block = info.cidr;
+			const vpcId = this.definition.vpc_id;
+			const { resource, existing } = ensureOwned<VpcInfo>({
+				find: () => this.describeVpcById(vpcId),
+				create: () => { throw new Error(`VPC ${vpcId} not found`); },
+				ownerOf: (v) => v.tags[OWNER_TAG],
+				owner: this.path,
+				adopt: this.definition.adopt,
+				what: `VPC ${vpcId}`,
+			});
+			this.state.existing = existing;
+			this.state.vpc_id = resource.vpcId;
+			this.state.state = resource.state;
+			this.state.cidr_block = resource.cidr;
 			return;
 		}
 
@@ -104,7 +122,7 @@ export class VPC extends AWSEC2Entity<VPCDefinition, VPCState> {
 	override update(): void {
 		const vpcId = this.getVpcId();
 		if (!vpcId) throw new Error("VPC ID is missing");
-		if (this.state.existing) return; // an adopted VPC is not changed
+		if (leaveAdopted(this.state.existing, `VPC ${vpcId}`, "update")) return;
 		if (this.definition.enable_dns_support !== undefined) {
 			this.makeEC2Request('ModifyVpcAttribute', {
 				VpcId: vpcId,
@@ -122,7 +140,7 @@ export class VPC extends AWSEC2Entity<VPCDefinition, VPCState> {
 
 	override delete(): void {
 		if (!this.state.vpc_id) return;
-		if (this.state.existing) return; // do not delete adopted resources
+		if (leaveAdopted(this.state.existing, `VPC ${this.state.vpc_id}`, "delete")) return;
 		const vpcId = this.state.vpc_id;
 		this.deleteIfExists('InvalidVpcID.NotFound', () => this.makeEC2Request('DeleteVpc', { VpcId: vpcId }));
 		this.state.vpc_id = undefined;
@@ -166,7 +184,7 @@ export class VPC extends AWSEC2Entity<VPCDefinition, VPCState> {
 		return id;
 	}
 
-	private describeVpcById(vpcId: string): { vpcId: string; state: string; cidr: string } | null {
+	private describeVpcById(vpcId: string): VpcInfo | null {
 		let body = '';
 		try {
 			body = this.makeEC2Request('DescribeVpcs', { 'VpcId.1': vpcId }).body || '';
@@ -180,7 +198,7 @@ export class VPC extends AWSEC2Entity<VPCDefinition, VPCState> {
 		// The VPC's own state comes before those of its CIDR associations.
 		const stateMatch = /<state>([^<]*)<\/state>/.exec(body);
 		const cidrMatch = /<CidrBlock>(.*?)<\/CidrBlock>/i.exec(body);
-		return { vpcId: idMatch[1], state: stateMatch ? stateMatch[1] : 'available', cidr: cidrMatch ? cidrMatch[1] : '' };
+		return { vpcId: idMatch[1], state: stateMatch ? stateMatch[1] : 'available', cidr: cidrMatch ? cidrMatch[1] : '', tags: xmlTags(body) };
 	}
 }
 

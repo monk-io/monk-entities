@@ -49,6 +49,13 @@ a VPC is created, reports its state, and its attributes update | vpc-1 update | 
 a VPC is created, reports its state, and its attributes update | vpc-1 update | POST ec2.us-east-1.amazonaws.com/ Action=ModifyVpcAttribute | malformed => recovered
 a VPC is created, reports its state, and its attributes update | vpc-1 update | POST ec2.us-east-1.amazonaws.com/ Action=ModifyVpcAttribute | reset => recovered
 a VPC is created, reports its state, and its attributes update | vpc-1 update | POST ec2.us-east-1.amazonaws.com/ Action=ModifyVpcAttribute | timeout => recovered
+a VPC recorded as adopted stays adopted without adopt: true, as stacks from before it do | vpc-1 create | POST ec2.us-east-1.amazonaws.com/ Action=DescribeVpcs | 429 => recovered
+a VPC recorded as adopted stays adopted without adopt: true, as stacks from before it do | vpc-1 create | POST ec2.us-east-1.amazonaws.com/ Action=DescribeVpcs | 500 => recovered
+a VPC recorded as adopted stays adopted without adopt: true, as stacks from before it do | vpc-1 create | POST ec2.us-east-1.amazonaws.com/ Action=DescribeVpcs | 503 => recovered
+a VPC recorded as adopted stays adopted without adopt: true, as stacks from before it do | vpc-1 create | POST ec2.us-east-1.amazonaws.com/ Action=DescribeVpcs | lost => recovered
+a VPC recorded as adopted stays adopted without adopt: true, as stacks from before it do | vpc-1 create | POST ec2.us-east-1.amazonaws.com/ Action=DescribeVpcs | malformed => recovered
+a VPC recorded as adopted stays adopted without adopt: true, as stacks from before it do | vpc-1 create | POST ec2.us-east-1.amazonaws.com/ Action=DescribeVpcs | reset => recovered
+a VPC recorded as adopted stays adopted without adopt: true, as stacks from before it do | vpc-1 create | POST ec2.us-east-1.amazonaws.com/ Action=DescribeVpcs | timeout => recovered
 a route table routes to the gateway, follows its definition, and lets go of its subnets | internet-gateway-1 create | POST ec2.us-east-1.amazonaws.com/ Action=AttachInternetGateway | 429 => recovered
 a route table routes to the gateway, follows its definition, and lets go of its subnets | internet-gateway-1 create | POST ec2.us-east-1.amazonaws.com/ Action=AttachInternetGateway | 500 => recovered
 a route table routes to the gateway, follows its definition, and lets go of its subnets | internet-gateway-1 create | POST ec2.us-east-1.amazonaws.com/ Action=AttachInternetGateway | 503 => recovered
@@ -182,6 +189,13 @@ a route table takes over a subnet another route table has | route-table-1 create
 a route table takes over a subnet another route table has | route-table-1 create | POST ec2.us-east-1.amazonaws.com/ Action=ReplaceRouteTableAssociation | malformed => converged
 a route table takes over a subnet another route table has | route-table-1 create | POST ec2.us-east-1.amazonaws.com/ Action=ReplaceRouteTableAssociation | reset => recovered
 a route table takes over a subnet another route table has | route-table-1 create | POST ec2.us-east-1.amazonaws.com/ Action=ReplaceRouteTableAssociation | timeout => recovered
+a security group adopted with adopt: true is neither changed nor deleted | security-group-1 create | POST ec2.us-east-1.amazonaws.com/ Action=DescribeSecurityGroups | 429 => recovered
+a security group adopted with adopt: true is neither changed nor deleted | security-group-1 create | POST ec2.us-east-1.amazonaws.com/ Action=DescribeSecurityGroups | 500 => recovered
+a security group adopted with adopt: true is neither changed nor deleted | security-group-1 create | POST ec2.us-east-1.amazonaws.com/ Action=DescribeSecurityGroups | 503 => recovered
+a security group adopted with adopt: true is neither changed nor deleted | security-group-1 create | POST ec2.us-east-1.amazonaws.com/ Action=DescribeSecurityGroups | lost => recovered
+a security group adopted with adopt: true is neither changed nor deleted | security-group-1 create | POST ec2.us-east-1.amazonaws.com/ Action=DescribeSecurityGroups | malformed => recovered
+a security group adopted with adopt: true is neither changed nor deleted | security-group-1 create | POST ec2.us-east-1.amazonaws.com/ Action=DescribeSecurityGroups | reset => recovered
+a security group adopted with adopt: true is neither changed nor deleted | security-group-1 create | POST ec2.us-east-1.amazonaws.com/ Action=DescribeSecurityGroups | timeout => recovered
 a security group update adds and removes rules, and keeps the default egress | security-group-1 check-readiness | POST ec2.us-east-1.amazonaws.com/ Action=DescribeSecurityGroups | 429 => recovered
 a security group update adds and removes rules, and keeps the default egress | security-group-1 check-readiness | POST ec2.us-east-1.amazonaws.com/ Action=DescribeSecurityGroups | 500 => recovered
 a security group update adds and removes rules, and keeps the default egress | security-group-1 check-readiness | POST ec2.us-east-1.amazonaws.com/ Action=DescribeSecurityGroups | 503 => recovered
@@ -287,6 +301,20 @@ a subnet reports its availability zone and its public IP setting updates | subne
 a subnet reports its availability zone and its public IP setting updates | subnet-1 update | POST ec2.us-east-1.amazonaws.com/ Action=ModifySubnetAttribute | malformed => recovered
 a subnet reports its availability zone and its public IP setting updates | subnet-1 update | POST ec2.us-east-1.amazonaws.com/ Action=ModifySubnetAttribute | reset => recovered
 a subnet reports its availability zone and its public IP setting updates | subnet-1 update | POST ec2.us-east-1.amazonaws.com/ Action=ModifySubnetAttribute | timeout => recovered
+adoption: a VPC named by vpc_id someone else made is refused without adopt: true | vpc-1 create | POST ec2.us-east-1.amazonaws.com/ Action=DescribeVpcs | 429 => converged
+adoption: a VPC named by vpc_id someone else made is refused without adopt: true | vpc-1 create | POST ec2.us-east-1.amazonaws.com/ Action=DescribeVpcs | 500 => converged
+adoption: a VPC named by vpc_id someone else made is refused without adopt: true | vpc-1 create | POST ec2.us-east-1.amazonaws.com/ Action=DescribeVpcs | 503 => converged
+adoption: a VPC named by vpc_id someone else made is refused without adopt: true | vpc-1 create | POST ec2.us-east-1.amazonaws.com/ Action=DescribeVpcs | lost => converged
+adoption: a VPC named by vpc_id someone else made is refused without adopt: true | vpc-1 create | POST ec2.us-east-1.amazonaws.com/ Action=DescribeVpcs | malformed => converged
+adoption: a VPC named by vpc_id someone else made is refused without adopt: true | vpc-1 create | POST ec2.us-east-1.amazonaws.com/ Action=DescribeVpcs | reset => converged
+adoption: a VPC named by vpc_id someone else made is refused without adopt: true | vpc-1 create | POST ec2.us-east-1.amazonaws.com/ Action=DescribeVpcs | timeout => converged
+adoption: a security group someone else made is refused without adopt: true | security-group-1 create | POST ec2.us-east-1.amazonaws.com/ Action=DescribeSecurityGroups | 429 => converged
+adoption: a security group someone else made is refused without adopt: true | security-group-1 create | POST ec2.us-east-1.amazonaws.com/ Action=DescribeSecurityGroups | 500 => converged
+adoption: a security group someone else made is refused without adopt: true | security-group-1 create | POST ec2.us-east-1.amazonaws.com/ Action=DescribeSecurityGroups | 503 => converged
+adoption: a security group someone else made is refused without adopt: true | security-group-1 create | POST ec2.us-east-1.amazonaws.com/ Action=DescribeSecurityGroups | lost => converged
+adoption: a security group someone else made is refused without adopt: true | security-group-1 create | POST ec2.us-east-1.amazonaws.com/ Action=DescribeSecurityGroups | malformed => converged
+adoption: a security group someone else made is refused without adopt: true | security-group-1 create | POST ec2.us-east-1.amazonaws.com/ Action=DescribeSecurityGroups | reset => converged
+adoption: a security group someone else made is refused without adopt: true | security-group-1 create | POST ec2.us-east-1.amazonaws.com/ Action=DescribeSecurityGroups | timeout => converged
 recorded: a new security group allows what it lists, without sending the default egress again | security-group-2 create | POST ec2.us-east-1.amazonaws.com/ Action=AuthorizeSecurityGroupIngress | 429 => recovered
 recorded: a new security group allows what it lists, without sending the default egress again | security-group-2 create | POST ec2.us-east-1.amazonaws.com/ Action=AuthorizeSecurityGroupIngress | 500 => recovered
 recorded: a new security group allows what it lists, without sending the default egress again | security-group-2 create | POST ec2.us-east-1.amazonaws.com/ Action=AuthorizeSecurityGroupIngress | 503 => recovered

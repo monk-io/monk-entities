@@ -1,5 +1,5 @@
 import { MonkEntity } from "monkec/base";
-import { ensureCreated, retry, isRetryable, httpFailure } from "monkec/resilience";
+import { ensureOwned, retry, isRetryable, httpFailure, OWNER_TAG } from "monkec/resilience";
 import aws from "cloud/aws";
 
 export interface AWSEC2Definition {
@@ -8,7 +8,7 @@ export interface AWSEC2Definition {
 }
 
 export interface AWSEC2State {
-	/** @description Whether the resource existed before this entity managed it; such resources are left in place on delete */
+	/** @description Someone else made the resource and the definition adopts it (adopt: true): Monk never changes or deletes it */
 	existing?: boolean;
 }
 
@@ -18,10 +18,11 @@ export interface EC2Response {
 }
 
 /**
- * The tag that says which Monk entity made a resource, so a create whose
- * response was lost finds what it made instead of making another.
+ * OWNER_TAG (monk.io/owner) says which Monk entity made a resource, so a
+ * create whose response was lost finds what it made instead of making
+ * another.
  */
-export const OWNER_TAG = "monk.io/owner";
+export { OWNER_TAG };
 
 /**
  * The AWS error code of an EC2 error, e.g. InvalidVpcID.NotFound; undefined
@@ -288,12 +289,16 @@ export abstract class AWSEC2Entity<
 	/**
 	 * The ID of the resource this entity made, made with make unless an
 	 * earlier attempt made it already: it is found by its owner tag, before
-	 * making it and again after a make whose answer was lost.
+	 * making it and again after a make whose answer was lost. Only what
+	 * carries this entity's owner tag is ever found, so nothing found is
+	 * someone else's.
 	 */
 	protected ensureOwn(what: string, describeAction: string, idElement: string, make: () => string): string {
-		return ensureCreated<string>({
+		return ensureOwned<string>({
 			find: () => this.findOwnId(describeAction, idElement),
 			create: make,
+			ownerOf: () => this.path,
+			owner: this.path,
 			what,
 		}).resource;
 	}

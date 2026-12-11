@@ -11,7 +11,6 @@ digitalocean-monitoring
 auth0
 aws-acm
 aws-cloudfront
-aws-ec2
 aws-eks
 aws-neptune
 aws-rds
