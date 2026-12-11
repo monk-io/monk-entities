@@ -1,5 +1,5 @@
 import { MonkEntity } from "monkec/base";
-import { retry, isRetryable } from "monkec/resilience";
+import { retry, isRetryable, OWNER_TAG } from "monkec/resilience";
 import aws from "cloud/aws";
 
 /**
@@ -16,12 +16,12 @@ export interface AWSNeptuneDefinition {
  * @interface AWSNeptuneState
  */
 export interface AWSNeptuneState {
-    /** @description Indicates if the resource pre-existed before this entity managed it; such resources are left in place on delete */
+    /** @description Someone else made the resource and the definition adopts it (adopt: true): Monk never changes or deletes it */
     existing?: boolean;
 }
 
-/** The tag that says which Monk entity made a resource. */
-export const OWNER_TAG = "monk.io/owner";
+/** OWNER_TAG (monk.io/owner) says which Monk entity made a resource. */
+export { OWNER_TAG };
 
 // ==================== XML ====================
 
@@ -299,14 +299,11 @@ export abstract class AWSNeptuneEntity<
         return { ...flatStrings(tags), [OWNER_TAG]: this.path };
     }
 
-    /**
-     * Brings the resource's tags to the definition's, leaving the owner tag
-     * alone. On a resource that existed before, tags are only added.
-     */
-    protected syncTags(arn: string, tags: Record<string, any> | undefined, existing: boolean): void {
+    /** Brings the resource's tags to the definition's, leaving the owner tag alone. */
+    protected syncTags(arn: string, tags: Record<string, any> | undefined): void {
         const want = flatStrings(tags);
         const have = this.listTags(arn);
-        const remove = existing ? [] : Object.keys(have).filter((k) => k !== OWNER_TAG && !(k in want));
+        const remove = Object.keys(have).filter((k) => k !== OWNER_TAG && !(k in want));
         const set: Record<string, string> = {};
         for (const k of Object.keys(want)) if (have[k] !== want[k]) set[k] = want[k];
         if (remove.length > 0) {

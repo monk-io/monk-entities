@@ -12,7 +12,7 @@ import {
     textOf,
 } from "./neptune-base.ts";
 import { action, Args } from "monkec/base";
-import { ensureCreated, deleteIfExists } from "monkec/resilience";
+import { ensureOwned, leaveAdopted, deleteIfExists } from "monkec/resilience";
 import cli from "cli";
 
 /**
@@ -32,6 +32,9 @@ export interface SubnetGroupDefinition extends AWSNeptuneDefinition {
 
     /** @description Resource tags for the subnet group */
     tags?: Record<string, string>;
+
+    /** @description Use a subnet group of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such a group is refused */
+    adopt?: boolean;
 }
 
 /**
@@ -112,17 +115,17 @@ export class SubnetGroup extends AWSNeptuneEntity<SubnetGroupDefinition, SubnetG
     override create(): void {
         this.validateDefinition();
         const name = this.definition.db_subnet_group_name;
-        const { resource: info, adopted } = ensureCreated<GroupInfo>({
+        const { resource: info, existing } = ensureOwned<GroupInfo>({
             find: () => this.describeGroup(name),
             create: () => this.createGroup(name),
+            ownerOf: (g) => this.ownerOf(g.arn),
+            owner: this.path,
+            adopt: this.definition.adopt,
+            ownedBefore: !!this.state.db_subnet_group_arn && !this.state.existing,
             what: `Neptune subnet group ${name}`,
         });
-        const owned = !adopted || this.ownerOf(info.arn) === this.path;
-        this.state.existing = !owned;
+        this.state.existing = existing;
         this.applyInfo(info);
-        if (!owned) {
-            cli.output(`Subnet group ${name} already exists; adopting it, it is left in place on delete`);
-        }
     }
 
     private createGroup(name: string): GroupInfo {
@@ -151,6 +154,7 @@ export class SubnetGroup extends AWSNeptuneEntity<SubnetGroupDefinition, SubnetG
     }
 
     override update(): void {
+        if (leaveAdopted(this.state.existing, `subnet group ${this.state.db_subnet_group_name}`, "update")) return;
         this.validateDefinition();
         const name = this.state.db_subnet_group_name;
         const live = name ? this.describeGroup(name) : undefined;
@@ -171,7 +175,7 @@ export class SubnetGroup extends AWSNeptuneEntity<SubnetGroupDefinition, SubnetG
         } else {
             this.applyInfo(live);
         }
-        if (live.arn) this.syncTags(live.arn, d.tags, this.state.existing === true);
+        if (live.arn) this.syncTags(live.arn, d.tags);
     }
 
     override delete(): void {
@@ -180,10 +184,7 @@ export class SubnetGroup extends AWSNeptuneEntity<SubnetGroupDefinition, SubnetG
             cli.output("Subnet group was never created; nothing to delete");
             return;
         }
-        if (this.state.existing) {
-            cli.output(`Subnet group ${name} existed before; leaving it in place`);
-            return;
-        }
+        if (leaveAdopted(this.state.existing, `subnet group ${name}`, "delete")) return;
         // Fails (and is tried again) while a cluster being deleted still uses it.
         const deleted = deleteIfExists(() => { this.send("DeleteDBSubnetGroup", { DBSubnetGroupName: name }, true); });
         cli.output(deleted ? `Subnet group ${name} deleted` : `Subnet group ${name} is gone already`);

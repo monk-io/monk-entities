@@ -112,34 +112,48 @@ a cluster is created with its own security group, updates, and deletes both | cl
 a cluster is created with its own security group, updates, and deletes both | cluster-1 update | POST rds.us-east-1.amazonaws.com/ Action=ModifyDBCluster | malformed => recovered
 a cluster is created with its own security group, updates, and deletes both | cluster-1 update | POST rds.us-east-1.amazonaws.com/ Action=ModifyDBCluster | reset => recovered
 a cluster is created with its own security group, updates, and deletes both | cluster-1 update | POST rds.us-east-1.amazonaws.com/ Action=ModifyDBCluster | timeout => recovered
-a cluster made elsewhere is adopted and left in place | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | 429 => recovered
-a cluster made elsewhere is adopted and left in place | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | 500 => converged
-a cluster made elsewhere is adopted and left in place | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | 503 => recovered
-a cluster made elsewhere is adopted and left in place | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | lost => recovered
-a cluster made elsewhere is adopted and left in place | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | malformed => recovered
-a cluster made elsewhere is adopted and left in place | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | reset => converged
-a cluster made elsewhere is adopted and left in place | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | timeout => converged
-a cluster made elsewhere is adopted and left in place | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | 429 => recovered
-a cluster made elsewhere is adopted and left in place | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | 500 => recovered
-a cluster made elsewhere is adopted and left in place | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | 503 => recovered
-a cluster made elsewhere is adopted and left in place | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | lost => recovered
-a cluster made elsewhere is adopted and left in place | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | malformed => recovered
-a cluster made elsewhere is adopted and left in place | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | reset => recovered
-a cluster made elsewhere is adopted and left in place | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | timeout => recovered
-a cluster made elsewhere is adopted and left in place | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | 429 => recovered
-a cluster made elsewhere is adopted and left in place | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | 500 => recovered
-a cluster made elsewhere is adopted and left in place | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | 503 => recovered
-a cluster made elsewhere is adopted and left in place | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | lost => recovered
-a cluster made elsewhere is adopted and left in place | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | malformed => recovered
-a cluster made elsewhere is adopted and left in place | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | reset => recovered
-a cluster made elsewhere is adopted and left in place | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | timeout => recovered
-a cluster made elsewhere is adopted and left in place | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | 429 => recovered
-a cluster made elsewhere is adopted and left in place | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | 500 => recovered
-a cluster made elsewhere is adopted and left in place | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | 503 => recovered
-a cluster made elsewhere is adopted and left in place | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | lost => recovered
-a cluster made elsewhere is adopted and left in place | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | malformed => recovered
-a cluster made elsewhere is adopted and left in place | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | reset => recovered
-a cluster made elsewhere is adopted and left in place | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | timeout => recovered
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | 429 => recovered
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | 500 => converged
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | 503 => recovered
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | lost => recovered
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | malformed => recovered
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | reset => converged
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | timeout => converged
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | 429 => recovered
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | 500 => recovered
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | 503 => recovered
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | lost => recovered
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | malformed => recovered
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | reset => recovered
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | timeout => recovered
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | 429 => converged
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | 500 => converged
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | 503 => converged
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | lost => converged
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | malformed => converged
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | reset => converged
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | timeout => converged
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | 429 => converged
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | 500 => converged
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | 503 => converged
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | lost => converged
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | malformed => converged
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | reset => converged
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | timeout => converged
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | 429 => recovered
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | 500 => recovered
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | 503 => recovered
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | lost => recovered
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | malformed => recovered
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | reset => recovered
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | timeout => recovered
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | 429 => recovered
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | 500 => recovered
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | 503 => recovered
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | lost => recovered
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | malformed => recovered
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | reset => recovered
+a cluster made elsewhere is refused, and with adopt: true is used as it is and left in place | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | timeout => recovered
 a cluster parameter group sets its parameters, lists and resets them | cluster-parameter-group-1 check-readiness | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusterParameterGroups | 429 => recovered
 a cluster parameter group sets its parameters, lists and resets them | cluster-parameter-group-1 check-readiness | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusterParameterGroups | 500 => recovered
 a cluster parameter group sets its parameters, lists and resets them | cluster-parameter-group-1 check-readiness | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusterParameterGroups | 503 => recovered
@@ -294,6 +308,146 @@ a subnet group is created, changes subnets, and is deleted once no cluster uses 
 a subnet group is created, changes subnets, and is deleted once no cluster uses it | subnet-group-1 update | POST rds.us-east-1.amazonaws.com/ Action=ModifyDBSubnetGroup | malformed => recovered
 a subnet group is created, changes subnets, and is deleted once no cluster uses it | subnet-group-1 update | POST rds.us-east-1.amazonaws.com/ Action=ModifyDBSubnetGroup | reset => recovered
 a subnet group is created, changes subnets, and is deleted once no cluster uses it | subnet-group-1 update | POST rds.us-east-1.amazonaws.com/ Action=ModifyDBSubnetGroup | timeout => recovered
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBClusterParameterGroup | 429 => recovered
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBClusterParameterGroup | 500 => converged
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBClusterParameterGroup | 503 => recovered
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBClusterParameterGroup | lost => recovered
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBClusterParameterGroup | malformed => recovered
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBClusterParameterGroup | reset => converged
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBClusterParameterGroup | timeout => converged
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusterParameterGroups | 429 => recovered
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusterParameterGroups | 500 => recovered
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusterParameterGroups | 503 => recovered
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusterParameterGroups | lost => recovered
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusterParameterGroups | malformed => recovered
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusterParameterGroups | reset => recovered
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusterParameterGroups | timeout => recovered
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusterParameters | 429 => recovered
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusterParameters | 500 => recovered
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusterParameters | 503 => recovered
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusterParameters | lost => recovered
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusterParameters | malformed => recovered
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusterParameters | reset => recovered
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusterParameters | timeout => recovered
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=ModifyDBClusterParameterGroup | 429 => recovered
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=ModifyDBClusterParameterGroup | 500 => recovered
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=ModifyDBClusterParameterGroup | 503 => recovered
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=ModifyDBClusterParameterGroup | lost => recovered
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=ModifyDBClusterParameterGroup | malformed => recovered
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=ModifyDBClusterParameterGroup | reset => recovered
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=ModifyDBClusterParameterGroup | timeout => recovered
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusterParameterGroups | 429 => converged
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusterParameterGroups | 500 => converged
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusterParameterGroups | 503 => converged
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusterParameterGroups | lost => converged
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusterParameterGroups | malformed => converged
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusterParameterGroups | reset => converged
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusterParameterGroups | timeout => converged
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | 429 => converged
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | 500 => converged
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | 503 => converged
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | lost => converged
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | malformed => converged
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | reset => converged
+adoption: a Neptune cluster parameter group someone else made is refused without adopt: true | cluster-parameter-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | timeout => converged
+adoption: a Neptune cluster someone else made is refused without adopt: true | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | 429 => recovered
+adoption: a Neptune cluster someone else made is refused without adopt: true | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | 500 => converged
+adoption: a Neptune cluster someone else made is refused without adopt: true | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | 503 => recovered
+adoption: a Neptune cluster someone else made is refused without adopt: true | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | lost => recovered
+adoption: a Neptune cluster someone else made is refused without adopt: true | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | malformed => recovered
+adoption: a Neptune cluster someone else made is refused without adopt: true | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | reset => converged
+adoption: a Neptune cluster someone else made is refused without adopt: true | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | timeout => converged
+adoption: a Neptune cluster someone else made is refused without adopt: true | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | 429 => recovered
+adoption: a Neptune cluster someone else made is refused without adopt: true | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | 500 => recovered
+adoption: a Neptune cluster someone else made is refused without adopt: true | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | 503 => recovered
+adoption: a Neptune cluster someone else made is refused without adopt: true | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | lost => recovered
+adoption: a Neptune cluster someone else made is refused without adopt: true | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | malformed => recovered
+adoption: a Neptune cluster someone else made is refused without adopt: true | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | reset => recovered
+adoption: a Neptune cluster someone else made is refused without adopt: true | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | timeout => recovered
+adoption: a Neptune cluster someone else made is refused without adopt: true | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | 429 => converged
+adoption: a Neptune cluster someone else made is refused without adopt: true | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | 500 => converged
+adoption: a Neptune cluster someone else made is refused without adopt: true | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | 503 => converged
+adoption: a Neptune cluster someone else made is refused without adopt: true | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | lost => converged
+adoption: a Neptune cluster someone else made is refused without adopt: true | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | malformed => converged
+adoption: a Neptune cluster someone else made is refused without adopt: true | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | reset => converged
+adoption: a Neptune cluster someone else made is refused without adopt: true | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | timeout => converged
+adoption: a Neptune cluster someone else made is refused without adopt: true | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | 429 => converged
+adoption: a Neptune cluster someone else made is refused without adopt: true | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | 500 => converged
+adoption: a Neptune cluster someone else made is refused without adopt: true | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | 503 => converged
+adoption: a Neptune cluster someone else made is refused without adopt: true | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | lost => converged
+adoption: a Neptune cluster someone else made is refused without adopt: true | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | malformed => converged
+adoption: a Neptune cluster someone else made is refused without adopt: true | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | reset => converged
+adoption: a Neptune cluster someone else made is refused without adopt: true | cluster-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | timeout => converged
+adoption: a Neptune instance someone else made is refused without adopt: true | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | 429 => recovered
+adoption: a Neptune instance someone else made is refused without adopt: true | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | 500 => converged
+adoption: a Neptune instance someone else made is refused without adopt: true | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | 503 => recovered
+adoption: a Neptune instance someone else made is refused without adopt: true | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | lost => recovered
+adoption: a Neptune instance someone else made is refused without adopt: true | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | malformed => recovered
+adoption: a Neptune instance someone else made is refused without adopt: true | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | reset => converged
+adoption: a Neptune instance someone else made is refused without adopt: true | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | timeout => converged
+adoption: a Neptune instance someone else made is refused without adopt: true | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | 429 => recovered
+adoption: a Neptune instance someone else made is refused without adopt: true | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | 500 => recovered
+adoption: a Neptune instance someone else made is refused without adopt: true | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | 503 => recovered
+adoption: a Neptune instance someone else made is refused without adopt: true | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | lost => recovered
+adoption: a Neptune instance someone else made is refused without adopt: true | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | malformed => recovered
+adoption: a Neptune instance someone else made is refused without adopt: true | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | reset => recovered
+adoption: a Neptune instance someone else made is refused without adopt: true | cluster-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | timeout => recovered
+adoption: a Neptune instance someone else made is refused without adopt: true | instance-2 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBInstance | 429 => recovered
+adoption: a Neptune instance someone else made is refused without adopt: true | instance-2 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBInstance | 500 => converged
+adoption: a Neptune instance someone else made is refused without adopt: true | instance-2 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBInstance | 503 => recovered
+adoption: a Neptune instance someone else made is refused without adopt: true | instance-2 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBInstance | lost => recovered
+adoption: a Neptune instance someone else made is refused without adopt: true | instance-2 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBInstance | malformed => recovered
+adoption: a Neptune instance someone else made is refused without adopt: true | instance-2 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBInstance | reset => converged
+adoption: a Neptune instance someone else made is refused without adopt: true | instance-2 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBInstance | timeout => converged
+adoption: a Neptune instance someone else made is refused without adopt: true | instance-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBInstances | 429 => recovered
+adoption: a Neptune instance someone else made is refused without adopt: true | instance-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBInstances | 500 => recovered
+adoption: a Neptune instance someone else made is refused without adopt: true | instance-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBInstances | 503 => recovered
+adoption: a Neptune instance someone else made is refused without adopt: true | instance-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBInstances | lost => recovered
+adoption: a Neptune instance someone else made is refused without adopt: true | instance-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBInstances | malformed => recovered
+adoption: a Neptune instance someone else made is refused without adopt: true | instance-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBInstances | reset => recovered
+adoption: a Neptune instance someone else made is refused without adopt: true | instance-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBInstances | timeout => recovered
+adoption: a Neptune instance someone else made is refused without adopt: true | instance-3 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBInstances | 429 => converged
+adoption: a Neptune instance someone else made is refused without adopt: true | instance-3 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBInstances | 500 => converged
+adoption: a Neptune instance someone else made is refused without adopt: true | instance-3 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBInstances | 503 => converged
+adoption: a Neptune instance someone else made is refused without adopt: true | instance-3 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBInstances | lost => converged
+adoption: a Neptune instance someone else made is refused without adopt: true | instance-3 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBInstances | malformed => converged
+adoption: a Neptune instance someone else made is refused without adopt: true | instance-3 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBInstances | reset => converged
+adoption: a Neptune instance someone else made is refused without adopt: true | instance-3 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBInstances | timeout => converged
+adoption: a Neptune instance someone else made is refused without adopt: true | instance-3 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | 429 => converged
+adoption: a Neptune instance someone else made is refused without adopt: true | instance-3 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | 500 => converged
+adoption: a Neptune instance someone else made is refused without adopt: true | instance-3 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | 503 => converged
+adoption: a Neptune instance someone else made is refused without adopt: true | instance-3 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | lost => converged
+adoption: a Neptune instance someone else made is refused without adopt: true | instance-3 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | malformed => converged
+adoption: a Neptune instance someone else made is refused without adopt: true | instance-3 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | reset => converged
+adoption: a Neptune instance someone else made is refused without adopt: true | instance-3 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | timeout => converged
+adoption: a Neptune subnet group someone else made is refused without adopt: true | subnet-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBSubnetGroup | 429 => recovered
+adoption: a Neptune subnet group someone else made is refused without adopt: true | subnet-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBSubnetGroup | 500 => converged
+adoption: a Neptune subnet group someone else made is refused without adopt: true | subnet-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBSubnetGroup | 503 => recovered
+adoption: a Neptune subnet group someone else made is refused without adopt: true | subnet-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBSubnetGroup | lost => recovered
+adoption: a Neptune subnet group someone else made is refused without adopt: true | subnet-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBSubnetGroup | malformed => recovered
+adoption: a Neptune subnet group someone else made is refused without adopt: true | subnet-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBSubnetGroup | reset => converged
+adoption: a Neptune subnet group someone else made is refused without adopt: true | subnet-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBSubnetGroup | timeout => converged
+adoption: a Neptune subnet group someone else made is refused without adopt: true | subnet-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBSubnetGroups | 429 => recovered
+adoption: a Neptune subnet group someone else made is refused without adopt: true | subnet-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBSubnetGroups | 500 => recovered
+adoption: a Neptune subnet group someone else made is refused without adopt: true | subnet-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBSubnetGroups | 503 => recovered
+adoption: a Neptune subnet group someone else made is refused without adopt: true | subnet-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBSubnetGroups | lost => recovered
+adoption: a Neptune subnet group someone else made is refused without adopt: true | subnet-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBSubnetGroups | malformed => recovered
+adoption: a Neptune subnet group someone else made is refused without adopt: true | subnet-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBSubnetGroups | reset => recovered
+adoption: a Neptune subnet group someone else made is refused without adopt: true | subnet-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBSubnetGroups | timeout => recovered
+adoption: a Neptune subnet group someone else made is refused without adopt: true | subnet-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBSubnetGroups | 429 => converged
+adoption: a Neptune subnet group someone else made is refused without adopt: true | subnet-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBSubnetGroups | 500 => converged
+adoption: a Neptune subnet group someone else made is refused without adopt: true | subnet-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBSubnetGroups | 503 => converged
+adoption: a Neptune subnet group someone else made is refused without adopt: true | subnet-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBSubnetGroups | lost => converged
+adoption: a Neptune subnet group someone else made is refused without adopt: true | subnet-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBSubnetGroups | malformed => converged
+adoption: a Neptune subnet group someone else made is refused without adopt: true | subnet-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBSubnetGroups | reset => converged
+adoption: a Neptune subnet group someone else made is refused without adopt: true | subnet-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBSubnetGroups | timeout => converged
+adoption: a Neptune subnet group someone else made is refused without adopt: true | subnet-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | 429 => converged
+adoption: a Neptune subnet group someone else made is refused without adopt: true | subnet-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | 500 => converged
+adoption: a Neptune subnet group someone else made is refused without adopt: true | subnet-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | 503 => converged
+adoption: a Neptune subnet group someone else made is refused without adopt: true | subnet-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | lost => converged
+adoption: a Neptune subnet group someone else made is refused without adopt: true | subnet-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | malformed => converged
+adoption: a Neptune subnet group someone else made is refused without adopt: true | subnet-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | reset => converged
+adoption: a Neptune subnet group someone else made is refused without adopt: true | subnet-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=ListTagsForResource | timeout => converged
 an access list owns the port's rules on the cluster's security group | cluster-1 create | POST ec2.us-east-1.amazonaws.com/ Action=CreateSecurityGroup | 429 => recovered
 an access list owns the port's rules on the cluster's security group | cluster-1 create | POST ec2.us-east-1.amazonaws.com/ Action=CreateSecurityGroup | 500 => converged
 an access list owns the port's rules on the cluster's security group | cluster-1 create | POST ec2.us-east-1.amazonaws.com/ Action=CreateSecurityGroup | 503 => recovered
@@ -1163,16 +1317,16 @@ recorded: a cluster with an instance goes through its lifecycle | cluster-3 crea
 recorded: a cluster with an instance goes through its lifecycle | cluster-3 create | POST ec2.us-east-1.amazonaws.com/ Action=DescribeSecurityGroups | reset => recovered
 recorded: a cluster with an instance goes through its lifecycle | cluster-3 create | POST ec2.us-east-1.amazonaws.com/ Action=DescribeSecurityGroups | timeout => recovered
 recorded: a cluster with an instance goes through its lifecycle | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | 429 => recovered
-recorded: a cluster with an instance goes through its lifecycle | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | 500 => recovered
+recorded: a cluster with an instance goes through its lifecycle | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | 500 => converged
 recorded: a cluster with an instance goes through its lifecycle | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | 503 => recovered
 recorded: a cluster with an instance goes through its lifecycle | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | lost => recovered
 recorded: a cluster with an instance goes through its lifecycle | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | malformed => recovered
-recorded: a cluster with an instance goes through its lifecycle | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | reset => recovered
-recorded: a cluster with an instance goes through its lifecycle | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | timeout => recovered
+recorded: a cluster with an instance goes through its lifecycle | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | reset => converged
+recorded: a cluster with an instance goes through its lifecycle | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBCluster | timeout => converged
 recorded: a cluster with an instance goes through its lifecycle | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | 429 => recovered
 recorded: a cluster with an instance goes through its lifecycle | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | 500 => recovered
 recorded: a cluster with an instance goes through its lifecycle | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | 503 => recovered
-recorded: a cluster with an instance goes through its lifecycle | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | lost => differs
+recorded: a cluster with an instance goes through its lifecycle | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | lost => recovered
 recorded: a cluster with an instance goes through its lifecycle | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | malformed => recovered
 recorded: a cluster with an instance goes through its lifecycle | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | reset => recovered
 recorded: a cluster with an instance goes through its lifecycle | cluster-3 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusters | timeout => recovered
@@ -1275,12 +1429,12 @@ recorded: a cluster with an instance goes through its lifecycle | cluster-parame
 recorded: a cluster with an instance goes through its lifecycle | cluster-parameter-group-2 check-readiness | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusterParameterGroups | reset => recovered
 recorded: a cluster with an instance goes through its lifecycle | cluster-parameter-group-2 check-readiness | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusterParameterGroups | timeout => recovered
 recorded: a cluster with an instance goes through its lifecycle | cluster-parameter-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBClusterParameterGroup | 429 => recovered
-recorded: a cluster with an instance goes through its lifecycle | cluster-parameter-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBClusterParameterGroup | 500 => recovered
+recorded: a cluster with an instance goes through its lifecycle | cluster-parameter-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBClusterParameterGroup | 500 => converged
 recorded: a cluster with an instance goes through its lifecycle | cluster-parameter-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBClusterParameterGroup | 503 => recovered
 recorded: a cluster with an instance goes through its lifecycle | cluster-parameter-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBClusterParameterGroup | lost => recovered
 recorded: a cluster with an instance goes through its lifecycle | cluster-parameter-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBClusterParameterGroup | malformed => recovered
-recorded: a cluster with an instance goes through its lifecycle | cluster-parameter-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBClusterParameterGroup | reset => recovered
-recorded: a cluster with an instance goes through its lifecycle | cluster-parameter-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBClusterParameterGroup | timeout => recovered
+recorded: a cluster with an instance goes through its lifecycle | cluster-parameter-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBClusterParameterGroup | reset => converged
+recorded: a cluster with an instance goes through its lifecycle | cluster-parameter-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBClusterParameterGroup | timeout => converged
 recorded: a cluster with an instance goes through its lifecycle | cluster-parameter-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusterParameterGroups | 429 => recovered
 recorded: a cluster with an instance goes through its lifecycle | cluster-parameter-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusterParameterGroups | 500 => recovered
 recorded: a cluster with an instance goes through its lifecycle | cluster-parameter-group-2 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBClusterParameterGroups | 503 => recovered
@@ -1359,12 +1513,12 @@ recorded: a cluster with an instance goes through its lifecycle | instance-5 cos
 recorded: a cluster with an instance goes through its lifecycle | instance-5 costs | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBInstances | reset => recovered
 recorded: a cluster with an instance goes through its lifecycle | instance-5 costs | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBInstances | timeout => recovered
 recorded: a cluster with an instance goes through its lifecycle | instance-5 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBInstance | 429 => recovered
-recorded: a cluster with an instance goes through its lifecycle | instance-5 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBInstance | 500 => recovered
+recorded: a cluster with an instance goes through its lifecycle | instance-5 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBInstance | 500 => converged
 recorded: a cluster with an instance goes through its lifecycle | instance-5 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBInstance | 503 => recovered
 recorded: a cluster with an instance goes through its lifecycle | instance-5 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBInstance | lost => recovered
 recorded: a cluster with an instance goes through its lifecycle | instance-5 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBInstance | malformed => recovered
-recorded: a cluster with an instance goes through its lifecycle | instance-5 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBInstance | reset => recovered
-recorded: a cluster with an instance goes through its lifecycle | instance-5 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBInstance | timeout => recovered
+recorded: a cluster with an instance goes through its lifecycle | instance-5 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBInstance | reset => converged
+recorded: a cluster with an instance goes through its lifecycle | instance-5 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBInstance | timeout => converged
 recorded: a cluster with an instance goes through its lifecycle | instance-5 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBInstances | 429 => recovered
 recorded: a cluster with an instance goes through its lifecycle | instance-5 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBInstances | 500 => recovered
 recorded: a cluster with an instance goes through its lifecycle | instance-5 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBInstances | 503 => recovered
@@ -1506,12 +1660,12 @@ recorded: a cluster with an instance goes through its lifecycle | subnet-group-1
 recorded: a cluster with an instance goes through its lifecycle | subnet-group-1 check-readiness | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBSubnetGroups | reset => recovered
 recorded: a cluster with an instance goes through its lifecycle | subnet-group-1 check-readiness | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBSubnetGroups | timeout => recovered
 recorded: a cluster with an instance goes through its lifecycle | subnet-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBSubnetGroup | 429 => recovered
-recorded: a cluster with an instance goes through its lifecycle | subnet-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBSubnetGroup | 500 => recovered
+recorded: a cluster with an instance goes through its lifecycle | subnet-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBSubnetGroup | 500 => converged
 recorded: a cluster with an instance goes through its lifecycle | subnet-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBSubnetGroup | 503 => recovered
 recorded: a cluster with an instance goes through its lifecycle | subnet-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBSubnetGroup | lost => recovered
 recorded: a cluster with an instance goes through its lifecycle | subnet-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBSubnetGroup | malformed => recovered
-recorded: a cluster with an instance goes through its lifecycle | subnet-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBSubnetGroup | reset => recovered
-recorded: a cluster with an instance goes through its lifecycle | subnet-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBSubnetGroup | timeout => recovered
+recorded: a cluster with an instance goes through its lifecycle | subnet-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBSubnetGroup | reset => converged
+recorded: a cluster with an instance goes through its lifecycle | subnet-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=CreateDBSubnetGroup | timeout => converged
 recorded: a cluster with an instance goes through its lifecycle | subnet-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBSubnetGroups | 429 => recovered
 recorded: a cluster with an instance goes through its lifecycle | subnet-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBSubnetGroups | 500 => recovered
 recorded: a cluster with an instance goes through its lifecycle | subnet-group-1 create | POST rds.us-east-1.amazonaws.com/ Action=DescribeDBSubnetGroups | 503 => recovered

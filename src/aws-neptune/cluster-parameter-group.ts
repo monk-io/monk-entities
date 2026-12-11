@@ -11,7 +11,7 @@ import {
     textOf,
 } from "./neptune-base.ts";
 import { action, Args } from "monkec/base";
-import { ensureCreated, deleteIfExists } from "monkec/resilience";
+import { ensureOwned, leaveAdopted, deleteIfExists } from "monkec/resilience";
 import cli from "cli";
 
 /**
@@ -34,6 +34,9 @@ export interface ClusterParameterGroupDefinition extends AWSNeptuneDefinition {
 
     /** @description Resource tags for the parameter group */
     tags?: Record<string, string>;
+
+    /** @description Use a cluster parameter group of this name that someone else made, as it is: Monk never changes its parameters or deletes it. Without it, such a group is refused */
+    adopt?: boolean;
 }
 
 /**
@@ -92,20 +95,20 @@ export class ClusterParameterGroup extends AWSNeptuneEntity<ClusterParameterGrou
 
     override create(): void {
         const name = this.definition.db_cluster_parameter_group_name;
-        const { resource: info, adopted } = ensureCreated<GroupInfo>({
+        const { resource: info, existing } = ensureOwned<GroupInfo>({
             find: () => this.describeGroup(name),
             create: () => this.createGroup(name),
+            ownerOf: (g) => this.ownerOf(g.arn),
+            owner: this.path,
+            adopt: this.definition.adopt,
+            ownedBefore: !!this.state.db_cluster_parameter_group_arn && !this.state.existing,
             what: `Neptune cluster parameter group ${name}`,
         });
-        const owned = !adopted || this.ownerOf(info.arn) === this.path;
-        this.state.existing = !owned;
+        this.state.existing = existing;
         this.state.db_cluster_parameter_group_arn = info.arn;
         this.state.db_cluster_parameter_group_name = info.name;
         this.state.db_parameter_group_family = info.family;
-        if (!owned) {
-            cli.output(`Cluster parameter group ${name} already exists; adopting it, it is left in place on delete`);
-        }
-        this.applyParameters();
+        if (!existing) this.applyParameters();
     }
 
     private createGroup(name: string): GroupInfo {
@@ -131,6 +134,7 @@ export class ClusterParameterGroup extends AWSNeptuneEntity<ClusterParameterGrou
     }
 
     override update(): void {
+        if (leaveAdopted(this.state.existing, `cluster parameter group ${this.state.db_cluster_parameter_group_name}`, "update")) return;
         const name = this.state.db_cluster_parameter_group_name;
         const live = name ? this.describeGroup(name) : undefined;
         if (!live) {
@@ -142,7 +146,7 @@ export class ClusterParameterGroup extends AWSNeptuneEntity<ClusterParameterGrou
             cli.output(`db_parameter_group_family changed to ${this.definition.db_parameter_group_family}; a parameter group's family can't change, ${live.name} stays ${live.family}`);
         }
         this.applyParameters();
-        if (live.arn) this.syncTags(live.arn, this.definition.tags, this.state.existing === true);
+        if (live.arn) this.syncTags(live.arn, this.definition.tags);
     }
 
     override delete(): void {
@@ -151,10 +155,7 @@ export class ClusterParameterGroup extends AWSNeptuneEntity<ClusterParameterGrou
             cli.output("Cluster parameter group was never created; nothing to delete");
             return;
         }
-        if (this.state.existing) {
-            cli.output(`Cluster parameter group ${name} existed before; leaving it in place`);
-            return;
-        }
+        if (leaveAdopted(this.state.existing, `cluster parameter group ${name}`, "delete")) return;
         // Fails (and is tried again) while a cluster being deleted still uses it.
         const deleted = deleteIfExists(() => { this.send("DeleteDBClusterParameterGroup", { DBClusterParameterGroupName: name }, true); });
         cli.output(deleted ? `Cluster parameter group ${name} deleted` : `Cluster parameter group ${name} is gone already`);

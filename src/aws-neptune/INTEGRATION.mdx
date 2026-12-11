@@ -23,6 +23,7 @@ Gremlin, openCypher and SPARQL queries. Neptune runs only inside a VPC: clients 
 - **Access control**: Let clients' security groups or CIDR blocks in with an access list
 - **Operations**: Snapshots, failover, start/stop, reboot, parameter changes
 - **Costs**: Estimate instance compute and cluster storage and I/O costs from usage
+- **Resources made elsewhere**: a cluster, instance, subnet group or cluster parameter group someone else made is refused; with `adopt: true` it is used as it is, never modified or deleted
 
 Steps:
 1) Ensure AWS provider is added: monk cluster provider add -p aws
