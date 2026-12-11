@@ -32,7 +32,7 @@ PENDING = os.path.join(ROOT, "scripts", "adoption-pending.txt")
 SKIP = {"monkec", "monkec-ts", "lib", "monk-bridge", "monk-endpoints"}
 OPT_OUT = re.compile(r"//\s*adoption:\s*ok\b")
 
-GENERIC = r"\s*(?:<[^>()]*>)?\s*\("
+GENERIC = r"\s*(?:<(?:[^<>()]|<(?:[^<>()]|<[^<>()]*>)*>)*>)?\s*\("  # up to three levels of type arguments
 ADOPTS = re.compile(r"\bensureCreated" + GENERIC + r"|\bensureOwned" + GENERIC +
                     r"|\bstate\.(?:existing|adopted)\s*=|\bexisting\s*:\s*(?:true|adopted|existing)\b")
 NONE = re.compile(r"//\s*adoption:\s*none\b")
