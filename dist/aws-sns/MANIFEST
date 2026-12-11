@@ -3,5 +3,5 @@ VERSION_HASH bb313e44f45e
 DESCRIPTION Pub/sub messaging: topics and their subscriptions (SQS, Lambda, HTTP, email, SMS).
 HOSTING managed
 TAGS aws,messaging,pubsub,notifications,sns
-LOAD sns-subscription.yaml common.yaml sns-pricing.yaml sns-topic.yaml sns-base.yaml
-RESOURCES sns-subscription-sync.js sns-base.js sns-topic-sync.js common.js sns-pricing.js
+LOAD sns-pricing.yaml sns-topic.yaml common.yaml sns-subscription.yaml sns-base.yaml
+RESOURCES common.js sns-base.js sns-subscription-sync.js sns-topic-sync.js sns-pricing.js

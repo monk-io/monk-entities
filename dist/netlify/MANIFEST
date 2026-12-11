@@ -3,5 +3,5 @@ VERSION_HASH 4f1e0990e805
 DESCRIPTION Hosting, deploys, and forms.
 HOSTING managed
 TAGS netlify,hosting,deploy,forms
-LOAD site.yaml common.yaml form.yaml account.yaml netlify-base.yaml
-RESOURCES form-sync.js site-sync.js account-sync.js netlify-base.js common.js
+LOAD account.yaml netlify-base.yaml common.yaml form.yaml site.yaml
+RESOURCES netlify-base.js common.js form-sync.js site-sync.js account-sync.js

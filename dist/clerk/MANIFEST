@@ -3,5 +3,5 @@ VERSION_HASH e0d4d7e68911
 DESCRIPTION Organizations, domains, JWT templates, and OAuth applications.
 HOSTING managed
 TAGS clerk,authentication,identity
-LOAD credentials.yaml clerk-base.yaml organization.yaml o-auth-application.yaml jwt-template.yaml domain.yaml
-RESOURCES domain-sync.js o-auth-application-sync.js organization-sync.js jwt-template-sync.js credentials-sync.js clerk-base.js
+LOAD credentials.yaml o-auth-application.yaml domain.yaml jwt-template.yaml organization.yaml clerk-base.yaml
+RESOURCES o-auth-application-sync.js jwt-template-sync.js organization-sync.js credentials-sync.js clerk-base.js domain-sync.js

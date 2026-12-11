@@ -3,5 +3,5 @@ VERSION_HASH c4a38e4f1c17
 DESCRIPTION Managed relational databases (MySQL, Postgres, etc.).
 HOSTING managed
 TAGS aws,database,rds,mysql,postgres
-LOAD rds-access-list.yaml common.yaml lite-base.yaml db-subnet-group.yaml rds-instance.yaml pricing.yaml rds-base.yaml security-group.yaml
-RESOURCES security-group.js rds-instance-sync.js pricing.js rds-base.js lite-base.js rds-access-list-sync.js common.js db-subnet-group-sync.js
+LOAD rds-instance.yaml db-subnet-group.yaml common.yaml rds-base.yaml pricing.yaml security-group.yaml rds-access-list.yaml lite-base.yaml
+RESOURCES pricing.js common.js rds-access-list-sync.js lite-base.js rds-base.js db-subnet-group-sync.js security-group.js rds-instance-sync.js
