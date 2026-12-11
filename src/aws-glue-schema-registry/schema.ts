@@ -2,12 +2,11 @@ import {
     AWSGlueSchemaRegistryEntity,
     AWSGlueSchemaRegistryDefinition,
     AWSGlueSchemaRegistryState,
-    OWNER_TAG,
     flatTags,
     isNotFound,
     action,
 } from "./glue-schema-registry-base.ts";
-import { ensureCreated } from "monkec/resilience";
+import { ensureCreated, ensureOwned, leaveAdopted, OWNER_TAG } from "monkec/resilience";
 import cli from "cli";
 import {
     DataFormat,
@@ -57,6 +56,9 @@ export interface SchemaDefinition extends AWSGlueSchemaRegistryDefinition {
 
     /** @description Resource tags for the schema */
     tags?: Record<string, string>;
+
+    /** @description Use a schema of this name that someone else made, as it is: Monk never changes or deletes it, nor registers versions in it. Without it, such a schema is refused */
+    adopt?: boolean;
 }
 
 /**
@@ -111,8 +113,9 @@ export interface SchemaState extends AWSGlueSchemaRegistryState {
  * Supports AVRO, JSON Schema, and Protobuf formats with configurable compatibility modes.
  * Changing `schema_definition` registers a new schema version; Glue refuses one that
  * breaks the compatibility mode, and the update fails with that reason.
- * A schema that already exists under the name (and was not made by this entity)
- * is adopted: it is left as it is, and it is not deleted with the entity.
+ * A schema of that name that someone else made is refused, unless the
+ * definition sets `adopt: true`: then it is used as it is, never changed or
+ * deleted.
  *
  * ## Secrets
  * - Reads: none (authenticated via AWS provider)
@@ -176,7 +179,7 @@ export class Schema extends AWSGlueSchemaRegistryEntity<SchemaDefinition, Schema
         this.validateDefinition();
         const name = this.definition.schema_name;
         const registry = this.definition.registry_name;
-        const { resource: info, adopted } = ensureCreated<any>({
+        const { resource: info, existing, created } = ensureOwned<any>({
             find: () => this.schemaInfo(),
             // A create that may have gone through is looked for, not sent again.
             create: () => {
@@ -193,15 +196,15 @@ export class Schema extends AWSGlueSchemaRegistryEntity<SchemaDefinition, Schema
                 if (typeof res.SchemaArn !== "string") throw new Error(`Glue CreateSchema for ${name} returned no SchemaArn`);
                 return res;
             },
+            ownerOf: (found) => this.tagsOf(found.SchemaArn)[OWNER_TAG],
+            owner: this.path,
+            adopt: this.definition.adopt,
+            ownedBefore: !!this.state.schema_arn && !this.state.existing,
             what: `schema ${registry}/${name}`,
         });
-
-        // A schema found first is this entity's only if it carries its owner
-        // tag: one it made in an earlier run whose step failed afterwards.
-        const owned = !adopted || this.tagsOf(info.SchemaArn)[OWNER_TAG] === this.path;
-        this.state.existing = !owned;
+        this.state.existing = existing;
         this.record(info);
-        if (!adopted) {
+        if (created) {
             if (info.SchemaVersionId) {
                 this.state.schema_version_id = info.SchemaVersionId;
                 this.state.schema_version_number = 1;
@@ -213,12 +216,12 @@ export class Schema extends AWSGlueSchemaRegistryEntity<SchemaDefinition, Schema
                 if (first) this.recordVersion(first);
             }
             cli.output(`created schema ${registry}/${name}`);
-        } else if (owned) {
+        } else if (!existing) {
+            // This entity's own, from an earlier step that failed afterwards.
             this.apply(info);
         } else {
             const latest = this.versionInfo({ SchemaId: this.schemaId(), SchemaVersionNumber: { LatestVersion: true } });
             if (latest) this.recordVersion(latest);
-            cli.output(`schema ${registry}/${name} already exists; adopting it as it is (it will not be deleted with this entity)`);
         }
     }
 
@@ -243,6 +246,7 @@ export class Schema extends AWSGlueSchemaRegistryEntity<SchemaDefinition, Schema
     }
 
     override update(): void {
+        if (leaveAdopted(this.state.existing, `schema ${this.state.schema_name ?? this.definition.schema_name}`, "update")) return;
         if (!this.state.schema_name || !this.state.registry_name) {
             this.create();
             return;
@@ -253,10 +257,6 @@ export class Schema extends AWSGlueSchemaRegistryEntity<SchemaDefinition, Schema
                 `schema_name and registry_name cannot change (${this.state.registry_name}/${this.state.schema_name} -> ` +
                 `${this.definition.registry_name}/${this.definition.schema_name}); delete this entity and create a new one`
             );
-        }
-        if (this.state.existing) {
-            cli.output(`schema ${this.state.schema_name} was adopted; leaving its settings as they are`);
-            return;
         }
         const info = this.schemaInfo();
         if (!info) {
@@ -305,7 +305,7 @@ export class Schema extends AWSGlueSchemaRegistryEntity<SchemaDefinition, Schema
      */
     private registerDefinition(): void {
         const definition = this.definition.schema_definition;
-        const { resource: version, adopted } = ensureCreated<any>({
+        const { resource: version, adopted } = ensureCreated<any>({ // adoption: ok a version of this entity's own schema, found by its definition
             find: () => this.versionByDefinition(definition),
             create: () => {
                 const res = this.send("RegisterSchemaVersion", { SchemaId: this.schemaId(), SchemaDefinition: definition }, false);
@@ -341,10 +341,7 @@ export class Schema extends AWSGlueSchemaRegistryEntity<SchemaDefinition, Schema
             cli.output("schema was never created; nothing to delete");
             return;
         }
-        if (this.state.existing) {
-            cli.output(`schema ${this.state.schema_name} was adopted; leaving it in place`);
-            return;
-        }
+        if (leaveAdopted(this.state.existing, `schema ${this.state.schema_name}`, "delete")) return;
         try {
             this.send("DeleteSchema", { SchemaId: this.schemaId() });
             this.state.status = "DELETING";

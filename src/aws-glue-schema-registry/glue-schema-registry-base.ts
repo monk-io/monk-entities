@@ -1,5 +1,5 @@
 import { MonkEntity, action } from "monkec/base";
-import { retry, isRetryable } from "monkec/resilience";
+import { retry, isRetryable, OWNER_TAG } from "monkec/resilience";
 import aws from "cloud/aws";
 
 // Re-export action decorator to avoid duplicate 'base' variable in compiled output
@@ -19,12 +19,9 @@ export interface AWSGlueSchemaRegistryDefinition {
  * @interface AWSGlueSchemaRegistryState
  */
 export interface AWSGlueSchemaRegistryState {
-    /** @description The resource existed before this entity and was adopted; it is left in place on delete */
+    /** @description Someone else made the resource and the definition adopts it: Monk never changes or deletes it */
     existing?: boolean;
 }
-
-/** The tag (or, on schema versions, metadata key) that marks what an entity made. */
-export const OWNER_TAG = "monk.io/owner";
 
 /** The AWS error type of a failed Glue call, e.g. EntityNotFoundException. */
 export function glueErrorType(err: unknown): string | undefined {

@@ -19,7 +19,7 @@ them, and checks each new version against the schema's compatibility mode. Kafka
 - Schema version (`aws-glue-schema-registry/schema-version`): register, keep its metadata, delete
 
 ## What the Agent can do and how to use it
-- **Registries and schemas**: Create them; ones that exist already are adopted and left in place on delete
+- **Registries and schemas**: Create them; ones of the same name that someone else made are refused, unless the definition sets `adopt: true`; then they are used read-only: never changed, and left in place on delete
 - **Schema evolution**: Change `schema_definition` and run `monk update`; a compatible change adds a version, a breaking one is refused with the reason
 - **Versions**: Register extra versions with metadata; list, show and diff versions (`list-versions`, `get-version`, `get-diff`)
 - **Validation**: `check-validity` checks a definition's syntax for the data format

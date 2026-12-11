@@ -2,12 +2,11 @@ import {
     AWSGlueSchemaRegistryEntity,
     AWSGlueSchemaRegistryDefinition,
     AWSGlueSchemaRegistryState,
-    OWNER_TAG,
     flatTags,
     isNotFound,
     action,
 } from "./glue-schema-registry-base.ts";
-import { ensureCreated } from "monkec/resilience";
+import { ensureOwned, leaveAdopted, OWNER_TAG } from "monkec/resilience";
 import cli from "cli";
 import {
     RegistryStatus,
@@ -29,6 +28,9 @@ export interface RegistryDefinition extends AWSGlueSchemaRegistryDefinition {
 
     /** @description Resource tags for the registry */
     tags?: Record<string, string>;
+
+    /** @description Use a registry of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such a registry is refused */
+    adopt?: boolean;
 }
 
 /**
@@ -57,8 +59,9 @@ export interface RegistryState extends AWSGlueSchemaRegistryState {
  * @description AWS Glue Schema Registry entity.
  * Creates and manages AWS Glue Schema Registries for organizing and versioning data schemas.
  * Registries serve as containers for schemas used in data streaming and ETL pipelines.
- * A registry that already exists under the name (and was not made by this entity)
- * is adopted: it is left as it is, and it is not deleted with the entity.
+ * A registry of that name that someone else made is refused, unless the
+ * definition sets `adopt: true`: then it is used as it is, never changed or
+ * deleted.
  * Deleting a registry this entity made deletes the schemas in it too.
  *
  * ## Secrets
@@ -91,7 +94,7 @@ export class Registry extends AWSGlueSchemaRegistryEntity<RegistryDefinition, Re
     override create(): void {
         this.validateDefinition();
         const name = this.definition.registry_name;
-        const { resource: info, adopted } = ensureCreated<any>({
+        const { resource: info, existing, created } = ensureOwned<any>({
             find: () => this.registryInfo(name),
             // A create that may have gone through is looked for, not sent again.
             create: () => {
@@ -104,24 +107,23 @@ export class Registry extends AWSGlueSchemaRegistryEntity<RegistryDefinition, Re
                 if (typeof res.RegistryArn !== "string") throw new Error(`Glue CreateRegistry for ${name} returned no RegistryArn`);
                 return res;
             },
+            ownerOf: (found) => this.tagsOf(found.RegistryArn)[OWNER_TAG],
+            owner: this.path,
+            adopt: this.definition.adopt,
+            ownedBefore: !!this.state.registry_arn && !this.state.existing,
             what: `registry ${name}`,
         });
-
-        // A registry found first is this entity's only if it carries its
-        // owner tag: one it made in an earlier run whose step failed afterwards.
-        const owned = !adopted || this.tagsOf(info.RegistryArn)[OWNER_TAG] === this.path;
-        this.state.existing = !owned;
+        this.state.existing = existing;
         this.state.registry_arn = info.RegistryArn;
         this.state.registry_name = info.RegistryName ?? name;
         if (info.Status) this.state.status = info.Status as RegistryStatus;
         if (info.CreatedTime) this.state.created_time = info.CreatedTime;
         if (info.UpdatedTime) this.state.updated_time = info.UpdatedTime;
-        if (!adopted) {
+        if (created) {
             cli.output(`created registry ${name}`);
-        } else if (owned) {
+        } else if (!existing) {
+            // This entity's own, from an earlier step that failed afterwards.
             this.apply(info);
-        } else {
-            cli.output(`registry ${name} already exists; adopting it as it is (it will not be deleted with this entity)`);
         }
     }
 
@@ -140,6 +142,7 @@ export class Registry extends AWSGlueSchemaRegistryEntity<RegistryDefinition, Re
     }
 
     override update(): void {
+        if (leaveAdopted(this.state.existing, `registry ${this.state.registry_name ?? this.definition.registry_name}`, "update")) return;
         if (!this.state.registry_name) {
             this.create();
             return;
@@ -147,10 +150,6 @@ export class Registry extends AWSGlueSchemaRegistryEntity<RegistryDefinition, Re
         this.validateDefinition();
         if (this.definition.registry_name !== this.state.registry_name) {
             throw new Error(`registry_name cannot change (${this.state.registry_name} -> ${this.definition.registry_name}); registries cannot be renamed, delete this entity and create a new one`);
-        }
-        if (this.state.existing) {
-            cli.output(`registry ${this.state.registry_name} was adopted; leaving its settings as they are`);
-            return;
         }
         const info = this.registryInfo(this.state.registry_name);
         if (!info) {
@@ -181,10 +180,7 @@ export class Registry extends AWSGlueSchemaRegistryEntity<RegistryDefinition, Re
             cli.output("registry was never created; nothing to delete");
             return;
         }
-        if (this.state.existing) {
-            cli.output(`registry ${this.state.registry_name} was adopted; leaving it in place`);
-            return;
-        }
+        if (leaveAdopted(this.state.existing, `registry ${this.state.registry_name}`, "delete")) return;
         try {
             this.send("DeleteRegistry", { RegistryId: { RegistryName: this.state.registry_name } });
             this.state.status = "DELETING";

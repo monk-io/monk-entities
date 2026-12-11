@@ -34,18 +34,21 @@ Required IAM permissions:
 
 ## Behaviour
 
-- **Adoption**: a registry or schema that exists already under the name, and
-  wasn't made by this entity, is adopted: its settings are left as they are,
-  and it is not deleted with the entity (`state.existing` is true). What an
-  entity makes carries a `monk.io/owner` tag (on schema versions, a metadata
-  value), so a create whose answer was lost isn't mistaken for adoption.
+- **Adoption**: what an entity makes carries a `monk.io/owner` tag (on
+  schema versions, a metadata value), so a create whose answer was lost is
+  found as its own. A registry, schema or version that exists already
+  without it is someone else's, and is refused unless the definition sets
+  `adopt: true`; then it is used as it is (`state.existing` is true): its
+  settings, tags and metadata are never changed, no versions are registered
+  in an adopted schema, and it is not deleted with the entity.
 - **Schema evolution**: changing a schema's `schema_definition` registers a
   new version (or reuses the version that holds it already). Glue checks it
   against the compatibility mode as it registers it; if it refuses it, the
   update fails with the reason and the failed version is removed.
-- **Schema versions**: a `schema-version` whose definition a version holds
-  already (such as the schema's first version) adopts that version and leaves
-  it on delete. Changing its `schema_definition` registers the new version and
+- **Schema versions**: a `schema-version` whose definition a version
+  someone else registered holds already (such as the schema's first version)
+  is refused, unless it sets `adopt: true`; then it uses that version as it is
+  and leaves it on delete. Changing its `schema_definition` registers the new version and
   removes the old one. Glue keeps the schema's compatibility checkpoint
   version until the schema is deleted.
 - **Deletion**: deleting a registry deletes the schemas in it. Deletes wait
@@ -155,6 +158,7 @@ user-events-v2:
 | `registry_name` | string | Yes | - | Registry name (1-255 letters, digits or `- _ $ # .`) |
 | `registry_description` | string | No | - | Human-readable description |
 | `tags` | map | No | - | Resource tags |
+| `adopt` | bool | No | false | Use a registry of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such a registry is refused |
 
 ### Schema
 
@@ -168,6 +172,7 @@ user-events-v2:
 | `schema_definition` | string | Yes | - | Schema definition; changing it registers a new version |
 | `schema_description` | string | No | - | Human-readable description |
 | `tags` | map | No | - | Resource tags |
+| `adopt` | bool | No | false | Use a schema of this name that someone else made, as it is: Monk never changes or deletes it, nor registers versions in it. Without it, such a schema is refused |
 
 **Compatibility Modes:**
 - `NONE`: No compatibility checks
@@ -188,6 +193,7 @@ user-events-v2:
 | `schema_name` | string | Yes | - | Parent schema name |
 | `schema_definition` | string | Yes | - | Version schema definition |
 | `version_metadata` | map | No | - | Up to 9 key-value pairs (keys up to 128, values up to 256 characters; no spaces, no dots in keys) |
+| `adopt` | bool | No | false | Use a version holding this definition that someone else registered, as it is: Monk never changes or deletes it. Without it, such a version is refused |
 
 `version_metadata` was called `metadata` before; Monk keeps `metadata` for a
 runnable's own metadata, so it never reached the entity.
@@ -235,7 +241,7 @@ runnable's own metadata, so it never reached the entity.
 | `registry_name` | Registry name |
 | `status` | Current status (AVAILABLE, DELETING) |
 | `created_time`, `updated_time` | Timestamps |
-| `existing` | The registry was adopted, and is left in place on delete |
+| `existing` | Someone else made the registry and the definition adopts it; it is never changed or deleted |
 
 ### Schema State
 
@@ -251,7 +257,7 @@ runnable's own metadata, so it never reached the entity.
 | `schema_version_id` | UUID of the version holding `schema_definition` (the latest version for an adopted schema) |
 | `schema_version_number` | Number of that version |
 | `schema_version_status` | Status of that version |
-| `existing` | The schema was adopted, and is left in place on delete |
+| `existing` | Someone else made the schema and the definition adopts it; it is never changed or deleted |
 
 ### Schema Version State
 
@@ -263,7 +269,7 @@ runnable's own metadata, so it never reached the entity.
 | `schema_arn` | Parent schema ARN |
 | `schema_name`, `registry_name` | Parent schema and registry |
 | `data_format` | Schema data format |
-| `existing` | The version held the definition already, and is left in place on delete |
+| `existing` | Someone else registered the version and the definition adopts it; it is never changed or deleted |
 
 ## Testing
 
