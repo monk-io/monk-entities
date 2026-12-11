@@ -17,9 +17,29 @@ domains, identity providers and identity pools.
 All entities authenticate with the cluster's AWS provider
 (`monk cluster provider add -p aws`) and take a `region`.
 
-A resource that already exists with the same name (user pool name, client name in
-the pool, group name, resource server identifier) is **adopted**: the entity reports it in its
-state with `existing: true`, and neither changes nor deletes it.
+### Resources that exist already
+
+A resource with the same name (user pool name, identity pool name, client name in the
+pool, group name, resource server identifier, domain, identity provider name) that this
+entity didn't make is **refused**, unless the definition sets `adopt: true`. Then it is
+used as it is: the entity reports it in its state with `existing: true`, never changes or
+deletes it, and its costs are reported as 0.
+
+How an entity tells its own resource (one whose create answer was lost) from someone
+else's:
+
+- User pools and identity pools are created with the tag `monk.io/owner` set to the
+  entity's path; one of the same name carrying it is the entity's own.
+- Clients, groups, resource servers, domains and identity providers can't be tagged, so
+  one found before the create is someone else's; only one the entity's state records (or
+  one its create made in the same step, whose answer was lost) is its own. A group's
+  description could have held a marker, but it is the definition's `group_description`.
+
+Actions that work on what is inside a resource still work on an adopted one: on an
+adopted user pool, `create-user`, `set-user-password` and `list-users` add, change and
+list its users (not the pool's settings); on an adopted group, `add-user` and
+`remove-user` change its members. They run only when asked for, and change the users,
+not the pool or group, so adopting a pool to manage its users is allowed.
 
 See `example.yaml` for a complete serverless setup.
 
@@ -270,6 +290,10 @@ monk entity check src/aws-cognito
 monk entity test src/aws-cognito
 monk entity test --explore src/aws-cognito   # with faults injected; outcomes in test/faults.snap
 ```
+
+`test/adoption.test.ts` holds the adoption rule's tests for every entity that finds
+existing resources (refused without `adopt: true`, read-only with it, its own after a
+lost create answer).
 
 End-to-end tests on a Monk cluster with the AWS provider (`test/*.e2e.ts`,
 running the monk YAML in `test/e2e/`): a user pool with a resource server, a

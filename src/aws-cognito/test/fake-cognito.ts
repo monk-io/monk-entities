@@ -1,6 +1,7 @@
 // A fake Cognito Identity Provider API (cognito-idp) for the aws-cognito
-// package's tests: user pools, app clients, resource servers, groups and
-// users. Like the
+// package's tests: user pools, app clients, resource servers, groups,
+// users, domains and identity providers, and identity pools (cognito-identity,
+// in identityApi). Like the
 // real one it is a JSON API that takes every call on one path, told apart
 // by the X-Amz-Target header, and answers errors with HTTP 400 and an
 // __type. UpdateUserPool and UpdateUserPoolClient reset what they are not
@@ -16,9 +17,16 @@ export interface CognitoState {
     servers: Map<string, any>; // pool ID/identifier -> resource server
     groups: Map<string, any>; // pool ID/group name -> group
     users: Map<string, any>; // pool ID/username -> user, with Password and Groups
+    domains: Map<string, any>; // domain -> DomainDescription
+    providers: Map<string, any>; // pool ID/provider name -> identity provider
     next: number;
     /** The actions called, in order. */
     actions: string[];
+}
+
+/** How many of the actions called changed something (anything but Describe, List and Get calls). */
+export function writes(actions: string[]): number {
+    return actions.filter((a) => !/^(Describe|List|Get|AdminGet)/.test(a)).length;
 }
 
 function error(type: string, message: string, status = 400): Response {
@@ -252,12 +260,114 @@ function handle(s: CognitoState, req: Request): Response {
                 .map((u) => ({ Username: u.Username, UserStatus: u.UserStatus, Enabled: u.Enabled }));
             return json(200, { Users: users });
         }
+
+        case "CreateUserPoolDomain": {
+            if (!s.pools.has(b.UserPoolId)) return poolNotFound(b.UserPoolId);
+            if (s.domains.has(b.Domain)) return error("InvalidParameterException", "Domain already exists.");
+            s.domains.set(b.Domain, { Domain: b.Domain, UserPoolId: b.UserPoolId, Status: "ACTIVE", Version: "1" });
+            return json(200, {});
+        }
+        case "DescribeUserPoolDomain": {
+            // Like AWS, a domain that doesn't exist is an empty description.
+            return json(200, { DomainDescription: s.domains.get(b.Domain) ?? {} });
+        }
+        case "DeleteUserPoolDomain": {
+            const d = s.domains.get(b.Domain);
+            if (!d || d.UserPoolId !== b.UserPoolId) return error("ResourceNotFoundException", `Domain ${b.Domain} does not exist.`);
+            s.domains.delete(b.Domain);
+            return json(200, {});
+        }
+
+        case "CreateIdentityProvider": {
+            if (!s.pools.has(b.UserPoolId)) return poolNotFound(b.UserPoolId);
+            const key = `${b.UserPoolId}/${b.ProviderName}`;
+            if (s.providers.has(key)) return error("DuplicateProviderException", `A provider with the name ${b.ProviderName} already exists in this user pool.`);
+            const p = { ...b, CreationDate: now, LastModifiedDate: now };
+            s.providers.set(key, p);
+            return json(200, { IdentityProvider: p });
+        }
+        case "DescribeIdentityProvider": {
+            const p = s.providers.get(`${b.UserPoolId}/${b.ProviderName}`);
+            return p ? json(200, { IdentityProvider: p }) : error("ResourceNotFoundException", `Identity provider ${b.ProviderName} does not exist.`);
+        }
+        case "UpdateIdentityProvider": {
+            const p = s.providers.get(`${b.UserPoolId}/${b.ProviderName}`);
+            if (!p) return error("ResourceNotFoundException", `Identity provider ${b.ProviderName} does not exist.`);
+            Object.assign(p, b, { LastModifiedDate: now });
+            return json(200, { IdentityProvider: p });
+        }
+        case "DeleteIdentityProvider": {
+            const key = `${b.UserPoolId}/${b.ProviderName}`;
+            if (!s.providers.has(key)) return error("ResourceNotFoundException", `Identity provider ${b.ProviderName} does not exist.`);
+            s.providers.delete(key);
+            return json(200, {});
+        }
     }
     return error("UnknownOperationException", `unknown action ${action}`);
 }
 
+export const IDENTITY = "https://cognito-identity.us-east-1.amazonaws.com";
+
+export interface IdentityState {
+    pools: Map<string, any>; // identity pool ID -> pool
+    next: number;
+    /** The actions called, in order. */
+    actions: string[];
+}
+
+function handleIdentity(s: IdentityState, req: Request): Response {
+    const action = target(req);
+    const b = req.json() ?? {};
+    s.actions.push(action);
+    const notFound = (id: string) => error("ResourceNotFoundException", `IdentityPool '${id}' not found.`);
+    switch (action) {
+        case "CreateIdentityPool": {
+            const id = `us-east-1:00000000-0000-0000-0000-${String(++s.next).padStart(12, "0")}`;
+            const pool = { ...b, IdentityPoolId: id, IdentityPoolTags: b.IdentityPoolTags ?? {} };
+            s.pools.set(id, pool);
+            return json(200, pool);
+        }
+        case "DescribeIdentityPool": {
+            const pool = s.pools.get(b.IdentityPoolId);
+            return pool ? json(200, pool) : notFound(b.IdentityPoolId);
+        }
+        case "ListIdentityPools":
+            return json(200, { IdentityPools: [...s.pools.values()].map((p) => ({ IdentityPoolId: p.IdentityPoolId, IdentityPoolName: p.IdentityPoolName })) });
+        case "UpdateIdentityPool": {
+            const pool = s.pools.get(b.IdentityPoolId);
+            if (!pool) return notFound(b.IdentityPoolId);
+            Object.assign(pool, b);
+            return json(200, pool);
+        }
+        case "DeleteIdentityPool": {
+            if (!s.pools.has(b.IdentityPoolId)) return notFound(b.IdentityPoolId);
+            s.pools.delete(b.IdentityPoolId);
+            return json(200, {});
+        }
+    }
+    return error("UnknownOperationException", `unknown action ${action}`);
+}
+
+/** Plants an identity pool someone else made (its owner tag names another entity, or none). */
+export function addIdentityPool(s: IdentityState, name: string, owner?: string): any {
+    const id = `us-east-1:00000000-0000-0000-0000-${String(++s.next).padStart(12, "0")}`;
+    const pool = { IdentityPoolId: id, IdentityPoolName: name, AllowUnauthenticatedIdentities: false, IdentityPoolTags: owner ? { "monk.io/owner": owner } : {} };
+    s.pools.set(id, pool);
+    return pool;
+}
+
+export const identityApi = fakeApi(IDENTITY, () => {
+    const state: IdentityState = { pools: new Map(), next: 0, actions: [] };
+    return {
+        state,
+        routes: {
+            "POST /": (req: Request) => handleIdentity(state, req),
+        },
+    };
+});
+
 export const cognito = fakeApi(IDP, () => {
-    const state: CognitoState = { pools: new Map(), clients: new Map(), servers: new Map(), groups: new Map(), users: new Map(), next: 0, actions: [] };
+    const state: CognitoState = { pools: new Map(), clients: new Map(), servers: new Map(), groups: new Map(), users: new Map(), domains: new Map(), providers: new Map(), next: 0, actions: [] };
     return {
         state,
         routes: {

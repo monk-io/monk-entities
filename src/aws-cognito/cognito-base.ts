@@ -8,7 +8,7 @@ export interface AWSCognitoDefinition {
 }
 
 export interface AWSCognitoState {
-    /** @description Indicates if the resource pre-existed before this entity managed it */
+    /** @description Someone else made the resource and the definition adopts it (adopt: true): Monk never changes or deletes it */
     existing?: boolean;
 }
 

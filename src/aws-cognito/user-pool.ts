@@ -1,7 +1,7 @@
 import { action, type Args } from "monkec/base";
 import cli from "cli";
 import secret from "secret";
-import { ensureCreated } from "monkec/resilience";
+import { ensureOwned, leaveAdopted, OWNER_TAG } from "monkec/resilience";
 import { AWSCognitoEntity, cognitoErrorType, isNotFound, tieredCost, type AWSCognitoDefinition, type AWSCognitoState } from "./cognito-base.ts";
 
 /** Pools created before this time (2024-11-23T00:00:00Z) keep Lite's legacy pricing. */
@@ -289,10 +289,15 @@ export interface UserPoolDefinition extends AWSCognitoDefinition {
     apply_free_tier?: boolean;
 
     /**
-     * @description Tags to apply to the User Pool
+     * @description Tags to apply to the User Pool (the monk.io/owner tag is added)
      * @example { "Environment": "production", "Team": "backend" }
      */
     tags?: Record<string, string>;
+
+    /**
+     * @description Use a User Pool of this name that someone else made, as it is: Monk never changes its settings or deletes it. Without it, such a pool is refused
+     */
+    adopt?: boolean;
 }
 
 /**
@@ -344,8 +349,10 @@ export interface UserPoolState extends AWSCognitoState {
  * it (lambda:InvokeFunction for principal cognito-idp.amazonaws.com, source ARN the pool's
  * `user_pool_arn`), e.g. with an `aws-lambda/permission` entity.
  *
- * A pool that already exists with the same name is adopted as is: it is neither changed
- * nor deleted by this entity.
+ * A pool is created with the tag monk.io/owner naming this entity. A pool of the same name
+ * without it is someone else's, and is refused unless the definition sets adopt: true; an
+ * adopted pool is used as it is: neither changed nor deleted by this entity, and costs 0.
+ * Actions on its users (create-user, set-user-password, list-users) still work on it.
  *
  * ## Composing with Other Entities
  * Works with:
@@ -448,7 +455,8 @@ export class UserPool extends AWSCognitoEntity<UserPoolDefinition, UserPoolState
         // Always sent, so that removing a trigger from the definition removes it from the pool.
         params.LambdaConfig = buildLambdaConfig(d.lambda_config);
 
-        if (d.tags) params.UserPoolTags = d.tags;
+        // The owner tag, so a later run knows the pool as this entity's.
+        params.UserPoolTags = { ...(d.tags ?? {}), [OWNER_TAG]: this.path };
 
         return params;
     }
@@ -473,9 +481,13 @@ export class UserPool extends AWSCognitoEntity<UserPoolDefinition, UserPoolState
         }
         const params = this.buildCreateParams();
 
-        const { resource, adopted } = ensureCreated<Record<string, unknown>>({
+        const { resource, existing } = ensureOwned<Record<string, unknown>>({
             what: `User Pool ${name}`,
             find: () => (this.checkUserPoolExists(name)?.UserPool as Record<string, unknown> | undefined) ?? null,
+            ownerOf: (pool) => (pool.UserPoolTags as Record<string, string> | undefined)?.[OWNER_TAG],
+            owner: this.path,
+            adopt: this.definition.adopt,
+            ownedBefore: !!this.state.user_pool_id && !this.state.existing,
             create: () => {
                 const response = this.makeCognitoIdpRequest("CreateUserPool", params);
                 const pool = response.UserPool as Record<string, unknown> | undefined;
@@ -483,21 +495,18 @@ export class UserPool extends AWSCognitoEntity<UserPoolDefinition, UserPoolState
                 return pool;
             },
         });
-        Object.assign(this.state, this.formatUserPoolState(resource, adopted));
-        if (adopted) {
-            cli.output(`User Pool ${name} already exists (${resource.Id}); adopted as is: this entity neither changes nor deletes it`);
+        Object.assign(this.state, this.formatUserPoolState(resource, existing));
+        if (existing) {
+            cli.output(`User Pool ${name} (${resource.Id}) adopted as it is: this entity neither changes nor deletes it`);
         } else {
             cli.output(`User Pool ${name} created: ${resource.Id}`);
         }
     }
 
     override update(): void {
+        if (leaveAdopted(this.state.existing, `User Pool ${this.state.user_pool_id ?? this.definition.pool_name}`, "update")) return;
         if (!this.state.user_pool_id) {
             this.create();
-            return;
-        }
-        if (this.state.existing) {
-            cli.output(`User Pool ${this.state.user_pool_id} was adopted, not created by this entity; leaving its settings as they are`);
             return;
         }
 
@@ -521,9 +530,7 @@ export class UserPool extends AWSCognitoEntity<UserPoolDefinition, UserPoolState
         if (!this.state.user_pool_id) {
             return;
         }
-        if (this.state.existing) {
-            cli.output(`User Pool ${this.state.user_pool_id} was pre-existing, not deleting`);
-        } else {
+        if (!leaveAdopted(this.state.existing, `User Pool ${this.state.user_pool_id}`, "delete")) {
             this.deleteUserPool(this.state.user_pool_id);
             cli.output(`User Pool ${this.state.user_pool_id} deleted`);
         }
@@ -814,6 +821,10 @@ export class UserPool extends AWSCognitoEntity<UserPoolDefinition, UserPoolState
 
     @action("get-cost-estimate")
     getCostEstimate(): void {
+        if (this.state.existing) {
+            cli.output(`User Pool ${this.state.user_pool_name} (${this.state.user_pool_id}) was adopted (adopt: true): someone else made it and pays for it, so this entity's cost is $0.00 per month`);
+            return;
+        }
         const c = this.estimateMonthlyCost();
         cli.output(`Cost estimate for Cognito User Pool ${this.state.user_pool_name} (${this.state.user_pool_id})`);
         cli.output("=".repeat(60));
@@ -837,7 +848,7 @@ export class UserPool extends AWSCognitoEntity<UserPoolDefinition, UserPoolState
 
     @action("costs")
     costs(): void {
-        if (!this.state.user_pool_id) {
+        if (!this.state.user_pool_id || this.state.existing) {
             cli.output(JSON.stringify({ type: "aws-cognito-user-pool", costs: { month: { amount: "0", currency: "USD" } } }));
             return;
         }

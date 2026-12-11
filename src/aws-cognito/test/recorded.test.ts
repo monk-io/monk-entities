@@ -59,10 +59,46 @@ function rememberCreated(t: Test): void {
     });
 }
 
+/**
+ * A replay hands each endpoint's answers out in recorded order: when a fault
+ * fails a lookup and the step runs again, the replay answers it with the
+ * lookup made after the create, and the resource server, client or domain
+ * would look like someone else's. These can't carry an owner tag, so on
+ * replays this shows only the ones this run has created.
+ */
+function onlyCreated(t: Test): void {
+    if (t.live) return;
+    const servers = new Set<string>();
+    const clients = new Set<string>();
+    const domains = new Set<string>();
+    t.http.use(`POST ${IDP}/`, (req, next) => {
+        const action = target(req);
+        const resp = next();
+        const b = req.json() ?? {};
+        if (!(resp.status >= 400)) {
+            if (action === "CreateResourceServer") servers.add(b.Identifier);
+            if (action === "CreateUserPoolClient") clients.add(b.ClientName);
+            if (action === "CreateUserPoolDomain") domains.add(b.Domain);
+        }
+        if (resp.fault || resp.status !== 200) return resp;
+        if (action === "DescribeResourceServer" && !servers.has(b.Identifier)) {
+            return { ...resp, status: 400, body: JSON.stringify({ __type: "ResourceNotFoundException", message: `Resource server ${b.Identifier} does not exist.` }) };
+        }
+        if (action === "ListUserPoolClients") {
+            return withJson(resp, (body) => { body.UserPoolClients = (body.UserPoolClients ?? []).filter((c: any) => clients.has(c.ClientName)); });
+        }
+        if (action === "DescribeUserPoolDomain" && !domains.has(b.Domain)) {
+            return withJson(resp, (body) => { body.DomainDescription = {}; });
+        }
+        return resp;
+    });
+}
+
 function live(t: Test) {
     t.recorded(IDP);
     t.recorded(PRICING);
     rememberCreated(t);
+    onlyCreated(t);
     t.provider("aws", {
         Access: t.env("AWS_ACCESS_KEY_ID", "AKIAEXAMPLE", { secret: true }),
         Secret: t.env("AWS_SECRET_ACCESS_KEY", "secret", { secret: true }),

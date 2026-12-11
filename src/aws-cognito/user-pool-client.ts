@@ -1,8 +1,13 @@
 import { AWSCognitoEntity, isNotFound, isoDate, tieredCost, type AWSCognitoDefinition, type AWSCognitoState } from "./cognito-base.ts";
 import { action } from "monkec/base";
-import { ensureCreated } from "monkec/resilience";
+import { ensureOwned, leaveAdopted } from "monkec/resilience";
 import cli from "cli";
 import secret from "secret";
+
+// ownership: state-only. App clients carry no tags or free-text field, so a
+// client with the definition's name found before the create is someone
+// else's (refused unless adopt: true); only one this entity's state records,
+// or one a create whose answer was lost made in the same step, is its own.
 
 /**
  * Definition interface for AWS Cognito User Pool Client entity.
@@ -89,6 +94,10 @@ export interface UserPoolClientDefinition extends AWSCognitoDefinition {
      * actions of machine-to-machine clients
      */
     estimated_monthly_token_requests?: number;
+    /**
+     * @description Use a client of this name in the pool that someone else made, as it is: Monk never changes or deletes it (its secret is still written to client_secret_ref). Without it, such a client is refused
+     */
+    adopt?: boolean;
 }
 
 /**
@@ -122,8 +131,9 @@ export interface UserPoolClientState extends AWSCognitoState {
  * - `state.client_id` - App client ID for SDK configuration
  * - `state.client_secret_ref` - Name of the Monk secret holding the client secret (if any)
  *
- * A client that already exists with the same name in the pool is adopted as is: it is
- * neither changed nor deleted by this entity (its secret is still written to client_secret_ref).
+ * A client with the same name in the pool that this entity didn't make is refused, unless
+ * the definition sets adopt: true; an adopted client is used as it is: neither changed nor
+ * deleted by this entity (its secret is still written to client_secret_ref), and costs 0.
  *
  * ## Composing with Other Entities
  * Works with:
@@ -257,9 +267,12 @@ export class UserPoolClient extends AWSCognitoEntity<UserPoolClientDefinition, U
         const params: Record<string, unknown> = { UserPoolId: userPoolId, ...this.buildClientParams() };
         if (this.definition.generate_secret !== undefined) params.GenerateSecret = this.definition.generate_secret;
 
-        const { resource, adopted } = ensureCreated<Record<string, unknown>>({
+        const { resource, existing } = ensureOwned<Record<string, unknown>>({
             what: `User Pool Client ${clientName}`,
             find: () => this.findClientByName(userPoolId, clientName),
+            owner: this.path,
+            adopt: this.definition.adopt,
+            ownedBefore: !!this.state.client_id && !this.state.existing,
             create: () => {
                 const response = this.makeCognitoIdpRequest("CreateUserPoolClient", params);
                 const client = response.UserPoolClient as Record<string, unknown> | undefined;
@@ -267,20 +280,17 @@ export class UserPoolClient extends AWSCognitoEntity<UserPoolClientDefinition, U
                 return client;
             },
         });
-        this.recordClient(resource, adopted);
-        cli.output(adopted
-            ? `User Pool Client ${clientName} already exists (${this.state.client_id}); adopted as is`
+        this.recordClient(resource, existing);
+        cli.output(existing
+            ? `User Pool Client ${clientName} (${this.state.client_id}) adopted as it is`
             : `User Pool Client ${clientName} created: ${this.state.client_id}`);
         if (this.state.client_secret_ref) cli.output(`Client secret stored in secret ${this.state.client_secret_ref}`);
     }
 
     override update(): void {
+        if (leaveAdopted(this.state.existing, `User Pool Client ${this.getClientName()}`, "update")) return;
         if (!this.state.client_id) {
             this.create();
-            return;
-        }
-        if (this.state.existing) {
-            cli.output(`User Pool Client ${this.getClientName()} was adopted, not created by this entity; leaving its settings as they are`);
             return;
         }
         if (this.definition.user_pool_id && this.definition.user_pool_id !== this.state.user_pool_id) {
@@ -309,9 +319,7 @@ export class UserPoolClient extends AWSCognitoEntity<UserPoolClientDefinition, U
         if (!clientId) return;
         const clientName = this.getClientName();
 
-        if (this.state.existing) {
-            cli.output(`Skipping deletion of pre-existing User Pool Client: ${clientName}`);
-        } else {
+        if (!leaveAdopted(this.state.existing, `User Pool Client ${clientName}`, "delete")) {
             try {
                 this.makeCognitoIdpRequest("DeleteUserPoolClient", { UserPoolId: this.getUserPoolId(), ClientId: clientId });
                 cli.output(`User Pool Client ${clientName} deleted`);
@@ -372,6 +380,10 @@ export class UserPoolClient extends AWSCognitoEntity<UserPoolClientDefinition, U
     getCostEstimate(): void {
         cli.output(`Cost estimate for Cognito User Pool Client ${this.getClientName()}${this.state.client_id ? ` (${this.state.client_id})` : ""}`);
         cli.output("=".repeat(60));
+        if (this.state.existing) {
+            cli.output("The client was adopted (adopt: true): someone else made it and pays for it, so this entity's cost is $0.00 per month");
+            return;
+        }
         if (!this.isMachineToMachine()) {
             cli.output("App clients cost nothing of their own; users who sign in through them are billed as MAUs on the user pool.");
             cli.output("ESTIMATED MONTHLY COST: $0.00");
@@ -396,7 +408,7 @@ export class UserPoolClient extends AWSCognitoEntity<UserPoolClientDefinition, U
             type: "aws-cognito-user-pool-client",
             costs: { month: error ? { amount, currency: "USD", error } : { amount, currency: "USD" } },
         }));
-        if (!this.state.client_id || !this.isMachineToMachine()) {
+        if (!this.state.client_id || !this.isMachineToMachine() || this.state.existing) {
             result("0");
             return;
         }

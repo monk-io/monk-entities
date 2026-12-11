@@ -1,4 +1,4 @@
-import { ensureCreated } from "monkec/resilience";
+import { ensureOwned, leaveAdopted } from "monkec/resilience";
 import { AWSCognitoEntity, isNotFound, type AWSCognitoDefinition, type AWSCognitoState } from "./cognito-base.ts";
 import { action } from "monkec/base";
 import cli from "cli";
@@ -29,7 +29,17 @@ export interface UserPoolDomainDefinition extends AWSCognitoDefinition {
         /** Managed login version: 1 (classic) or 2 (new) */
         managed_login_version?: number;
     };
+
+    /**
+     * @description Use this domain, already on the pool and made by someone else, as it is: Monk never deletes it. Without it, such a domain is refused
+     */
+    adopt?: boolean;
 }
+
+// ownership: state-only. A domain carries no tags, and its name is the
+// definition's, so a domain on the pool found before the create is someone
+// else's (refused unless adopt: true); only one this entity's state records,
+// or one a create whose answer was lost made in the same step, is its own.
 
 /**
  * AWS Cognito User Pool Domain State
@@ -112,8 +122,11 @@ export class UserPoolDomain extends AWSCognitoEntity<UserPoolDomainDefinition, U
             params.CustomDomainConfig = customConfig;
         }
 
-        const { resource, adopted } = ensureCreated<Record<string, unknown>>({
+        const { resource, existing } = ensureOwned<Record<string, unknown>>({
             what: `User Pool Domain ${domain}`,
+            owner: this.path,
+            adopt: this.definition.adopt,
+            ownedBefore: this.state.domain === domain && !this.state.existing,
             find: () => {
                 const found = this.describeDomain(domain);
                 if (found && found.UserPoolId !== userPoolId) {
@@ -127,9 +140,9 @@ export class UserPoolDomain extends AWSCognitoEntity<UserPoolDomainDefinition, U
                 return this.describeDomain(domain) ?? { Domain: domain, UserPoolId: userPoolId, Status: "CREATING" };
             },
         });
-        Object.assign(this.state, this.formatDomainState(resource, adopted));
-        cli.output(adopted
-            ? `User Pool Domain ${domain} already exists for ${userPoolId}; adopted as is`
+        Object.assign(this.state, this.formatDomainState(resource, existing));
+        cli.output(existing
+            ? `User Pool Domain ${domain} of ${userPoolId} adopted as it is`
             : `User Pool Domain ${domain} created (status ${this.state.status})`);
     }
 
@@ -153,9 +166,7 @@ export class UserPoolDomain extends AWSCognitoEntity<UserPoolDomainDefinition, U
     override delete(): void {
         const domain = this.state.domain;
         if (!domain) return;
-        if (this.state.existing) {
-            cli.output(`User Pool Domain ${domain} was pre-existing, not deleting`);
-        } else {
+        if (!leaveAdopted(this.state.existing, `User Pool Domain ${domain}`, "delete")) {
             try {
                 this.makeCognitoIdpRequest("DeleteUserPoolDomain", { Domain: domain, UserPoolId: this.state.user_pool_id || this.definition.user_pool_id });
                 cli.output(`User Pool Domain ${domain} deleted`);
