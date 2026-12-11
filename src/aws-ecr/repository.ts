@@ -1,12 +1,11 @@
 import { action, Args } from "monkec/base";
-import { ensureCreated } from "monkec/resilience";
+import { ensureOwned, leaveAdopted, OWNER_TAG } from "monkec/resilience";
 import cli from "cli";
 import secret from "secret";
 import { ECREntity, ECRDefinition, awsErrorType, flatStrings, tagList, tagMap } from "./ecr-base.ts";
 import { storagePrice } from "./ecr-pricing.ts";
 
 /** The tag that says which Monk entity made a repository. */
-const OWNER_TAG = "monk.io/owner";
 
 /** Repository names ECR takes: lowercase parts split by ., _, - and / (2 to 256 characters). */
 const NAME_PATTERN = /^(?:[a-z0-9]+(?:[._-][a-z0-9]+)*\/)*[a-z0-9]+(?:[._-][a-z0-9]+)*$/;
@@ -70,6 +69,11 @@ export interface RepositoryDefinition extends ECRDefinition {
      * @description Name of a Monk secret the docker-login action writes the registry password to (valid 12 hours, as ECR passwords are); removed when the entity is deleted
      */
     docker_password_secret?: string;
+
+    /**
+     * @description Use a repository of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such a repository is refused
+     */
+    adopt?: boolean;
 }
 
 /**
@@ -135,7 +139,7 @@ export class Repository extends ECREntity<RepositoryDefinition, RepositoryState>
         const d = this.definition;
         this.validate();
         const encryption = this.encryption();
-        const { resource, adopted } = ensureCreated<any>({
+        const { resource, existing, created } = ensureOwned<any>({
             find: () => this.describe(d.repository_name),
             create: () => this.send("CreateRepository", {
                 repositoryName: d.repository_name,
@@ -144,27 +148,27 @@ export class Repository extends ECREntity<RepositoryDefinition, RepositoryState>
                 encryptionConfiguration: encryption,
                 tags: tagList({ ...flatStrings(d.tags), [OWNER_TAG]: this.path }),
             }, false).repository,
+            ownerOf: (r) => this.tags(r.repositoryArn)[OWNER_TAG],
+            owner: this.path,
+            adopt: d.adopt,
             what: `repository ${d.repository_name}`,
         });
         this.note(resource);
-        // A repository found first is this entity's only if it carries its
-        // owner tag: a create of its own whose step failed afterwards.
-        const owned = !adopted || this.tags(resource.repositoryArn)[OWNER_TAG] === this.path;
-        this.state.existing = !owned;
-        if (!owned) {
+        this.state.existing = existing;
+        if (existing) {
             this.state.encryption_type = resource.encryptionConfiguration?.encryptionType;
             this.state.kms_key = resource.encryptionConfiguration?.kmsKey;
-            cli.output(`repository ${d.repository_name} exists and was not made by this entity; using it as it is, and leaving it in place on delete`);
             return;
         }
         this.state.encryption_type = encryption.encryptionType;
         this.state.kms_key = encryption.kmsKey;
-        if (!adopted) cli.output(`created repository ${resource.repositoryUri}`);
-        this.converge(resource, !adopted);
+        if (created) cli.output(`created repository ${resource.repositoryUri}`);
+        this.converge(resource, created);
     }
 
     override update(): void {
         const d = this.definition;
+        if (leaveAdopted(this.state.existing, `repository ${this.state.repository_name ?? d.repository_name}`, "update")) return;
         if (!this.state.repository_arn) {
             this.create();
             return;
@@ -180,10 +184,6 @@ export class Repository extends ECREntity<RepositoryDefinition, RepositoryState>
             return;
         }
         this.note(live);
-        if (this.state.existing) {
-            cli.output(`repository ${d.repository_name} was not made by this entity; leaving it as it is`);
-            return;
-        }
         this.validate();
         const want = this.encryption();
         if (want.encryptionType !== this.state.encryption_type || (want.kmsKey ?? "") !== (this.state.kms_key ?? "")) {
@@ -200,10 +200,7 @@ export class Repository extends ECREntity<RepositoryDefinition, RepositoryState>
             cli.output("repository was never created; nothing to delete");
             return;
         }
-        if (this.state.existing) {
-            cli.output(`repository ${name} was not made by this entity; leaving it in place`);
-            return;
-        }
+        if (leaveAdopted(this.state.existing, `repository ${name}`, "delete")) return;
         try {
             this.send("DeleteRepository", { repositoryName: name, force: !!this.definition.force_delete }, true);
             cli.output(`deleted repository ${name}`);

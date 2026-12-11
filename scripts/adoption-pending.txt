@@ -15,7 +15,6 @@ aws-cloudfront
 aws-cognito
 aws-dynamo-db
 aws-ec2
-aws-ecr
 aws-eks
 aws-glue-schema-registry
 aws-iam

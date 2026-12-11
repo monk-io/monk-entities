@@ -1,6 +1,7 @@
 // Tests for the aws-ecr repository, run by `monk entity test src/aws-ecr`,
 // against the fakes in fake-ecr.ts and fake-pricing.ts.
 import { test, expect, json, Test } from "monk/test";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
 import { Repository, RepositoryDefinition } from "../repository.ts";
 import { ecr, addRepository, pushImage, ECR } from "./fake-ecr.ts";
 import { pricing, PRICING } from "./fake-pricing.ts";
@@ -134,16 +135,16 @@ test("numbers given as strings in a lifecycle policy are sent as numbers", (t) =
     expect(sent.rules[0].selection.countNumber).toBe(10);
 });
 
-test("a repository someone else made is used as it is and left in place", (t) => {
+test("a repository someone else made is used as it is and left in place, with adopt: true", (t) => {
     aws(t);
     const api = t.use(ecr);
     addRepository(api.state, "shop/api", { owner: "someone-else" });
-    const r = t.entity(Repository, { ...REPO, force_delete: true });
+    const r = t.entity(Repository, { ...REPO, force_delete: true, adopt: true });
     r.create();
     r.waitReady();
     expect(r.state.existing).toBe(true);
     expect(r.state.repository_uri).toBe("123456789012.dkr.ecr.us-east-1.amazonaws.com/shop/api");
-    r.redefine({ ...REPO, image_tag_mutability: "IMMUTABLE", force_delete: true });
+    r.redefine({ ...REPO, image_tag_mutability: "IMMUTABLE", force_delete: true, adopt: true });
     r.update();
     r.waitDeleted();
     const live = api.state.repositories.get("shop/api");
@@ -323,4 +324,18 @@ test("docker-login needs a secret name", (t) => {
     r.create();
     r.waitReady();
     expect(() => r.do("docker-login")).toThrow("which Monk secret");
+});
+
+// The adoption rule (doc/resilience.md): someone else's repository is refused
+// without adopt: true, used as it is with it, and a repository whose create
+// answer was lost is this entity's.
+let contractApi: any;
+adoptionContract("an ECR repository", {
+    entity: Repository,
+    definition: REPO,
+    setup: (t) => { aws(t); contractApi = t.use(ecr); },
+    foreign: (_t) => { addRepository(contractApi.state, "shop/api", { owner: "someone-else" }); },
+    exists: (_t) => contractApi.state.repositories.has("shop/api"),
+    writes: (_t) => contractApi.state.changes.length,
+    loseCreate: (_t) => contractApi.fault("POST /", "lost", { times: 1, when: (req: any) => (req.headers["X-Amz-Target"] ?? "").indexOf("CreateRepository") >= 0 }),
 });

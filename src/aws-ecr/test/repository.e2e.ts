@@ -1,7 +1,8 @@
 // End-to-end: a repository for a container image Lambda function, run by
 // Monk from e2e/repository.yaml against the cluster's AWS credentials, with
 // a lifecycle policy, a policy letting Lambda pull, and an app wired to its
-// URI; then changed in place.
+// URI; then changed in place. Another stack naming the same repository is
+// refused without adopt: true, and adopts it read-only with it.
 //
 //   monk entity test --e2e src/aws-ecr
 //
@@ -48,4 +49,16 @@ e2e("a repository with lifecycle and Lambda pull policies serves an app, and cha
     // Unchanged: another update changes nothing and keeps it.
     c.update("aws-ecr-e2e/stack");
     expect(c.entity(Repository, REPO).state.repository_arn).toBe(r.state.repository_arn);
+
+    // Someone else naming the same repository is refused without adopt:
+    // true, and with it uses the repository as it is (it asks for MUTABLE
+    // tags; the repository keeps IMMUTABLE), and leaves it in place on delete.
+    c.load("e2e/others.yaml");
+    expect(() => c.run("aws-ecr-others-e2e/refused")).toThrow(/adopt: true/);
+    c.run("aws-ecr-others-e2e/adopted");
+    const adopted = c.entity(Repository, "aws-ecr-others-e2e/adopted");
+    expect(adopted.state.existing).toBe(true);
+    expect(adopted.state.repository_arn).toBe(r.state.repository_arn);
+    c.delete("aws-ecr-others-e2e/adopted");
+    expect(c.do(REPO, "list-images").output.join("\n")).toContain("0 image(s)");
 });
