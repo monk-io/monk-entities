@@ -61,7 +61,8 @@ const textOf = neptuneBase.textOf;
 const base = require("monkec/base");
 const action = base.action;
 const resilience = require("monkec/resilience");
-const ensureCreated = resilience.ensureCreated;
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
 const deleteIfExists = resilience.deleteIfExists;
 const cli = require("cli");
 var _resetParameters_dec, _listParameters_dec, _getInfo_dec, _a, _init;
@@ -79,20 +80,20 @@ var _ClusterParameterGroup = class _ClusterParameterGroup extends (_a = AWSNeptu
   }
   create() {
     const name = this.definition.db_cluster_parameter_group_name;
-    const { resource: info, adopted } = ensureCreated({
+    const { resource: info, existing } = ensureOwned({
       find: /* @__PURE__ */ __name(() => this.describeGroup(name), "find"),
       create: /* @__PURE__ */ __name(() => this.createGroup(name), "create"),
+      ownerOf: /* @__PURE__ */ __name((g) => this.ownerOf(g.arn), "ownerOf"),
+      owner: this.path,
+      adopt: this.definition.adopt,
+      ownedBefore: !!this.state.db_cluster_parameter_group_arn && !this.state.existing,
       what: `Neptune cluster parameter group ${name}`
     });
-    const owned = !adopted || this.ownerOf(info.arn) === this.path;
-    this.state.existing = !owned;
+    this.state.existing = existing;
     this.state.db_cluster_parameter_group_arn = info.arn;
     this.state.db_cluster_parameter_group_name = info.name;
     this.state.db_parameter_group_family = info.family;
-    if (!owned) {
-      cli.output(`Cluster parameter group ${name} already exists; adopting it, it is left in place on delete`);
-    }
-    this.applyParameters();
+    if (!existing) this.applyParameters();
   }
   createGroup(name) {
     const params = {
@@ -114,6 +115,7 @@ var _ClusterParameterGroup = class _ClusterParameterGroup extends (_a = AWSNeptu
     return this.checkReadiness();
   }
   update() {
+    if (leaveAdopted(this.state.existing, `cluster parameter group ${this.state.db_cluster_parameter_group_name}`, "update")) return;
     const name = this.state.db_cluster_parameter_group_name;
     const live = name ? this.describeGroup(name) : void 0;
     if (!live) {
@@ -125,7 +127,7 @@ var _ClusterParameterGroup = class _ClusterParameterGroup extends (_a = AWSNeptu
       cli.output(`db_parameter_group_family changed to ${this.definition.db_parameter_group_family}; a parameter group's family can't change, ${live.name} stays ${live.family}`);
     }
     this.applyParameters();
-    if (live.arn) this.syncTags(live.arn, this.definition.tags, this.state.existing === true);
+    if (live.arn) this.syncTags(live.arn, this.definition.tags);
   }
   delete() {
     const name = this.state.db_cluster_parameter_group_name;
@@ -133,10 +135,7 @@ var _ClusterParameterGroup = class _ClusterParameterGroup extends (_a = AWSNeptu
       cli.output("Cluster parameter group was never created; nothing to delete");
       return;
     }
-    if (this.state.existing) {
-      cli.output(`Cluster parameter group ${name} existed before; leaving it in place`);
-      return;
-    }
+    if (leaveAdopted(this.state.existing, `cluster parameter group ${name}`, "delete")) return;
     const deleted = deleteIfExists(() => {
       this.send("DeleteDBClusterParameterGroup", { DBClusterParameterGroupName: name }, true);
     });

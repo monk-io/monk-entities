@@ -62,7 +62,8 @@ const textOf = neptuneBase.textOf;
 const base = require("monkec/base");
 const action = base.action;
 const resilience = require("monkec/resilience");
-const ensureCreated = resilience.ensureCreated;
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
 const deleteIfExists = resilience.deleteIfExists;
 const cli = require("cli");
 var _listSubnetGroups_dec, _getInfo_dec, _a, _init;
@@ -89,17 +90,17 @@ var _SubnetGroup = class _SubnetGroup extends (_a = AWSNeptuneEntity, _getInfo_d
   create() {
     this.validateDefinition();
     const name = this.definition.db_subnet_group_name;
-    const { resource: info, adopted } = ensureCreated({
+    const { resource: info, existing } = ensureOwned({
       find: /* @__PURE__ */ __name(() => this.describeGroup(name), "find"),
       create: /* @__PURE__ */ __name(() => this.createGroup(name), "create"),
+      ownerOf: /* @__PURE__ */ __name((g) => this.ownerOf(g.arn), "ownerOf"),
+      owner: this.path,
+      adopt: this.definition.adopt,
+      ownedBefore: !!this.state.db_subnet_group_arn && !this.state.existing,
       what: `Neptune subnet group ${name}`
     });
-    const owned = !adopted || this.ownerOf(info.arn) === this.path;
-    this.state.existing = !owned;
+    this.state.existing = existing;
     this.applyInfo(info);
-    if (!owned) {
-      cli.output(`Subnet group ${name} already exists; adopting it, it is left in place on delete`);
-    }
   }
   createGroup(name) {
     const params = {
@@ -124,6 +125,7 @@ var _SubnetGroup = class _SubnetGroup extends (_a = AWSNeptuneEntity, _getInfo_d
     return this.checkReadiness();
   }
   update() {
+    if (leaveAdopted(this.state.existing, `subnet group ${this.state.db_subnet_group_name}`, "update")) return;
     this.validateDefinition();
     const name = this.state.db_subnet_group_name;
     const live = name ? this.describeGroup(name) : void 0;
@@ -144,7 +146,7 @@ var _SubnetGroup = class _SubnetGroup extends (_a = AWSNeptuneEntity, _getInfo_d
     } else {
       this.applyInfo(live);
     }
-    if (live.arn) this.syncTags(live.arn, d.tags, this.state.existing === true);
+    if (live.arn) this.syncTags(live.arn, d.tags);
   }
   delete() {
     const name = this.state.db_subnet_group_name;
@@ -152,10 +154,7 @@ var _SubnetGroup = class _SubnetGroup extends (_a = AWSNeptuneEntity, _getInfo_d
       cli.output("Subnet group was never created; nothing to delete");
       return;
     }
-    if (this.state.existing) {
-      cli.output(`Subnet group ${name} existed before; leaving it in place`);
-      return;
-    }
+    if (leaveAdopted(this.state.existing, `subnet group ${name}`, "delete")) return;
     const deleted = deleteIfExists(() => {
       this.send("DeleteDBSubnetGroup", { DBSubnetGroupName: name }, true);
     });

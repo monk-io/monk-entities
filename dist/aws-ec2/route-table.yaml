@@ -23,7 +23,7 @@ route-table:
       ## Composing with Other Entities
       Works with:
       - `aws-ec2/vpc`, `aws-ec2/subnet`, `aws-ec2/internet-gateway`
-    version-hash: 93a80c8a9de8
+    version-hash: 557e7072276d
   schema:
     region:
       type: string
@@ -66,7 +66,7 @@ route-table:
   state-schema:
     existing:
       type: boolean
-      description: Whether the resource existed before this entity managed it; such resources are left in place on delete
+      description: 'Someone else made the resource and the definition adopts it (adopt: true): Monk never changes or deletes it'
     route_table_id:
       type: string
       description: Route table ID

@@ -1,5 +1,6 @@
 import cli from "cli";
-import { EKSEntity, EKSDefinition, requestToken, defined, flatStrings } from "./eks-base.ts";
+import { ensureOwned, leaveAdopted } from "monkec-ts/resilience";
+import { EKSEntity, EKSDefinition, requestToken, defined, flatStrings, OWNER_TAG } from "./eks-base.ts";
 
 /**
  * An EKS add-on.
@@ -35,6 +36,11 @@ export interface AddonDefinition extends EKSDefinition {
      * @description Add-on configuration, as JSON or YAML
      */
     configuration?: string;
+
+    /**
+     * @description Use an add-on of this name in the cluster that someone else installed (vpc-cni, coredns and kube-proxy may come with the cluster), as it is: Monk never changes or removes it. Without it, such an add-on is refused
+     */
+    adopt?: boolean;
 }
 
 /**
@@ -48,7 +54,9 @@ export interface AddonState {
     status?: string;
     /** @description Installed version */
     version?: string;
-    /** @description Whether the add-on was installed before this entity managed it */
+    /** @description Someone else installed the add-on and the definition adopts it (adopt: true): Monk never changes or removes it */
+    existing?: boolean;
+    /** @description The older name of existing, read as it by stacks from before */
     adopted?: boolean;
     /** @description The Pod Identity roles last given to EKS, as service account=role ARN lines */
     service_account_roles?: string;
@@ -66,8 +74,11 @@ export interface AddonState {
  * A change is carried out once the add-on is not changing any more, so a
  * failed add-on is mended by fixing its definition.
  *
- * Deleting the entity removes the add-on, unless it was installed before
- * (vpc-cni, coredns and kube-proxy come with every cluster).
+ * The add-on is tagged monk.io/owner with the entity's path. One that
+ * someone else installed (vpc-cni, coredns and kube-proxy may come with
+ * the cluster) is refused unless adopt: true, and then left as it is, and
+ * in place when the entity is deleted. Deleting the entity removes an
+ * add-on it installed.
  *
  * ## Secrets
  * - Reads: none (authenticated via AWS provider)
@@ -83,29 +94,39 @@ export class Addon extends EKSEntity<AddonDefinition, AddonState> {
 
     override create(): void {
         const d = this.definition;
-        const existing = this.describe();
-        if (existing) {
-            cli.output(`add-on ${d.name} is installed already; managing it from now on`);
-            this.state.adopted = true;
-            this.apply(existing);
+        const { resource, existing, created } = ensureOwned<any>({
+            find: () => this.describe(),
+            create: () => this.send(`installing add-on ${d.name}`, "POST", `${this.clusterPath()}/addons`, defined({
+                addonName: d.name,
+                addonVersion: d.version,
+                serviceAccountRoleArn: d.service_account_role_arn,
+                podIdentityAssociations: this.associations(),
+                configurationValues: d.configuration,
+                resolveConflicts: "OVERWRITE",
+                tags: { [OWNER_TAG]: this.path },
+                clientRequestToken: requestToken(),
+            }), true).addon,
+            ownerOf: (a) => a.tags?.[OWNER_TAG],
+            owner: this.path,
+            adopt: d.adopt,
+            ownedBefore: !!this.state.name && !this.adopted(),
+            what: `add-on ${d.name} in cluster ${d.cluster_name}`,
+        });
+        this.state.existing = existing;
+        this.state.adopted = undefined;
+        if (existing || created) {
+            this.note(resource);
+            if (created) this.state.service_account_roles = this.roles();
             return;
         }
-        const body = defined({
-            addonName: d.name,
-            addonVersion: d.version,
-            serviceAccountRoleArn: d.service_account_role_arn,
-            podIdentityAssociations: this.associations(),
-            configurationValues: d.configuration,
-            resolveConflicts: "OVERWRITE",
-            clientRequestToken: requestToken(),
-        });
-        const res = this.send(`installing add-on ${d.name}`, "POST", `${this.clusterPath()}/addons`, body, true);
-        this.note(res.addon);
-        this.state.adopted = false;
-        this.state.service_account_roles = this.roles();
+        this.apply(resource);
     }
 
     override update(): void {
+        if (leaveAdopted(this.adopted(), `add-on ${this.definition.name}`, "update")) {
+            this.note(this.describe());
+            return;
+        }
         const live = this.describe();
         if (!live) {
             this.create();
@@ -115,16 +136,13 @@ export class Addon extends EKSEntity<AddonDefinition, AddonState> {
     }
 
     override delete(): void {
-        if (this.state.adopted) {
-            cli.output(`add-on ${this.definition.name} was installed before; leaving it in place`);
-            return;
-        }
+        if (leaveAdopted(this.adopted(), `add-on ${this.definition.name}`, "delete")) return;
         this.startDelete(`removing add-on ${this.definition.name}`, this.path_(), () => this.describe()?.status);
         this.state.status = "DELETING";
     }
 
     override checkDeleted(): boolean {
-        if (this.state.adopted) return true;
+        if (this.adopted()) return true;
         const live = this.describe();
         if (!live) return true;
         const issues = (live.health?.issues ?? []).map((i: any) => `${i.code}: ${i.message}`).join("; ");
@@ -138,7 +156,7 @@ export class Addon extends EKSEntity<AddonDefinition, AddonState> {
         if (!live) return false;
         this.note(live);
         const settled = !["CREATING", "UPDATING", "DELETING"].includes(live.status);
-        if (settled && this.differs(live)) {
+        if (settled && !this.adopted() && this.differs(live)) {
             this.apply(live);
             return false;
         }
@@ -148,6 +166,11 @@ export class Addon extends EKSEntity<AddonDefinition, AddonState> {
         }
         if (live.status !== "ACTIVE") cli.output(`add-on ${this.definition.name} is ${live.status}${issues ? `: ${issues}` : ""}`);
         return live.status === "ACTIVE";
+    }
+
+    /** Whether the add-on is someone else's, adopted: state.existing, or adopted in state from before. */
+    private adopted(): boolean {
+        return !!(this.state.existing || this.state.adopted);
     }
 
     /** Whether the add-on differs from the definition. */

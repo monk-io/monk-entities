@@ -11,6 +11,10 @@ node-group:
       version are updated in place, one EKS update after another; instance types, subnets, disk size and the
       node role are fixed once the group exists.
 
+      A node group of this name that someone else made (it doesn't carry the
+      entity's monk.io/owner tag) is refused unless adopt: true, and then left
+      as it is, and in place when the entity is deleted.
+
       ## Secrets
       - Reads: none (authenticated via AWS provider)
       - Writes: none
@@ -23,7 +27,7 @@ node-group:
       - `aws-eks/cluster` - the cluster the nodes join
       - `aws-iam/iam-role` - the node role
       - k8s entities - depend on the node group so pods have nodes to run on
-    version-hash: 8ae8aed61584
+    version-hash: 4e1ed6d4cc66
   schema:
     region:
       type: string
@@ -97,6 +101,9 @@ node-group:
       additionalProperties:
         type: string
       description: Resource tags
+    adopt:
+      type: boolean
+      description: 'Use a node group of this name in the cluster that someone else made, as it is: Monk never changes or deletes it. Without it, such a node group is refused'
     required:
       - region
       - cluster_name
@@ -122,6 +129,9 @@ node-group:
     autoscaling_group:
       type: string
       description: Auto Scaling group that runs the nodes
+    existing:
+      type: boolean
+      description: 'Someone else made the node group and the definition adopts it (adopt: true): Monk never changes or deletes it'
   lifecycle:
     sync: <<< node-group.ts
     status: ""
@@ -138,4 +148,5 @@ node-group:
   requires:
     - monkec/base
     - cli
+    - monkec-ts/resilience
     - aws-eks/eks-base

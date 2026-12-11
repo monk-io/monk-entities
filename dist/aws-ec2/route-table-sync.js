@@ -15,7 +15,6 @@ var _RouteTable = class _RouteTable extends AWSEC2Entity {
   create() {
     const id = this.ensureOwn("route table", "DescribeRouteTables", "routeTableId", () => this.make());
     this.state.route_table_id = id;
-    this.state.existing = false;
     this.sync(id);
   }
   update() {
@@ -29,7 +28,7 @@ var _RouteTable = class _RouteTable extends AWSEC2Entity {
   }
   delete() {
     const id = this.state.route_table_id;
-    if (!id || this.state.existing) return;
+    if (!id) return;
     const live = this.describe(id);
     if (live) {
       for (const a of live.associations) this.disassociate(a.association_id);

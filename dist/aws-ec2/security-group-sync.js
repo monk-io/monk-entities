@@ -6,10 +6,15 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 var __publicField = (obj, key2, value) => __defNormalProp(obj, typeof key2 !== "symbol" ? key2 + "" : key2, value);
 
 // input/aws-ec2/securityGroup.ts
+const resilience = require("monkec/resilience");
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
 const ec2Base = require("aws-ec2/ec2-base");
 const AWSEC2Entity = ec2Base.AWSEC2Entity;
+const OWNER_TAG = ec2Base.OWNER_TAG;
 const xmlValue = ec2Base.xmlValue;
 const xmlItems = ec2Base.xmlItems;
+const xmlTags = ec2Base.xmlTags;
 const ec2ErrorCode = ec2Base.ec2ErrorCode;
 const isNotFound = ec2Base.isNotFound;
 var ALLOW_ALL = "-1||0.0.0.0/0|";
@@ -40,17 +45,27 @@ function grants(rules) {
 __name(grants, "grants");
 var _SecurityGroup = class _SecurityGroup extends AWSEC2Entity {
   create() {
-    if (this.definition.group_id) {
-      this.state.group_id = this.definition.group_id;
-      this.state.group_name = this.definition.group_name;
-      this.state.existing = true;
-      return;
-    }
-    const groupId = this.ensureOwn("security group", "DescribeSecurityGroups", "groupId", () => this.make());
-    this.state.group_id = groupId;
-    this.state.group_name = this.definition.group_name;
-    this.state.existing = false;
-    this.sync(groupId);
+    const d = this.definition;
+    const { resource, existing } = ensureOwned({
+      find: /* @__PURE__ */ __name(() => d.group_id ? this.lookUp({ "GroupId.1": d.group_id }) : this.lookUp({
+        "Filter.1.Name": "vpc-id",
+        "Filter.1.Value.1": d.vpc_id,
+        "Filter.2.Name": "group-name",
+        "Filter.2.Value.1": d.group_name
+      }), "find"),
+      create: /* @__PURE__ */ __name(() => {
+        if (d.group_id) throw new Error(`Security group ${d.group_id} not found`);
+        return { id: this.make(), name: d.group_name, tags: this.ownTags(d.tags) };
+      }, "create"),
+      ownerOf: /* @__PURE__ */ __name((g) => g.tags[OWNER_TAG], "ownerOf"),
+      owner: this.path,
+      adopt: d.adopt,
+      what: `security group ${d.group_id ?? `${d.group_name} in ${d.vpc_id}`}`
+    });
+    this.state.group_id = resource.id;
+    this.state.group_name = resource.name;
+    this.state.existing = existing;
+    if (!existing) this.sync(resource.id);
   }
   update() {
     const groupId = this.state.group_id;
@@ -58,13 +73,13 @@ var _SecurityGroup = class _SecurityGroup extends AWSEC2Entity {
       this.create();
       return;
     }
-    if (this.state.existing) return;
+    if (leaveAdopted(this.state.existing, `security group ${groupId}`, "update")) return;
     this.sync(groupId);
     this.setTags(groupId, this.definition.tags);
   }
   delete() {
     if (!this.state.group_id) return;
-    if (this.state.existing) return;
+    if (leaveAdopted(this.state.existing, `security group ${this.state.group_id}`, "delete")) return;
     const groupId = this.state.group_id;
     this.deleteIfExists("InvalidGroup.NotFound", () => this.makeEC2Request("DeleteSecurityGroup", { GroupId: groupId }));
     this.state.group_id = void 0;
@@ -145,6 +160,22 @@ var _SecurityGroup = class _SecurityGroup extends AWSEC2Entity {
       if (g.group) params[`${p}.Groups.1.GroupId`] = g.group;
     });
     this.makeEC2Request(action, params);
+  }
+  /** The group params find (by ID, or by filters), with its tags; undefined if there is none. */
+  lookUp(params) {
+    let body = "";
+    try {
+      body = this.makeEC2Request("DescribeSecurityGroups", params).body || "";
+    } catch (err) {
+      if (isNotFound(err)) return void 0;
+      throw err;
+    }
+    const group = xmlItems(body, "securityGroupInfo")[0];
+    if (group === void 0) return void 0;
+    const head = group.split(/<(?:ipPermissions|ipPermissionsEgress|tagSet)>/)[0];
+    const id = xmlValue(head, "groupId");
+    if (!id) return void 0;
+    return { id, name: xmlValue(head, "groupName") || "", tags: xmlTags(group) };
   }
   /** The group's IPv4 and group rules; null if it is gone. */
   describe(groupId) {

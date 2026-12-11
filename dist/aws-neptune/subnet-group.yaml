@@ -22,7 +22,7 @@ subnet-group:
       - `aws-neptune/cluster` - Apply this subnet group to clusters
       - `aws-ec2/subnet` - Subnets to include in the group
       - `aws-ec2/vpc` - VPC containing the subnets
-    version-hash: a77c4016eb3a
+    version-hash: 4eb7d4e4b430
   schema:
     region:
       type: string
@@ -44,6 +44,9 @@ subnet-group:
         type: string
         description: Resource tags for the subnet group
       description: Resource tags for the subnet group
+    adopt:
+      type: boolean
+      description: 'Use a subnet group of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such a group is refused'
     required:
       - region
       - db_subnet_group_name
@@ -51,7 +54,7 @@ subnet-group:
   state-schema:
     existing:
       type: boolean
-      description: Indicates if the resource pre-existed before this entity managed it; such resources are left in place on delete
+      description: 'Someone else made the resource and the definition adopts it (adopt: true): Monk never changes or deletes it'
     db_subnet_group_arn:
       type: string
       description: Full ARN of the subnet group

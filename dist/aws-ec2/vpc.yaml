@@ -6,7 +6,8 @@ vpc:
     description: |-
       AWS EC2 VPC entity.
       Creates and manages Amazon VPC (Virtual Private Cloud) for isolated network environments.
-      Supports custom CIDR blocks, DNS configuration, and can adopt existing VPCs.
+      Supports custom CIDR blocks, DNS configuration, and can use a VPC someone
+      else made (vpc_id with adopt: true), which it never changes or deletes.
 
       ## Secrets
       - Reads: none (authenticated via AWS provider)
@@ -23,13 +24,14 @@ vpc:
       - `aws-ec2/security-group` - Define network access rules
       - `aws-rds/instance` - Place databases in VPC subnets
       - `aws-lambda/function` - Connect Lambda to VPC resources
-    version-hash: 93a80c8a9de8
+    version-hash: 557e7072276d
   schema:
     region:
       type: string
       description: 'AWS region, e.g. us-east-1'
     vpc_id:
       type: string
+      description: 'ID of a VPC someone else made, to use as it is with adopt: true; left out, a new VPC is made'
     cidr_block:
       type: string
     enable_dns_support:
@@ -40,12 +42,15 @@ vpc:
       type: object
       additionalProperties:
         type: string
+    adopt:
+      type: boolean
+      description: 'Use the VPC vpc_id names, made by someone else, as it is: Monk never changes or deletes it. Without it, such a VPC is refused'
     required:
       - region
   state-schema:
     existing:
       type: boolean
-      description: Whether the resource existed before this entity managed it; such resources are left in place on delete
+      description: 'Someone else made the resource and the definition adopts it (adopt: true): Monk never changes or deletes it'
     vpc_id:
       type: string
       description: VPC ID
@@ -68,4 +73,5 @@ vpc:
       period: 15
       attempts: 40
   requires:
+    - monkec/resilience
     - aws-ec2/ec2-base

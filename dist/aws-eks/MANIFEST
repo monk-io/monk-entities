@@ -1,5 +1,5 @@
 REPO aws-eks
-VERSION_HASH 8ae8aed61584
+VERSION_HASH 4e1ed6d4cc66
 DESCRIPTION Amazon EKS clusters, node groups, add-ons and access entries, made with Monk's AWS credentials and ready for the k8s entities.
 HOSTING managed
 TAGS aws,eks,kubernetes,k8s

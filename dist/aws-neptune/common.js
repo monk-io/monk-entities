@@ -57,7 +57,6 @@ module.exports = __toCommonJS(common_exports);
 var import_base = require("monkec/base");
 var import_resilience = require("monkec/resilience");
 var import_aws = __toESM(require("cloud/aws"));
-var OWNER_TAG = "monk.io/owner";
 function xmlUnescape(s) {
   return s.replace(/&#x([0-9a-fA-F]+);/g, (_m, h) => String.fromCharCode(parseInt(h, 16))).replace(/&#([0-9]+);/g, (_m, d) => String.fromCharCode(parseInt(d, 10))).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 }
@@ -272,7 +271,7 @@ function createSecurityGroup(region, groupName, groupDescription, vpcId, owner) 
     GroupName: groupName,
     GroupDescription: groupDescription,
     "TagSpecification.1.ResourceType": "security-group",
-    "TagSpecification.1.Tag.1.Key": OWNER_TAG,
+    "TagSpecification.1.Tag.1.Key": import_resilience.OWNER_TAG,
     "TagSpecification.1.Tag.1.Value": owner
   };
   if (vpcId) params.VpcId = vpcId;

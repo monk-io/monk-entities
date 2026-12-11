@@ -68,7 +68,6 @@ var _RDSAccessList = class _RDSAccessList extends (_a = MonkEntity, _getAccessIn
   sync() {
     const d = this.definition;
     const r = syncIngress(d.region, d.security_group_id, d.port, [...d.allowed_cidr_blocks ?? []], [...d.allowed_security_group_names ?? []], d.vpc_id);
-    this.state.existing = false;
     this.state.security_group_id = d.security_group_id;
     this.state.port = d.port;
     cli.output(`security group ${d.security_group_id} port ${d.port}: ${r.added} rule(s) added, ${r.removed} removed`);

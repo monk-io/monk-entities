@@ -16,7 +16,6 @@ var _InternetGateway = class _InternetGateway extends AWSEC2Entity {
   create() {
     const id = this.ensureOwn("internet gateway", "DescribeInternetGateways", "internetGatewayId", () => this.make());
     this.state.internet_gateway_id = id;
-    this.state.existing = false;
     this.attach(id, this.definition.vpc_id);
   }
   update() {
@@ -33,7 +32,7 @@ var _InternetGateway = class _InternetGateway extends AWSEC2Entity {
   }
   delete() {
     const id = this.state.internet_gateway_id;
-    if (!id || this.state.existing) return;
+    if (!id) return;
     if (this.state.vpc_id) this.detach(id, this.state.vpc_id);
     try {
       this.makeEC2Request("DeleteInternetGateway", { InternetGatewayId: id });

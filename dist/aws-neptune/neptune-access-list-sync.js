@@ -24,7 +24,6 @@ var _NeptuneAccessList = class _NeptuneAccessList extends MonkEntity {
     return Number(this.definition.port) || NEPTUNE_DEFAULT_PORT;
   }
   create() {
-    this.state.existing = false;
     this.apply();
   }
   start() {

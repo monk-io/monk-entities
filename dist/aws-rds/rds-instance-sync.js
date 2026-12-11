@@ -54,6 +54,8 @@ const base = require("monkec/base");
 const action = base.action;
 const resilience = require("monkec/resilience");
 const ensureCreated = resilience.ensureCreated;
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
 const deleteIfExists = resilience.deleteIfExists;
 const cli = require("cli");
 const secret = require("secret");
@@ -195,7 +197,8 @@ var _RDSInstance = class _RDSInstance extends (_a = AWSRDSRegionalEntity, _waitS
       this.securityGroupName,
       d.security_group_description || `Security group for RDS instance ${this.id}`,
       this.path,
-      d.vpc_id
+      d.vpc_id,
+      d.adopt
     );
     this.state.created_security_group_id = sg.id;
     this.state.created_security_group_existing = !sg.owned;
@@ -211,7 +214,7 @@ var _RDSInstance = class _RDSInstance extends (_a = AWSRDSRegionalEntity, _waitS
     if (!validateStorageSize(d.engine, d.allocated_storage)) {
       throw new Error(`Invalid storage size: ${d.allocated_storage}GB. RDS needs at least 20GB.`);
     }
-    const { resource, adopted } = ensureCreated({
+    const { resource, existing, created } = ensureOwned({
       find: /* @__PURE__ */ __name(() => this.describeInstance(this.id), "find"),
       create: /* @__PURE__ */ __name(() => {
         const password = this.getOrCreatePassword();
@@ -221,18 +224,18 @@ var _RDSInstance = class _RDSInstance extends (_a = AWSRDSRegionalEntity, _waitS
         if (!n) throw new Error(`CreateDBInstance ${this.id} answered without the instance`);
         return parseDBInstance(n);
       }, "create"),
+      ownerOf: /* @__PURE__ */ __name((i) => i.tags[OWNER_TAG], "ownerOf"),
+      owner: this.path,
+      adopt: d.adopt,
+      ownedBefore: !!this.state.db_instance_arn && !this.state.existing,
       what: `RDS instance ${this.id}`,
       verifyAttempts: 5,
       verifyDelayMs: 5e3
     });
-    const owned = !adopted || resource.tags[OWNER_TAG] === this.path;
-    this.state.existing = !owned;
+    this.state.existing = existing;
     this.record(resource);
-    if (!owned) {
-      cli.output(`RDS instance ${this.id} existed before; using it as it is: it is not modified and not deleted`);
-      return;
-    }
-    if (adopted && this.wantsOwnSecurityGroup() && !this.state.created_security_group_id) {
+    if (existing) return;
+    if (!created && this.wantsOwnSecurityGroup() && !this.state.created_security_group_id) {
       const sg = findSecurityGroupByName(this.region, this.securityGroupName, d.vpc_id);
       if (sg && resource.securityGroupIds.some((m) => m.id === sg.id)) {
         this.state.created_security_group_id = sg.id;
@@ -240,7 +243,7 @@ var _RDSInstance = class _RDSInstance extends (_a = AWSRDSRegionalEntity, _waitS
       }
     }
     this.state.last_modified = (/* @__PURE__ */ new Date()).toISOString();
-    cli.output(`${adopted ? "found" : "creating"} RDS instance ${this.id} (${resource.status ?? "unknown"})`);
+    cli.output(`${created ? "creating" : "found"} RDS instance ${this.id} (${resource.status ?? "unknown"})`);
   }
   /** The changes ModifyDBInstance needs to bring inst to the definition. */
   modifyParams(inst) {
@@ -292,10 +295,9 @@ var _RDSInstance = class _RDSInstance extends (_a = AWSRDSRegionalEntity, _waitS
     return cur;
   }
   update() {
-    if (this.state.existing) {
+    if (leaveAdopted(this.state.existing, `RDS instance ${this.id}`, "update")) {
       const inst2 = this.describeInstance(this.id);
       if (inst2) this.record(inst2);
-      cli.output(`RDS instance ${this.id} existed before; leaving it as it is`);
       return;
     }
     let inst = this.describeInstance(this.id);
@@ -322,10 +324,7 @@ var _RDSInstance = class _RDSInstance extends (_a = AWSRDSRegionalEntity, _waitS
     if (inst.arn) this.syncRdsTags(inst.arn, inst.tags, flatStrings(this.definition.tags));
   }
   delete() {
-    if (this.state.existing) {
-      cli.output(`RDS instance ${this.id} existed before; leaving it in place`);
-      return;
-    }
+    if (leaveAdopted(this.state.existing, `RDS instance ${this.id}`, "delete")) return;
     if (!this.state.db_instance_identifier) {
       cli.output(`RDS instance ${this.id} was never created; nothing to delete`);
       return;
@@ -548,6 +547,7 @@ var _RDSInstance = class _RDSInstance extends (_a = AWSRDSRegionalEntity, _waitS
     const tags = { CreatedBy: "monk-rds-entity" };
     if (args?.description) tags.Description = String(args.description);
     const { resource, adopted } = ensureCreated({
+      // adoption: ok an action's new snapshot; one found first is an error
       find: /* @__PURE__ */ __name(() => this.describeSnapshot(snapshotId), "find"),
       create: /* @__PURE__ */ __name(() => {
         const r = this.rds("CreateDBSnapshot", { DBInstanceIdentifier: this.id, DBSnapshotIdentifier: snapshotId, ...tagParams(tags) }, false);
@@ -626,6 +626,7 @@ var _RDSInstance = class _RDSInstance extends (_a = AWSRDSRegionalEntity, _waitS
       ...tagParams({ RestoredFrom: snapshotId, RestoredBy: "monk-rds-entity" })
     };
     const { resource, adopted } = ensureCreated({
+      // adoption: ok an action's new instance; one found first is an error
       find: /* @__PURE__ */ __name(() => this.describeInstance(target), "find"),
       create: /* @__PURE__ */ __name(() => {
         const n = child(this.rds("RestoreDBInstanceFromDBSnapshot", params, false), "DBInstance");
@@ -714,7 +715,7 @@ ${JSON.stringify(this.estimate(inst, true), null, 2)}`);
       type: "aws-rds-instance",
       costs: { month: error ? { amount, currency: "USD", error } : { amount, currency: "USD" } }
     }), "result");
-    if (!this.state.db_instance_identifier) {
+    if (!this.state.db_instance_identifier || this.state.existing) {
       cli.output(JSON.stringify(result("0")));
       return;
     }

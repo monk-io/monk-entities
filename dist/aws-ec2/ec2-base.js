@@ -33,7 +33,7 @@ var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "sy
 var ec2_base_exports = {};
 __export(ec2_base_exports, {
   AWSEC2Entity: () => AWSEC2Entity,
-  OWNER_TAG: () => OWNER_TAG,
+  OWNER_TAG: () => import_resilience.OWNER_TAG,
   ec2ErrorCode: () => ec2ErrorCode,
   flatStrings: () => flatStrings,
   isNotFound: () => isNotFound,
@@ -46,7 +46,6 @@ module.exports = __toCommonJS(ec2_base_exports);
 var import_base = require("monkec/base");
 var import_resilience = require("monkec/resilience");
 var import_aws = __toESM(require("cloud/aws"));
-var OWNER_TAG = "monk.io/owner";
 function ec2ErrorCode(err) {
   if (typeof err !== "object" || err === null) return void 0;
   const code = err.code;
@@ -215,7 +214,7 @@ var AWSEC2Entity = class extends import_base.MonkEntity {
   /** The tags a new resource gets: the definition's, and the owner tag. */
   ownTags(tags) {
     const out = flatStrings(tags);
-    out[OWNER_TAG] = this.path;
+    out[import_resilience.OWNER_TAG] = this.path;
     return out;
   }
   /** TagSpecification params that tag a resource of type as it is created. */
@@ -253,12 +252,16 @@ var AWSEC2Entity = class extends import_base.MonkEntity {
   /**
    * The ID of the resource this entity made, made with make unless an
    * earlier attempt made it already: it is found by its owner tag, before
-   * making it and again after a make whose answer was lost.
+   * making it and again after a make whose answer was lost. Only what
+   * carries this entity's owner tag is ever found, so nothing found is
+   * someone else's.
    */
   ensureOwn(what, describeAction, idElement, make) {
-    return (0, import_resilience.ensureCreated)({
+    return (0, import_resilience.ensureOwned)({
       find: () => this.findOwnId(describeAction, idElement),
       create: make,
+      ownerOf: () => this.path,
+      owner: this.path,
       what
     }).resource;
   }
@@ -272,7 +275,7 @@ var AWSEC2Entity = class extends import_base.MonkEntity {
   }
   /** Filter params that find resources this entity made, by its owner tag. */
   ownerFilter() {
-    return { "Filter.1.Name": `tag:${OWNER_TAG}`, "Filter.1.Value.1": this.path };
+    return { "Filter.1.Name": `tag:${import_resilience.OWNER_TAG}`, "Filter.1.Value.1": this.path };
   }
 };
 // Annotate the CommonJS export names for ESM import in node:

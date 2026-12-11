@@ -29,7 +29,6 @@ var _Subnet = class _Subnet extends AWSEC2Entity {
         "MapPublicIpOnLaunch.Value": String(this.definition.map_public_ip_on_launch)
       });
     }
-    this.state.existing = false;
     this.state.subnet_id = subnetId;
     this.state.cidr_block = this.definition.cidr_block;
     this.state.state = "available";
@@ -37,7 +36,6 @@ var _Subnet = class _Subnet extends AWSEC2Entity {
   update() {
     const subnetId = this.state.subnet_id;
     if (!subnetId) throw new Error("Subnet ID is missing");
-    if (this.state.existing) return;
     if (this.definition.map_public_ip_on_launch !== void 0) {
       this.makeEC2Request("ModifySubnetAttribute", {
         SubnetId: subnetId,
@@ -48,7 +46,6 @@ var _Subnet = class _Subnet extends AWSEC2Entity {
   }
   delete() {
     if (!this.state.subnet_id) return;
-    if (this.state.existing) return;
     const subnetId = this.state.subnet_id;
     this.deleteIfExists("InvalidSubnetID.NotFound", () => this.makeEC2Request("DeleteSubnet", { SubnetId: subnetId }));
     this.state.subnet_id = void 0;

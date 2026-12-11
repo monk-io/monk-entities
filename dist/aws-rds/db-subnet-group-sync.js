@@ -7,7 +7,8 @@ var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "sy
 
 // input/aws-rds/dbSubnetGroup.ts
 const resilience = require("monkec/resilience");
-const ensureCreated = resilience.ensureCreated;
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
 const deleteIfExists = resilience.deleteIfExists;
 const cli = require("cli");
 const rdsBase = require("aws-rds/rds-base");
@@ -55,7 +56,7 @@ var _DBSubnetGroup = class _DBSubnetGroup extends AWSRDSRegionalEntity {
     this.state.subnet_group_status = g.status;
   }
   create() {
-    const { resource, adopted } = ensureCreated({
+    const { resource, existing, created } = ensureOwned({
       find: /* @__PURE__ */ __name(() => this.describeGroup(), "find"),
       create: /* @__PURE__ */ __name(() => {
         const r = this.rds("CreateDBSubnetGroup", {
@@ -68,18 +69,18 @@ var _DBSubnetGroup = class _DBSubnetGroup extends AWSRDSRegionalEntity {
         if (!n) throw new Error(`CreateDBSubnetGroup ${this.name} answered without the group`);
         return parseSubnetGroup(n);
       }, "create"),
+      ownerOf: /* @__PURE__ */ __name((g) => g.arn !== void 0 ? this.rdsTagsOf(g.arn)[OWNER_TAG] : void 0, "ownerOf"),
+      owner: this.path,
+      adopt: this.definition.adopt,
+      ownedBefore: !!this.state.db_subnet_group_arn && !this.state.existing,
       what: `DB subnet group ${this.name}`
     });
-    const owned = !adopted || resource.arn !== void 0 && this.rdsTagsOf(resource.arn)[OWNER_TAG] === this.path;
-    this.state.existing = !owned;
+    this.state.existing = existing;
     this.record(resource);
-    cli.output(owned ? `${adopted ? "found" : "created"} DB subnet group ${this.name}` : `DB subnet group ${this.name} existed before; using it as it is`);
+    if (created) cli.output(`created DB subnet group ${this.name}`);
   }
   update() {
-    if (this.state.existing) {
-      cli.output(`DB subnet group ${this.name} existed before; leaving it as it is`);
-      return;
-    }
+    if (leaveAdopted(this.state.existing, `DB subnet group ${this.name}`, "update")) return;
     const g = this.describeGroup();
     if (!g) {
       this.create();
@@ -100,10 +101,7 @@ var _DBSubnetGroup = class _DBSubnetGroup extends AWSRDSRegionalEntity {
     if (g.arn) this.syncRdsTags(g.arn, this.rdsTagsOf(g.arn), flatStrings(this.definition.tags));
   }
   delete() {
-    if (this.state.existing) {
-      cli.output(`DB subnet group ${this.name} existed before; leaving it in place`);
-      return;
-    }
+    if (leaveAdopted(this.state.existing, `DB subnet group ${this.name}`, "delete")) return;
     if (!this.state.db_subnet_group_name) {
       cli.output(`DB subnet group ${this.name} was never created; nothing to delete`);
       return;

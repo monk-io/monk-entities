@@ -49,7 +49,6 @@ var import_resilience2 = require("monkec/resilience");
 var import_base = require("monkec/base");
 var import_resilience = require("monkec/resilience");
 var import_aws = __toESM(require("cloud/aws"));
-var OWNER_TAG = "monk.io/owner";
 var THROTTLED = ["Throttling", "ThrottlingException", "RequestLimitExceeded", "RequestThrottled"];
 function unescapeXml(s) {
   return s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#xD;/g, "\r").replace(/&#xA;/g, "\n").replace(/&#(\d+);/g, (_m, d) => String.fromCharCode(parseInt(d, 10))).replace(/&amp;/g, "&");
@@ -237,8 +236,8 @@ function resolveSecurityGroupNames(region, groupNames, vpcId) {
   }
   return describeGroups(region, params).map((g) => g.id);
 }
-function ensureSecurityGroup(region, groupName, groupDescription, owner, vpcId) {
-  const { resource, adopted } = (0, import_resilience2.ensureCreated)({
+function ensureSecurityGroup(region, groupName, groupDescription, owner, vpcId, adopt) {
+  const { resource, existing } = (0, import_resilience2.ensureOwned)({
     find: () => findSecurityGroupByName(region, groupName, vpcId),
     create: () => {
       const resp = ec2Call(region, "CreateSecurityGroup", {
@@ -246,16 +245,19 @@ function ensureSecurityGroup(region, groupName, groupDescription, owner, vpcId) 
         GroupDescription: groupDescription,
         VpcId: vpcId,
         "TagSpecification.1.ResourceType": "security-group",
-        "TagSpecification.1.Tag.1.Key": OWNER_TAG,
+        "TagSpecification.1.Tag.1.Key": import_resilience.OWNER_TAG,
         "TagSpecification.1.Tag.1.Value": owner
       }, false);
       const id = text(resp, "groupId");
       if (!id) throw new Error(`CreateSecurityGroup ${groupName} answered without a group ID`);
-      return { id, name: groupName, vpcId, tags: { [OWNER_TAG]: owner }, ingress: [] };
+      return { id, name: groupName, vpcId, tags: { [import_resilience.OWNER_TAG]: owner }, ingress: [] };
     },
+    ownerOf: (g) => g.tags[import_resilience.OWNER_TAG],
+    owner,
+    adopt,
     what: `security group ${groupName}`
   });
-  return { id: resource.id, owned: !adopted || resource.tags[OWNER_TAG] === owner };
+  return { id: resource.id, owned: !existing };
 }
 function permissionParams(groupId, protocol, port, cidrs, groupIds) {
   const params = { GroupId: groupId };

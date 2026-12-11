@@ -23,7 +23,7 @@ instance:
       Works with:
       - `aws-neptune/cluster` - Parent cluster for this instance
       - `aws-iam/iam-role` - Grant access to other services
-    version-hash: a77c4016eb3a
+    version-hash: 4eb7d4e4b430
   schema:
     region:
       type: string
@@ -91,6 +91,9 @@ instance:
         type: string
         description: Resource tags for the instance
       description: Resource tags for the instance
+    adopt:
+      type: boolean
+      description: 'Use an instance with this identifier that someone else made, as it is: Monk never modifies or deletes it. Without it, such an instance is refused'
     required:
       - region
       - db_instance_identifier
@@ -99,7 +102,7 @@ instance:
   state-schema:
     existing:
       type: boolean
-      description: Indicates if the resource pre-existed before this entity managed it; such resources are left in place on delete
+      description: 'Someone else made the resource and the definition adopts it (adopt: true): Monk never changes or deletes it'
     db_instance_arn:
       type: string
       description: Full ARN of the instance

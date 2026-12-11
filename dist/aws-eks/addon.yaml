@@ -15,8 +15,11 @@ addon:
       A change is carried out once the add-on is not changing any more, so a
       failed add-on is mended by fixing its definition.
 
-      Deleting the entity removes the add-on, unless it was installed before
-      (vpc-cni, coredns and kube-proxy come with every cluster).
+      The add-on is tagged monk.io/owner with the entity's path. One that
+      someone else installed (vpc-cni, coredns and kube-proxy may come with
+      the cluster) is refused unless adopt: true, and then left as it is, and
+      in place when the entity is deleted. Deleting the entity removes an
+      add-on it installed.
 
       ## Secrets
       - Reads: none (authenticated via AWS provider)
@@ -24,7 +27,7 @@ addon:
 
       ## State Fields for Composition
       - `state.status`, `state.version`
-    version-hash: 8ae8aed61584
+    version-hash: 4e1ed6d4cc66
   schema:
     region:
       type: string
@@ -49,6 +52,9 @@ addon:
     configuration:
       type: string
       description: Add-on configuration, as JSON or YAML
+    adopt:
+      type: boolean
+      description: 'Use an add-on of this name in the cluster that someone else installed (vpc-cni, coredns and kube-proxy may come with the cluster), as it is: Monk never changes or removes it. Without it, such an add-on is refused'
     required:
       - region
       - cluster_name
@@ -63,9 +69,12 @@ addon:
     version:
       type: string
       description: Installed version
+    existing:
+      type: boolean
+      description: 'Someone else installed the add-on and the definition adopts it (adopt: true): Monk never changes or removes it'
     adopted:
       type: boolean
-      description: Whether the add-on was installed before this entity managed it
+      description: The older name of existing, read as it by stacks from before
     service_account_roles:
       type: string
       description: The Pod Identity roles last given to EKS, as service account=role ARN lines
@@ -81,4 +90,5 @@ addon:
       attempts: 60
   requires:
     - cli
+    - monkec-ts/resilience
     - aws-eks/eks-base

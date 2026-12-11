@@ -3,5 +3,5 @@ namespace: aws-rds
 rds-base:
   defines: module
   metadata:
-    version-hash: b4a1ffe19500
+    version-hash: eac13255f803
   source: <<< rds-base.js

@@ -21,7 +21,7 @@ subnet:
       - `aws-ec2/vpc` - The parent VPC
       - `aws-rds/instance` - Place database in private subnets
       - `aws-rds/db-subnet-group` - Group subnets for RDS
-    version-hash: 93a80c8a9de8
+    version-hash: 557e7072276d
   schema:
     region:
       type: string
@@ -45,7 +45,7 @@ subnet:
   state-schema:
     existing:
       type: boolean
-      description: Whether the resource existed before this entity managed it; such resources are left in place on delete
+      description: 'Someone else made the resource and the definition adopts it (adopt: true): Monk never changes or deletes it'
     subnet_id:
       type: string
     state:

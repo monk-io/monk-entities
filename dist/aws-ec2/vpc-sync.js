@@ -6,9 +6,14 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
 
 // input/aws-ec2/vpc.ts
+const resilience = require("monkec/resilience");
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
 const ec2Base = require("aws-ec2/ec2-base");
 const AWSEC2Entity = ec2Base.AWSEC2Entity;
+const OWNER_TAG = ec2Base.OWNER_TAG;
 const xmlValue = ec2Base.xmlValue;
+const xmlTags = ec2Base.xmlTags;
 const isNotFound = ec2Base.isNotFound;
 var _VPC = class _VPC extends AWSEC2Entity {
   getVpcId() {
@@ -16,14 +21,21 @@ var _VPC = class _VPC extends AWSEC2Entity {
   }
   create() {
     if (this.definition.vpc_id) {
-      const info = this.describeVpcById(this.definition.vpc_id);
-      if (!info) {
-        throw new Error(`VPC ${this.definition.vpc_id} not found`);
-      }
-      this.state.existing = true;
-      this.state.vpc_id = info.vpcId;
-      this.state.state = info.state;
-      this.state.cidr_block = info.cidr;
+      const vpcId2 = this.definition.vpc_id;
+      const { resource, existing } = ensureOwned({
+        find: /* @__PURE__ */ __name(() => this.describeVpcById(vpcId2), "find"),
+        create: /* @__PURE__ */ __name(() => {
+          throw new Error(`VPC ${vpcId2} not found`);
+        }, "create"),
+        ownerOf: /* @__PURE__ */ __name((v) => v.tags[OWNER_TAG], "ownerOf"),
+        owner: this.path,
+        adopt: this.definition.adopt,
+        what: `VPC ${vpcId2}`
+      });
+      this.state.existing = existing;
+      this.state.vpc_id = resource.vpcId;
+      this.state.state = resource.state;
+      this.state.cidr_block = resource.cidr;
       return;
     }
     if (!this.definition.cidr_block) {
@@ -50,7 +62,7 @@ var _VPC = class _VPC extends AWSEC2Entity {
   update() {
     const vpcId = this.getVpcId();
     if (!vpcId) throw new Error("VPC ID is missing");
-    if (this.state.existing) return;
+    if (leaveAdopted(this.state.existing, `VPC ${vpcId}`, "update")) return;
     if (this.definition.enable_dns_support !== void 0) {
       this.makeEC2Request("ModifyVpcAttribute", {
         VpcId: vpcId,
@@ -67,7 +79,7 @@ var _VPC = class _VPC extends AWSEC2Entity {
   }
   delete() {
     if (!this.state.vpc_id) return;
-    if (this.state.existing) return;
+    if (leaveAdopted(this.state.existing, `VPC ${this.state.vpc_id}`, "delete")) return;
     const vpcId = this.state.vpc_id;
     this.deleteIfExists("InvalidVpcID.NotFound", () => this.makeEC2Request("DeleteVpc", { VpcId: vpcId }));
     this.state.vpc_id = void 0;
@@ -119,7 +131,7 @@ var _VPC = class _VPC extends AWSEC2Entity {
     if (!idMatch) return null;
     const stateMatch = /<state>([^<]*)<\/state>/.exec(body);
     const cidrMatch = /<CidrBlock>(.*?)<\/CidrBlock>/i.exec(body);
-    return { vpcId: idMatch[1], state: stateMatch ? stateMatch[1] : "available", cidr: cidrMatch ? cidrMatch[1] : "" };
+    return { vpcId: idMatch[1], state: stateMatch ? stateMatch[1] : "available", cidr: cidrMatch ? cidrMatch[1] : "", tags: xmlTags(body) };
   }
 };
 __name(_VPC, "VPC");

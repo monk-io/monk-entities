@@ -33,7 +33,7 @@ var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "sy
 var rds_base_exports = {};
 __export(rds_base_exports, {
   AWSRDSRegionalEntity: () => AWSRDSRegionalEntity,
-  OWNER_TAG: () => OWNER_TAG,
+  OWNER_TAG: () => import_resilience.OWNER_TAG,
   at: () => at,
   awsErrorCode: () => awsErrorCode,
   bool: () => bool,
@@ -59,7 +59,6 @@ module.exports = __toCommonJS(rds_base_exports);
 var import_base = require("monkec/base");
 var import_resilience = require("monkec/resilience");
 var import_aws = __toESM(require("cloud/aws"));
-var OWNER_TAG = "monk.io/owner";
 var THROTTLED = ["Throttling", "ThrottlingException", "RequestLimitExceeded", "RequestThrottled"];
 function unescapeXml(s) {
   return s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#xD;/g, "\r").replace(/&#xA;/g, "\n").replace(/&#(\d+);/g, (_m, d) => String.fromCharCode(parseInt(d, 10))).replace(/&amp;/g, "&");
@@ -250,7 +249,7 @@ var AWSRDSRegionalEntity = class extends import_base.MonkEntity {
    * have are its tags now.
    */
   syncRdsTags(arn, have, want) {
-    const remove = Object.keys(have).filter((k) => k !== OWNER_TAG && !(k in want));
+    const remove = Object.keys(have).filter((k) => k !== import_resilience.OWNER_TAG && !(k in want));
     const set = {};
     for (const k of Object.keys(want)) if (have[k] !== want[k]) set[k] = want[k];
     if (remove.length > 0) this.rds("RemoveTagsFromResource", { ResourceName: arn, ...listParams("TagKeys", remove) }, true);

@@ -19,9 +19,10 @@ db-subnet-group:
       ## Composing with Other Entities
       - `aws-rds/rds-instance` - set its `db_subnet_group_name` to this group's
 
-      A subnet group that exists already and was not made by this entity is
-      adopted: it is not modified and not deleted.
-    version-hash: b4a1ffe19500
+      A subnet group of this name that someone else made (it doesn't carry the
+      entity's monk.io/owner tag) is refused unless adopt: true, and then used
+      as it is: it is not modified and not deleted.
+    version-hash: eac13255f803
   schema:
     region:
       type: string
@@ -43,6 +44,9 @@ db-subnet-group:
         type: string
         description: Tags
       description: Tags
+    adopt:
+      type: boolean
+      description: 'Use a DB subnet group of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such a group is refused'
     required:
       - region
       - db_subnet_group_name
@@ -50,7 +54,7 @@ db-subnet-group:
   state-schema:
     existing:
       type: boolean
-      description: The resource existed before this entity and was not made by it; it is left alone
+      description: 'Someone else made the resource and the definition adopts it (adopt: true): Monk never changes or deletes it'
     db_subnet_group_name:
       type: string
       description: Subnet group name

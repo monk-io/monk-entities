@@ -1,6 +1,7 @@
 import { action, Args } from "monkec/base";
 import cli from "cli";
 import secret from "secret";
+import { ensureOwned, leaveAdopted } from "monkec-ts/resilience";
 import { EKSEntity, EKSDefinition, requestToken, defined, sameSet, awsErrorType, flatStrings, OWNER_TAG, priceOr, Rate, HOURS_PER_MONTH } from "./eks-base.ts";
 
 /** What AWS charges per cluster hour in every commercial region (2026-12-10). */
@@ -70,7 +71,7 @@ export interface ClusterDefinition extends EKSDefinition {
     tags?: Record<string, string>;
 
     /**
-     * @description Take over a cluster of this name that already exists; it is left as it is, and in place when the entity is deleted
+     * @description Use a cluster of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such a cluster is refused
      */
     adopt?: boolean;
 
@@ -107,7 +108,9 @@ export interface ClusterState {
     cluster_security_group_id?: string;
     /** @description VPC of the cluster */
     vpc_id?: string;
-    /** @description Whether the cluster existed before this entity managed it */
+    /** @description Someone else made the cluster and the definition adopts it (adopt: true): Monk never changes or deletes it */
+    existing?: boolean;
+    /** @description The older name of existing, read as it by stacks from before */
     adopted?: boolean;
     /** @description The Monk secret the kubeconfig was written to */
     kubeconfig_secret?: string;
@@ -129,9 +132,10 @@ export interface ClusterState {
  * Deleting the entity deletes the cluster once its node groups are gone,
  * and waits the minutes AWS takes to finish, so the VPC can go after it.
  *
- * A cluster that exists already is taken over only with adopt: true, and
- * then left as it is: the entity reports it, and deleting the entity
- * leaves it in place.
+ * A cluster of this name that someone else made (it doesn't carry the
+ * entity's monk.io/owner tag) is refused unless adopt: true, and then left
+ * as it is: the entity reports it, and deleting the entity leaves it in
+ * place.
  *
  * ## Secrets
  * - Reads: none (authenticated via AWS provider)
@@ -161,51 +165,50 @@ export class Cluster extends EKSEntity<ClusterDefinition, ClusterState> {
     override create(): void {
         const d = this.definition;
         const path = `/clusters/${encodeURIComponent(d.name)}`;
-        const existing = this.find(`looking up cluster ${d.name}`, path);
-        if (existing && existing.cluster?.tags?.[OWNER_TAG] === this.path) {
-            // Made by this entity, by a create whose response was lost.
-            this.note(existing.cluster);
-            this.state.adopted = false;
-            return;
-        }
-        if (existing) {
-            if (!d.adopt) throw new Error(`EKS cluster ${d.name} already exists; set adopt: true to take it over`);
-            cli.output(`adopting EKS cluster ${d.name}`);
-            this.note(existing.cluster);
-            this.state.adopted = true;
-            return;
-        }
-        if (!d.role_arn) throw new Error("role_arn is required");
-        if ((d.subnet_ids ?? []).length < 2) throw new Error("subnet_ids needs subnets in at least two availability zones");
-        const body = defined({
-            name: d.name,
-            version: d.version,
-            roleArn: d.role_arn,
-            resourcesVpcConfig: this.vpcConfig(),
-            logging: this.logging(),
-            accessConfig: { authenticationMode: d.authentication_mode ?? "API", bootstrapClusterCreatorAdminPermissions: true },
-            tags: { ...flatStrings(d.tags), [OWNER_TAG]: this.path },
-            clientRequestToken: requestToken(),
+        const { resource, existing } = ensureOwned<any>({
+            find: () => this.find(`looking up cluster ${d.name}`, path)?.cluster,
+            create: () => {
+                if (!d.role_arn) throw new Error("role_arn is required");
+                if ((d.subnet_ids ?? []).length < 2) throw new Error("subnet_ids needs subnets in at least two availability zones");
+                const body = defined({
+                    name: d.name,
+                    version: d.version,
+                    roleArn: d.role_arn,
+                    resourcesVpcConfig: this.vpcConfig(),
+                    logging: this.logging(),
+                    accessConfig: { authenticationMode: d.authentication_mode ?? "API", bootstrapClusterCreatorAdminPermissions: true },
+                    tags: { ...flatStrings(d.tags), [OWNER_TAG]: this.path },
+                    clientRequestToken: requestToken(),
+                });
+                const res = this.send(`creating cluster ${d.name}`, "POST", "/clusters", body, true);
+                cli.output(`creating EKS cluster ${d.name}; this takes 10 to 15 minutes`);
+                return res.cluster;
+            },
+            ownerOf: (c) => c.tags?.[OWNER_TAG],
+            owner: this.path,
+            adopt: d.adopt,
+            ownedBefore: !!this.state.arn && !this.adopted(),
+            what: `EKS cluster ${d.name}`,
         });
-        const res = this.send(`creating cluster ${d.name}`, "POST", "/clusters", body, true);
-        cli.output(`creating EKS cluster ${d.name}; this takes 10 to 15 minutes`);
-        this.note(res.cluster);
-        this.state.adopted = false;
+        this.note(resource);
+        this.state.existing = existing;
+        this.state.adopted = undefined;
     }
 
     override update(): void {
         const d = this.definition;
+        if (leaveAdopted(this.adopted(), `EKS cluster ${d.name}`, "update")) {
+            const live = this.describe();
+            this.note(live);
+            if (live?.status === "ACTIVE") this.writeKubeconfig(live);
+            return;
+        }
         const live = this.describe();
         if (!live) {
             this.create();
             return;
         }
         this.note(live);
-        if (this.state.adopted) {
-            cli.output(`EKS cluster ${d.name} was adopted; leaving its settings as they are`);
-            if (live.status === "ACTIVE") this.writeKubeconfig(live);
-            return;
-        }
         if (d.tags && live.arn) {
             this.send(`tagging cluster ${d.name}`, "POST", `/tags/${encodeURIComponent(live.arn)}`, { tags: flatStrings(d.tags) });
         }
@@ -220,10 +223,7 @@ export class Cluster extends EKSEntity<ClusterDefinition, ClusterState> {
 
     override delete(): void {
         this.dropKubeconfig();
-        if (this.state.adopted) {
-            cli.output(`EKS cluster ${this.definition.name} was adopted; leaving it in place`);
-            return;
-        }
+        if (leaveAdopted(this.adopted(), `EKS cluster ${this.definition.name}`, "delete")) return;
         try {
             if (this.startDelete(`deleting cluster ${this.definition.name}`, this.base(), () => this.describe()?.status)) {
                 cli.output(`deleting EKS cluster ${this.definition.name}; AWS takes some minutes to finish`);
@@ -239,7 +239,7 @@ export class Cluster extends EKSEntity<ClusterDefinition, ClusterState> {
     }
 
     override checkDeleted(): boolean {
-        if (this.state.adopted) return true;
+        if (this.adopted()) return true;
         const live = this.describe();
         if (!live) return true;
         cli.output(`EKS cluster ${this.definition.name} is ${live.status}`);
@@ -261,7 +261,7 @@ export class Cluster extends EKSEntity<ClusterDefinition, ClusterState> {
         // EKS runs one update at a time, so changes it could not take with
         // the last one are started here, one by one. An adopted cluster is
         // left as it is.
-        const started = this.state.adopted ? undefined : this.converge(live);
+        const started = this.adopted() ? undefined : this.converge(live);
         if (started) {
             cli.output(started);
             return false;
@@ -309,7 +309,7 @@ export class Cluster extends EKSEntity<ClusterDefinition, ClusterState> {
     @action("costs")
     costs(_args?: Args): void {
         const type = "aws-eks-cluster";
-        if (!this.state.arn) {
+        if (!this.state.arn || this.adopted()) {
             cli.output(JSON.stringify({ type, costs: { month: { amount: "0", currency: "USD" } } }));
             return;
         }
@@ -421,6 +421,11 @@ export class Cluster extends EKSEntity<ClusterDefinition, ClusterState> {
 
     private base(): string {
         return `/clusters/${encodeURIComponent(this.definition.name)}`;
+    }
+
+    /** Whether the cluster is someone else's, adopted: state.existing, or adopted in state from before. */
+    private adopted(): boolean {
+        return !!(this.state.existing || this.state.adopted);
     }
 
     private describe(): any | null {

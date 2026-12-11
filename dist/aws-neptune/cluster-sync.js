@@ -66,7 +66,8 @@ const textsOf = neptuneBase.textsOf;
 const base = require("monkec/base");
 const action = base.action;
 const resilience = require("monkec/resilience");
-const ensureCreated = resilience.ensureCreated;
+const ensureOwned = resilience.ensureOwned;
+const leaveAdopted = resilience.leaveAdopted;
 const deleteIfExists = resilience.deleteIfExists;
 const retry = resilience.retry;
 const cli = require("cli");
@@ -139,22 +140,24 @@ var _Cluster = class _Cluster extends (_a = AWSNeptuneEntity, _waitStatus_dec = 
   create() {
     this.validateDefinition();
     const id = this.definition.db_cluster_identifier;
-    const { resource: info, adopted } = ensureCreated({
-      find: /* @__PURE__ */ __name(() => this.describeCluster(id), "find"),
+    const { resource: info, existing } = ensureOwned({
+      find: /* @__PURE__ */ __name(() => {
+        const found = this.describeCluster(id);
+        if (found?.engine && found.engine !== NEPTUNE_ENGINE) {
+          throw new Error(`DB cluster ${id} exists but is an ${found.engine} cluster, not a Neptune one`);
+        }
+        return found;
+      }, "find"),
       create: /* @__PURE__ */ __name(() => this.createCluster(id), "create"),
+      ownerOf: /* @__PURE__ */ __name((c) => this.ownerOf(c.arn), "ownerOf"),
+      owner: this.path,
+      adopt: this.definition.adopt,
+      ownedBefore: !!this.state.db_cluster_arn && !this.state.existing,
       what: `Neptune cluster ${id}`
     });
-    if (info.engine && info.engine !== NEPTUNE_ENGINE) {
-      throw new Error(`DB cluster ${id} exists but is an ${info.engine} cluster, not a Neptune one`);
-    }
-    const owned = !adopted || this.ownerOf(info.arn) === this.path;
-    this.state.existing = !owned;
+    this.state.existing = existing;
     this.applyInfo(info);
-    if (!owned) {
-      cli.output(`Neptune cluster ${id} already exists; adopting it, it is left in place on delete`);
-    } else {
-      cli.output(`Neptune cluster ${id} is ${info.status}`);
-    }
+    cli.output(`Neptune cluster ${id} is ${info.status}`);
   }
   createCluster(id) {
     const d = this.definition;
@@ -200,6 +203,7 @@ var _Cluster = class _Cluster extends (_a = AWSNeptuneEntity, _waitStatus_dec = 
     return this.checkReadiness();
   }
   update() {
+    if (leaveAdopted(this.state.existing, `Neptune cluster ${this.state.db_cluster_identifier}`, "update")) return;
     this.validateDefinition();
     const id = this.state.db_cluster_identifier;
     const live = id ? this.describeCluster(id) : void 0;
@@ -216,7 +220,7 @@ var _Cluster = class _Cluster extends (_a = AWSNeptuneEntity, _waitStatus_dec = 
       cli.output(`Modifying Neptune cluster ${live.id}: ${Object.keys(params).join(", ")}`);
       this.send("ModifyDBCluster", { DBClusterIdentifier: live.id, ApplyImmediately: "true", ...params }, true);
     }
-    if (live.arn) this.syncTags(live.arn, this.definition.tags, this.state.existing === true);
+    if (live.arn) this.syncTags(live.arn, this.definition.tags);
     this.applyInfo(this.describeCluster(live.id) ?? live);
     cli.output(`Neptune cluster ${live.id} is up to date`);
   }
@@ -268,10 +272,7 @@ var _Cluster = class _Cluster extends (_a = AWSNeptuneEntity, _waitStatus_dec = 
       cli.output("Neptune cluster was never created; nothing to delete");
       return;
     }
-    if (this.state.existing) {
-      cli.output(`Neptune cluster ${id} existed before; leaving it in place`);
-      return;
-    }
+    if (leaveAdopted(this.state.existing, `Neptune cluster ${id}`, "delete")) return;
     const live = this.describeCluster(id);
     if (!live) {
       cli.output(`Neptune cluster ${id} is gone already`);
@@ -541,6 +542,10 @@ var _Cluster = class _Cluster extends (_a = AWSNeptuneEntity, _waitStatus_dec = 
   costs(_args) {
     let result;
     try {
+      if (this.state.existing) {
+        cli.output(JSON.stringify({ type: "aws-neptune-cluster", costs: { month: { amount: "0", currency: "USD" } } }));
+        return;
+      }
       const e = this.estimate();
       result = { type: "aws-neptune-cluster", costs: { month: { amount: e.total.toFixed(2), currency: "USD" } } };
     } catch (err) {
@@ -582,7 +587,7 @@ var _Cluster = class _Cluster extends (_a = AWSNeptuneEntity, _waitStatus_dec = 
     }
     const name = d.security_group_name || `neptune-${d.db_cluster_identifier}-sg`;
     const vpcId = this.resolveVpc();
-    const { resource: sg, adopted } = ensureCreated({
+    const { resource: sg, existing } = ensureOwned({
       find: /* @__PURE__ */ __name(() => findSecurityGroupByName(this.region, name, vpcId), "find"),
       create: /* @__PURE__ */ __name(() => ({
         id: createSecurityGroup(this.region, name, `Security group for Neptune cluster ${d.db_cluster_identifier}`, vpcId, this.path),
@@ -591,13 +596,15 @@ var _Cluster = class _Cluster extends (_a = AWSNeptuneEntity, _waitStatus_dec = 
         tags: { [OWNER_TAG]: this.path },
         ingress: []
       }), "create"),
+      ownerOf: /* @__PURE__ */ __name((g) => g.tags[OWNER_TAG], "ownerOf"),
+      owner: this.path,
+      adopt: d.adopt,
       what: `security group ${name}`
     });
-    const owned = !adopted || sg.tags[OWNER_TAG] === this.path;
     this.state.created_security_group_id = sg.id;
-    this.state.created_security_group_existing = !owned;
+    this.state.created_security_group_existing = existing;
     this.state.vpc_id = vpcId;
-    cli.output(owned ? `Security group ${name} (${sg.id}) is the cluster's` : `Using existing security group ${name} (${sg.id})`);
+    cli.output(existing ? `Using security group ${name} (${sg.id}), made by someone else, as it is` : `Security group ${name} (${sg.id}) is the cluster's`);
     return [sg.id];
   }
 };

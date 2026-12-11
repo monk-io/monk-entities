@@ -1,5 +1,6 @@
 import cli from "cli";
-import { EKSEntity, EKSDefinition, defined, sameSet, requestToken } from "./eks-base.ts";
+import { ensureOwned, leaveAdopted } from "monkec-ts/resilience";
+import { EKSEntity, EKSDefinition, defined, sameSet, requestToken, OWNER_TAG } from "./eks-base.ts";
 
 /**
  * Access to an EKS cluster for an IAM principal.
@@ -30,6 +31,11 @@ export interface AccessEntryDefinition extends EKSDefinition {
      * @description Kubernetes groups the principal is in, for RBAC bindings of your own
      */
     kubernetes_groups?: string[];
+
+    /**
+     * @description Use an access entry for this principal that someone else made (the cluster creator's, say), as it is: Monk never changes or deletes it, and grants it no policy. Without it, such an entry is refused
+     */
+    adopt?: boolean;
 }
 
 /**
@@ -43,7 +49,9 @@ export interface AccessEntryState {
     username?: string;
     /** @description Access policy ARN */
     policy_arn?: string;
-    /** @description Whether the entry existed before this entity managed it; it is left in place on delete */
+    /** @description Someone else made the entry and the definition adopts it (adopt: true): Monk never changes or deletes it */
+    existing?: boolean;
+    /** @description The older name of existing, read as it by stacks from before */
     adopted?: boolean;
 }
 
@@ -54,9 +62,10 @@ export interface AccessEntryState {
  * role with edit access to its namespace. The AWS identity Monk created the
  * cluster with is an admin already.
  *
- * A principal that had an entry already gets the policy added to it: the
- * policies and groups it had stay, and so does the entry when the entity
- * is deleted.
+ * The entry is tagged monk.io/owner with the entity's path; its groups and
+ * policies are kept to the definition. An entry for the principal that
+ * someone else made is refused unless adopt: true, and then left as it is:
+ * no policy is granted, and the entry stays when the entity is deleted.
  *
  * ## Secrets
  * - Reads: none (authenticated via AWS provider)
@@ -69,43 +78,58 @@ export class AccessEntry extends EKSEntity<AccessEntryDefinition, AccessEntrySta
     static deletion = { period: 10, attempts: 60 };
 
     override create(): void {
-        this.state.adopted = !!this.find("reading access entry", this.entryPath())?.accessEntry;
-        this.apply();
+        const d = this.definition;
+        if (!d.principal_arn) throw new Error("principal_arn is required");
+        const { resource, existing } = ensureOwned<any>({
+            find: () => this.entry(),
+            create: () => this.send(`adding access for ${d.principal_arn}`, "POST", `${this.clusterPath()}/access-entries`,
+                defined({ principalArn: d.principal_arn, kubernetesGroups: d.kubernetes_groups, tags: { [OWNER_TAG]: this.path }, clientRequestToken: requestToken() }), true).accessEntry,
+            ownerOf: (e) => e.tags?.[OWNER_TAG],
+            owner: this.path,
+            adopt: d.adopt,
+            ownedBefore: !!this.state.arn && !this.adopted(),
+            what: `access entry for ${d.principal_arn} in cluster ${d.cluster_name}`,
+        });
+        this.state.existing = existing;
+        this.state.adopted = undefined;
+        this.state.arn = resource?.accessEntryArn;
+        this.state.username = resource?.username;
+        if (!existing) this.apply(resource);
     }
 
     override update(): void {
-        this.apply();
+        if (leaveAdopted(this.adopted(), `access entry for ${this.definition.principal_arn}`, "update")) return;
+        const entry = this.entry();
+        if (!entry) {
+            this.create();
+            return;
+        }
+        this.apply(entry);
     }
 
     override delete(): void {
-        if (this.state.adopted) {
-            cli.output(`access for ${this.definition.principal_arn} was there before; leaving it in place`);
-            return;
-        }
+        if (leaveAdopted(this.adopted(), `access entry for ${this.definition.principal_arn}`, "delete")) return;
         // Deleting the entry removes its policy associations too.
         this.remove(`removing access for ${this.definition.principal_arn}`, this.entryPath());
     }
 
     override checkDeleted(): boolean {
-        if (this.state.adopted) return true;
-        return !this.find("reading access entry", this.entryPath())?.accessEntry;
+        if (this.adopted()) return true;
+        return !this.entry();
     }
 
     override checkReadiness(): boolean {
-        const live = this.find("reading access entry", this.entryPath())?.accessEntry;
+        const live = this.entry();
         if (!live) return false;
+        if (this.adopted()) return true;
         const policies = this.find("reading access policies", `${this.entryPath()}/access-policies`)?.associatedAccessPolicies ?? [];
         return policies.some((p: any) => p.policyArn === this.policyArn());
     }
 
-    private apply(): void {
+    /** Makes the entry's groups and policy what the definition says. */
+    private apply(entry: any): void {
         const d = this.definition;
-        if (!d.principal_arn) throw new Error("principal_arn is required");
-        let entry = this.find("reading access entry", this.entryPath())?.accessEntry;
-        if (!entry) {
-            entry = this.send(`adding access for ${d.principal_arn}`, "POST", `${this.clusterPath()}/access-entries`,
-                defined({ principalArn: d.principal_arn, kubernetesGroups: d.kubernetes_groups, clientRequestToken: requestToken() }), true).accessEntry;
-        } else if ((!this.state.adopted || d.kubernetes_groups !== undefined) && !sameSet(entry.kubernetesGroups, d.kubernetes_groups ?? [])) {
+        if (!sameSet(entry.kubernetesGroups, d.kubernetes_groups ?? [])) {
             entry = this.send(`updating access for ${d.principal_arn}`, "POST", this.entryPath(), { kubernetesGroups: d.kubernetes_groups ?? [], clientRequestToken: requestToken() }, true).accessEntry;
         }
         this.state.arn = entry?.accessEntryArn;
@@ -115,15 +139,23 @@ export class AccessEntry extends EKSEntity<AccessEntryDefinition, AccessEntrySta
         const scope = (d.namespaces ?? []).length > 0 ? { type: "namespace", namespaces: d.namespaces } : { type: "cluster" };
         // Associating again replaces the scope, so it is safe to repeat.
         this.send(`granting ${policyArn}`, "POST", `${this.entryPath()}/access-policies`, { policyArn, accessScope: scope }, true);
-        // An entry that was there before keeps the policies it had: the
-        // cluster creator's admin access, say.
-        const policies = this.state.adopted ? [] : this.find("reading access policies", `${this.entryPath()}/access-policies`)?.associatedAccessPolicies ?? [];
+        const policies = this.find("reading access policies", `${this.entryPath()}/access-policies`)?.associatedAccessPolicies ?? [];
         for (const p of policies) {
             if (p.policyArn === policyArn) continue;
             this.remove(`revoking ${p.policyArn}`, `${this.entryPath()}/access-policies/${encodeURIComponent(p.policyArn)}`);
         }
         this.state.policy_arn = policyArn;
         cli.output(`${d.principal_arn} has ${policyArn.split("/").pop()} on ${scope.type === "cluster" ? "the cluster" : (d.namespaces ?? []).join(", ")}`);
+    }
+
+    /** Whether the entry is someone else's, adopted: state.existing, or adopted in state from before. */
+    private adopted(): boolean {
+        return !!(this.state.existing || this.state.adopted);
+    }
+
+    /** The access entry, or undefined if the principal has none. */
+    private entry(): any {
+        return this.find("reading access entry", this.entryPath())?.accessEntry;
     }
 
     private policyArn(): string {

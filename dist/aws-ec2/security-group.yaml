@@ -8,8 +8,11 @@ security-group:
       Creates and manages VPC security groups for network access control.
       Security groups act as virtual firewalls for inbound and outbound traffic.
 
-      The group is tagged monk.io/owner with the entity's path; a create whose
-      response was lost finds it by that tag rather than making another. Updates
+      The group is tagged monk.io/owner with the entity's path. A group of the
+      same name in the VPC (or the one group_id names) is this entity's if it
+      carries that tag (a create whose response was lost); otherwise it is
+      someone else's, refused unless adopt: true, and then never changed or
+      deleted. Updates
       add and remove rules to match the definition; the allow-all outbound rule
       a new group has is kept.
 
@@ -26,7 +29,7 @@ security-group:
       - `aws-ec2/vpc` - The VPC containing this security group
       - `aws-rds/instance` - Assign to database instances
       - `aws-lambda/function` - Assign to Lambda functions in VPC
-    version-hash: 93a80c8a9de8
+    version-hash: 557e7072276d
   schema:
     region:
       type: string
@@ -42,7 +45,7 @@ security-group:
       description: The group's description; fixed once the group is made
     group_id:
       type: string
-      description: Existing security group ID to adopt; it is never changed or deleted
+      description: 'ID of a security group someone else made, to use as it is with adopt: true; left out, the group is looked up by group_name in the VPC'
     ingress:
       type: array
       items:
@@ -101,6 +104,9 @@ security-group:
         type: string
         description: Resource tags
       description: Resource tags
+    adopt:
+      type: boolean
+      description: 'Use a group of this name in the VPC (or the one group_id names) that someone else made, as it is: Monk never changes or deletes it. Without it, such a group is refused'
     required:
       - region
       - vpc_id
@@ -109,7 +115,7 @@ security-group:
   state-schema:
     existing:
       type: boolean
-      description: Whether the resource existed before this entity managed it; such resources are left in place on delete
+      description: 'Someone else made the resource and the definition adopts it (adopt: true): Monk never changes or deletes it'
     group_id:
       type: string
       description: Security group ID
@@ -127,4 +133,5 @@ security-group:
       period: 15
       attempts: 40
   requires:
+    - monkec/resilience
     - aws-ec2/ec2-base

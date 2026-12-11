@@ -19,9 +19,10 @@ cluster:
       Deleting the entity deletes the cluster once its node groups are gone,
       and waits the minutes AWS takes to finish, so the VPC can go after it.
 
-      A cluster that exists already is taken over only with adopt: true, and
-      then left as it is: the entity reports it, and deleting the entity
-      leaves it in place.
+      A cluster of this name that someone else made (it doesn't carry the
+      entity's monk.io/owner tag) is refused unless adopt: true, and then left
+      as it is: the entity reports it, and deleting the entity leaves it in
+      place.
 
       ## Secrets
       - Reads: none (authenticated via AWS provider)
@@ -40,7 +41,7 @@ cluster:
       - `aws-ec2/subnet`, `aws-iam/iam-role` - what it runs in and as
       - `aws-eks/node-group`, `aws-eks/addon`, `aws-eks/access-entry`
       - `k8s/cluster` and every k8s entity - eks_cluster and eks_region
-    version-hash: 8ae8aed61584
+    version-hash: 4e1ed6d4cc66
   schema:
     region:
       type: string
@@ -90,7 +91,7 @@ cluster:
       description: Resource tags
     adopt:
       type: boolean
-      description: Take over a cluster of this name that already exists; it is left as it is, and in place when the entity is deleted
+      description: 'Use a cluster of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such a cluster is refused'
     kubeconfig_secret:
       type: string
       description: 'Name of a Monk secret to write a kubeconfig for the cluster to, for k8s entities'' kubeconfig_secret. It holds no credentials: its user runs aws eks get-token, which Monk answers with its own AWS credentials. Removed when the entity is deleted.'
@@ -133,9 +134,12 @@ cluster:
     vpc_id:
       type: string
       description: VPC of the cluster
+    existing:
+      type: boolean
+      description: 'Someone else made the cluster and the definition adopts it (adopt: true): Monk never changes or deletes it'
     adopted:
       type: boolean
-      description: Whether the cluster existed before this entity managed it
+      description: The older name of existing, read as it by stacks from before
     kubeconfig_secret:
       type: string
       description: The Monk secret the kubeconfig was written to
@@ -156,4 +160,5 @@ cluster:
     - monkec/base
     - cli
     - secret
+    - monkec-ts/resilience
     - aws-eks/eks-base

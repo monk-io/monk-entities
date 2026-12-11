@@ -82,7 +82,7 @@ neptune-access-list:
       - Via VPC peering
 
       ---
-    version-hash: a77c4016eb3a
+    version-hash: 4eb7d4e4b430
   schema:
     region:
       type: string
@@ -111,9 +111,6 @@ neptune-access-list:
       - security_group_id
       - port
   state-schema:
-    existing:
-      type: boolean
-      description: Whether the rules pre-existed
     allowed_cidrs:
       type: array
       items:

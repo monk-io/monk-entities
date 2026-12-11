@@ -31,7 +31,7 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 var neptune_base_exports = {};
 __export(neptune_base_exports, {
   AWSNeptuneEntity: () => AWSNeptuneEntity,
-  OWNER_TAG: () => OWNER_TAG,
+  OWNER_TAG: () => import_resilience.OWNER_TAG,
   THROTTLED: () => THROTTLED,
   child: () => child,
   childrenOf: () => childrenOf,
@@ -56,7 +56,6 @@ module.exports = __toCommonJS(neptune_base_exports);
 var import_base = require("monkec/base");
 var import_resilience = require("monkec/resilience");
 var import_aws = __toESM(require("cloud/aws"));
-var OWNER_TAG = "monk.io/owner";
 function xmlUnescape(s) {
   return s.replace(/&#x([0-9a-fA-F]+);/g, (_m, h) => String.fromCharCode(parseInt(h, 16))).replace(/&#([0-9]+);/g, (_m, d) => String.fromCharCode(parseInt(d, 10))).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 }
@@ -238,20 +237,17 @@ var AWSNeptuneEntity = class extends import_base.MonkEntity {
   /** The resource's owner tag, if it has one. */
   ownerOf(arn) {
     if (!arn) return void 0;
-    return this.listTags(arn)[OWNER_TAG];
+    return this.listTags(arn)[import_resilience.OWNER_TAG];
   }
   /** The tags to create a resource with: the definition's and the owner tag. */
   createTags(tags) {
-    return { ...flatStrings(tags), [OWNER_TAG]: this.path };
+    return { ...flatStrings(tags), [import_resilience.OWNER_TAG]: this.path };
   }
-  /**
-   * Brings the resource's tags to the definition's, leaving the owner tag
-   * alone. On a resource that existed before, tags are only added.
-   */
-  syncTags(arn, tags, existing) {
+  /** Brings the resource's tags to the definition's, leaving the owner tag alone. */
+  syncTags(arn, tags) {
     const want = flatStrings(tags);
     const have = this.listTags(arn);
-    const remove = existing ? [] : Object.keys(have).filter((k) => k !== OWNER_TAG && !(k in want));
+    const remove = Object.keys(have).filter((k) => k !== import_resilience.OWNER_TAG && !(k in want));
     const set = {};
     for (const k of Object.keys(want)) if (have[k] !== want[k]) set[k] = want[k];
     if (remove.length > 0) {

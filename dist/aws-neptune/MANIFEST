@@ -1,5 +1,5 @@
 REPO aws-neptune
-VERSION_HASH a77c4016eb3a
+VERSION_HASH 4eb7d4e4b430
 DESCRIPTION Managed graph database (Gremlin, openCypher, SPARQL): clusters, instances, subnet and parameter groups, and access rules.
 HOSTING managed
 TAGS aws,neptune,graph,database,gremlin,sparql,opencypher

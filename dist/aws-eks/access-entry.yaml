@@ -10,9 +10,10 @@ access-entry:
       role with edit access to its namespace. The AWS identity Monk created the
       cluster with is an admin already.
 
-      A principal that had an entry already gets the policy added to it: the
-      policies and groups it had stay, and so does the entry when the entity
-      is deleted.
+      The entry is tagged monk.io/owner with the entity's path; its groups and
+      policies are kept to the definition. An entry for the principal that
+      someone else made is refused unless adopt: true, and then left as it is:
+      no policy is granted, and the entry stays when the entity is deleted.
 
       ## Secrets
       - Reads: none (authenticated via AWS provider)
@@ -20,7 +21,7 @@ access-entry:
 
       ## State Fields for Composition
       - `state.username` - the principal's Kubernetes user name
-    version-hash: 8ae8aed61584
+    version-hash: 4e1ed6d4cc66
   schema:
     region:
       type: string
@@ -44,6 +45,9 @@ access-entry:
       items:
         type: string
       description: Kubernetes groups the principal is in, for RBAC bindings of your own
+    adopt:
+      type: boolean
+      description: 'Use an access entry for this principal that someone else made (the cluster creator''s, say), as it is: Monk never changes or deletes it, and grants it no policy. Without it, such an entry is refused'
     required:
       - region
       - cluster_name
@@ -58,9 +62,12 @@ access-entry:
     policy_arn:
       type: string
       description: Access policy ARN
+    existing:
+      type: boolean
+      description: 'Someone else made the entry and the definition adopts it (adopt: true): Monk never changes or deletes it'
     adopted:
       type: boolean
-      description: Whether the entry existed before this entity managed it; it is left in place on delete
+      description: The older name of existing, read as it by stacks from before
   lifecycle:
     sync: <<< access-entry.ts
   checks:
@@ -73,4 +80,5 @@ access-entry:
       attempts: 60
   requires:
     - cli
+    - monkec-ts/resilience
     - aws-eks/eks-base

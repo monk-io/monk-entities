@@ -23,10 +23,11 @@ rds-instance:
       - `aws-rds/rds-access-list` - opens the instance's security group to clients at runtime
       - `aws-rds/db-subnet-group` - places the instance in chosen subnets
 
-      An instance that exists already and was not made by this entity is
-      adopted: its state is read, but it is never modified, its password is
-      never changed, and it is not deleted.
-    version-hash: b4a1ffe19500
+      An instance with this identifier that someone else made (it doesn't
+      carry the entity's monk.io/owner tag) is refused unless adopt: true, and
+      then used as it is: its state is read, but it is never modified, its
+      password is never changed, and it is not deleted.
+    version-hash: eac13255f803
   schema:
     region:
       type: string
@@ -137,6 +138,9 @@ rds-instance:
       items:
         type: string
       description: Security group names allowed in on the DB port of the auto-created security group
+    adopt:
+      type: boolean
+      description: 'Use an RDS instance with this identifier (or a security group named security_group_name) that someone else made, as it is: Monk never modifies, deletes it or changes its password. Without it, such an instance or group is refused'
     required:
       - region
       - db_instance_identifier
@@ -147,7 +151,7 @@ rds-instance:
   state-schema:
     existing:
       type: boolean
-      description: The instance existed before this entity and was not made by it; it is never modified or deleted
+      description: 'Someone else made the instance and the definition adopts it (adopt: true): it is never modified or deleted'
     db_instance_identifier:
       type: string
       description: DB instance identifier

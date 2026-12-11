@@ -37,7 +37,7 @@ rds-access-list:
 
       Don't also set `allowed_cidr_blocks` / `allowed_security_group_names` on
       the rds-instance: both would keep the same rules.
-    version-hash: b4a1ffe19500
+    version-hash: eac13255f803
   schema:
     region:
       type: string
@@ -66,17 +66,12 @@ rds-access-list:
       - security_group_id
       - port
   state-schema:
-    existing:
-      type: boolean
-      description: 'Always false: the rules are this entity''s'
     security_group_id:
       type: string
       description: Security group whose rules this entity keeps
     port:
       type: number
       description: Port whose rules this entity keeps
-    required:
-      - existing
   lifecycle:
     sync: <<< rds-access-list-sync.js
     get-access-info: ''
