@@ -39,7 +39,7 @@ hosted-zone:
       - `aws-route53/record` - DNS records within this zone (wire zone_id via connection-target)
       - `aws-route53/health-check` - Health checks referenced by failover records
       - `aws-acm/certificate` - DNS validation records written into this zone
-    version-hash: 8e02cfc7cbd2
+    version-hash: e9a338b5b410
   schema:
     region:
       type: string

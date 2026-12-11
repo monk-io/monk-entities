@@ -351,18 +351,25 @@ function cloudWatchSum(namespace, metric, dimensions, region = "us-east-1") {
     params.push(`Dimensions.member.${i + 1}.Name=${encodeURIComponent(d.Name)}`);
     params.push(`Dimensions.member.${i + 1}.Value=${encodeURIComponent(d.Value)}`);
   });
-  const url = `https://monitoring.${region}.amazonaws.com/?${params.join("&")}`;
+  const url = `https://monitoring.${region}.amazonaws.com/`;
+  const form = params.join("&");
   try {
     const text = (0, import_resilience.retry)(() => {
       let response;
       try {
-        response = import_aws.default.get(url, { service: "monitoring", region, timeout: 30 });
+        response = import_aws.default.post(url, {
+          service: "monitoring",
+          region,
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: form,
+          timeout: 30
+        });
       } catch (e) {
-        throw requestFailure(`CloudWatch: ${e instanceof Error ? e.message : String(e)}`, "transport", 0, "GET", url, "", {});
+        throw requestFailure(`CloudWatch: ${e instanceof Error ? e.message : String(e)}`, "transport", 0, "POST", url, "", {});
       }
-      if (!response || !response.statusCode) throw requestFailure(`CloudWatch: ${response?.error ?? "no response"}`, "transport", 0, "GET", url, "", {});
-      if (response.statusCode !== 200) throw requestFailure(`CloudWatch answered ${response.statusCode}`, "status", response.statusCode, "GET", url, response.body ?? "", response.headers ?? {});
-      if (!/<GetMetricStatisticsResponse[\s>]/.test(response.body ?? "")) throw requestFailure("CloudWatch: not a GetMetricStatistics answer", "malformed", 200, "GET", url, response.body ?? "", response.headers ?? {});
+      if (!response || !response.statusCode) throw requestFailure(`CloudWatch: ${response?.error ?? "no response"}`, "transport", 0, "POST", url, "", {});
+      if (response.statusCode !== 200) throw requestFailure(`CloudWatch answered ${response.statusCode}`, "status", response.statusCode, "POST", url, response.body ?? "", response.headers ?? {});
+      if (!/<GetMetricStatisticsResponse[\s>]/.test(response.body ?? "")) throw requestFailure("CloudWatch: not a GetMetricStatistics answer", "malformed", 200, "POST", url, response.body ?? "", response.headers ?? {});
       return response.body;
     }, { when: (e) => (0, import_resilience.isRetryable)(e, "GET"), what: "CloudWatch GetMetricStatistics", attempts: 3, budgetMs: 1e4 });
     let sum = 0;

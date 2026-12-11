@@ -3,5 +3,5 @@ namespace: aws-route53
 common:
   defines: module
   metadata:
-    version-hash: 8e02cfc7cbd2
+    version-hash: e9a338b5b410
   source: <<< common.js

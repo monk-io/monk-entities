@@ -31,7 +31,7 @@ record:
       Works with:
       - `aws-route53/hosted-zone` - Parent zone (wire zone_id via connection-target)
       - `aws-route53/health-check` - Associate health check for failover routing
-    version-hash: 8e02cfc7cbd2
+    version-hash: e9a338b5b410
   schema:
     region:
       type: string
