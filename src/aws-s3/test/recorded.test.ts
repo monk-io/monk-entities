@@ -7,10 +7,13 @@
 // then, in test/recordings/, replace the account ID with 123456789012 and
 // the AIDA user ID with AIDAEXAMPLEUSERID.
 //
-// test/faults.snap accepts one DIFFERS here: a lost STS answer fails the
-// first HEAD of the bucket, and the replay answers the retried HEAD with a
-// later recording (200) where S3 would say 404. The same fault converges
-// against the fake S3 in site.test.ts (sync-site creates its bucket).
+// test/faults.snap accepts three STUCKs here, all from replays holding no
+// state: a lost or malformed answer to the first HEAD of the bucket, or to
+// the first read of its policy, is read again, and the replay answers with a
+// later recording, showing the bucket (200) or the policy this run is about
+// to set, where S3 would say 404. The bucket or policy then looks like
+// someone else's and is refused, as it should be. The same faults recover
+// against the fake S3 in bucket.test.ts.
 import { test, expect, Test } from "monk/test";
 import { S3Bucket } from "../bucket.ts";
 import { BucketPolicy } from "../bucket-policy.ts";

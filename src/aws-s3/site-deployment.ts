@@ -1,3 +1,4 @@
+// adoption: none, it uploads files into a bucket made elsewhere and never looks for a resource of its own; it deletes only the files its own deployments uploaded, as recorded in its state
 import { MonkEntity, action, Args } from "monkec/base";
 import cli from "cli";
 import crypto from "crypto";

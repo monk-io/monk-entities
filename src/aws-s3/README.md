@@ -150,7 +150,8 @@ my-secure-bucket:
 | `cors_configuration` | object | - | CORS configuration for cross-origin requests |
 | `lifecycle_configuration` | object | - | Lifecycle rules for object management |
 | `server_side_encryption` | object | - | Server-side encryption configuration |
-| `tags` | object | - | Key-value pairs for bucket tagging |
+| `tags` | object | - | Key-value pairs for bucket tagging. The bucket also gets a `monk.io/owner` tag naming the entity; S3 replaces all of a bucket's tags at once, so tags set outside Monk are removed on update |
+| `adopt` | boolean | `false` | Use a bucket of this name that someone else made, as it is: Monk never configures, tags or deletes it. Without it, such a bucket is refused |
 
 ### CORS Configuration
 
@@ -209,7 +210,10 @@ entities; `src/aws-cloudfront/example.yaml` (`spa-stack`) wires them together:
 ### aws-s3/bucket-policy
 
 Sets a bucket's policy (PutBucketPolicy) and removes it on delete
-(DeleteBucketPolicy). Use it rather than the bucket's `bucket_policy` field
+(DeleteBucketPolicy). A bucket has a single policy: if it already has one that
+this entity didn't set, the create is refused, unless the definition sets
+`adopt: true`; then that policy is left as it is, never replaced or removed.
+Use it rather than the bucket's `bucket_policy` field
 when the policy names something that depends on the bucket, like the
 distribution that serves it: the bucket can't wait for the distribution's ARN
 while the distribution waits for the bucket.
@@ -375,7 +379,14 @@ Deletes every object in the bucket.
 ## Lifecycle Management
 
 ### Create
-Creates a new S3 bucket with the specified configuration. If the bucket already exists, it will be adopted and configured.
+Creates a new S3 bucket with the specified configuration, tagged
+`monk.io/owner` with the entity's path. A bucket of that name that is there
+already is this entity's if it carries its owner tag (a create that failed
+partway), and is then configured. Otherwise it was made by someone else and is
+refused, unless the definition sets `adopt: true`: then it is used as it is
+(`existing: true`), and never configured, tagged or deleted; its costs count
+as 0. A bucket an earlier version of this entity adopted by itself stays
+adopted.
 
 ### Start
 Verifies that the bucket is ready for operations.
@@ -384,10 +395,12 @@ Verifies that the bucket is ready for operations.
 No-op for S3 buckets as they don't have a stop state.
 
 ### Update
-Reconfigures the bucket with any changed settings.
+Reconfigures the bucket with any changed settings. An adopted bucket is left as it is.
 
 ### Delete
-Removes the S3 bucket. The bucket must be empty before deletion.
+Removes the S3 bucket. The bucket must be empty before deletion. An adopted
+bucket is left in place, and so is a bucket of that name when the entity never
+created one (its create was refused).
 
 ### Check Readiness
 Verifies that the bucket exists and is accessible.
@@ -398,7 +411,7 @@ The entity maintains minimal state information:
 
 ```yaml
 state:
-  existing: boolean      # Whether bucket existed before creation
+  existing: boolean      # Someone else made the bucket and the definition adopts it
   bucket_name: string    # The bucket name
   region: string         # AWS region
   location: string       # Bucket location constraint
@@ -488,7 +501,9 @@ invalidates a distribution.
 
 `test/site.test.ts` runs site-deployment, bucket-policy and the bucket's
 `bucket_policy` field against a fake bucket (`test/fake-s3.ts`), and checks the
-tar, base64, UTF-8 and Content-Type helpers.
+tar, base64, UTF-8 and Content-Type helpers. `test/bucket.test.ts` checks who
+owns a bucket and its policy: the owner tag, refusing someone else's bucket or
+policy, and leaving it alone with `adopt: true`.
 
 ```bash
 monk entity test src/aws-s3
