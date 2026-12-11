@@ -26,6 +26,7 @@ An instance, subnet group or security group that exists already and was not made
 - **Security**: VPC security groups opened only to the app's nodes or addresses, encryption at rest, deletion protection
 - **Maintenance**: Backup and maintenance windows, minor version upgrades
 - **Costs**: Monthly estimates from the AWS Price List API
+- **Resources made elsewhere**: an instance, subnet group or security group of the same name that someone else made is refused; with `adopt: true` it is used as it is, never modified or deleted
 
 Steps:
 1) Ensure AWS provider is added: monk cluster provider add -p aws

@@ -1,4 +1,4 @@
-import { ensureCreated, deleteIfExists } from "monkec/resilience";
+import { ensureOwned, leaveAdopted, deleteIfExists } from "monkec/resilience";
 import cli from "cli";
 import { AWSRDSRegionalEntity, RDSRegionalDefinition, RDSRegionalState, OWNER_TAG, XNode, awsErrorCode, child, children, flatStrings, listParams, tagParams, text } from "./rds-base.ts";
 
@@ -15,6 +15,8 @@ export interface DBSubnetGroupDefinition extends RDSRegionalDefinition {
     subnet_ids: string[];
     /** @description Tags */
     tags?: Record<string, string>;
+    /** @description Use a DB subnet group of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such a group is refused */
+    adopt?: boolean;
 }
 
 /**
@@ -68,8 +70,9 @@ function parseSubnetGroup(n: XNode): SubnetGroupInfo {
  * ## Composing with Other Entities
  * - `aws-rds/rds-instance` - set its `db_subnet_group_name` to this group's
  *
- * A subnet group that exists already and was not made by this entity is
- * adopted: it is not modified and not deleted.
+ * A subnet group of this name that someone else made (it doesn't carry the
+ * entity's monk.io/owner tag) is refused unless adopt: true, and then used
+ * as it is: it is not modified and not deleted.
  */
 export class DBSubnetGroup extends AWSRDSRegionalEntity<DBSubnetGroupDefinition, DBSubnetGroupState> {
     static readonly readiness = { period: 5, initialDelay: 2, attempts: 24 };
@@ -101,7 +104,7 @@ export class DBSubnetGroup extends AWSRDSRegionalEntity<DBSubnetGroupDefinition,
     }
 
     override create(): void {
-        const { resource, adopted } = ensureCreated<SubnetGroupInfo>({
+        const { resource, existing, created } = ensureOwned<SubnetGroupInfo>({
             find: () => this.describeGroup(),
             create: () => {
                 const r = this.rds("CreateDBSubnetGroup", {
@@ -114,20 +117,19 @@ export class DBSubnetGroup extends AWSRDSRegionalEntity<DBSubnetGroupDefinition,
                 if (!n) throw new Error(`CreateDBSubnetGroup ${this.name} answered without the group`);
                 return parseSubnetGroup(n);
             },
+            ownerOf: (g) => g.arn !== undefined ? this.rdsTagsOf(g.arn)[OWNER_TAG] : undefined,
+            owner: this.path,
+            adopt: this.definition.adopt,
+            ownedBefore: !!this.state.db_subnet_group_arn && !this.state.existing,
             what: `DB subnet group ${this.name}`,
         });
-        // A group found first is this entity's only if it carries its owner tag.
-        const owned = !adopted || (resource.arn !== undefined && this.rdsTagsOf(resource.arn)[OWNER_TAG] === this.path);
-        this.state.existing = !owned;
+        this.state.existing = existing;
         this.record(resource);
-        cli.output(owned ? `${adopted ? "found" : "created"} DB subnet group ${this.name}` : `DB subnet group ${this.name} existed before; using it as it is`);
+        if (created) cli.output(`created DB subnet group ${this.name}`);
     }
 
     override update(): void {
-        if (this.state.existing) {
-            cli.output(`DB subnet group ${this.name} existed before; leaving it as it is`);
-            return;
-        }
+        if (leaveAdopted(this.state.existing, `DB subnet group ${this.name}`, "update")) return;
         const g = this.describeGroup();
         if (!g) {
             this.create();
@@ -149,10 +151,7 @@ export class DBSubnetGroup extends AWSRDSRegionalEntity<DBSubnetGroupDefinition,
     }
 
     override delete(): void {
-        if (this.state.existing) {
-            cli.output(`DB subnet group ${this.name} existed before; leaving it in place`);
-            return;
-        }
+        if (leaveAdopted(this.state.existing, `DB subnet group ${this.name}`, "delete")) return;
         if (!this.state.db_subnet_group_name) {
             cli.output(`DB subnet group ${this.name} was never created; nothing to delete`);
             return;

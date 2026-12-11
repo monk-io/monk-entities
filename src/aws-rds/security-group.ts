@@ -1,4 +1,4 @@
-import { ensureCreated } from "monkec/resilience";
+import { ensureOwned } from "monkec/resilience";
 import { awsErrorCode, children, child, ec2Call, text, XNode, Params, OWNER_TAG } from "./rds-base.ts";
 
 /** A VPC security group, as DescribeSecurityGroups gives it. */
@@ -94,10 +94,11 @@ export function resolveSecurityGroupNames(region: string, groupNames: string[], 
 /**
  * Finds the security group named groupName, or creates it tagged with
  * owner. A group found is this entity's own (owned) only if it carries
- * that owner tag: one made by an earlier run whose answer was lost.
+ * that owner tag: one made by an earlier run whose answer was lost. One
+ * someone else made is refused unless adopt, and is then used as it is.
  */
-export function ensureSecurityGroup(region: string, groupName: string, groupDescription: string, owner: string, vpcId?: string): { id: string; owned: boolean } {
-    const { resource, adopted } = ensureCreated<SecurityGroupInfo>({
+export function ensureSecurityGroup(region: string, groupName: string, groupDescription: string, owner: string, vpcId?: string, adopt?: boolean): { id: string; owned: boolean } {
+    const { resource, existing } = ensureOwned<SecurityGroupInfo>({
         find: () => findSecurityGroupByName(region, groupName, vpcId),
         create: () => {
             const resp = ec2Call(region, "CreateSecurityGroup", {
@@ -112,9 +113,12 @@ export function ensureSecurityGroup(region: string, groupName: string, groupDesc
             if (!id) throw new Error(`CreateSecurityGroup ${groupName} answered without a group ID`);
             return { id, name: groupName, vpcId, tags: { [OWNER_TAG]: owner }, ingress: [] };
         },
+        ownerOf: (g) => g.tags[OWNER_TAG],
+        owner,
+        adopt,
         what: `security group ${groupName}`,
     });
-    return { id: resource.id, owned: !adopted || resource.tags[OWNER_TAG] === owner };
+    return { id: resource.id, owned: !existing };
 }
 
 function permissionParams(groupId: string, protocol: string, port: number, cidrs: string[], groupIds: string[]): Params {

@@ -2,6 +2,9 @@ import { MonkEntity, action, Args } from "monkec/base";
 import cli from "cli";
 import { currentIngress, describeSecurityGroup, revokeIngress, syncIngress } from "./security-group.ts";
 
+// adoption: none, it keeps the rules on one port of a security group it is
+// given (security_group_id); it looks up no resource of its own to adopt.
+
 /**
  * Definition of the access rules of an RDS instance's security group.
  * @interface AWSRDSAccessListDefinition
@@ -26,8 +29,6 @@ export interface AWSRDSAccessListDefinition {
  * @interface AWSRDSAccessListState
  */
 export interface AWSRDSAccessListState {
-    /** @description Always false: the rules are this entity's */
-    existing: boolean;
     /** @description Security group whose rules this entity keeps */
     security_group_id?: string;
     /** @description Port whose rules this entity keeps */
@@ -75,7 +76,6 @@ export class RDSAccessList extends MonkEntity<AWSRDSAccessListDefinition, AWSRDS
     private sync(): void {
         const d = this.definition;
         const r = syncIngress(d.region, d.security_group_id, d.port, [...(d.allowed_cidr_blocks ?? [])], [...(d.allowed_security_group_names ?? [])], d.vpc_id);
-        this.state.existing = false;
         this.state.security_group_id = d.security_group_id;
         this.state.port = d.port;
         cli.output(`security group ${d.security_group_id} port ${d.port}: ${r.added} rule(s) added, ${r.removed} removed`);

@@ -169,7 +169,6 @@ additional-access:
 The entity maintains minimal state:
 ```typescript
 interface AWSRDSAccessListState {
-    existing: boolean;          // Always false: the rules are the entity's
     security_group_id?: string; // Security group whose rules it keeps
     port?: number;              // Port whose rules it keeps
 }

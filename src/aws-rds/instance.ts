@@ -1,5 +1,5 @@
 import { action, Args } from "monkec/base";
-import { ensureCreated, deleteIfExists } from "monkec/resilience";
+import { ensureCreated, ensureOwned, leaveAdopted, deleteIfExists } from "monkec/resilience";
 import cli from "cli";
 import secret from "secret";
 import { AWSRDSRegionalEntity, OWNER_TAG, Params, awsErrorCode, child, children, errorText, flatStrings, listParams, tagParams, text } from "./rds-base.ts";
@@ -84,6 +84,8 @@ export interface RDSInstanceDefinition {
     allowed_cidr_blocks?: string[];
     /** @description Security group names allowed in on the DB port of the auto-created security group */
     allowed_security_group_names?: string[];
+    /** @description Use an RDS instance with this identifier (or a security group named security_group_name) that someone else made, as it is: Monk never modifies, deletes it or changes its password. Without it, such an instance or group is refused */
+    adopt?: boolean;
 }
 
 /**
@@ -91,7 +93,7 @@ export interface RDSInstanceDefinition {
  * @interface RDSInstanceState
  */
 export interface RDSInstanceState {
-    /** @description The instance existed before this entity and was not made by it; it is never modified or deleted */
+    /** @description Someone else made the instance and the definition adopts it (adopt: true): it is never modified or deleted */
     existing: boolean;
     /** @description DB instance identifier */
     db_instance_identifier?: string;
@@ -140,9 +142,10 @@ const FAILED = ["failed", "incompatible-restore", "incompatible-parameters", "in
  * - `aws-rds/rds-access-list` - opens the instance's security group to clients at runtime
  * - `aws-rds/db-subnet-group` - places the instance in chosen subnets
  *
- * An instance that exists already and was not made by this entity is
- * adopted: its state is read, but it is never modified, its password is
- * never changed, and it is not deleted.
+ * An instance with this identifier that someone else made (it doesn't
+ * carry the entity's monk.io/owner tag) is refused unless adopt: true, and
+ * then used as it is: its state is read, but it is never modified, its
+ * password is never changed, and it is not deleted.
  */
 export class RDSInstance extends AWSRDSRegionalEntity<RDSInstanceDefinition, RDSInstanceState> {
     static readonly readiness = { period: 20, initialDelay: 30, attempts: 90 };
@@ -265,6 +268,7 @@ export class RDSInstance extends AWSRDSRegionalEntity<RDSInstanceDefinition, RDS
             d.security_group_description || `Security group for RDS instance ${this.id}`,
             this.path,
             d.vpc_id,
+            d.adopt,
         );
         this.state.created_security_group_id = sg.id;
         this.state.created_security_group_existing = !sg.owned;
@@ -282,7 +286,7 @@ export class RDSInstance extends AWSRDSRegionalEntity<RDSInstanceDefinition, RDS
             throw new Error(`Invalid storage size: ${d.allocated_storage}GB. RDS needs at least 20GB.`);
         }
 
-        const { resource, adopted } = ensureCreated<DBInstanceInfo>({
+        const { resource, existing, created } = ensureOwned<DBInstanceInfo>({
             find: () => this.describeInstance(this.id),
             create: () => {
                 const password = this.getOrCreatePassword();
@@ -292,21 +296,18 @@ export class RDSInstance extends AWSRDSRegionalEntity<RDSInstanceDefinition, RDS
                 if (!n) throw new Error(`CreateDBInstance ${this.id} answered without the instance`);
                 return parseDBInstance(n);
             },
+            ownerOf: (i) => i.tags[OWNER_TAG],
+            owner: this.path,
+            adopt: d.adopt,
+            ownedBefore: !!this.state.db_instance_arn && !this.state.existing,
             what: `RDS instance ${this.id}`,
             verifyAttempts: 5,
             verifyDelayMs: 5000,
         });
-
-        // An instance found first is this entity's only if it carries its owner
-        // tag: one made on an earlier run whose answer was lost.
-        const owned = !adopted || resource.tags[OWNER_TAG] === this.path;
-        this.state.existing = !owned;
+        this.state.existing = existing;
         this.record(resource);
-        if (!owned) {
-            cli.output(`RDS instance ${this.id} existed before; using it as it is: it is not modified and not deleted`);
-            return;
-        }
-        if (adopted && this.wantsOwnSecurityGroup() && !this.state.created_security_group_id) {
+        if (existing) return;
+        if (!created && this.wantsOwnSecurityGroup() && !this.state.created_security_group_id) {
             const sg = findSecurityGroupByName(this.region, this.securityGroupName, d.vpc_id);
             if (sg && resource.securityGroupIds.some((m) => m.id === sg.id)) {
                 this.state.created_security_group_id = sg.id;
@@ -314,7 +315,7 @@ export class RDSInstance extends AWSRDSRegionalEntity<RDSInstanceDefinition, RDS
             }
         }
         this.state.last_modified = new Date().toISOString();
-        cli.output(`${adopted ? "found" : "creating"} RDS instance ${this.id} (${resource.status ?? "unknown"})`);
+        cli.output(`${created ? "creating" : "found"} RDS instance ${this.id} (${resource.status ?? "unknown"})`);
     }
 
     /** The changes ModifyDBInstance needs to bring inst to the definition. */
@@ -374,10 +375,9 @@ export class RDSInstance extends AWSRDSRegionalEntity<RDSInstanceDefinition, RDS
     }
 
     override update(): void {
-        if (this.state.existing) {
+        if (leaveAdopted(this.state.existing, `RDS instance ${this.id}`, "update")) {
             const inst = this.describeInstance(this.id);
             if (inst) this.record(inst);
-            cli.output(`RDS instance ${this.id} existed before; leaving it as it is`);
             return;
         }
         let inst = this.describeInstance(this.id);
@@ -407,10 +407,7 @@ export class RDSInstance extends AWSRDSRegionalEntity<RDSInstanceDefinition, RDS
     }
 
     override delete(): void {
-        if (this.state.existing) {
-            cli.output(`RDS instance ${this.id} existed before; leaving it in place`);
-            return;
-        }
+        if (leaveAdopted(this.state.existing, `RDS instance ${this.id}`, "delete")) return;
         if (!this.state.db_instance_identifier) {
             cli.output(`RDS instance ${this.id} was never created; nothing to delete`);
             return;
@@ -669,7 +666,7 @@ export class RDSInstance extends AWSRDSRegionalEntity<RDSInstanceDefinition, RDS
         const snapshotId = (args?.snapshot_id as string) || `${this.id}-snapshot-${Date.now()}`;
         const tags: Record<string, string> = { CreatedBy: "monk-rds-entity" };
         if (args?.description) tags.Description = String(args.description);
-        const { resource, adopted } = ensureCreated<DBSnapshot>({
+        const { resource, adopted } = ensureCreated<DBSnapshot>({ // adoption: ok an action's new snapshot; one found first is an error
             find: () => this.describeSnapshot(snapshotId),
             create: () => {
                 const r = this.rds("CreateDBSnapshot", { DBInstanceIdentifier: this.id, DBSnapshotIdentifier: snapshotId, ...tagParams(tags) }, false);
@@ -766,7 +763,7 @@ export class RDSInstance extends AWSRDSRegionalEntity<RDSInstanceDefinition, RDS
             ...listParams("VpcSecurityGroupIds", sgs),
             ...tagParams({ RestoredFrom: snapshotId, RestoredBy: "monk-rds-entity" }),
         };
-        const { resource, adopted } = ensureCreated<DBInstanceInfo>({
+        const { resource, adopted } = ensureCreated<DBInstanceInfo>({ // adoption: ok an action's new instance; one found first is an error
             find: () => this.describeInstance(target),
             create: () => {
                 const n = child(this.rds("RestoreDBInstanceFromDBSnapshot", params, false), "DBInstance");
@@ -870,7 +867,7 @@ export class RDSInstance extends AWSRDSRegionalEntity<RDSInstanceDefinition, RDS
             type: "aws-rds-instance",
             costs: { month: error ? { amount, currency: "USD", error } : { amount, currency: "USD" } },
         });
-        if (!this.state.db_instance_identifier) {
+        if (!this.state.db_instance_identifier || this.state.existing) {
             cli.output(JSON.stringify(result("0")));
             return;
         }

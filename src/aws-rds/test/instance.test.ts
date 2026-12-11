@@ -1,6 +1,7 @@
 // Tests for the aws-rds instance, run by `monk entity test src/aws-rds`,
 // against the fakes in fake-rds.ts.
 import { test, expect, Test, dropped } from "monk/test";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
 import { RDSInstance, RDSInstanceDefinition } from "../instance.ts";
 import { RDSAccessList } from "../access-list.ts";
 import { rds, ec2, link, pricing, cloudwatch, RDS, EC2, form, rdsFail } from "./fake-rds.ts";
@@ -75,7 +76,7 @@ test("a bad identifier or too little storage fails before any call", (t) => {
     expect(r.state.instances.size).toBe(0);
 });
 
-test("an instance that existed before is adopted: never modified, its password never reset, never deleted", (t) => {
+test("an instance someone else made is refused, and with adopt: true is never modified, its password never reset, never deleted", (t) => {
     const { r } = setup(t);
     const other = t.entity(RDSInstance, { ...DB, password_secret_ref: "theirs" });
     other.secret("theirs", "their-Passw0rd");
@@ -86,9 +87,12 @@ test("an instance that existed before is adopted: never modified, its password n
     inst.tags = { owner: "someone-else" };
     const before = r.state.changes.length;
 
-    const db = t.entity(RDSInstance, { ...DB, db_instance_class: "db.m5.large", allocated_storage: 100, tags: { team: "mine" } });
+    expect(() => t.entity(RDSInstance, DB).create()).toThrow(/adopt: true/);
+    const db = t.entity(RDSInstance, { ...DB, db_instance_class: "db.m5.large", allocated_storage: 100, tags: { team: "mine" }, adopt: true });
     db.create();
     expect(db.state.existing).toBe(true);
+    db.do("costs");
+    expect(JSON.parse(db.output[db.output.length - 1]).costs.month.amount).toBe("0");
     expect(db.state.endpoint_address).toBe("shop-db.abc123.us-east-1.rds.amazonaws.com");
     expect(db.state.created_security_group_id).toBe(undefined);
     db.waitReady(5);
@@ -100,6 +104,25 @@ test("an instance that existed before is adopted: never modified, its password n
     expect(inst.instanceClass).toBe("db.t4g.micro");
     expect(inst.tags).toEqual({ owner: "someone-else" });
     expect(r.state.instances.has("shop-db")).toBe(true);
+});
+
+// The adoption rule (doc/resilience.md): someone else's instance is refused
+// without adopt: true, used as it is with it, and one whose create answer
+// was lost is this entity's.
+let contract: any;
+adoptionContract("an RDS instance", {
+    entity: RDSInstance,
+    definition: DB,
+    setup: (t) => { contract = setup(t); },
+    foreign: (t) => {
+        const other = t.entity(RDSInstance, { ...DB, password_secret_ref: "theirs", auto_create_security_group: false });
+        other.secret("theirs", "their-Passw0rd");
+        other.create();
+        contract.r.state.instances.get("shop-db")!.tags = { owner: "someone-else" };
+    },
+    exists: (_t) => contract.r.state.instances.has("shop-db"),
+    writes: (_t) => contract.r.state.changes.length + contract.e.state.changes.length,
+    loseCreate: (t) => t.fault(`POST ${RDS}/`, "lost", { times: 1, when: (req) => form(req).Action === "CreateDBInstance" }),
 });
 
 test("an instance whose create answer was lost is this entity's own, not adopted", (t) => {
@@ -259,11 +282,14 @@ test("given security groups are used as they are and no group is made", (t) => {
     expect(e.state.groups.has("sg-app")).toBe(true);
 });
 
-test("a security group of the same name made by someone else is used but not changed or deleted", (t) => {
+test("a security group of the same name made by someone else is refused, and with adopt: true used but not changed or deleted", (t) => {
     const { e } = setup(t);
     e.state.groups.set("sg-theirs", { id: "sg-theirs", name: "shop-db-sg", vpcId: "vpc-default", tags: {}, rules: [{ port: 5432, cidrs: ["10.0.0.0/8"], groups: [] }] });
-    const db = t.entity(RDSInstance, { ...DB, allowed_cidr_blocks: ["1.2.3.4"] });
+    expect(() => t.entity(RDSInstance, { ...DB, allowed_cidr_blocks: ["1.2.3.4"] }).create()).toThrow(/security group shop-db-sg.*adopt: true/);
+    expect(e.state.groups.size).toBe(1);
+    const db = t.entity(RDSInstance, { ...DB, allowed_cidr_blocks: ["1.2.3.4"], adopt: true });
     db.create();
+    expect(db.state.existing).toBe(false);
     expect(db.state.created_security_group_id).toBe("sg-theirs");
     expect(db.state.created_security_group_existing).toBe(true);
     db.waitReady(20);
