@@ -93,7 +93,7 @@ writes it to a Monk secret; Docker then logs in with it, and pushes:
 
 ```bash
 monk do my-app/repository/docker-login secret=registry-password
-monk secrets get --runnable my-app/repository registry-password \
+monk secrets get --global registry-password \
   | docker login --username AWS --password-stdin 123456789012.dkr.ecr.us-east-1.amazonaws.com
 docker push 123456789012.dkr.ecr.us-east-1.amazonaws.com/my-app:v1
 ```

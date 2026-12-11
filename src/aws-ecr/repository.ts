@@ -229,7 +229,7 @@ export class Repository extends ECREntity<RepositoryDefinition, RepositoryState>
      * Writes a password for pushing to and pulling from the repository's
      * registry to a Monk secret (args.secret, or docker_password_secret),
      * so Docker can log in with nothing but Monk:
-     *   monk secrets get ... | docker login --username AWS --password-stdin <registry>
+     *   monk secrets get --global <secret> | docker login --username AWS --password-stdin <registry>
      * The password is never printed or put in state. ECR passwords last 12
      * hours; run the action again for a new one.
      */
