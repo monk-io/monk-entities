@@ -477,3 +477,31 @@ test("EC2 is asked in the instance's region", (t) => {
     db.create();
     expect(t.http.requests().some((r) => r.includes(EC2))).toBe(true);
 });
+
+test("a generated password's secret is removed with the instance, unless a final snapshot keeps it", (t) => {
+    setup(t);
+    const db = t.entity(RDSInstance, DB);
+    db.create();
+    db.waitReady(20);
+    expect(db.state.password_generated).toBe(true);
+    db.waitDeleted(20);
+    expect(db.output.join("\n")).toContain("removed Monk secret");
+    expect(db.state.password_generated).toBeFalsy();
+
+    const kept = t.entity(RDSInstance, { ...DB, db_instance_identifier: "shop-db-2", skip_final_snapshot: false });
+    kept.create();
+    kept.waitReady(20);
+    kept.waitDeleted(20);
+    expect(kept.output.join("\n")).toContain("kept Monk secret");
+});
+
+test("a password the user put in the secret stays when the instance is deleted", (t) => {
+    setup(t);
+    const db = t.entity(RDSInstance, { ...DB, password_secret_ref: "shop-db-password" });
+    db.secret("shop-db-password", "given-Passw0rd");
+    db.create();
+    db.waitReady(20);
+    expect(db.state.password_generated).toBeFalsy();
+    db.waitDeleted(20);
+    expect(db.output.join("\n")).not.toContain("removed Monk secret");
+});
