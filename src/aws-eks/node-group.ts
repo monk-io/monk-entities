@@ -1,5 +1,6 @@
 import { action, Args } from "monkec/base";
 import cli from "cli";
+import { ensureOwned, leaveAdopted } from "monkec-ts/resilience";
 import { EKSEntity, EKSDefinition, requestToken, defined, flatStrings, awsErrorType, OWNER_TAG, priceOr, Rate, HOURS_PER_MONTH } from "./eks-base.ts";
 
 /**
@@ -109,6 +110,11 @@ export interface NodeGroupDefinition extends EKSDefinition {
      * @description Resource tags
      */
     tags?: Record<string, string>;
+
+    /**
+     * @description Use a node group of this name in the cluster that someone else made, as it is: Monk never changes or deletes it. Without it, such a node group is refused
+     */
+    adopt?: boolean;
 }
 
 /**
@@ -128,6 +134,8 @@ export interface NodeGroupState {
     desired_size?: number;
     /** @description Auto Scaling group that runs the nodes */
     autoscaling_group?: string;
+    /** @description Someone else made the node group and the definition adopts it (adopt: true): Monk never changes or deletes it */
+    existing?: boolean;
 }
 
 /**
@@ -137,6 +145,10 @@ export interface NodeGroupState {
  * ACTIVE, which takes a few minutes. Size, labels and the Kubernetes
  * version are updated in place, one EKS update after another; instance types, subnets, disk size and the
  * node role are fixed once the group exists.
+ *
+ * A node group of this name that someone else made (it doesn't carry the
+ * entity's monk.io/owner tag) is refused unless adopt: true, and then left
+ * as it is, and in place when the entity is deleted.
  *
  * ## Secrets
  * - Reads: none (authenticated via AWS provider)
@@ -160,38 +172,46 @@ export class NodeGroup extends EKSEntity<NodeGroupDefinition, NodeGroupState> {
 
     override create(): void {
         const d = this.definition;
-        const existing = this.describe();
-        if (existing) {
-            if (existing.tags?.[OWNER_TAG] !== this.path) {
-                throw new Error(`node group ${d.name} already exists in cluster ${d.cluster_name} and Monk did not create it`);
-            }
-            this.note(existing); // made by a create whose response was lost
-            return;
-        }
-        if (!d.node_role_arn) throw new Error("node_role_arn is required");
-        if ((d.subnet_ids ?? []).length === 0) throw new Error("subnet_ids is required");
-        const body = defined({
-            nodegroupName: d.name,
-            nodeRole: d.node_role_arn,
-            subnets: d.subnet_ids,
-            instanceTypes: d.instance_types ?? ["t3.medium"],
-            scalingConfig: this.scaling(),
-            diskSize: d.disk_size,
-            capacityType: d.capacity_type,
-            amiType: d.ami_type,
-            version: d.version,
-            labels: d.labels ? flatStrings(d.labels) : undefined,
-            taints: d.taints?.map((t) => defined({ key: t.key, value: t.value, effect: t.effect })),
-            tags: { ...flatStrings(d.tags), [OWNER_TAG]: this.path },
-            clientRequestToken: requestToken(),
+        const { resource, existing } = ensureOwned<any>({
+            find: () => this.describe(),
+            create: () => {
+                if (!d.node_role_arn) throw new Error("node_role_arn is required");
+                if ((d.subnet_ids ?? []).length === 0) throw new Error("subnet_ids is required");
+                const body = defined({
+                    nodegroupName: d.name,
+                    nodeRole: d.node_role_arn,
+                    subnets: d.subnet_ids,
+                    instanceTypes: d.instance_types ?? ["t3.medium"],
+                    scalingConfig: this.scaling(),
+                    diskSize: d.disk_size,
+                    capacityType: d.capacity_type,
+                    amiType: d.ami_type,
+                    version: d.version,
+                    labels: d.labels ? flatStrings(d.labels) : undefined,
+                    taints: d.taints?.map((t) => defined({ key: t.key, value: t.value, effect: t.effect })),
+                    tags: { ...flatStrings(d.tags), [OWNER_TAG]: this.path },
+                    clientRequestToken: requestToken(),
+                });
+                const res = this.send(`creating node group ${d.name}`, "POST", `${this.clusterPath()}/node-groups`, body, true);
+                cli.output(`creating EKS node group ${d.name}; this takes a few minutes`);
+                return res.nodegroup;
+            },
+            ownerOf: (n) => n.tags?.[OWNER_TAG],
+            owner: this.path,
+            adopt: d.adopt,
+            ownedBefore: !!this.state.arn && !this.state.existing,
+            what: `node group ${d.name} in cluster ${d.cluster_name}`,
         });
-        const res = this.send(`creating node group ${d.name}`, "POST", `${this.clusterPath()}/node-groups`, body, true);
-        cli.output(`creating EKS node group ${d.name}; this takes a few minutes`);
-        this.note(res.nodegroup);
+        this.note(resource);
+        this.state.existing = existing;
     }
 
     override update(): void {
         const d = this.definition;
+        if (leaveAdopted(this.state.existing, `node group ${d.name}`, "update")) {
+            this.note(this.describe());
+            return;
+        }
         const live = this.describe();
         if (!live) {
             this.create();
@@ -207,6 +227,7 @@ export class NodeGroup extends EKSEntity<NodeGroupDefinition, NodeGroupState> {
     }
 
     override delete(): void {
+        if (leaveAdopted(this.state.existing, `node group ${this.definition.name}`, "delete")) return;
         if (this.startDelete(`deleting node group ${this.definition.name}`, this.path_(), () => this.describe()?.status)) {
             cli.output(`deleting EKS node group ${this.definition.name}; AWS takes some minutes to finish`);
         }
@@ -214,6 +235,7 @@ export class NodeGroup extends EKSEntity<NodeGroupDefinition, NodeGroupState> {
     }
 
     override checkDeleted(): boolean {
+        if (this.state.existing) return true;
         const live = this.describe();
         if (!live) return true;
         const issues = (live.health?.issues ?? []).map((i: any) => `${i.code}: ${i.message}`).join("; ");
@@ -235,8 +257,9 @@ export class NodeGroup extends EKSEntity<NodeGroupDefinition, NodeGroupState> {
             cli.output(`node group ${this.definition.name} is ${live.status}${issues ? `: ${issues}` : ""}`);
             return false;
         }
-        // One update at a time: what the last one could not take starts here.
-        const started = this.converge(live);
+        // One update at a time: what the last one could not take starts
+        // here. An adopted node group is left as it is.
+        const started = this.state.existing ? undefined : this.converge(live);
         if (started) {
             cli.output(started);
             return false;
@@ -278,7 +301,7 @@ export class NodeGroup extends EKSEntity<NodeGroupDefinition, NodeGroupState> {
     @action("costs")
     costs(_args?: Args): void {
         const type = "aws-eks-node-group";
-        if (!this.state.arn) {
+        if (!this.state.arn || this.state.existing) {
             cli.output(JSON.stringify({ type, costs: { month: { amount: "0", currency: "USD" } } }));
             return;
         }

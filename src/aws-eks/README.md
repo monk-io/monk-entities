@@ -16,8 +16,8 @@ with monkec.
 |---|---|
 | `aws-eks/cluster` | The control plane. Ready when ACTIVE (10 to 15 minutes). Version upgrades and endpoint, network and logging changes are applied in place. `kubeconfig_secret` names a Monk secret to write a kubeconfig to. Actions: `status`, `get-cost-estimate`, `costs`. |
 | `aws-eks/node-group` | A managed node group. Size, labels and version change in place. Actions: `status`, `get-cost-estimate`, `costs`. |
-| `aws-eks/addon` | An EKS add-on, e.g. `aws-ebs-csi-driver` for volumes. `service_account_roles` gives its service accounts IAM roles through EKS Pod Identity (with the `eks-pod-identity-agent` add-on); pods on managed nodes can not reach the node role. Add-ons that came with the cluster are left in place on delete. |
-| `aws-eks/access-entry` | Lets an IAM user or role in with an EKS access policy, cluster-wide or for some namespaces. A principal that had an entry keeps its other policies and groups, and its entry on delete. |
+| `aws-eks/addon` | An EKS add-on, e.g. `aws-ebs-csi-driver` for volumes. `service_account_roles` gives its service accounts IAM roles through EKS Pod Identity (with the `eks-pod-identity-agent` add-on); pods on managed nodes can not reach the node role. An add-on someone else installed (vpc-cni, coredns and kube-proxy may come with the cluster) needs `adopt: true`, and is then left as it is. |
+| `aws-eks/access-entry` | Lets an IAM user or role in with an EKS access policy, cluster-wide or for some namespaces. A principal that has an entry someone else made (the cluster creator's, say) needs `adopt: true`, and its entry is then left as it is: no policy is granted. |
 
 ## One stack, from VPC to app
 
@@ -65,12 +65,17 @@ that depend on it.
 ## How the entities behave
 
 - **Creates are safe to retry.** Every create sends a `clientRequestToken`,
-  so AWS carries it out once however often it is sent. Clusters and node
-  groups are tagged `monk.io/owner` with the entity's path: one whose
-  create response was lost is recognised as the entity's own. A cluster
-  that exists and isn't the entity's is refused unless `adopt: true`; an
-  adopted cluster is left as it is, whatever the definition says, and in
-  place on delete.
+  so AWS carries it out once however often it is sent. Clusters, node
+  groups, add-ons and access entries are tagged `monk.io/owner` with the
+  entity's path: one whose create response was lost is recognised as the
+  entity's own.
+- **Someone else's resources are refused unless `adopt: true`.** A
+  cluster, node group, add-on or access entry that exists and doesn't
+  carry the entity's owner tag is refused. With `adopt: true` it is used
+  as it is (`state.existing: true`): Monk never changes or deletes it,
+  whatever the definition says, and its costs report 0. Before this, add-ons
+  and access entries that were there already were taken over and changed;
+  ones recorded that way (`state.adopted`) are now left as they are.
 - **Updates converge.** EKS runs one update at a time. The entity starts
   the first change the cluster or node group needs, and its readiness
   check starts the next one when that is done. The entity is ready when

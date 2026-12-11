@@ -143,6 +143,7 @@ function createEntry(s: EKSState, req: Request): Response {
             principalArn: b.principalArn,
             accessEntryArn: `arn:aws:eks:us-east-1:123456789012:access-entry/${req.params.name}/x`,
             kubernetesGroups: b.kubernetesGroups ?? [],
+            tags: b.tags ?? {},
             username: `${b.principalArn.replace(":role/", ":assumed-role/")}/{{SessionName}}`,
         };
         s.entries.set(key, entry);
@@ -319,7 +320,7 @@ export const eks = fakeApi<EKSState>(EKS, () => {
             const key = `${req.params.name}/${b.addonName}`;
             if (!st.clusters.has(req.params.name)) return error(404, "ResourceNotFoundException", "no cluster");
             if (st.addons.has(key)) return error(409, "ResourceInUseException", "Addon already exists");
-            const a = { addonName: b.addonName, clusterName: req.params.name, status: "CREATING", addonVersion: b.addonVersion ?? "v1.40.0-eksbuild.1", serviceAccountRoleArn: b.serviceAccountRoleArn, configurationValues: b.configurationValues };
+            const a = { addonName: b.addonName, clusterName: req.params.name, status: "CREATING", addonVersion: b.addonVersion ?? "v1.40.0-eksbuild.1", serviceAccountRoleArn: b.serviceAccountRoleArn, configurationValues: b.configurationValues, tags: b.tags ?? {} };
             setPodIdentity(st, a, b.podIdentityAssociations ?? []);
             st.addons.set(key, a);
             return json(200, { addon: a });
