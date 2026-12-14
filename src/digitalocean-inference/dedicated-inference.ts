@@ -292,6 +292,9 @@ export class DedicatedInference extends MonkEntity<DedicatedInferenceDefinition,
     }
 
     override create(): void {
+        // self, not this, in arrow functions here: on the Goja in Monk 4.0.3 a
+        // method like this one hands its catch this instead of the error.
+        const self = this;
         const spec = this.spec(this.vpcUuid(), 1);
         const accessTokens = this.accessTokens();
         // The token's name is the instance's from the start.
@@ -307,7 +310,7 @@ export class DedicatedInference extends MonkEntity<DedicatedInferenceDefinition,
                 try {
                     resp = request("POST", BASE, body, { hide: accessTokens ? [accessTokens.hugging_face_token] : [] });
                 } catch (e) {
-                    if (httpFailure(e)?.status === 422 && /model not supported/i.test(String((e as Error).message))) throw this.unsupported(e);
+                    if (httpFailure(e)?.status === 422 && /model not supported/i.test(String((e as Error).message))) throw self.unsupported(e);
                     throw e;
                 }
                 const di = field(resp, "dedicated_inference", "POST", BASE);
