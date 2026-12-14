@@ -19,7 +19,10 @@ digitalocean-agent
 digitalocean-container-registry
 digitalocean-database
 digitalocean-domains
+digitalocean-inference
+digitalocean-managed-agents
 digitalocean-spaces
+digitalocean-vector-database
 gcp
 hetzner-storage-box
 mongodb-atlas
