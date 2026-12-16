@@ -145,6 +145,20 @@ test("a record that is already gone counts as deleted", (t) => {
   expect(r.state.id).toBeFalsy();
 });
 
+test("a record the entity made before it marked its records stays its own", (t) => {
+  const { api } = setup(t);
+  const r = t.entity(CloudflareDNSRecord, DEF);
+  r.secret("cloudflare-api-token", "t");
+  r.create();
+  // As entities before Monk 4 left it: in state, but with no marker.
+  const live = records(api.state).get(r.state.id ?? "");
+  if (live) live.comment = null;
+  r.create();
+  expect(r.state.existing).toBe(false);
+  expect(records(api.state).size).toBe(1);
+  expect(records(api.state).get(r.state.id ?? "")?.comment).toMatch(/monk\.io\/owner=/);
+});
+
 let contractApi: any;
 adoptionContract("a DNS record", {
   entity: CloudflareDNSRecord,
