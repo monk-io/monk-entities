@@ -5,7 +5,10 @@ bucket:
   name: my-app-assets
   location_hint: weur
   storage_class: Standard
-  # Browsers on the app's origin may read objects.
+  # Browsers on the app's origin may read objects. An empty list counts as
+  # no list (the bucket's rules are kept); to remove every CORS rule, drop
+  # cors_rules and set clear_cors_rules: true (clear_lifecycle_rules: true
+  # does the same for lifecycle rules).
   cors_rules:
     - allowed:
         origins:
