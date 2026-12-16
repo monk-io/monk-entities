@@ -55,10 +55,16 @@ wrangler-deploy:
         # Containers use registry images only: there is no Docker daemon
         # here to build a Dockerfile.
         if [ "$CONTAINERS_JSON" != "[]" ] && [ -n "$CONTAINERS_JSON" ]; then
-          BAD=$(echo "$CONTAINERS_JSON" | jq -r '.[] | select((.class_name // "") == "" or ((.image // "") | test("^[A-Za-z0-9.-]+\\.[A-Za-z0-9.-]+(:[0-9]+)?/[^ ]+$") | not) or ((.image // "") | test("(^|/)Dockerfile[^/]*$"))) | "\(.class_name // "?"): \(.image // "no image")"')
+          BAD=$(echo "$CONTAINERS_JSON" | jq -r '.[] |
+            if (.scheduling_policy // "default") == "durable_object" then
+              select((.class_name // "") == "" or .image != null or .instance_type != null or .max_instances != null or ((.images // {}) | to_entries | any(.value | test("^registry\\.cloudflare\\.com/[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*(?:/[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*)+@sha256:[a-f0-9]{64}$") | not))) | "\(.class_name // "?"): durable_object takes class_name and images only, each pinned by digest in registry.cloudflare.com"
+            else
+              select((.class_name // "") == "" or ((.image // "") | test("^[A-Za-z0-9.-]+\\.[A-Za-z0-9.-]+(:[0-9]+)?/[^ ]+$") | not) or ((.image // "") | test("(^|/)Dockerfile[^/]*$"))) | "\(.class_name // "?"): \(.image // "no image")"
+            end')
           if [ -n "$BAD" ]; then
             echo "❌ containers-json needs a class_name and a registry image reference for each container" >&2
-            echo "   (registry.cloudflare.com/<account>/..., docker.io/<namespace>/..., <account>.dkr.ecr.<region>.amazonaws.com/..., <region>-docker.pkg.dev/...)." >&2
+            echo "   (registry.cloudflare.com/<account>/..., docker.io/<namespace>/..., <account>.dkr.ecr.<region>.amazonaws.com/..., <region>-docker.pkg.dev/...)," >&2
+            echo "   or, with scheduling_policy durable_object, images pinned by digest (registry.cloudflare.com/<account>/<repo>@sha256:<64 hex>)." >&2
             echo "   This runnable has no Docker daemon, so it can't build a Dockerfile; build and push the image first. Not usable:" >&2
             echo "$BAD" | sed 's/^/     /' >&2
             exit 1
@@ -141,12 +147,19 @@ wrangler-deploy:
           # that class as env.<binding>.
           if [ "$CONTAINERS_JSON" != "[]" ] && [ -n "$CONTAINERS_JSON" ]; then
             echo "$CONTAINERS_JSON" | jq -r '.[] |
-              "[[containers]]\nclass_name = \(.class_name | tojson)\nimage = \(.image | tojson)" +
-              (if .name then "\nname = \(.name | tojson)" else "" end) +
-              (if .instance_type == null then ""
-               elif (.instance_type | type) == "object" then "\ninstance_type = { " + (.instance_type | to_entries | map("\(.key) = \(.value | tojson)") | join(", ")) + " }"
-               else "\ninstance_type = \(.instance_type | tojson)" end) +
-              (if .max_instances != null then "\nmax_instances = \(.max_instances)" else "" end)'
+              if (.scheduling_policy // "default") == "durable_object" then
+                "[[containers]]\nclass_name = \(.class_name | tojson)" +
+                (if .name then "\nname = \(.name | tojson)" else "" end) +
+                "\nscheduling_policy = \"durable_object\"" +
+                ((.images // {}) | to_entries | map("\n[containers.images.\(.key | tojson)]\nimage = \(.value | tojson)") | join(""))
+              else
+                "[[containers]]\nclass_name = \(.class_name | tojson)\nimage = \(.image | tojson)" +
+                (if .name then "\nname = \(.name | tojson)" else "" end) +
+                (if .instance_type == null then ""
+                 elif (.instance_type | type) == "object" then "\ninstance_type = { " + (.instance_type | to_entries | map("\(.key) = \(.value | tojson)") | join(", ")) + " }"
+                 else "\ninstance_type = \(.instance_type | tojson)" end) +
+                (if .max_instances != null then "\nmax_instances = \(.max_instances)" else "" end)
+              end'
             echo "$CONTAINERS_JSON" | jq -r '.[] | select(.binding) | "[[durable_objects.bindings]]\nname = \(.binding | tojson)\nclass_name = \(.class_name | tojson)"'
           fi
 
@@ -265,6 +278,12 @@ wrangler-deploy:
         Durable Object binding for the class. name defaults to Cloudflare's
         <script>-<class_name> (lower case). The Worker's main module must export
         each class.
+        A container its Durable Object manages instead takes
+        "scheduling_policy": "durable_object" and, optionally, named images pinned
+        by digest in the account's registry, with no image, instance_type or
+        max_instances: {"class_name": "Sandbox", "scheduling_policy": "durable_object",
+         "images": {"web": "registry.cloudflare.com/<account>/sandbox@sha256:<64 hex>"},
+         "binding": "SANDBOX"}.
     durable-object-classes:
       env: DO_CLASSES_JSON
       type: string
