@@ -410,6 +410,13 @@ deployment:
   source_blob: blobs://monk-test-worker
   main: index.js
   compatibility_date: "2026-12-01"
+  # Fails the deploy if the build could read the API token: it must be in
+  # neither its environment, the task's (/proc/1/environ), nor the file.
+  build_command: >-
+    test -z "${CLOUDFLARE_API_TOKEN:-}" &&
+    ! tr '\0' '\n' < /proc/1/environ | grep -q '^CLOUDFLARE_API_TOKEN=' &&
+    ! test -e /tmp/monk-secret/cloudflare-api-token &&
+    echo "build_command sees no API token"
   vars:
     MONK_TEST: deployed
   containers:

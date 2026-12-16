@@ -23,6 +23,7 @@ import {
   IMAGE,
   WRANGLER_VERSION,
   TOML_PATH,
+  TOKEN_PATH,
   OUTPUT_PATH,
   SRC_DIR,
   type WranglerConfig,
@@ -141,7 +142,7 @@ test("containers that can't deploy from the task, or mix the policies up, are re
   expect(() => validate({ ...BASE, main: "" })).toThrow(/main is required/);
 });
 
-test("the deploy task gets the config as a file, the source as a blob and its inputs in the environment", () => {
+test("the deploy task gets the config and token as files, the source as a blob and its other inputs in the environment", () => {
   const spec = deploySpec({
     config: { ...BASE, vars: { APP_ENV: "prod" } },
     source_blob: "blobs://9f2c1e",
@@ -153,7 +154,6 @@ test("the deploy task gets the config as a file, the source as a blob and its in
   expect(spec.image).toBe(IMAGE);
   expect(spec.entrypoint).toEqual(["sh", "-c"]);
   expect(spec.env).toEqual({
-    CLOUDFLARE_API_TOKEN: "cf-token-123",
     CLOUDFLARE_ACCOUNT_ID: ACCOUNT,
     WORKER_NAME: "shop",
     DEPLOY_DIR: "dist",
@@ -161,6 +161,18 @@ test("the deploy task gets the config as a file, the source as a blob and its in
     BUILD_COMMAND: "npm ci",
   });
   expect(spec.files[TOML_PATH]).toBe(wranglerToml({ ...BASE, vars: { APP_ENV: "prod" } }));
+  // The token is a file the script reads and deletes first, and only the
+  // wrangler line gets it: build_command (npm ci and its install scripts)
+  // runs without it in its environment.
+  expect(spec.files[TOKEN_PATH]).toBe("cf-token-123");
+  const script: string = spec.command[0];
+  const lines = script.split("\n");
+  const at = (re: RegExp) => lines.findIndex((l) => re.test(l));
+  expect(at(/^rm -f "\/tmp\/monk-secret/)).toBeLessThan(at(/sh -c "\$BUILD_COMMAND"/));
+  expect(at(/sh -c "\$BUILD_COMMAND"/)).toBeLessThan(at(/CLOUDFLARE_API_TOKEN=/));
+  expect(lines.filter((l) => l.includes("CLOUDFLARE_API_TOKEN")).length).toBe(1);
+  expect(at(/CLOUDFLARE_API_TOKEN="\$token" .*wrangler@/)).toBeGreaterThan(-1);
+  expect(/export[^\n]*\btoken\b/.test(script)).toBe(false);
   // monk load leaves blobs://<hash>; the tasks module takes the bare name or hash.
   expect(spec.blobs).toEqual({ [SRC_DIR]: "9f2c1e" });
   expect(spec.outputs).toEqual([OUTPUT_PATH]);
@@ -357,6 +369,16 @@ test("an update sends a changed secret again, removes a dropped one, and leaves 
   scripts(api.state).get("shop")?.secrets.clear();
   d.update();
   expect(scripts(api.state).get("shop")?.secrets.get("A")).toBe("uno");
+});
+
+test("a deployment renamed in its definition is refused, and its Worker is left running", (t) => {
+  const { api, d } = setup(t);
+  d.create();
+  d.redefine({ ...DEF, script_name: "shop-2" });
+  expect(() => d.update()).toThrow(/Worker shop can't be renamed to shop-2/);
+  expect(d.state.id).toBe("shop");
+  expect(scripts(api.state).has("shop")).toBe(true);
+  expect(scripts(api.state).has("shop-2")).toBe(false);
 });
 
 test("a deployment whose script was deleted outside Monk reserves it again on update", (t) => {
