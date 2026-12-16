@@ -27,9 +27,9 @@ function digitalocean(t: Test, from?: string) {
 }
 
 /** The domain and the record the recorded test makes. */
-function entities(t: Test) {
+function entities(t: Test, adopt?: boolean) {
     const name = t.env("DO_TEST_DOMAIN", "monk-entities-test.com");
-    const d = t.entity(Domain, { name, ip_address: "203.0.113.1" });
+    const d = t.entity(Domain, { name, ip_address: "203.0.113.1", ...(adopt ? { adopt } : {}) });
     const r = t.entity(DnsRecord, { domain: name, record_type: "A", name: "www", data: "203.0.113.10", ttl: 300 });
     return { d, r, name };
 }
@@ -57,9 +57,9 @@ test(RECORDED, (t) => {
     d.waitDeleted();
 }, { explore: false }); // a replay answers every look the way it was recorded, so it can't show what a lost request did; faults are explored on the fake API in domains.test.ts
 
-test("a domain that already exists is adopted, and left in place", (t) => {
+test("a domain that already exists is adopted with adopt: true, and left in place", (t) => {
     digitalocean(t, RECORDED);
-    const { d, name } = entities(t);
+    const { d, name } = entities(t, true);
     t.http.use(`GET ${API}/domains/:name`, () =>
         json(200, { domain: { name, ttl: 1800, zone_file: "" } }));
     d.create();

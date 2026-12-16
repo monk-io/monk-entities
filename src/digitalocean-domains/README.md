@@ -26,6 +26,7 @@ domain:
 | `name` | yes | Domain name; can't change |
 | `ip_address` | no | IP address of an A record for the domain itself, used only when the domain is made; a later change is reported, not applied (manage that record with a `dns-record` after) |
 | `ttl` | no | Default TTL in seconds for records the add-*-record actions make (1800) |
+| `adopt` | no | Use a domain someone else made, as it is (`false`) |
 
 State: `name`, `ttl`, `zone_file`, `existing`, `ip_address` (the one the
 domain was made with).
@@ -39,15 +40,21 @@ Earlier versions ignored a changed `name`. A deployment whose definition
 names another domain than the one it made now fails its next update: set
 `name` back, or delete the domain and create it again.
 
-A domain that is already in the DigitalOcean account is **adopted**: `existing` is
-true (it is unset otherwise), `ip_address` is not applied, and deleting the
-entity leaves the domain in place. Only a domain the entity created is deleted.
+A domain that is already in the DigitalOcean account and that the entity
+didn't make is **refused**: the create fails, saying to set `adopt: true` or
+choose another name. With `adopt: true` it is **adopted**: `existing` is true
+(it is unset otherwise), `ip_address` is not applied, update changes nothing,
+and deleting the entity leaves the domain in place. Only a domain the entity
+created is deleted. A domain can't carry an owner marker (DigitalOcean gives
+domains no tags or description), so only the entity's state tells its own
+domain from someone else's.
 
 **Upgrading from the older version:** it set `existing` on domains it created
-as well as on ones it adopted, so its state can't tell them apart. Deleting an
-instance it made therefore leaves the domain (and its records) in place, where
-the older version deleted it. Delete the domain by hand if it is no longer
-wanted.
+as well as on ones it adopted, so its state can't tell them apart. Such state
+counts as adopted, as the adoption rule has it for anything recorded as
+`existing`: deleting an instance it made leaves the domain (and its records)
+in place, where the older version deleted it. Delete the domain by hand if it
+is no longer wanted.
 
 A create whose response is lost is never taken for an adopted domain. If the
 domain can't be found right away, the create is left pending
@@ -101,6 +108,7 @@ www:
 | `ttl` | no | TTL in seconds (1800) |
 | `priority`, `port`, `weight` | no | For MX and SRV records |
 | `flags`, `tag` | no | For CAA records |
+| `adopt` | no | Use a record someone else made, as it is (`false`) |
 
 State: `id`, `domain`, `record_type`, `name`, `fqdn`, `data`, `ttl`, `existing`.
 
@@ -111,8 +119,16 @@ changed: delete the record and create it again.
 
 A record that is already there (same type and name; for types that allow
 several records per name, also the same data, and the `priority`, `port`,
-`weight`, `flags` and `tag` the definition sets for MX, SRV and CAA) is adopted (`existing` true;
-unset otherwise): it is not changed, and it is left in place on delete.
+`weight`, `flags` and `tag` the definition sets for MX, SRV and CAA) and that
+the entity didn't make is refused, unless the definition sets `adopt: true`.
+Then it is adopted (`existing` true; unset otherwise): it is not changed, and
+it is left in place on delete. A CNAME of that name that points elsewhere is
+refused even with `adopt: true`. Records have no tags, so only state tells
+the entity's record from someone else's.
+
+The domain's `add-a-record` and `add-cname-record` actions keep no state:
+a record that is already there is used as it is (neither changed nor
+deleted).
 
 A create whose response is lost is never taken for an adopted record, so a
 record the entity made is never left behind on delete (a dangling CNAME

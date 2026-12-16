@@ -1,5 +1,40 @@
-import { ensureCreated } from "monkec/resilience";
-import { request, field, listAll, FindCreated } from "monkec/digitalocean";
+import { ensureOwned } from "monkec/resilience";
+import { request, field, listAll, createOnce, CreateOnce, Created, FindCreated, PendingCreate } from "monkec/digitalocean";
+
+/** What createOwned found or made. */
+export interface OwnedCreate<T> {
+    made: Created<T>;
+    /** Someone else's, adopted (adopt: true): never changed or deleted. */
+    existing: boolean;
+}
+
+/**
+ * createOnce under the adoption rule (ensureOwned): a resource found before
+ * any create is sent is someone else's, refused unless rule.adopt (or
+ * rule.ownedBefore); a create whose answer was lost is the entity's own,
+ * found by createOnce (also across steps, while state.create_sent is set).
+ */
+export function createOwned<T>(
+    state: PendingCreate,
+    spec: CreateOnce<T>,
+    rule: { owner: string; adopt?: boolean; ownedBefore?: boolean },
+): OwnedCreate<T> {
+    const create = () => createOnce(state, { ...spec, adopt: false });
+    if (state.create_sent != null) return { made: create(), existing: false };
+    const { resource, existing } = ensureOwned<Created<T>>({
+        find: (): Created<T> | undefined => {
+            const r = spec.find();
+            const first: T | undefined | null = Array.isArray(r) ? r[0] : r;
+            return first === undefined || first === null ? undefined : { resource: first as T, adopted: false, pending: false };
+        },
+        create,
+        owner: rule.owner,
+        adopt: rule.adopt,
+        ownedBefore: rule.ownedBefore,
+        what: spec.what,
+    });
+    return { made: resource, existing };
+}
 
 /** A DNS record as the DigitalOcean API holds it. */
 export interface DomainRecord {
@@ -126,16 +161,19 @@ export function refuseOtherData(domain: string, spec: RecordSpec, r: DomainRecor
 
 /**
  * Adds the record spec describes in domain, unless it is there already
- * (then it is used as it is), for the domain entity's add-*-record actions:
- * an action keeps no state, so a create whose response is lost and isn't
- * found fails, and running the action again finds what it made.
+ * (then it is used as it is: the action neither changes nor deletes it),
+ * for the domain entity's add-*-record actions: an action keeps no state,
+ * so a create whose response is lost and isn't found fails, and running the
+ * action again finds what it made.
  */
-export function ensureRecord(domain: string, spec: RecordSpec): { record: DomainRecord; adopted: boolean } {
-    const { resource, adopted } = ensureCreated<DomainRecord>({
+export function ensureRecord(domain: string, spec: RecordSpec, owner: string): { record: DomainRecord; adopted: boolean } {
+    const { resource, existing } = ensureOwned<DomainRecord>({
         find: () => findRecord(domain, spec),
         create: () => postRecord(domain, spec),
+        owner,
+        adopt: true,
         what: `${spec.type.toUpperCase()} record ${fqdn(domain, spec.name)}`,
     });
-    if (adopted) refuseOtherData(domain, spec, resource);
-    return { record: resource, adopted };
+    if (existing) refuseOtherData(domain, spec, resource);
+    return { record: resource, adopted: existing };
 }

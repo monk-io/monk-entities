@@ -1,9 +1,13 @@
-import { fqdn, postRecord, recordLookup, refuseOtherData, RecordSpec } from "./common.ts";
+import { createOwned, fqdn, postRecord, recordLookup, refuseOtherData, RecordSpec } from "./common.ts";
 import { action, MonkEntity } from "monkec/base";
 import type { Args } from "monkec/base";
-import { deleteIfExists, httpFailure } from "monkec/resilience";
-import { request, field, createOnce, findPending, clearPending, PendingCreate } from "monkec/digitalocean";
+import { deleteIfExists, httpFailure, leaveAdopted } from "monkec/resilience";
+import { request, field, findPending, clearPending, PendingCreate } from "monkec/digitalocean";
 import cli from "cli";
+
+// ownership: state-only, a DigitalOcean DNS record has no tags or free-text
+// field to carry an owner marker (a TXT record's data is the record itself);
+// a matching record found before the create is someone else's.
 
 export interface DnsRecordDefinition {
     /** @description Domain the record is in (e.g., example.com); the domain must exist in DigitalOcean */
@@ -32,12 +36,19 @@ export interface DnsRecordDefinition {
     flags?: number;
     /** @description Tag, for CAA records: issue, issuewild or iodef */
     tag?: string;
+    /**
+     * @description Use a record someone else made, as it is: it is not
+     * changed, and is left in place on delete. Without it, a matching record
+     * that this entity didn't make is refused
+     */
+    adopt?: boolean;
 }
 
 export interface DnsRecordState extends PendingCreate {
     /**
-     * @description Whether the record existed before this entity managed it
-     * (true, or unset). Such a record is someone else's, and is left in place on delete.
+     * @description Whether the record is someone else's, adopted (adopt:
+     * true) (true, or unset). Such a record is not changed, and is left in
+     * place on delete.
      */
     existing?: boolean;
     /** @description Record id */
@@ -61,8 +72,11 @@ export interface DnsRecordState extends PendingCreate {
  * Creates and manages one DNS record in a DigitalOcean domain.
  *
  * A record that already exists (same type and name, and for types that
- * allow several records per name, the same data) is adopted: changes to
- * the definition are not applied to it, and it is left in place on delete.
+ * allow several records per name, the same data) and isn't this entity's is
+ * refused, unless the definition sets `adopt: true`: then it is adopted,
+ * changes to the definition are not applied to it, and it is left in place
+ * on delete. A record can't carry an owner marker, so only state tells this
+ * entity's record from someone else's.
  * A create whose response is lost is looked for (by the readiness check and
  * the next update) and never taken for someone else's, so a record this
  * entity made is not left behind (a dangling CNAME invites a subdomain
@@ -130,31 +144,32 @@ export class DnsRecord extends MonkEntity<DnsRecordDefinition, DnsRecordState> {
     override create(): void {
         const domain = this.definition.domain;
         const spec = this.spec();
-        const made = createOnce(this.state, {
+        const { made, existing } = createOwned(this.state, {
             what: `${spec.type} record ${fqdn(domain, spec.name)}`,
             ...recordLookup(domain, spec),
             post: () => postRecord(domain, spec),
+        }, {
+            owner: this.path,
+            adopt: this.definition.adopt,
+            ownedBefore: !!this.state.id && !this.state.existing,
         });
         if (made.pending) {
             this.state.domain = domain;
             return;
         }
         const record = made.resource!;
-        if (made.adopted) refuseOtherData(domain, spec, record);
-        this.state.existing = made.adopted ? true : undefined;
+        if (existing) refuseOtherData(domain, spec, record);
+        this.state.existing = existing || undefined;
         this.remember(domain, record);
-        cli.output(made.adopted
-            ? `Using existing ${record.type} record ${this.state.fqdn} (id ${record.id}); it is left in place on delete`
+        cli.output(existing
+            ? `Adopted ${record.type} record ${this.state.fqdn} (id ${record.id}); it is left in place on delete`
             : `Created ${record.type} record ${this.state.fqdn} -> ${record.data} (id ${record.id})`);
     }
 
     override update(): void {
+        if (leaveAdopted(this.state.existing, `record ${this.state.fqdn}`, "update")) return;
         if (this.state.create_sent != null || !this.state.id) {
             this.create();
-            return;
-        }
-        if (this.state.existing) {
-            cli.output(`Record ${this.state.fqdn} wasn't created by this entity; not changing it`);
             return;
         }
         const spec = this.spec();
@@ -178,6 +193,11 @@ export class DnsRecord extends MonkEntity<DnsRecordDefinition, DnsRecordState> {
     }
 
     override delete(): void {
+        if (leaveAdopted(this.state.existing, `record ${this.state.fqdn}`, "delete")) {
+            this.state.id = undefined;
+            this.state.existing = undefined;
+            return;
+        }
         // Records a create whose answer was lost made, looked for a while:
         // what isn't found now is left behind.
         let lost = 0;
@@ -193,8 +213,6 @@ export class DnsRecord extends MonkEntity<DnsRecordDefinition, DnsRecordState> {
         }
         if (!this.state.id) {
             if (lost === 0) cli.output("No record in state; nothing to delete.");
-        } else if (this.state.existing) {
-            cli.output(`Record ${this.state.fqdn} wasn't created by this entity; leaving it in place`);
         } else if (deleteIfExists(() => request("DELETE", this.recordPath()))) {
             cli.output(`Deleted record ${this.state.fqdn} (id ${this.state.id})`);
         } else {

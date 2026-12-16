@@ -1,9 +1,13 @@
-import { ensureRecord, fqdn } from "./common.ts";
+import { createOwned, ensureRecord, fqdn } from "./common.ts";
 import { action, MonkEntity } from "monkec/base";
 import type { Args } from "monkec/base";
-import { deleteIfExists, httpFailure } from "monkec/resilience";
-import { request, field, listAll, createOnce, findPending, clearPending, FindCreated, PendingCreate } from "monkec/digitalocean";
+import { deleteIfExists, httpFailure, leaveAdopted } from "monkec/resilience";
+import { request, field, listAll, findPending, clearPending, FindCreated, PendingCreate } from "monkec/digitalocean";
 import cli from "cli";
+
+// ownership: state-only, a DigitalOcean domain has no tags, labels or
+// free-text field to carry an owner marker; a domain found before the create
+// is someone else's.
 
 export interface DomainDefinition {
     /** @description Domain name (e.g., example.com) */
@@ -15,12 +19,19 @@ export interface DomainDefinition {
     ip_address?: string;
     /** @description Default TTL in seconds for records the add-*-record actions make (default: 1800) */
     ttl?: number;
+    /**
+     * @description Use a domain someone else made, as it is: it is left in
+     * place on delete. Without it, a domain with this name that this entity
+     * didn't make is refused
+     */
+    adopt?: boolean;
 }
 
 export interface DomainState extends PendingCreate {
     /**
-     * @description Whether the domain existed before this entity managed it
-     * (true, or unset). Such a domain is someone else's, and is left in place on delete.
+     * @description Whether the domain is someone else's, adopted (adopt:
+     * true), or recorded by an older version, which set it on every domain
+     * (true, or unset). Such a domain is left in place on delete.
      */
     existing?: boolean;
     /** @description Domain name */
@@ -41,7 +52,12 @@ export interface DomainState extends PendingCreate {
  * Creates and manages domains in DigitalOcean DNS.
  * Domains are top-level DNS zones for managing DNS records.
  *
- * A domain that already exists is adopted and left in place on delete.
+ * A domain that already exists and isn't this entity's is refused, unless
+ * the definition sets `adopt: true`: then it is used as it is and left in
+ * place on delete. A domain can't carry an owner marker, so only state tells
+ * this entity's domain from someone else's. State from an older version
+ * (`existing` set on every domain it made or found) counts as adopted: the
+ * domain is left in place on delete.
  * A create whose response is lost is looked for (by the readiness check
  * and the next update) and never taken for someone else's: a domain has no
  * creation time, so one found while that create is pending is its own.
@@ -96,22 +112,27 @@ export class Domain extends MonkEntity<DomainDefinition, DomainState> {
         const name = this.definition.name;
         const body: any = { name };
         if (this.definition.ip_address) body.ip_address = this.definition.ip_address;
-        const made = createOnce(this.state, {
+        const { made, existing } = createOwned(this.state, {
             what: `domain ${name}`,
             ...this.lookup(name),
             post: () => field(request("POST", "/v2/domains", body), "domain", "POST", "/v2/domains"),
+        }, {
+            owner: this.path,
+            adopt: this.definition.adopt,
+            ownedBefore: !!this.state.name && !this.state.existing,
         });
         if (made.pending) return;
-        this.state.existing = made.adopted ? true : undefined;
+        this.state.existing = existing || undefined;
         // A domain that existed before doesn't get the definition's ip_address.
-        this.state.ip_address = made.adopted ? undefined : (this.definition.ip_address || "");
+        this.state.ip_address = existing ? undefined : (this.definition.ip_address || "");
         this.remember(made.resource);
-        cli.output(made.adopted
-            ? `Using existing domain ${name}; it is left in place on delete`
+        cli.output(existing
+            ? `Adopted domain ${name}; it is left in place on delete`
             : `Created domain ${name}`);
     }
 
     override update(): void {
+        if (leaveAdopted(this.state.existing, `domain ${this.state.name}`, "update")) return;
         if (this.state.create_sent != null || !this.state.name) {
             this.create();
             return;
@@ -137,6 +158,10 @@ export class Domain extends MonkEntity<DomainDefinition, DomainState> {
     }
 
     override delete(): void {
+        if (leaveAdopted(this.state.existing, `domain ${this.state.name}`, "delete")) {
+            this.forget();
+            return;
+        }
         // A domain a create whose answer was lost made, looked for a while:
         // what isn't found now is left behind.
         let lost = 0;
@@ -151,13 +176,15 @@ export class Domain extends MonkEntity<DomainDefinition, DomainState> {
         }
         if (!this.state.name) {
             if (lost === 0) cli.output("No domain name in state; nothing to delete.");
-        } else if (this.state.existing) {
-            cli.output(`Domain ${this.state.name} wasn't created by this entity; leaving it in place`);
         } else if (deleteIfExists(() => request("DELETE", `/v2/domains/${this.state.name}`))) {
             cli.output(`Deleted domain: ${this.state.name}`);
         } else {
             cli.output(`Domain ${this.state.name} not found (already deleted)`);
         }
+        this.forget();
+    }
+
+    private forget(): void {
         this.state.existing = undefined;
         this.state.name = undefined;
         this.state.ttl = undefined;
@@ -227,7 +254,7 @@ export class Domain extends MonkEntity<DomainDefinition, DomainState> {
         const domain = this.requireName();
         const { record, adopted } = ensureRecord(domain, {
             type, name, data, ttl: ttl || this.definition.ttl || 1800,
-        });
+        }, this.path);
         cli.output(adopted
             ? `${type} record ${fqdn(domain, name)} -> ${data} already exists (id ${record.id})`
             : `Added ${type} record: ${fqdn(domain, name)} -> ${data} (id ${record.id})`);

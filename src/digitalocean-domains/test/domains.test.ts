@@ -5,6 +5,7 @@ import { test, expect, json, Test } from "monk/test";
 import { Domain, DomainDefinition } from "../domain.ts";
 import { DnsRecord, DnsRecordDefinition } from "../dns-record.ts";
 import { dns, addDomain, addRecord } from "./fake-do-dns.ts";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
 
 const NAME = "monk-entities-test.com";
 
@@ -52,10 +53,21 @@ test("a domain goes through its lifecycle", (t) => {
     expect(api.state.domains.has(NAME)).toBe(false);
 });
 
-test("a domain that already exists is adopted, and left in place", (t) => {
+test("a domain that already exists is refused without adopt: true", (t) => {
     const api = fake(t);
     addDomain(api.state, NAME);
     const d = domain(t, { ip_address: "203.0.113.1" });
+    expect(() => d.create()).toThrow(/adopt: true/);
+    expect(d.state.name ?? undefined).toBe(undefined);
+    d.delete();
+    expect(api.state.domains.has(NAME)).toBe(true);
+    expect(t.http.requests().filter((r) => r.startsWith("POST") || r.startsWith("DELETE"))).toEqual([]);
+});
+
+test("a domain that already exists is adopted with adopt: true, and left in place", (t) => {
+    const api = fake(t);
+    addDomain(api.state, NAME);
+    const d = domain(t, { ip_address: "203.0.113.1", adopt: true });
     d.create();
     expect(d.state.existing).toBe(true);
     d.waitReady();
@@ -168,11 +180,22 @@ test("a record goes through its lifecycle", (t) => {
     expect(own(api)).toEqual([]);
 });
 
-test("a record that already exists is adopted, not changed, and left in place", (t) => {
+test("a record that already exists is refused without adopt: true", (t) => {
     const api = fake(t);
     addDomain(api.state, NAME);
     addRecord(api.state, NAME, { type: "A", name: "www", data: "203.0.113.10", ttl: 3600 });
     const r = record(t);
+    expect(() => r.create()).toThrow(/adopt: true/);
+    r.delete();
+    expect(own(api).map((x) => `${x.name} ${x.ttl}`)).toEqual(["www 3600"]);
+    expect(t.http.requests().filter((x) => !x.startsWith("GET"))).toEqual([]);
+});
+
+test("a record that already exists is adopted with adopt: true, not changed, and left in place", (t) => {
+    const api = fake(t);
+    addDomain(api.state, NAME);
+    addRecord(api.state, NAME, { type: "A", name: "www", data: "203.0.113.10", ttl: 3600 });
+    const r = record(t, { adopt: true });
     r.create();
     expect(r.state.existing).toBe(true);
     r.redefine({ ...r.definition, ttl: 60 });
@@ -205,7 +228,7 @@ test("an MX or SRV record with another priority, port or weight is not adopted",
     expect(srv.state.existing ?? undefined).toBe(undefined);
     expect(own(api).map((x) => `${x.type} ${x.priority} ${x.port}`).sort()).toEqual(["MX 10 null", "MX 20 null", "SRV 10 5060", "SRV 10 5061"]);
     // The same priority, port and weight is adopted.
-    const same = record(t, { record_type: "SRV", name: "_sip._tcp", data: `sip.${NAME}.`, priority: 10, port: 5060, weight: 5 });
+    const same = record(t, { record_type: "SRV", name: "_sip._tcp", data: `sip.${NAME}.`, priority: 10, port: 5060, weight: 5, adopt: true });
     same.create();
     expect(same.state.existing).toBe(true);
 }, { explore: false }); // checks matching only; same requests as the record lifecycle test
@@ -214,7 +237,7 @@ test("a CNAME is matched by its name, and its target compared without the final 
     const api = fake(t);
     addDomain(api.state, NAME);
     addRecord(api.state, NAME, { type: "CNAME", name: "app", data: `WWW.${NAME}` });
-    const r = record(t, { record_type: "CNAME", name: "app", data: `www.${NAME}.` });
+    const r = record(t, { record_type: "CNAME", name: "app", data: `www.${NAME}.`, adopt: true });
     r.create();
     expect(r.state.existing).toBe(true);
 }, { explore: false }); // checks matching only; same reads as the record lifecycle test
@@ -224,7 +247,10 @@ test("a CNAME that points elsewhere is not taken over", (t) => {
     addDomain(api.state, NAME);
     addRecord(api.state, NAME, { type: "CNAME", name: "app", data: `old.${NAME}` });
     const r = record(t, { record_type: "CNAME", name: "app", data: `new.${NAME}` });
-    expect(() => r.create()).toThrow(/already exists and points at old\./);
+    expect(() => r.create()).toThrow(/adopt: true/);
+    // Nor with adopt: true: it isn't the record the definition asks for.
+    const adopting = record(t, { record_type: "CNAME", name: "app", data: `new.${NAME}`, adopt: true });
+    expect(() => adopting.create()).toThrow(/already exists and points at old\./);
     expect(api.state.records.get(NAME)!.filter((x: any) => x.type === "CNAME").map((x: any) => x.data)).toEqual([`old.${NAME}`]);
 }, { explore: false }); // expects the create to fail; nothing to recover
 
@@ -328,3 +354,31 @@ test("a lost create of an AAAA record written in upper case makes it once", (t) 
     r.waitDeleted();
     expect(own(api)).toEqual([]);
 }, { explore: false }); // injects its own fault
+
+// --- adoption ---
+
+/** The requests that change something (creates, updates, deletes). */
+function writes(t: Test): number {
+    return t.http.requests().filter((x) => /^(POST|PUT|PATCH|DELETE) /.test(x)).length;
+}
+
+let contractApi: any;
+adoptionContract("a domain", {
+    entity: Domain,
+    definition: { name: NAME, ip_address: "203.0.113.1" } as DomainDefinition,
+    setup: (t) => { contractApi = fake(t); },
+    foreign: (_t) => { addDomain(contractApi.state, NAME); },
+    exists: (_t) => contractApi.state.domains.has(NAME),
+    writes: (t) => writes(t),
+    loseCreate: (_t) => contractApi.fault("POST /domains", "lost", { times: 1 }),
+});
+
+adoptionContract("a DNS record", {
+    entity: DnsRecord,
+    definition: { domain: NAME, record_type: "A", name: "www", data: "203.0.113.10", ttl: 300 } as DnsRecordDefinition,
+    setup: (t) => { contractApi = fake(t); addDomain(contractApi.state, NAME); },
+    foreign: (_t) => { addRecord(contractApi.state, NAME, { type: "A", name: "www", data: "203.0.113.10", ttl: 3600 }); },
+    exists: (_t) => own(contractApi).some((r: any) => r.type === "A" && r.name === "www" && r.data === "203.0.113.10"),
+    writes: (t) => writes(t),
+    loseCreate: (_t) => contractApi.fault("POST /domains/:domain/records", "lost", { times: 1 }),
+});
