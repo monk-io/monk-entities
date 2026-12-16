@@ -1,6 +1,7 @@
 // Tests for digitalocean-monitoring/digital-ocean-monitoring, against the
 // fake Monitoring API in fake-do-monitoring.ts.
 import { test, expect, Test } from "monk/test";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
 import { DigitalOceanMonitoring, DigitalOceanMonitoringDefinition } from "../digital-ocean-monitoring.ts";
 import { monitoring, addPolicy } from "./fake-do-monitoring.ts";
 
@@ -69,10 +70,20 @@ test("a Slack webhook comes from its secret and is never in state or output", (t
     expect(out).toContain("(hidden)");
 });
 
-test("a policy that existed before is used, and left in place", (t) => {
+test("a policy someone else made is refused without adopt: true", (t) => {
     const api = fake(t);
     const other = addPolicy(api.state, { description: "Alert policy for web-cpu-high", type: "v1/insights/droplet/cpu", alerts: { email: ["oncall@example.com"], slack: [] } });
     const a = alert(t);
+    expect(() => a.create()).toThrow(/adopt: true/);
+    expect(a.state.uuid ?? undefined).toBe(undefined);
+    expect([...api.state.policies.keys()]).toEqual([other.uuid]);
+    expect(t.http.requests().some((r) => !r.startsWith("GET"))).toBe(false);
+}, { explore: false }); // makes no writes; the lookup is explored in the adopt: true test
+
+test("a policy that existed before is used with adopt: true, never changed, and left in place", (t) => {
+    const api = fake(t);
+    const other = addPolicy(api.state, { description: "Alert policy for web-cpu-high", type: "v1/insights/droplet/cpu", alerts: { email: ["oncall@example.com"], slack: [] } });
+    const a = alert(t, { adopt: true });
     a.create();
     expect(a.state.uuid).toBe(other.uuid);
     expect(a.state.existing).toBe(true);
@@ -222,3 +233,38 @@ test("the readiness check keeps state as it reads the policy, so what an older v
     a.checkReadiness();
     expect(a.state.enabled).toBe(false);
 }, { explore: false }); // one read; its faults are covered by the lifecycle test
+
+test("a policy an older version made (state holds it, no existing) stays the entity's own", (t) => {
+    // State can't be seeded, so the older version's instance is this one
+    // after its policy is in state: create runs again (as after a lost
+    // step) and finds the policy by its description, as someone else's
+    // would be, and keeps it as its own.
+    const api = fake(t);
+    const a = alert(t);
+    a.create();
+    const uuid = a.state.uuid;
+    a.create();
+    expect(a.state.uuid).toBe(uuid);
+    expect(a.state.existing ?? undefined).toBe(undefined);
+    expect(api.state.policies.size).toBe(1);
+    a.delete();
+    expect(api.state.policies.size).toBe(0);
+}, { explore: false }); // checks ownership; the requests are explored in the lifecycle test
+
+let contractApi: any;
+adoptionContract("an alert policy", {
+    entity: DigitalOceanMonitoring,
+    definition: {
+        name: "web-cpu-high", metric_type: "v1/insights/droplet/cpu", compare: "GreaterThan", value: 80, window: "10m",
+        tags: ["web"], emails: ["ops@example.com"],
+    } as DigitalOceanMonitoringDefinition,
+    setup: (t) => {
+        contractApi = fake(t);
+    },
+    foreign: (_t) => {
+        addPolicy(contractApi.state, { description: "Alert policy for web-cpu-high", type: "v1/insights/droplet/cpu" });
+    },
+    exists: (_t) => [...contractApi.state.policies.values()].some((p: any) => p.description === "Alert policy for web-cpu-high"),
+    writes: (t) => t.http.requests().filter((r) => !r.startsWith("GET")).length,
+    loseCreate: (_t) => contractApi.fault("POST /monitoring/alerts", "lost", { times: 1 }),
+});

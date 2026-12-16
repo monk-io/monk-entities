@@ -38,6 +38,7 @@ cpu-alert:
 | `emails` | no | Who to email (default: the account's email, if verified) |
 | `slack_channels` | no | `channel` and `url_secret_ref`, a secret holding the webhook URL |
 | `enabled` | no | Whether it alerts (default `true`) |
+| `adopt` | no | Use a policy with this description and metric that someone else made, as it is (below) |
 
 State: `uuid`, `name`, `alert_description`, `metric_type`, `enabled`, `existing`.
 `slack_channels` in state is no longer used: older versions kept the webhook
@@ -45,9 +46,14 @@ URLs there; it is cleared whenever the policy is read, and kept so their state
 still loads.
 
 An update sends the whole policy. A policy with the same description and
-metric that existed before is used as it is: it is never changed (who it
-notifies is its owner's business) and is left in place on delete. Give
-`alert_description` to make a policy of the entity's own. A create whose response is lost finds the policy it made;
+metric that this entity didn't make is refused, with an error saying to set
+`adopt: true` or give another `alert_description`. A policy can't carry a
+marker (no labels; its `tags` pick droplets, and its description is the alert
+text), so the entity tells its own by its state: one found before its create
+is someone else's, and one its state already holds is its own, also when an
+older version made it. With `adopt: true` it is used as it is (`existing` is
+true): never changed (who it notifies is its owner's business), and left in
+place on delete. A create whose response is lost finds the policy it made;
 when the lookups can't answer, create doesn't fail, and the readiness check
 looks for it (a policy has no creation time, so one found then is taken as the
 create's: none was there before it was sent). A `url_secret_ref` that is
@@ -78,7 +84,10 @@ pools and MySQL databases (all of DigitalOcean's metrics API as of 2026-11).
 - Slack webhook URLs come from secrets (`url_secret_ref`). A plain `url` still
   works, but is never kept in state or printed any more.
 - The account's details are no longer printed.
-- A policy that existed before is left in place on delete.
+- A policy with the same description and metric that the entity didn't make
+  is refused unless `adopt: true`; the earlier version took it over silently,
+  changed it on update and deleted it on delete. Policies the earlier version
+  had in state (made or taken over) stay the entity's own.
 - The metric actions read DigitalOcean's metrics API as it is. Most earlier
   load balancer, database and volume metric actions called paths the API
   doesn't have, and every metric action sent ISO times where the API wants

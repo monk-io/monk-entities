@@ -1,7 +1,11 @@
 import cli from "cli";
 import { action, Args, MonkEntity } from "monkec/base";
-import { deleteIfExists, httpFailure } from "monkec/resilience";
-import { request, field, listAll, createOnce, findPending, clearPending, secretValue, FindCreated, PendingCreate } from "monkec/digitalocean";
+import { deleteIfExists, httpFailure, ensureOwned, leaveAdopted } from "monkec/resilience";
+import { request, field, listAll, createOnce, findPending, clearPending, secretValue, Created, FindCreated, PendingCreate } from "monkec/digitalocean";
+
+// ownership: state-only, an alert policy has no labels or metadata (its tags
+// pick the droplets it watches), and its description is the alert text and
+// the key it is found by; one found before the create is someone else's.
 
 /** A Slack channel to notify. */
 export interface SlackChannel {
@@ -42,6 +46,12 @@ export interface DigitalOceanMonitoringDefinition {
      * still load
      */
     create_when_missing?: boolean;
+    /**
+     * @description Use a policy with this description and metric that
+     * someone else made, as it is: Monk never changes or deletes it. Without
+     * it, such a policy is refused
+     */
+    adopt?: boolean;
 }
 
 export interface DigitalOceanMonitoringState extends PendingCreate {
@@ -55,7 +65,7 @@ export interface DigitalOceanMonitoringState extends PendingCreate {
     metric_type?: string;
     /** @description Whether the policy alerts */
     enabled?: boolean;
-    /** @description Whether it existed before the entity; then it is left in place on delete */
+    /** @description Whether it is adopted (someone else's, adopt: true); then it is never changed, and left in place on delete */
     existing?: boolean;
     /** @description When a create whose answer was lost was sent (ms), until the policy is found */
     create_sent?: number;
@@ -123,8 +133,9 @@ function withoutWebhookUrls(policy: any): any {
  * resources it watches, and who is notified (emails, Slack). Also reads
  * metrics through the `metrics` action.
  *
- * A policy with the same description and metric that existed before is
- * used, and left in place on delete.
+ * A policy with the same description and metric that this entity didn't
+ * make is refused, unless `adopt: true`: then it is used as it is, never
+ * changed, and left in place on delete.
  *
  * ## Secrets
  * - Reads: Slack webhook URLs from `slack_channels[].url_secret_ref`
@@ -199,7 +210,7 @@ export class DigitalOceanMonitoring extends MonkEntity<DigitalOceanMonitoringDef
      * description and metric. A policy carries no creation time and no
      * place for a marker, so one found after a lost create is taken as the
      * create's: before the create was sent, none was there (one that was is
-     * adopted instead).
+     * refused, or adopted with adopt: true).
      */
     private lookup(): FindCreated<any> {
         const want = this.description();
@@ -221,19 +232,44 @@ export class DigitalOceanMonitoring extends MonkEntity<DigitalOceanMonitoringDef
 
     override create(): void {
         const body = this.body();
-        const { resource, adopted, pending } = createOnce(this.state, {
-            what: `alert policy ${this.description()}`,
-            ...this.lookup(),
-            post: () => field(request("POST", ALERTS, body, { hide: this.hooks(body) }), "policy", "POST", ALERTS),
-        });
+        const what = `alert policy ${this.description()}`;
+        // A policy with this description and metric that isn't this
+        // entity's is refused, or used as it is with adopt: true. A create
+        // whose answer is lost is looked for, and left pending for the
+        // readiness check while it can't be told.
+        const sent: { made?: Created<any> } = {};
+        const send = (): any => {
+            sent.made = createOnce(this.state, {
+                what,
+                ...this.lookup(),
+                post: () => field(request("POST", ALERTS, body, { hide: this.hooks(body) }), "policy", "POST", ALERTS),
+                adopt: false,
+            });
+            return sent.made.resource ?? {};
+        };
+        let found: any;
+        let existing = false;
+        if (this.state.create_sent != null) {
+            send();
+        } else {
+            ({ resource: found, existing } = ensureOwned<any>({
+                find: () => (this.lookup().find() as any[])[0],
+                create: send,
+                owner: this.path,
+                adopt: this.definition.adopt,
+                // Older versions recorded no owner: a policy in state is the entity's.
+                ownedBefore: !!this.state.uuid && !this.state.existing,
+                what,
+            }));
+        }
         // Unknown yet whether a create whose answer was lost made it: the
         // readiness check looks for it.
-        if (pending) return;
-        this.remember(resource);
-        this.state.existing = adopted ? true : undefined;
-        if (adopted) {
+        if (sent.made?.pending) return;
+        this.remember(sent.made?.resource ?? found);
+        this.state.existing = existing || undefined;
+        if (existing) {
             // Someone's policy: who it notifies is theirs to change.
-            cli.output(`Alert policy ${this.description()} existed already; it is used as it is, and left in place on delete. ` +
+            cli.output(`Alert policy ${this.description()} is adopted: used as it is, never changed, and left in place on delete. ` +
                 `Give alert_description to make a policy of this entity's own`);
         } else {
             cli.output(`Created alert policy ${this.description()} (${this.state.uuid})`);
@@ -245,10 +281,7 @@ export class DigitalOceanMonitoring extends MonkEntity<DigitalOceanMonitoringDef
             this.create();
             return;
         }
-        if (this.state.existing) {
-            cli.output(`Alert policy ${this.state.alert_description} existed before; it is not changed`);
-            return;
-        }
+        if (leaveAdopted(this.state.existing, `alert policy ${this.state.alert_description}`, "update")) return;
         const path = `${ALERTS}/${this.state.uuid}`;
         const body = this.body();
         try {
@@ -278,9 +311,7 @@ export class DigitalOceanMonitoring extends MonkEntity<DigitalOceanMonitoringDef
             this.state.existing = undefined;
             return;
         }
-        if (this.state.existing) {
-            cli.output(`Leaving alert policy ${this.state.alert_description} in place: it existed before`);
-        } else {
+        if (!leaveAdopted(this.state.existing, `alert policy ${this.state.alert_description}`, "delete")) {
             const gone = !deleteIfExists(() => request("DELETE", `${ALERTS}/${this.state.uuid}`));
             cli.output(gone ? `Alert policy ${this.state.alert_description} not found (already deleted)` : `Deleted alert policy ${this.state.alert_description}`);
         }

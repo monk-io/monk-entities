@@ -1,5 +1,12 @@
 # Fault exploration outcomes, written by monk entity test --explore --update.
 # A change to any of them fails the exploration until accepted again.
+a MySQL metric's own metric parameter is given as --query_metric | digital-ocean-monitoring-1 metrics | GET api.digitalocean.com/v2/monitoring/metrics/database/mysql/load | 429 => recovered
+a MySQL metric's own metric parameter is given as --query_metric | digital-ocean-monitoring-1 metrics | GET api.digitalocean.com/v2/monitoring/metrics/database/mysql/load | 500 => recovered
+a MySQL metric's own metric parameter is given as --query_metric | digital-ocean-monitoring-1 metrics | GET api.digitalocean.com/v2/monitoring/metrics/database/mysql/load | 503 => recovered
+a MySQL metric's own metric parameter is given as --query_metric | digital-ocean-monitoring-1 metrics | GET api.digitalocean.com/v2/monitoring/metrics/database/mysql/load | lost => recovered
+a MySQL metric's own metric parameter is given as --query_metric | digital-ocean-monitoring-1 metrics | GET api.digitalocean.com/v2/monitoring/metrics/database/mysql/load | malformed => recovered
+a MySQL metric's own metric parameter is given as --query_metric | digital-ocean-monitoring-1 metrics | GET api.digitalocean.com/v2/monitoring/metrics/database/mysql/load | reset => recovered
+a MySQL metric's own metric parameter is given as --query_metric | digital-ocean-monitoring-1 metrics | GET api.digitalocean.com/v2/monitoring/metrics/database/mysql/load | timeout => recovered
 a Slack webhook comes from its secret and is never in state or output | digital-ocean-monitoring-1 create | GET api.digitalocean.com/v2/monitoring/alerts | 429 => recovered
 a Slack webhook comes from its secret and is never in state or output | digital-ocean-monitoring-1 create | GET api.digitalocean.com/v2/monitoring/alerts | 500 => recovered
 a Slack webhook comes from its secret and is never in state or output | digital-ocean-monitoring-1 create | GET api.digitalocean.com/v2/monitoring/alerts | 503 => recovered
@@ -70,13 +77,13 @@ a policy deleted outside is made again on update | digital-ocean-monitoring-1 up
 a policy deleted outside is made again on update | digital-ocean-monitoring-1 update | PUT api.digitalocean.com/v2/monitoring/alerts/:id | malformed => recovered
 a policy deleted outside is made again on update | digital-ocean-monitoring-1 update | PUT api.digitalocean.com/v2/monitoring/alerts/:id | reset => recovered
 a policy deleted outside is made again on update | digital-ocean-monitoring-1 update | PUT api.digitalocean.com/v2/monitoring/alerts/:id | timeout => recovered
-a policy that existed before is used, and left in place | digital-ocean-monitoring-1 create | GET api.digitalocean.com/v2/monitoring/alerts | 429 => recovered
-a policy that existed before is used, and left in place | digital-ocean-monitoring-1 create | GET api.digitalocean.com/v2/monitoring/alerts | 500 => recovered
-a policy that existed before is used, and left in place | digital-ocean-monitoring-1 create | GET api.digitalocean.com/v2/monitoring/alerts | 503 => recovered
-a policy that existed before is used, and left in place | digital-ocean-monitoring-1 create | GET api.digitalocean.com/v2/monitoring/alerts | lost => recovered
-a policy that existed before is used, and left in place | digital-ocean-monitoring-1 create | GET api.digitalocean.com/v2/monitoring/alerts | malformed => recovered
-a policy that existed before is used, and left in place | digital-ocean-monitoring-1 create | GET api.digitalocean.com/v2/monitoring/alerts | reset => recovered
-a policy that existed before is used, and left in place | digital-ocean-monitoring-1 create | GET api.digitalocean.com/v2/monitoring/alerts | timeout => recovered
+a policy that existed before is used with adopt: true, never changed, and left in place | digital-ocean-monitoring-1 create | GET api.digitalocean.com/v2/monitoring/alerts | 429 => recovered
+a policy that existed before is used with adopt: true, never changed, and left in place | digital-ocean-monitoring-1 create | GET api.digitalocean.com/v2/monitoring/alerts | 500 => recovered
+a policy that existed before is used with adopt: true, never changed, and left in place | digital-ocean-monitoring-1 create | GET api.digitalocean.com/v2/monitoring/alerts | 503 => recovered
+a policy that existed before is used with adopt: true, never changed, and left in place | digital-ocean-monitoring-1 create | GET api.digitalocean.com/v2/monitoring/alerts | lost => recovered
+a policy that existed before is used with adopt: true, never changed, and left in place | digital-ocean-monitoring-1 create | GET api.digitalocean.com/v2/monitoring/alerts | malformed => recovered
+a policy that existed before is used with adopt: true, never changed, and left in place | digital-ocean-monitoring-1 create | GET api.digitalocean.com/v2/monitoring/alerts | reset => recovered
+a policy that existed before is used with adopt: true, never changed, and left in place | digital-ocean-monitoring-1 create | GET api.digitalocean.com/v2/monitoring/alerts | timeout => recovered
 a policy with the same description but another metric is someone else's | digital-ocean-monitoring-1 create | GET api.digitalocean.com/v2/monitoring/alerts | 429 => recovered
 a policy with the same description but another metric is someone else's | digital-ocean-monitoring-1 create | GET api.digitalocean.com/v2/monitoring/alerts | 500 => recovered
 a policy with the same description but another metric is someone else's | digital-ocean-monitoring-1 create | GET api.digitalocean.com/v2/monitoring/alerts | 503 => recovered
@@ -98,6 +105,13 @@ a policy with the same description but another metric is someone else's | digita
 a policy with the same description but another metric is someone else's | digital-ocean-monitoring-1 purge | DELETE api.digitalocean.com/v2/monitoring/alerts/:id | malformed => recovered
 a policy with the same description but another metric is someone else's | digital-ocean-monitoring-1 purge | DELETE api.digitalocean.com/v2/monitoring/alerts/:id | reset => recovered
 a policy with the same description but another metric is someone else's | digital-ocean-monitoring-1 purge | DELETE api.digitalocean.com/v2/monitoring/alerts/:id | timeout => recovered
+adoption: an alert policy someone else made is refused without adopt: true | digital-ocean-monitoring-1 create | GET api.digitalocean.com/v2/monitoring/alerts | 429 => converged
+adoption: an alert policy someone else made is refused without adopt: true | digital-ocean-monitoring-1 create | GET api.digitalocean.com/v2/monitoring/alerts | 500 => converged
+adoption: an alert policy someone else made is refused without adopt: true | digital-ocean-monitoring-1 create | GET api.digitalocean.com/v2/monitoring/alerts | 503 => converged
+adoption: an alert policy someone else made is refused without adopt: true | digital-ocean-monitoring-1 create | GET api.digitalocean.com/v2/monitoring/alerts | lost => converged
+adoption: an alert policy someone else made is refused without adopt: true | digital-ocean-monitoring-1 create | GET api.digitalocean.com/v2/monitoring/alerts | malformed => converged
+adoption: an alert policy someone else made is refused without adopt: true | digital-ocean-monitoring-1 create | GET api.digitalocean.com/v2/monitoring/alerts | reset => converged
+adoption: an alert policy someone else made is refused without adopt: true | digital-ocean-monitoring-1 create | GET api.digitalocean.com/v2/monitoring/alerts | timeout => converged
 an alert policy goes through its lifecycle | digital-ocean-monitoring-1 check-readiness | GET api.digitalocean.com/v2/monitoring/alerts/:id | 429 => recovered
 an alert policy goes through its lifecycle | digital-ocean-monitoring-1 check-readiness | GET api.digitalocean.com/v2/monitoring/alerts/:id | 500 => recovered
 an alert policy goes through its lifecycle | digital-ocean-monitoring-1 check-readiness | GET api.digitalocean.com/v2/monitoring/alerts/:id | 503 => recovered
