@@ -1,0 +1,39 @@
+namespace: cloudflare-hyperdrive-example
+
+# A Hyperdrive config in front of a Postgres database Cloudflare can reach.
+# Cloudflare connects to the database when the config is made, so the
+# database must be up and reachable from the internet first.
+#
+# Put the database password in a Monk secret first:
+#   monk secrets add -g my-app-db-password='...'
+# After changing it, send the new value to Cloudflare:
+#   monk do cloudflare-hyperdrive-example/db-pool/update-password
+#
+# Binding it to a Worker: cloudflare/wrangler-deploy's bindings-json has no
+# Hyperdrive entry yet, so add to the wrangler.toml your bundle carries
+#   [[hyperdrive]]
+#   binding = "DB"
+#   id = "<state.id of this entity: monk describe cloudflare-hyperdrive-example/db-pool>"
+
+db-pool:
+  defines: cloudflare/cloudflare-hyperdrive-config
+  name: my-app-db-pool
+  origin_host: db.example.com
+  origin_port: 5432
+  origin_database: app
+  origin_user: app
+  origin_scheme: postgres
+  password_secret: my-app-db-password
+  caching_max_age: 60
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+    my-app-db-password: true
+  services:
+    data:
+      protocol: custom
+
+stack:
+  defines: group
+  members:
+    - cloudflare-hyperdrive-example/db-pool
