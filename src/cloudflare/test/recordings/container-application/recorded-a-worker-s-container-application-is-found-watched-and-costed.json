@@ -1,0 +1,1032 @@
+{
+  "interactions": [
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [
+          {
+            "account_id": "0123456789abcdef0123456789abcdef",
+            "configuration": {
+              "command": [],
+              "disk": {
+                "size": "2GB",
+                "size_mb": 2000
+              },
+              "entrypoint": [],
+              "image": "redacted-1",
+              "memory": "256MiB",
+              "memory_mib": 256,
+              "network": {
+                "assign_ipv4": "none",
+                "assign_ipv6": "none",
+                "mode": "private"
+              },
+              "runtime": "firecracker",
+              "vcpu": 0.0625
+            },
+            "constraints": {
+              "tiers": [
+                1,
+                2
+              ]
+            },
+            "created_at": "2026-12-16T01:28:29.496999936Z",
+            "durable_objects": {
+              "namespace_id": "aa9aef5b9afc47aebf2d5163edb0d9f2"
+            },
+            "health": {
+              "errors": [],
+              "instances": {
+                "active": 0,
+                "assigned": 0,
+                "failed": 0,
+                "healthy": 1,
+                "scheduling": 0,
+                "starting": 0,
+                "stopped": 0
+              }
+            },
+            "id": "a031a0b5-2d80-4ddb-8f34-203d9f6dd292",
+            "instances": 1,
+            "max_instances": 1,
+            "name": "monk-test-containers-monktestcontainer",
+            "network": {
+              "bandwidth_limit_mbps": 100
+            },
+            "rollout_active_grace_period": 0,
+            "scheduling_policy": "default",
+            "updated_at": "2026-12-16T01:29:51.884Z",
+            "version": 2
+          }
+        ],
+        "result_info": {},
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-container-application-1 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/containers/applications?name=monk-test-containers-monktestcontainer"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [
+          {
+            "created_at": "2026-12-16T01:29:06.892Z",
+            "current_configuration": {
+              "disk": {
+                "size": "2GB",
+                "size_mb": 2000
+              },
+              "image": "redacted-2",
+              "memory": "256MiB",
+              "memory_mib": 256,
+              "vcpu": 0.0625
+            },
+            "current_version": 1,
+            "description": "Progressive update",
+            "health": {
+              "errors": [],
+              "instances": {
+                "active": 0,
+                "assigned": 0,
+                "failed": 0,
+                "healthy": 0,
+                "scheduling": 0,
+                "starting": 0,
+                "stopped": 1
+              }
+            },
+            "id": "8288a4c2-02e1-43fb-9ce7-4923f3374444",
+            "kind": "full_auto",
+            "last_updated_at": "2026-12-16T01:29:06.892Z",
+            "progress": {
+              "current_step": 1,
+              "total_instances": 1,
+              "total_steps": 1,
+              "updated_instances": 1,
+              "version_distribution": {
+                "current_version_instances": 0,
+                "target_version_instances": 1,
+                "target_version_percentage": 100
+              }
+            },
+            "status": "completed",
+            "steps": [
+              {
+                "completed_at": "2026-12-16T01:29:52.071000064Z",
+                "description": "Rollout to 100% of instances",
+                "id": 1,
+                "reason": "current step(id=1) has the required target instances. moving this step to completed.",
+                "started_at": "2026-12-16T01:29:06.892Z",
+                "status": "completed",
+                "step_size": {
+                  "percentage": 100
+                }
+              }
+            ],
+            "strategy": "rolling",
+            "target_configuration": {
+              "disk": {
+                "size": "2GB",
+                "size_mb": 2000
+              },
+              "image": "redacted-1",
+              "memory": "256MiB",
+              "memory_mib": 256,
+              "vcpu": 0.0625
+            },
+            "target_version": 2
+          }
+        ],
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-container-application-1 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/containers/applications/a031a0b5-2d80-4ddb-8f34-203d9f6dd292/rollouts"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [
+          {
+            "account_id": "0123456789abcdef0123456789abcdef",
+            "configuration": {
+              "command": [],
+              "disk": {
+                "size": "2GB",
+                "size_mb": 2000
+              },
+              "entrypoint": [],
+              "image": "redacted-1",
+              "memory": "256MiB",
+              "memory_mib": 256,
+              "network": {
+                "assign_ipv4": "none",
+                "assign_ipv6": "none",
+                "mode": "private"
+              },
+              "runtime": "firecracker",
+              "vcpu": 0.0625
+            },
+            "constraints": {
+              "tiers": [
+                1,
+                2
+              ]
+            },
+            "created_at": "2026-12-16T01:28:29.496999936Z",
+            "durable_objects": {
+              "namespace_id": "aa9aef5b9afc47aebf2d5163edb0d9f2"
+            },
+            "health": {
+              "errors": [],
+              "instances": {
+                "active": 0,
+                "assigned": 0,
+                "failed": 0,
+                "healthy": 1,
+                "scheduling": 0,
+                "starting": 0,
+                "stopped": 0
+              }
+            },
+            "id": "a031a0b5-2d80-4ddb-8f34-203d9f6dd292",
+            "instances": 1,
+            "max_instances": 1,
+            "name": "monk-test-containers-monktestcontainer",
+            "network": {
+              "bandwidth_limit_mbps": 100
+            },
+            "rollout_active_grace_period": 0,
+            "scheduling_policy": "default",
+            "updated_at": "2026-12-16T01:29:51.884Z",
+            "version": 2
+          }
+        ],
+        "result_info": {},
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-container-application-1 check-readiness",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/containers/applications?name=monk-test-containers-monktestcontainer"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [
+          {
+            "created_at": "2026-12-16T01:29:06.892Z",
+            "current_configuration": {
+              "disk": {
+                "size": "2GB",
+                "size_mb": 2000
+              },
+              "image": "redacted-2",
+              "memory": "256MiB",
+              "memory_mib": 256,
+              "vcpu": 0.0625
+            },
+            "current_version": 1,
+            "description": "Progressive update",
+            "health": {
+              "errors": [],
+              "instances": {
+                "active": 0,
+                "assigned": 0,
+                "failed": 0,
+                "healthy": 1,
+                "scheduling": 0,
+                "starting": 0,
+                "stopped": 0
+              }
+            },
+            "id": "8288a4c2-02e1-43fb-9ce7-4923f3374444",
+            "kind": "full_auto",
+            "last_updated_at": "2026-12-16T01:29:06.892Z",
+            "progress": {
+              "current_step": 1,
+              "total_instances": 1,
+              "total_steps": 1,
+              "updated_instances": 1,
+              "version_distribution": {
+                "current_version_instances": 0,
+                "target_version_instances": 1,
+                "target_version_percentage": 100
+              }
+            },
+            "status": "completed",
+            "steps": [
+              {
+                "completed_at": "2026-12-16T01:29:52.071000064Z",
+                "description": "Rollout to 100% of instances",
+                "id": 1,
+                "reason": "current step(id=1) has the required target instances. moving this step to completed.",
+                "started_at": "2026-12-16T01:29:06.892Z",
+                "status": "completed",
+                "step_size": {
+                  "percentage": 100
+                }
+              }
+            ],
+            "strategy": "rolling",
+            "target_configuration": {
+              "disk": {
+                "size": "2GB",
+                "size_mb": 2000
+              },
+              "image": "redacted-1",
+              "memory": "256MiB",
+              "memory_mib": 256,
+              "vcpu": 0.0625
+            },
+            "target_version": 2
+          }
+        ],
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-container-application-1 check-readiness",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/containers/applications/a031a0b5-2d80-4ddb-8f34-203d9f6dd292/rollouts"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [
+          {
+            "account_id": "0123456789abcdef0123456789abcdef",
+            "configuration": {
+              "command": [],
+              "disk": {
+                "size": "2GB",
+                "size_mb": 2000
+              },
+              "entrypoint": [],
+              "image": "redacted-1",
+              "memory": "256MiB",
+              "memory_mib": 256,
+              "network": {
+                "assign_ipv4": "none",
+                "assign_ipv6": "none",
+                "mode": "private"
+              },
+              "runtime": "firecracker",
+              "vcpu": 0.0625
+            },
+            "constraints": {
+              "tiers": [
+                1,
+                2
+              ]
+            },
+            "created_at": "2026-12-16T01:28:29.496999936Z",
+            "durable_objects": {
+              "namespace_id": "aa9aef5b9afc47aebf2d5163edb0d9f2"
+            },
+            "health": {
+              "errors": [],
+              "instances": {
+                "active": 0,
+                "assigned": 0,
+                "failed": 0,
+                "healthy": 1,
+                "scheduling": 0,
+                "starting": 0,
+                "stopped": 0
+              }
+            },
+            "id": "a031a0b5-2d80-4ddb-8f34-203d9f6dd292",
+            "instances": 1,
+            "max_instances": 1,
+            "name": "monk-test-containers-monktestcontainer",
+            "network": {
+              "bandwidth_limit_mbps": 100
+            },
+            "rollout_active_grace_period": 0,
+            "scheduling_policy": "default",
+            "updated_at": "2026-12-16T01:29:51.884Z",
+            "version": 2
+          }
+        ],
+        "result_info": {},
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-container-application-1 update",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/containers/applications?name=monk-test-containers-monktestcontainer"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [
+          {
+            "created_at": "2026-12-16T01:29:06.892Z",
+            "current_configuration": {
+              "disk": {
+                "size": "2GB",
+                "size_mb": 2000
+              },
+              "image": "redacted-2",
+              "memory": "256MiB",
+              "memory_mib": 256,
+              "vcpu": 0.0625
+            },
+            "current_version": 1,
+            "description": "Progressive update",
+            "health": {
+              "errors": [],
+              "instances": {
+                "active": 0,
+                "assigned": 0,
+                "failed": 0,
+                "healthy": 1,
+                "scheduling": 0,
+                "starting": 0,
+                "stopped": 0
+              }
+            },
+            "id": "8288a4c2-02e1-43fb-9ce7-4923f3374444",
+            "kind": "full_auto",
+            "last_updated_at": "2026-12-16T01:29:06.892Z",
+            "progress": {
+              "current_step": 1,
+              "total_instances": 1,
+              "total_steps": 1,
+              "updated_instances": 1,
+              "version_distribution": {
+                "current_version_instances": 0,
+                "target_version_instances": 1,
+                "target_version_percentage": 100
+              }
+            },
+            "status": "completed",
+            "steps": [
+              {
+                "completed_at": "2026-12-16T01:29:52.071000064Z",
+                "description": "Rollout to 100% of instances",
+                "id": 1,
+                "reason": "current step(id=1) has the required target instances. moving this step to completed.",
+                "started_at": "2026-12-16T01:29:06.892Z",
+                "status": "completed",
+                "step_size": {
+                  "percentage": 100
+                }
+              }
+            ],
+            "strategy": "rolling",
+            "target_configuration": {
+              "disk": {
+                "size": "2GB",
+                "size_mb": 2000
+              },
+              "image": "redacted-1",
+              "memory": "256MiB",
+              "memory_mib": 256,
+              "vcpu": 0.0625
+            },
+            "target_version": 2
+          }
+        ],
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-container-application-1 update",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/containers/applications/a031a0b5-2d80-4ddb-8f34-203d9f6dd292/rollouts"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [
+          {
+            "account_id": "0123456789abcdef0123456789abcdef",
+            "configuration": {
+              "command": [],
+              "disk": {
+                "size": "2GB",
+                "size_mb": 2000
+              },
+              "entrypoint": [],
+              "image": "redacted-1",
+              "memory": "256MiB",
+              "memory_mib": 256,
+              "network": {
+                "assign_ipv4": "none",
+                "assign_ipv6": "none",
+                "mode": "private"
+              },
+              "runtime": "firecracker",
+              "vcpu": 0.0625
+            },
+            "constraints": {
+              "tiers": [
+                1,
+                2
+              ]
+            },
+            "created_at": "2026-12-16T01:28:29.496999936Z",
+            "durable_objects": {
+              "namespace_id": "aa9aef5b9afc47aebf2d5163edb0d9f2"
+            },
+            "health": {
+              "errors": [],
+              "instances": {
+                "active": 0,
+                "assigned": 0,
+                "failed": 0,
+                "healthy": 1,
+                "scheduling": 0,
+                "starting": 0,
+                "stopped": 0
+              }
+            },
+            "id": "a031a0b5-2d80-4ddb-8f34-203d9f6dd292",
+            "instances": 1,
+            "max_instances": 1,
+            "name": "monk-test-containers-monktestcontainer",
+            "network": {
+              "bandwidth_limit_mbps": 100
+            },
+            "rollout_active_grace_period": 0,
+            "scheduling_policy": "default",
+            "updated_at": "2026-12-16T01:29:51.884Z",
+            "version": 2
+          }
+        ],
+        "result_info": {},
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-container-application-1 get-info",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/containers/applications?name=monk-test-containers-monktestcontainer"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [
+          {
+            "created_at": "2026-12-16T01:29:06.892Z",
+            "current_configuration": {
+              "disk": {
+                "size": "2GB",
+                "size_mb": 2000
+              },
+              "image": "redacted-2",
+              "memory": "256MiB",
+              "memory_mib": 256,
+              "vcpu": 0.0625
+            },
+            "current_version": 1,
+            "description": "Progressive update",
+            "health": {
+              "errors": [],
+              "instances": {
+                "active": 0,
+                "assigned": 0,
+                "failed": 0,
+                "healthy": 1,
+                "scheduling": 0,
+                "starting": 0,
+                "stopped": 0
+              }
+            },
+            "id": "8288a4c2-02e1-43fb-9ce7-4923f3374444",
+            "kind": "full_auto",
+            "last_updated_at": "2026-12-16T01:29:06.892Z",
+            "progress": {
+              "current_step": 1,
+              "total_instances": 1,
+              "total_steps": 1,
+              "updated_instances": 1,
+              "version_distribution": {
+                "current_version_instances": 0,
+                "target_version_instances": 1,
+                "target_version_percentage": 100
+              }
+            },
+            "status": "completed",
+            "steps": [
+              {
+                "completed_at": "2026-12-16T01:29:52.071000064Z",
+                "description": "Rollout to 100% of instances",
+                "id": 1,
+                "reason": "current step(id=1) has the required target instances. moving this step to completed.",
+                "started_at": "2026-12-16T01:29:06.892Z",
+                "status": "completed",
+                "step_size": {
+                  "percentage": 100
+                }
+              }
+            ],
+            "strategy": "rolling",
+            "target_configuration": {
+              "disk": {
+                "size": "2GB",
+                "size_mb": 2000
+              },
+              "image": "redacted-1",
+              "memory": "256MiB",
+              "memory_mib": 256,
+              "vcpu": 0.0625
+            },
+            "target_version": 2
+          }
+        ],
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-container-application-1 get-info",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/containers/applications/a031a0b5-2d80-4ddb-8f34-203d9f6dd292/rollouts"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [
+          {
+            "created_at": "2026-12-16T01:29:06.892Z",
+            "current_configuration": {
+              "disk": {
+                "size": "2GB",
+                "size_mb": 2000
+              },
+              "image": "redacted-2",
+              "memory": "256MiB",
+              "memory_mib": 256,
+              "vcpu": 0.0625
+            },
+            "current_version": 1,
+            "description": "Progressive update",
+            "health": {
+              "errors": [],
+              "instances": {
+                "active": 0,
+                "assigned": 0,
+                "failed": 0,
+                "healthy": 1,
+                "scheduling": 0,
+                "starting": 0,
+                "stopped": 0
+              }
+            },
+            "id": "8288a4c2-02e1-43fb-9ce7-4923f3374444",
+            "kind": "full_auto",
+            "last_updated_at": "2026-12-16T01:29:06.892Z",
+            "progress": {
+              "current_step": 1,
+              "total_instances": 1,
+              "total_steps": 1,
+              "updated_instances": 1,
+              "version_distribution": {
+                "current_version_instances": 0,
+                "target_version_instances": 1,
+                "target_version_percentage": 100
+              }
+            },
+            "status": "completed",
+            "steps": [
+              {
+                "completed_at": "2026-12-16T01:29:52.071000064Z",
+                "description": "Rollout to 100% of instances",
+                "id": 1,
+                "reason": "current step(id=1) has the required target instances. moving this step to completed.",
+                "started_at": "2026-12-16T01:29:06.892Z",
+                "status": "completed",
+                "step_size": {
+                  "percentage": 100
+                }
+              }
+            ],
+            "strategy": "rolling",
+            "target_configuration": {
+              "disk": {
+                "size": "2GB",
+                "size_mb": 2000
+              },
+              "image": "redacted-1",
+              "memory": "256MiB",
+              "memory_mib": 256,
+              "vcpu": 0.0625
+            },
+            "target_version": 2
+          }
+        ],
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-container-application-1 get-info",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/containers/applications/a031a0b5-2d80-4ddb-8f34-203d9f6dd292/rollouts"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [
+          {
+            "account_id": "0123456789abcdef0123456789abcdef",
+            "configuration": {
+              "command": [],
+              "disk": {
+                "size": "2GB",
+                "size_mb": 2000
+              },
+              "entrypoint": [],
+              "image": "redacted-1",
+              "memory": "256MiB",
+              "memory_mib": 256,
+              "network": {
+                "assign_ipv4": "none",
+                "assign_ipv6": "none",
+                "mode": "private"
+              },
+              "runtime": "firecracker",
+              "vcpu": 0.0625
+            },
+            "constraints": {
+              "tiers": [
+                1,
+                2
+              ]
+            },
+            "created_at": "2026-12-16T01:28:29.496999936Z",
+            "durable_objects": {
+              "namespace_id": "aa9aef5b9afc47aebf2d5163edb0d9f2"
+            },
+            "health": {
+              "errors": [],
+              "instances": {
+                "active": 0,
+                "assigned": 0,
+                "failed": 0,
+                "healthy": 1,
+                "scheduling": 0,
+                "starting": 0,
+                "stopped": 0
+              }
+            },
+            "id": "a031a0b5-2d80-4ddb-8f34-203d9f6dd292",
+            "instances": 1,
+            "max_instances": 1,
+            "name": "monk-test-containers-monktestcontainer",
+            "network": {
+              "bandwidth_limit_mbps": 100
+            },
+            "rollout_active_grace_period": 0,
+            "scheduling_policy": "default",
+            "updated_at": "2026-12-16T01:29:51.884Z",
+            "version": 2
+          }
+        ],
+        "result_info": {},
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-container-application-1 list-instances",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/containers/applications?name=monk-test-containers-monktestcontainer"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [
+          {
+            "created_at": "2026-12-16T01:29:06.892Z",
+            "current_configuration": {
+              "disk": {
+                "size": "2GB",
+                "size_mb": 2000
+              },
+              "image": "redacted-2",
+              "memory": "256MiB",
+              "memory_mib": 256,
+              "vcpu": 0.0625
+            },
+            "current_version": 1,
+            "description": "Progressive update",
+            "health": {
+              "errors": [],
+              "instances": {
+                "active": 0,
+                "assigned": 0,
+                "failed": 0,
+                "healthy": 1,
+                "scheduling": 0,
+                "starting": 0,
+                "stopped": 0
+              }
+            },
+            "id": "8288a4c2-02e1-43fb-9ce7-4923f3374444",
+            "kind": "full_auto",
+            "last_updated_at": "2026-12-16T01:29:06.892Z",
+            "progress": {
+              "current_step": 1,
+              "total_instances": 1,
+              "total_steps": 1,
+              "updated_instances": 1,
+              "version_distribution": {
+                "current_version_instances": 0,
+                "target_version_instances": 1,
+                "target_version_percentage": 100
+              }
+            },
+            "status": "completed",
+            "steps": [
+              {
+                "completed_at": "2026-12-16T01:29:52.071000064Z",
+                "description": "Rollout to 100% of instances",
+                "id": 1,
+                "reason": "current step(id=1) has the required target instances. moving this step to completed.",
+                "started_at": "2026-12-16T01:29:06.892Z",
+                "status": "completed",
+                "step_size": {
+                  "percentage": 100
+                }
+              }
+            ],
+            "strategy": "rolling",
+            "target_configuration": {
+              "disk": {
+                "size": "2GB",
+                "size_mb": 2000
+              },
+              "image": "redacted-1",
+              "memory": "256MiB",
+              "memory_mib": 256,
+              "vcpu": 0.0625
+            },
+            "target_version": 2
+          }
+        ],
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-container-application-1 list-instances",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/containers/applications/a031a0b5-2d80-4ddb-8f34-203d9f6dd292/rollouts"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "instances": [
+            {
+              "application_id": "a031a0b5-2d80-4ddb-8f34-203d9f6dd292",
+              "id": "c4a385ce8ad56a0e3723caf51fa5eee562435d03aee109eca169cdf2227bd80d",
+              "image": "redacted-1",
+              "name": "one",
+              "status": {
+                "state": "inactive",
+                "updated_at": "2026-12-16T01:35:00Z"
+              }
+            }
+          ]
+        },
+        "result_info": {},
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-container-application-1 list-instances",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/containers/applications/a031a0b5-2d80-4ddb-8f34-203d9f6dd292/instances"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [
+          {
+            "account_id": "0123456789abcdef0123456789abcdef",
+            "configuration": {
+              "command": [],
+              "disk": {
+                "size": "2GB",
+                "size_mb": 2000
+              },
+              "entrypoint": [],
+              "image": "redacted-1",
+              "memory": "256MiB",
+              "memory_mib": 256,
+              "network": {
+                "assign_ipv4": "none",
+                "assign_ipv6": "none",
+                "mode": "private"
+              },
+              "runtime": "firecracker",
+              "vcpu": 0.0625
+            },
+            "constraints": {
+              "tiers": [
+                1,
+                2
+              ]
+            },
+            "created_at": "2026-12-16T01:28:29.496999936Z",
+            "durable_objects": {
+              "namespace_id": "aa9aef5b9afc47aebf2d5163edb0d9f2"
+            },
+            "health": {
+              "errors": [],
+              "instances": {
+                "active": 0,
+                "assigned": 0,
+                "failed": 0,
+                "healthy": 1,
+                "scheduling": 0,
+                "starting": 0,
+                "stopped": 0
+              }
+            },
+            "id": "a031a0b5-2d80-4ddb-8f34-203d9f6dd292",
+            "instances": 1,
+            "max_instances": 1,
+            "name": "monk-test-containers-monktestcontainer",
+            "network": {
+              "bandwidth_limit_mbps": 100
+            },
+            "rollout_active_grace_period": 0,
+            "scheduling_policy": "default",
+            "updated_at": "2026-12-16T01:29:51.884Z",
+            "version": 2
+          }
+        ],
+        "result_info": {},
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-container-application-1 get-cost-estimate",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/containers/applications?name=monk-test-containers-monktestcontainer"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [
+          {
+            "account_id": "0123456789abcdef0123456789abcdef",
+            "configuration": {
+              "command": [],
+              "disk": {
+                "size": "2GB",
+                "size_mb": 2000
+              },
+              "entrypoint": [],
+              "image": "redacted-1",
+              "memory": "256MiB",
+              "memory_mib": 256,
+              "network": {
+                "assign_ipv4": "none",
+                "assign_ipv6": "none",
+                "mode": "private"
+              },
+              "runtime": "firecracker",
+              "vcpu": 0.0625
+            },
+            "constraints": {
+              "tiers": [
+                1,
+                2
+              ]
+            },
+            "created_at": "2026-12-16T01:28:29.496999936Z",
+            "durable_objects": {
+              "namespace_id": "aa9aef5b9afc47aebf2d5163edb0d9f2"
+            },
+            "health": {
+              "errors": [],
+              "instances": {
+                "active": 0,
+                "assigned": 0,
+                "failed": 0,
+                "healthy": 1,
+                "scheduling": 0,
+                "starting": 0,
+                "stopped": 0
+              }
+            },
+            "id": "a031a0b5-2d80-4ddb-8f34-203d9f6dd292",
+            "instances": 1,
+            "max_instances": 1,
+            "name": "monk-test-containers-monktestcontainer",
+            "network": {
+              "bandwidth_limit_mbps": 100
+            },
+            "rollout_active_grace_period": 0,
+            "scheduling_policy": "default",
+            "updated_at": "2026-12-16T01:29:51.884Z",
+            "version": 2
+          }
+        ],
+        "result_info": {},
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-container-application-1 costs",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/containers/applications?name=monk-test-containers-monktestcontainer"
+    }
+  ],
+  "recorded": "2026-12-16T01:35:57Z",
+  "vars": {
+    "CLOUDFLARE_ACCOUNT_ID": "0123456789abcdef0123456789abcdef"
+  }
+}
