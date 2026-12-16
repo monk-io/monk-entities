@@ -126,6 +126,10 @@ wrangler-deploy:
             echo "$BINDINGS_JSON" | jq -r '.r2 // [] | .[] | "[[r2_buckets]]\nbinding = \"\(.name)\"\nbucket_name = \"\(.bucket_name)\""'
             # KV namespaces
             echo "$BINDINGS_JSON" | jq -r '.kv // [] | .[] | "[[kv_namespaces]]\nbinding = \"\(.name)\"\nid = \"\(.namespace_id)\""'
+            # D1 databases (cloudflare-d1-database: state.id, state.name)
+            echo "$BINDINGS_JSON" | jq -r '.d1 // [] | .[] | "[[d1_databases]]\nbinding = \(.name | tojson)\ndatabase_name = \(.database_name | tojson)\ndatabase_id = \(.database_id | tojson)"'
+            # Hyperdrive configs (cloudflare-hyperdrive-config: state.id)
+            echo "$BINDINGS_JSON" | jq -r '.hyperdrive // [] | .[] | "[[hyperdrive]]\nbinding = \(.name | tojson)\nid = \(.id | tojson)"'
             # Queue producers
             echo "$BINDINGS_JSON" | jq -r '.queues // [] | .[] | "[[queues.producers]]\nbinding = \"\(.name)\"\nqueue = \"\(.queue_name)\""'
             # Durable Object bindings

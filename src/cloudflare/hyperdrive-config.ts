@@ -107,10 +107,8 @@ interface HyperdriveConfig {
  *
  * ## Binding it to a Worker
  * A Worker binds Hyperdrive with `[[hyperdrive]] binding, id` in
- * wrangler.toml. `cloudflare/wrangler-deploy`'s `bindings-json` has no
- * Hyperdrive entry yet (it writes vars, r2, kv, queues and durable_objects
- * only), so bind it in a wrangler.toml the bundle carries, or extend the
- * runnable with `{"hyperdrive": [{"name": "DB", "id": "<state.id>"}]}`.
+ * wrangler.toml; `cloudflare/wrangler-deploy` writes it from `bindings-json`:
+ * `{"hyperdrive": [{"name": "DB", "id": "<state.id>"}]}`.
  *
  * ## Composing with Other Entities
  * Works with:

@@ -9,11 +9,9 @@ namespace: cloudflare-hyperdrive-example
 # After changing it, send the new value to Cloudflare:
 #   monk do cloudflare-hyperdrive-example/db-pool/update-password
 #
-# Binding it to a Worker: cloudflare/wrangler-deploy's bindings-json has no
-# Hyperdrive entry yet, so add to the wrangler.toml your bundle carries
-#   [[hyperdrive]]
-#   binding = "DB"
-#   id = "<state.id of this entity: monk describe cloudflare-hyperdrive-example/db-pool>"
+# Binding it to a Worker: give cloudflare/wrangler-deploy
+#   bindings-json: '{"hyperdrive": [{"name": "DB", "id": "<state.id>"}]}'
+# with the ID from this entity's state (monk describe cloudflare-hyperdrive-example/db-pool).
 
 db-pool:
   defines: cloudflare/cloudflare-hyperdrive-config
