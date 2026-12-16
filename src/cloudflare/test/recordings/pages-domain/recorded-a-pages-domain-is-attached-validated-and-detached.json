@@ -1,0 +1,701 @@
+{
+  "interactions": [
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [
+          {
+            "code": 8000007,
+            "message": "Project not found. The specified project name does not match any of your existing projects."
+          }
+        ],
+        "messages": [],
+        "result": null,
+        "success": false
+      },
+      "status": 404,
+      "step": "cloudflare-pages-project-1 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/pages/projects/monk-test-pages-project"
+    },
+    {
+      "body": {
+        "name": "monk-test-pages-project",
+        "production_branch": "main"
+      },
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "POST",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "build_config": {
+            "web_analytics_tag": null,
+            "web_analytics_token": null
+          },
+          "canonical_deployment": null,
+          "created_on": "2026-12-16T01:33:13.336216Z",
+          "deployment_configs": {
+            "preview": {
+              "always_use_latest_compatibility_date": false,
+              "build_image_major_version": 3,
+              "compatibility_date": "2026-12-16",
+              "compatibility_flags": [],
+              "env_vars": null,
+              "fail_open": true,
+              "usage_model": "standard"
+            },
+            "production": {
+              "always_use_latest_compatibility_date": false,
+              "build_image_major_version": 3,
+              "compatibility_date": "2026-12-16",
+              "compatibility_flags": [],
+              "env_vars": null,
+              "fail_open": true,
+              "usage_model": "standard"
+            }
+          },
+          "domains": [
+            "monk-test-pages-project.pages.dev"
+          ],
+          "framework": "",
+          "framework_version": "",
+          "id": "acc3c3ce-7e1b-4120-9475-ecad47746183",
+          "latest_deployment": null,
+          "name": "monk-test-pages-project",
+          "preview_script_name": "pages-worker--26860083-preview",
+          "production_branch": "main",
+          "production_script_name": "pages-worker--26860083-production",
+          "subdomain": "monk-test-pages-project.pages.dev",
+          "uses_functions": null
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-pages-project-1 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/pages/projects"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "build_config": {
+            "web_analytics_tag": null,
+            "web_analytics_token": null
+          },
+          "canonical_deployment": null,
+          "created_on": "2026-12-16T01:33:13.336216Z",
+          "deployment_configs": {
+            "preview": {
+              "always_use_latest_compatibility_date": false,
+              "build_image_major_version": 3,
+              "compatibility_date": "2026-12-16",
+              "compatibility_flags": [],
+              "env_vars": null,
+              "fail_open": true,
+              "usage_model": "standard"
+            },
+            "production": {
+              "always_use_latest_compatibility_date": false,
+              "build_image_major_version": 3,
+              "compatibility_date": "2026-12-16",
+              "compatibility_flags": [],
+              "env_vars": null,
+              "fail_open": true,
+              "usage_model": "standard"
+            }
+          },
+          "domains": [
+            "monk-test-pages-project.pages.dev"
+          ],
+          "framework": "",
+          "framework_version": "",
+          "id": "acc3c3ce-7e1b-4120-9475-ecad47746183",
+          "latest_deployment": null,
+          "name": "monk-test-pages-project",
+          "preview_script_name": "pages-worker--26860083-preview",
+          "production_branch": "main",
+          "production_script_name": "pages-worker--26860083-production",
+          "subdomain": "monk-test-pages-project.pages.dev",
+          "uses_functions": null
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-pages-project-1 check-readiness",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/pages/projects/monk-test-pages-project"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [
+          {
+            "account": {
+              "id": "0123456789abcdef0123456789abcdef",
+              "name": "Test Account"
+            },
+            "activated_on": "2024-11-22T10:54:18.177829Z",
+            "created_on": "2024-11-22T10:17:03.396815Z",
+            "development_mode": 0,
+            "id": "ef1ff36440e565b8675c5afe8bfa29e4",
+            "meta": {
+              "custom_certificate_quota": 0,
+              "page_rule_quota": 3,
+              "phishing_detected": false,
+              "step": 2
+            },
+            "modified_on": "2024-11-22T10:54:18.177829Z",
+            "name": "sonaric.xyz",
+            "name_servers": [
+              "donna.ns.cloudflare.com",
+              "hank.ns.cloudflare.com"
+            ],
+            "original_dnshost": null,
+            "original_name_servers": [
+              "ns37.domaincontrol.com",
+              "ns38.domaincontrol.com"
+            ],
+            "original_registrar": null,
+            "owner": {
+              "email": null,
+              "id": null,
+              "type": "redacted-2"
+            },
+            "paused": false,
+            "permissions": [
+              "#zone:read",
+              "#zone_settings:read",
+              "#zone_settings:edit",
+              "#worker:edit",
+              "#worker:read",
+              "#ssl:edit",
+              "#ssl:read",
+              "#dns_records:edit",
+              "#dns_records:read"
+            ],
+            "plan": {
+              "can_subscribe": false,
+              "currency": "USD",
+              "externally_managed": false,
+              "frequency": "",
+              "id": "0feeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+              "is_subscribed": false,
+              "legacy_discount": false,
+              "legacy_id": "free",
+              "name": "Free Website",
+              "price": 0
+            },
+            "status": "active",
+            "tenant": {
+              "id": null,
+              "name": null
+            },
+            "tenant_unit": {
+              "id": null
+            },
+            "type": "full",
+            "vanity_name_servers": [],
+            "vanity_name_servers_ips": null
+          }
+        ],
+        "result_info": {
+          "count": 1,
+          "page": 1,
+          "per_page": 50,
+          "total_count": 1,
+          "total_pages": 1
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-dns-record-2 create",
+      "url": "https://api.cloudflare.com/client/v4/zones?name=sonaric.xyz\u0026per_page=50\u0026page=1"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [],
+        "result_info": {
+          "count": 0,
+          "page": 1,
+          "per_page": 50,
+          "total_count": 0,
+          "total_pages": 1
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-dns-record-2 create",
+      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/dns_records?type=CNAME\u0026name=monk-test-pages.sonaric.xyz\u0026per_page=50\u0026page=1"
+    },
+    {
+      "body": {
+        "comment": "monk.io/owner=templates/local/enttest/cloudflare-dns-record-2",
+        "content": "monk-test-pages-project.pages.dev",
+        "name": "monk-test-pages.sonaric.xyz",
+        "proxied": true,
+        "ttl": 1,
+        "type": "CNAME"
+      },
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "POST",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "comment": "monk.io/owner=templates/local/enttest/cloudflare-dns-record-2",
+          "comment_modified_on": "2026-12-16T01:33:16.145136Z",
+          "content": "monk-test-pages-project.pages.dev",
+          "created_on": "2026-12-16T01:33:16.145136Z",
+          "id": "7281d5f3d18d62d7b0ed5ce4d83eab6e",
+          "meta": {},
+          "modified_on": "2026-12-16T01:33:16.145136Z",
+          "name": "monk-test-pages.sonaric.xyz",
+          "proxiable": true,
+          "proxied": true,
+          "settings": {
+            "flatten_cname": false
+          },
+          "tags": [],
+          "ttl": 1,
+          "type": "CNAME"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-dns-record-2 create",
+      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/dns_records"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [
+          {
+            "code": 8000021,
+            "message": "The domain you have requested does not exist. Add a custom domain to your Pages project before continuing."
+          }
+        ],
+        "messages": [],
+        "result": null,
+        "success": false
+      },
+      "status": 404,
+      "step": "cloudflare-pages-domain-3 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/pages/projects/monk-test-pages-project/domains/monk-test-pages.sonaric.xyz"
+    },
+    {
+      "body": {
+        "name": "monk-test-pages.sonaric.xyz"
+      },
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "POST",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "certificate_authority": "google",
+          "created_on": "2026-12-16T01:33:17.680404Z",
+          "domain_id": "4c9dc38f-c072-4adf-be60-24b2ece8e68f",
+          "id": "4c9dc38f-c072-4adf-be60-24b2ece8e68f",
+          "name": "monk-test-pages.sonaric.xyz",
+          "status": "initializing",
+          "validation_data": {
+            "method": "http",
+            "status": "initializing"
+          },
+          "verification_data": {
+            "status": "pending"
+          },
+          "zone_tag": "ef1ff36440e565b8675c5afe8bfa29e4"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-pages-domain-3 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/pages/projects/monk-test-pages-project/domains"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "certificate_authority": "google",
+          "created_on": "2026-12-16T01:33:17.680404Z",
+          "domain_id": "4c9dc38f-c072-4adf-be60-24b2ece8e68f",
+          "id": "4c9dc38f-c072-4adf-be60-24b2ece8e68f",
+          "name": "monk-test-pages.sonaric.xyz",
+          "status": "initializing",
+          "validation_data": {
+            "method": "http",
+            "status": "initializing"
+          },
+          "verification_data": {
+            "error_message": "CNAME record not set",
+            "status": "pending"
+          },
+          "zone_tag": "ef1ff36440e565b8675c5afe8bfa29e4"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-pages-domain-3 check-readiness",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/pages/projects/monk-test-pages-project/domains/monk-test-pages.sonaric.xyz"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "certificate_authority": "google",
+          "created_on": "2026-12-16T01:33:17.680404Z",
+          "domain_id": "4c9dc38f-c072-4adf-be60-24b2ece8e68f",
+          "id": "4c9dc38f-c072-4adf-be60-24b2ece8e68f",
+          "name": "monk-test-pages.sonaric.xyz",
+          "status": "pending",
+          "validation_data": {
+            "method": "http",
+            "status": "pending"
+          },
+          "verification_data": {
+            "error_message": "CNAME record not set",
+            "status": "pending"
+          },
+          "zone_tag": "ef1ff36440e565b8675c5afe8bfa29e4"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-pages-domain-3 check-readiness",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/pages/projects/monk-test-pages-project/domains/monk-test-pages.sonaric.xyz"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "certificate_authority": "google",
+          "created_on": "2026-12-16T01:33:17.680404Z",
+          "domain_id": "4c9dc38f-c072-4adf-be60-24b2ece8e68f",
+          "id": "4c9dc38f-c072-4adf-be60-24b2ece8e68f",
+          "name": "monk-test-pages.sonaric.xyz",
+          "status": "pending",
+          "validation_data": {
+            "method": "http",
+            "status": "active"
+          },
+          "verification_data": {
+            "error_message": "CNAME record not set",
+            "status": "pending"
+          },
+          "zone_tag": "ef1ff36440e565b8675c5afe8bfa29e4"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-pages-domain-3 check-readiness",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/pages/projects/monk-test-pages-project/domains/monk-test-pages.sonaric.xyz"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "certificate_authority": "google",
+          "created_on": "2026-12-16T01:33:17.680404Z",
+          "domain_id": "4c9dc38f-c072-4adf-be60-24b2ece8e68f",
+          "id": "4c9dc38f-c072-4adf-be60-24b2ece8e68f",
+          "name": "monk-test-pages.sonaric.xyz",
+          "status": "pending",
+          "validation_data": {
+            "method": "http",
+            "status": "active"
+          },
+          "verification_data": {
+            "error_message": "CNAME record not set",
+            "status": "pending"
+          },
+          "zone_tag": "ef1ff36440e565b8675c5afe8bfa29e4"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-pages-domain-3 check-readiness",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/pages/projects/monk-test-pages-project/domains/monk-test-pages.sonaric.xyz"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "certificate_authority": "google",
+          "created_on": "2026-12-16T01:33:17.680404Z",
+          "domain_id": "4c9dc38f-c072-4adf-be60-24b2ece8e68f",
+          "id": "4c9dc38f-c072-4adf-be60-24b2ece8e68f",
+          "name": "monk-test-pages.sonaric.xyz",
+          "status": "pending",
+          "validation_data": {
+            "method": "http",
+            "status": "active"
+          },
+          "verification_data": {
+            "error_message": "CNAME record not set",
+            "status": "pending"
+          },
+          "zone_tag": "ef1ff36440e565b8675c5afe8bfa29e4"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-pages-domain-3 check-readiness",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/pages/projects/monk-test-pages-project/domains/monk-test-pages.sonaric.xyz"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "certificate_authority": "google",
+          "created_on": "2026-12-16T01:33:17.680404Z",
+          "domain_id": "4c9dc38f-c072-4adf-be60-24b2ece8e68f",
+          "id": "4c9dc38f-c072-4adf-be60-24b2ece8e68f",
+          "name": "monk-test-pages.sonaric.xyz",
+          "status": "pending",
+          "validation_data": {
+            "method": "http",
+            "status": "active"
+          },
+          "verification_data": {
+            "error_message": "CNAME record not set",
+            "status": "pending"
+          },
+          "zone_tag": "ef1ff36440e565b8675c5afe8bfa29e4"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-pages-domain-3 check-readiness",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/pages/projects/monk-test-pages-project/domains/monk-test-pages.sonaric.xyz"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "certificate_authority": "google",
+          "created_on": "2026-12-16T01:33:17.680404Z",
+          "domain_id": "4c9dc38f-c072-4adf-be60-24b2ece8e68f",
+          "id": "4c9dc38f-c072-4adf-be60-24b2ece8e68f",
+          "name": "monk-test-pages.sonaric.xyz",
+          "status": "active",
+          "validation_data": {
+            "method": "http",
+            "status": "active"
+          },
+          "verification_data": {
+            "status": "active"
+          },
+          "zone_tag": "ef1ff36440e565b8675c5afe8bfa29e4"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-pages-domain-3 check-readiness",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/pages/projects/monk-test-pages-project/domains/monk-test-pages.sonaric.xyz"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "certificate_authority": "google",
+          "created_on": "2026-12-16T01:33:17.680404Z",
+          "domain_id": "4c9dc38f-c072-4adf-be60-24b2ece8e68f",
+          "id": "4c9dc38f-c072-4adf-be60-24b2ece8e68f",
+          "name": "monk-test-pages.sonaric.xyz",
+          "status": "active",
+          "validation_data": {
+            "method": "http",
+            "status": "active"
+          },
+          "verification_data": {
+            "status": "active"
+          },
+          "zone_tag": "ef1ff36440e565b8675c5afe8bfa29e4"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-pages-domain-3 update",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/pages/projects/monk-test-pages-project/domains/monk-test-pages.sonaric.xyz"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "certificate_authority": "google",
+          "created_on": "2026-12-16T01:33:17.680404Z",
+          "domain_id": "4c9dc38f-c072-4adf-be60-24b2ece8e68f",
+          "id": "4c9dc38f-c072-4adf-be60-24b2ece8e68f",
+          "name": "monk-test-pages.sonaric.xyz",
+          "status": "active",
+          "validation_data": {
+            "method": "http",
+            "status": "active"
+          },
+          "verification_data": {
+            "status": "active"
+          },
+          "zone_tag": "ef1ff36440e565b8675c5afe8bfa29e4"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-pages-domain-3 retry-validation",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/pages/projects/monk-test-pages-project/domains/monk-test-pages.sonaric.xyz"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "certificate_authority": "google",
+          "created_on": "2026-12-16T01:33:17.680404Z",
+          "domain_id": "4c9dc38f-c072-4adf-be60-24b2ece8e68f",
+          "id": "4c9dc38f-c072-4adf-be60-24b2ece8e68f",
+          "name": "monk-test-pages.sonaric.xyz",
+          "status": "active",
+          "validation_data": {
+            "method": "http",
+            "status": "active"
+          },
+          "verification_data": {
+            "status": "active"
+          },
+          "zone_tag": "ef1ff36440e565b8675c5afe8bfa29e4"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-pages-domain-3 get-info",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/pages/projects/monk-test-pages-project/domains/monk-test-pages.sonaric.xyz"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "DELETE",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": null,
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-pages-domain-3 purge",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/pages/projects/monk-test-pages-project/domains/monk-test-pages.sonaric.xyz"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "DELETE",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "id": "7281d5f3d18d62d7b0ed5ce4d83eab6e"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-dns-record-2 purge",
+      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/dns_records/7281d5f3d18d62d7b0ed5ce4d83eab6e"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "DELETE",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": null,
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-pages-project-1 purge",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/pages/projects/monk-test-pages-project"
+    }
+  ],
+  "recorded": "2026-12-16T01:33:11Z",
+  "vars": {
+    "CLOUDFLARE_TEST_ZONE": "sonaric.xyz"
+  }
+}

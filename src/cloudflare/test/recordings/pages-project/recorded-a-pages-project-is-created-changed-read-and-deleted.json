@@ -1,0 +1,467 @@
+{
+  "interactions": [
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [
+          {
+            "code": 8000007,
+            "message": "Project not found. The specified project name does not match any of your existing projects."
+          }
+        ],
+        "messages": [],
+        "result": null,
+        "success": false
+      },
+      "status": 404,
+      "step": "cloudflare-pages-project-1 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/pages/projects/monk-test-pages-project"
+    },
+    {
+      "body": {
+        "deployment_configs": {
+          "production": {
+            "env_vars": {
+              "PUBLIC_GREETING": {
+                "type": "plain_text",
+                "value": "hello"
+              }
+            }
+          }
+        },
+        "name": "monk-test-pages-project",
+        "production_branch": "main"
+      },
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "POST",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "build_config": {
+            "web_analytics_tag": null,
+            "web_analytics_token": null
+          },
+          "canonical_deployment": null,
+          "created_on": "2026-12-16T01:27:15.719014Z",
+          "deployment_configs": {
+            "preview": {
+              "always_use_latest_compatibility_date": false,
+              "build_image_major_version": 3,
+              "compatibility_date": "2026-12-16",
+              "compatibility_flags": [],
+              "env_vars": null,
+              "fail_open": true,
+              "usage_model": "standard"
+            },
+            "production": {
+              "always_use_latest_compatibility_date": false,
+              "build_image_major_version": 3,
+              "compatibility_date": "2026-12-16",
+              "compatibility_flags": [],
+              "env_vars": {
+                "PUBLIC_GREETING": {
+                  "type": "plain_text",
+                  "value": "hello"
+                }
+              },
+              "fail_open": true,
+              "usage_model": "standard"
+            }
+          },
+          "domains": [
+            "monk-test-pages-project.pages.dev"
+          ],
+          "framework": "",
+          "framework_version": "",
+          "id": "8cf4b636-9470-4a3e-b292-f7e65813634f",
+          "latest_deployment": null,
+          "name": "monk-test-pages-project",
+          "preview_script_name": "pages-worker--26859750-preview",
+          "production_branch": "main",
+          "production_script_name": "pages-worker--26859750-production",
+          "subdomain": "monk-test-pages-project.pages.dev",
+          "uses_functions": null
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-pages-project-1 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/pages/projects"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "build_config": {
+            "web_analytics_tag": null,
+            "web_analytics_token": null
+          },
+          "canonical_deployment": null,
+          "created_on": "2026-12-16T01:27:15.719014Z",
+          "deployment_configs": {
+            "preview": {
+              "always_use_latest_compatibility_date": false,
+              "build_image_major_version": 3,
+              "compatibility_date": "2026-12-16",
+              "compatibility_flags": [],
+              "env_vars": null,
+              "fail_open": true,
+              "usage_model": "standard"
+            },
+            "production": {
+              "always_use_latest_compatibility_date": false,
+              "build_image_major_version": 3,
+              "compatibility_date": "2026-12-16",
+              "compatibility_flags": [],
+              "env_vars": {
+                "PUBLIC_GREETING": {
+                  "type": "plain_text",
+                  "value": "hello"
+                }
+              },
+              "fail_open": true,
+              "usage_model": "standard"
+            }
+          },
+          "domains": [
+            "monk-test-pages-project.pages.dev"
+          ],
+          "framework": "",
+          "framework_version": "",
+          "id": "8cf4b636-9470-4a3e-b292-f7e65813634f",
+          "latest_deployment": null,
+          "name": "monk-test-pages-project",
+          "preview_script_name": "pages-worker--26859750-preview",
+          "production_branch": "main",
+          "production_script_name": "pages-worker--26859750-production",
+          "subdomain": "monk-test-pages-project.pages.dev",
+          "uses_functions": null
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-pages-project-1 check-readiness",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/pages/projects/monk-test-pages-project"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "build_config": {
+            "web_analytics_tag": null,
+            "web_analytics_token": null
+          },
+          "canonical_deployment": null,
+          "created_on": "2026-12-16T01:27:15.719014Z",
+          "deployment_configs": {
+            "preview": {
+              "always_use_latest_compatibility_date": false,
+              "build_image_major_version": 3,
+              "compatibility_date": "2026-12-16",
+              "compatibility_flags": [],
+              "env_vars": null,
+              "fail_open": true,
+              "usage_model": "standard"
+            },
+            "production": {
+              "always_use_latest_compatibility_date": false,
+              "build_image_major_version": 3,
+              "compatibility_date": "2026-12-16",
+              "compatibility_flags": [],
+              "env_vars": {
+                "PUBLIC_GREETING": {
+                  "type": "plain_text",
+                  "value": "hello"
+                }
+              },
+              "fail_open": true,
+              "usage_model": "standard"
+            }
+          },
+          "domains": [
+            "monk-test-pages-project.pages.dev"
+          ],
+          "framework": "",
+          "framework_version": "",
+          "id": "8cf4b636-9470-4a3e-b292-f7e65813634f",
+          "latest_deployment": null,
+          "name": "monk-test-pages-project",
+          "preview_script_name": "pages-worker--26859750-preview",
+          "production_branch": "main",
+          "production_script_name": "pages-worker--26859750-production",
+          "subdomain": "monk-test-pages-project.pages.dev",
+          "uses_functions": null
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-pages-project-1 update",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/pages/projects/monk-test-pages-project"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "build_config": {
+            "web_analytics_tag": null,
+            "web_analytics_token": null
+          },
+          "canonical_deployment": null,
+          "created_on": "2026-12-16T01:27:15.719014Z",
+          "deployment_configs": {
+            "preview": {
+              "always_use_latest_compatibility_date": false,
+              "build_image_major_version": 3,
+              "compatibility_date": "2026-12-16",
+              "compatibility_flags": [],
+              "env_vars": null,
+              "fail_open": true,
+              "usage_model": "standard"
+            },
+            "production": {
+              "always_use_latest_compatibility_date": false,
+              "build_image_major_version": 3,
+              "compatibility_date": "2026-12-16",
+              "compatibility_flags": [],
+              "env_vars": {
+                "PUBLIC_GREETING": {
+                  "type": "plain_text",
+                  "value": "hello"
+                }
+              },
+              "fail_open": true,
+              "usage_model": "standard"
+            }
+          },
+          "domains": [
+            "monk-test-pages-project.pages.dev"
+          ],
+          "framework": "",
+          "framework_version": "",
+          "id": "8cf4b636-9470-4a3e-b292-f7e65813634f",
+          "latest_deployment": null,
+          "name": "monk-test-pages-project",
+          "preview_script_name": "pages-worker--26859750-preview",
+          "production_branch": "main",
+          "production_script_name": "pages-worker--26859750-production",
+          "subdomain": "monk-test-pages-project.pages.dev",
+          "uses_functions": null
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-pages-project-1 update",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/pages/projects/monk-test-pages-project"
+    },
+    {
+      "body": {
+        "deployment_configs": {
+          "preview": {
+            "env_vars": {
+              "PUBLIC_GREETING": {
+                "type": "plain_text",
+                "value": "preview"
+              }
+            }
+          },
+          "production": {
+            "env_vars": {
+              "PUBLIC_GREETING": {
+                "type": "plain_text",
+                "value": "hi"
+              }
+            }
+          }
+        },
+        "production_branch": "release"
+      },
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "PATCH",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "build_config": {
+            "web_analytics_tag": null,
+            "web_analytics_token": null
+          },
+          "canonical_deployment": null,
+          "created_on": "2026-12-16T01:27:15.719014Z",
+          "deployment_configs": {
+            "preview": {
+              "always_use_latest_compatibility_date": false,
+              "build_image_major_version": 3,
+              "compatibility_date": "2026-12-16",
+              "compatibility_flags": [],
+              "env_vars": {
+                "PUBLIC_GREETING": {
+                  "type": "plain_text",
+                  "value": "preview"
+                }
+              },
+              "fail_open": true,
+              "usage_model": "standard"
+            },
+            "production": {
+              "always_use_latest_compatibility_date": false,
+              "build_image_major_version": 3,
+              "compatibility_date": "2026-12-16",
+              "compatibility_flags": [],
+              "env_vars": {
+                "PUBLIC_GREETING": {
+                  "type": "plain_text",
+                  "value": "hi"
+                }
+              },
+              "fail_open": true,
+              "usage_model": "standard"
+            }
+          },
+          "domains": [
+            "monk-test-pages-project.pages.dev"
+          ],
+          "framework": "",
+          "framework_version": "",
+          "id": "8cf4b636-9470-4a3e-b292-f7e65813634f",
+          "latest_deployment": null,
+          "name": "monk-test-pages-project",
+          "preview_script_name": "pages-worker--26859750-preview",
+          "production_branch": "release",
+          "production_script_name": "pages-worker--26859750-production",
+          "subdomain": "monk-test-pages-project.pages.dev",
+          "uses_functions": null
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-pages-project-1 update",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/pages/projects/monk-test-pages-project"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [],
+        "result_info": {
+          "count": 0,
+          "page": 1,
+          "per_page": 25,
+          "total_count": 0,
+          "total_pages": 0
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-pages-project-1 list-deployments",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/pages/projects/monk-test-pages-project/deployments"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "build_config": {
+            "web_analytics_tag": null,
+            "web_analytics_token": null
+          },
+          "canonical_deployment": null,
+          "created_on": "2026-12-16T01:27:15.719014Z",
+          "deployment_configs": {
+            "preview": {
+              "always_use_latest_compatibility_date": false,
+              "build_image_major_version": 3,
+              "compatibility_date": "2026-12-16",
+              "compatibility_flags": [],
+              "env_vars": {
+                "PUBLIC_GREETING": {
+                  "type": "plain_text",
+                  "value": "preview"
+                }
+              },
+              "fail_open": true,
+              "usage_model": "standard"
+            },
+            "production": {
+              "always_use_latest_compatibility_date": false,
+              "build_image_major_version": 3,
+              "compatibility_date": "2026-12-16",
+              "compatibility_flags": [],
+              "env_vars": {
+                "PUBLIC_GREETING": {
+                  "type": "plain_text",
+                  "value": "hi"
+                }
+              },
+              "fail_open": true,
+              "usage_model": "standard"
+            }
+          },
+          "domains": [
+            "monk-test-pages-project.pages.dev"
+          ],
+          "framework": "",
+          "framework_version": "",
+          "id": "8cf4b636-9470-4a3e-b292-f7e65813634f",
+          "latest_deployment": null,
+          "name": "monk-test-pages-project",
+          "preview_script_name": "pages-worker--26859750-preview",
+          "production_branch": "release",
+          "production_script_name": "pages-worker--26859750-production",
+          "subdomain": "monk-test-pages-project.pages.dev",
+          "uses_functions": null
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-pages-project-1 get-info",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/pages/projects/monk-test-pages-project"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "DELETE",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": null,
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-pages-project-1 purge",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/pages/projects/monk-test-pages-project"
+    }
+  ],
+  "recorded": "2026-12-16T01:27:14Z"
+}

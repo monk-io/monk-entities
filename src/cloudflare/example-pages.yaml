@@ -1,16 +1,21 @@
 namespace: cloudflare-pages-example
 
-# Cloudflare Pages: project + custom domain + Pages deploy runnable.
+# Cloudflare Pages: project + custom domain (with its DNS record) + Pages
+# deploy runnable.
 #
-# The project entity reserves the project name as a direct-upload Pages
-# resource; code is uploaded by the inheriting wrangler-pages-deploy
-# runnable, which mounts a blob containing the built site.
+# The project entity makes a direct-upload Pages project; code is uploaded by
+# the inheriting wrangler-pages-deploy runnable, which mounts a blob
+# containing the built site. The account is read from the
+# cloudflare-account-id secret (or set account_id).
 #
-# Replace the placeholders and the `blobs://...` source-path before use.
+# A project or domain someone else made is refused unless the entity sets
+# adopt: true (Monk then never changes or deletes it). Deleting the project
+# or domain entity leaves them in place unless allow_destructive_delete: true.
+#
+# Replace the placeholders and the blob name before use.
 
 project:
-  defines: cloudflare/pages-project
-  account_id: <- secret("cloudflare-account-id")
+  defines: cloudflare/cloudflare-pages-project
   name: my-site
   production_branch: main
   production_env_vars:
@@ -19,23 +24,45 @@ project:
     cloudflare-api-token: true
     cloudflare-account-id: true
 
-# Custom domain bound to the project. Don't forget to also create a
-# cloudflare/dns-record pointing `app.example.com` → `my-site.pages.dev`.
-app-domain:
-  defines: cloudflare/pages-domain
-  account_id: <- secret("cloudflare-account-id")
-  project_name: my-site
-  domain: app.example.com
+# The DNS record the custom domain needs: app.example.com -> my-site.pages.dev.
+app-record:
+  defines: cloudflare/cloudflare-dns-record
+  zone_name: example.com
+  record_type: CNAME
+  name: app
+  content: <- connection-target("project") entity-state get-member("subdomain")
+  proxied: true
   permitted-secrets:
     cloudflare-api-token: true
-    cloudflare-account-id: true
+  connections:
+    project:
+      runnable: cloudflare-pages-example/project
+      service: default
   depends:
     wait-for:
       runnables:
         - cloudflare-pages-example/project
 
-# Deploy runnable — inherits cloudflare/wrangler-pages-deploy and overrides
-# project-name + the blob containing the built site.
+# Custom domain bound to the project; ready once Cloudflare validates it.
+app-domain:
+  defines: cloudflare/cloudflare-pages-domain
+  project_name: <- connection-target("project") entity-state get-member("id")
+  domain: app.example.com
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+  connections:
+    project:
+      runnable: cloudflare-pages-example/project
+      service: default
+  depends:
+    wait-for:
+      runnables:
+        - cloudflare-pages-example/project
+        - cloudflare-pages-example/app-record
+
+# Deploy runnable: inherits cloudflare/wrangler-pages-deploy and overrides
+# project-name and the blob containing the built site.
 deploy:
   defines: runnable
   inherits: cloudflare/wrangler-pages-deploy
