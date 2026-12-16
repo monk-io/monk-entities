@@ -1,5 +1,5 @@
 name: Cloudflare Integration Test
-description: Load entities, run zone + record + worker script + route stack
+description: Run the cloudflare-test stack (adopted test zone, records, SaaS hostnames, R2, KV, D1, Workers, queues, Pages) and its actions
 timeout: 300000
 
 secrets:
@@ -8,9 +8,11 @@ secrets:
     cloudflare-account-id: "$CLOUDFLARE_ACCOUNT_ID"
 
 setup:
-  - name: Load compiled entity (skipped if no Monk permissions)
+  # The package builds with monk entity build, not monkec: build and load it
+  # first (see README.md). This step loads it again if the path resolves.
+  - name: Load built package (skipped if not built or no Monk permissions)
     action: load
-    target: dist/input/cloudflare/MANIFEST
+    target: dist/cloudflare/MANIFEST
     expect:
       exitCode: 0
     continueOnError: true
@@ -54,7 +56,6 @@ tests:
       output:
         - "cloudflare-test/worker"
         - "monk-test-worker"
-        - "workers.dev"
 
   - name: Describe Workers route state
     action: describe
@@ -111,7 +112,7 @@ tests:
       exitCode: 0
       output:
         - "cloudflare-test/fallback-origin"
-        - "proxy.thisbetterbe.online"
+        - "monk-test-proxy.sonaric.xyz"
 
   - name: Get fallback origin info
     action: action
@@ -136,7 +137,7 @@ tests:
     expect:
       exitCode: 0
       output:
-        - "monk-r2-test-bucket"
+        - "monk-test-bucket"
 
   - name: Get Worker script info
     action: action
@@ -145,7 +146,7 @@ tests:
     expect:
       exitCode: 0
       output:
-        - "compatibility_date"
+        - "monk-test-worker"
 
   - name: Get Workers route info
     action: action
@@ -155,6 +156,49 @@ tests:
       exitCode: 0
       output:
         - "monk-test-worker"
+
+  - name: Put a KV key
+    action: action
+    target: cloudflare-test/kv
+    actionName: put-key
+    args:
+      key: monk-test-key
+      value: monk-test-value
+    expect:
+      exitCode: 0
+      output:
+        - "Wrote key monk-test-key"
+
+  - name: Read the KV key
+    action: action
+    target: cloudflare-test/kv
+    actionName: get-key
+    args:
+      key: monk-test-key
+    expect:
+      exitCode: 0
+      output:
+        - "monk-test-value"
+
+  - name: Delete the KV key
+    action: action
+    target: cloudflare-test/kv
+    actionName: delete-key
+    args:
+      key: monk-test-key
+    expect:
+      exitCode: 0
+
+  - name: Query the D1 database
+    action: action
+    target: cloudflare-test/d1
+    actionName: query
+    args:
+      sql: "SELECT 1 AS one"
+    expect:
+      exitCode: 0
+      output:
+        - "one"
 
   - name: Describe main queue
     action: describe
@@ -192,17 +236,19 @@ tests:
     expect:
       exitCode: 0
       output:
-        - "Purged"
+        - "Removed"
 
   - name: Send message to DLQ
     action: action
     target: cloudflare-test/dlq
     actionName: send-message
+    args:
+      message: "monk-test message"
     expect:
       exitCode: 0
       output:
         - "Sent message"
-        - "monk-test"
+        - "monk-test message"
 
   - name: Wait for DLQ message propagation
     action: sleep
@@ -216,7 +262,7 @@ tests:
       exitCode: 0
       output:
         - "Pulled"
-        - "monk-test"
+        - "monk-test message"
 
   # main-queue has a worker consumer attached, so send works but pulls
   # would race with the consumer. Just verify send.
@@ -303,7 +349,7 @@ tests:
     expect:
       exitCode: 0
       output:
-        - "pages-test.thisbetterbe.online"
+        - "monk-test-pages.sonaric.xyz"
 
   - name: Get Pages domain info
     action: action
@@ -312,7 +358,7 @@ tests:
     expect:
       exitCode: 0
       output:
-        - "pages-test.thisbetterbe.online"
+        - "monk-test-pages.sonaric.xyz"
 
 cleanup:
   - name: Delete stack

@@ -88,8 +88,13 @@ namespace: cloudflare-test
 zone:
   defines: cloudflare/cloudflare-dns-zone
   name: example.com
+  # A zone you already have; use create: true instead for Monk to make it
+  adopt: true
   permitted-secrets:
     cloudflare-api-token: true
+  services:
+    data:
+      protocol: custom
 
 record:
   defines: cloudflare/cloudflare-dns-record
