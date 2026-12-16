@@ -146,6 +146,62 @@ test("settings the definition leaves out are left as the bucket has them", (t) =
   expect(api.state.changes.length).toBe(changes);
 });
 
+test("an empty rules list reaches the entity as no list, so it keeps the bucket's rules", (t) => {
+  const api = setup(t);
+  const b = make(t);
+  b.create();
+  b.redefine({ ...DEF, cors_rules: [], lifecycle_rules: [] });
+  b.update();
+  expect(bucket(api.state, "assets")?.cors).toEqual(CORS);
+});
+
+test("clear_cors_rules and clear_lifecycle_rules remove the bucket's rules and keep them removed", (t) => {
+  const api = setup(t);
+  const b = make(t);
+  b.create();
+  const clear: CloudflareR2BucketDefinition = { name: "assets", r2_dev_access: true, clear_cors_rules: true, clear_lifecycle_rules: true };
+  b.redefine(clear);
+  b.update();
+  expect(bucket(api.state, "assets")?.cors).toBeUndefined();
+  expect(bucket(api.state, "assets")?.lifecycle).toEqual([]);
+  if (!t.exploring) expect(b.output.join("\n")).toContain("Removed the CORS rules");
+
+  // Nothing left to remove: nothing is sent.
+  const changes = api.state.changes.length;
+  b.update();
+  expect(api.state.changes.length).toBe(changes);
+
+  // Rules put back outside Monk are removed again.
+  const live = bucket(api.state, "assets");
+  if (live) {
+    live.cors = CORS;
+    live.lifecycle = LIFECYCLE;
+  }
+  b.update();
+  expect(bucket(api.state, "assets")?.cors).toBeUndefined();
+  expect(bucket(api.state, "assets")?.lifecycle).toEqual([]);
+});
+
+test("a new bucket with clear_lifecycle_rules has not even the default multipart-abort rule", (t) => {
+  const api = setup(t);
+  const b = make(t, { name: "assets", clear_cors_rules: true, clear_lifecycle_rules: true });
+  b.create();
+  expect(bucket(api.state, "assets")?.lifecycle).toEqual([]);
+  expect(bucket(api.state, "assets")?.cors).toBeUndefined();
+});
+
+test("rules and the flag that clears them together are refused before anything is made", (t) => {
+  const api = setup(t);
+  expect(() => make(t, { ...DEF, clear_cors_rules: true }).create()).toThrow(/cors_rules or clear_cors_rules/);
+  expect(() => make(t, { ...DEF, clear_lifecycle_rules: true }).create()).toThrow(/lifecycle_rules or clear_lifecycle_rules/);
+  expect(buckets(api.state).size).toBe(0);
+  const b = make(t);
+  b.create();
+  b.redefine({ ...DEF, clear_cors_rules: true });
+  expect(() => b.update()).toThrow(/cors_rules or clear_cors_rules/);
+  expect(bucket(api.state, "assets")?.cors).toEqual(CORS);
+});
+
 test("a bucket deleted outside Monk is made again", (t) => {
   const api = setup(t);
   const b = make(t);

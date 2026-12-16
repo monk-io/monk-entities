@@ -125,7 +125,12 @@ export function routes(st: CFState): Record<string, Route> {
     "PUT /accounts/:account/r2/buckets/:bucket/cors": (req: Request) => {
       const b = find(req);
       if (!b) return noBucket();
-      b.cors = req.json()?.rules ?? [];
+      const rules = req.json()?.rules;
+      // R2 refuses an empty list: no rules is DELETE .../cors.
+      if (!Array.isArray(rules) || rules.length === 0) {
+        return fail(400, 10001, "The XML you provided was not well formed or did not validate against our published schema.");
+      }
+      b.cors = rules;
       st.changes.push(`PUT r2_cors ${b.name}`);
       return ok({});
     },

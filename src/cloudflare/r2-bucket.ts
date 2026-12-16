@@ -67,10 +67,22 @@ export interface CloudflareR2BucketDefinition extends CloudflareEntityDefinition
    * @default "default"
    */
   jurisdiction?: "default" | "eu" | "fedramp";
-  /** @description CORS rules, replacing the bucket's; left out, the bucket's are kept */
+  /** @description CORS rules, replacing the bucket's; left out, the bucket's are kept (to remove them all, use clear_cors_rules) */
   cors_rules?: R2CorsRule[];
-  /** @description Lifecycle rules (replacing the bucket's, including the default multipart-abort rule); left out the bucket's are kept */
+  /**
+   * @description Remove every CORS rule from the bucket, and keep it without any. Monk passes an
+   * empty cors_rules list on as no list at all, which keeps the bucket's rules, so removing them
+   * needs this. Can't be set together with cors_rules
+   */
+  clear_cors_rules?: boolean;
+  /** @description Lifecycle rules (replacing the bucket's, including the default multipart-abort rule); left out the bucket's are kept (to remove them all, use clear_lifecycle_rules) */
   lifecycle_rules?: R2LifecycleRule[];
+  /**
+   * @description Remove every lifecycle rule from the bucket, the default multipart-abort rule
+   * included, and keep it without any. Needed because an empty lifecycle_rules list reaches the
+   * entity as no list. Can't be set together with lifecycle_rules
+   */
+  clear_lifecycle_rules?: boolean;
   /** @description Serve the bucket publicly at its r2.dev URL; left out it is kept as it is */
   r2_dev_access?: boolean;
   /**
@@ -132,6 +144,12 @@ const BUCKET_NOT_EMPTY = 10008;
  * didn't create is refused unless `adopt: true`; an adopted bucket is never
  * changed or deleted.
  *
+ * `cors_rules` and `lifecycle_rules` replace the bucket's rules; left out,
+ * the bucket's own are kept. Monk passes an empty list on as no list, so
+ * `clear_cors_rules: true` / `clear_lifecycle_rules: true` say "no rules":
+ * the entity removes them all and keeps them removed. Setting a list and its
+ * clear flag together is an error.
+ *
  * Cloudflare deletes only empty buckets: deleting the entity fails, saying
  * so, while the bucket holds objects. `allow_destructive_delete: false`
  * makes delete fail on purpose; the `force-delete` action deletes anyway.
@@ -158,6 +176,7 @@ export class CloudflareR2Bucket extends CloudflareEntity<CloudflareR2BucketDefin
   static readonly readiness = { period: 5, initialDelay: 1, attempts: 12 };
 
   override create(): void {
+    this.checkDefinition();
     const accountId = this.accountId();
     const name = this.definition.name;
     const { resource, existing } = ensureOwned<Bucket>({
@@ -179,6 +198,7 @@ export class CloudflareR2Bucket extends CloudflareEntity<CloudflareR2BucketDefin
   }
 
   override update(): void {
+    this.checkDefinition();
     if (leaveAdopted(this.state.existing, `R2 bucket ${this.definition.name}`, "update")) return;
     const accountId = this.accountId();
     if (this.state.id && this.state.id !== this.definition.name) {
@@ -338,6 +358,17 @@ export class CloudflareR2Bucket extends CloudflareEntity<CloudflareR2BucketDefin
     return { standardGB, iaGB, objects, classA, classB, free, standardStorage, iaStorage, operations, total: standardStorage + iaStorage + operations };
   }
 
+  /** A list of rules and the flag that clears them contradict each other. */
+  private checkDefinition(): void {
+    const d = this.definition;
+    if (d.clear_cors_rules && d.cors_rules?.length) {
+      throw new Error("Set either cors_rules or clear_cors_rules: true, not both");
+    }
+    if (d.clear_lifecycle_rules && d.lifecycle_rules?.length) {
+      throw new Error("Set either lifecycle_rules or clear_lifecycle_rules: true, not both");
+    }
+  }
+
   /** Requests to a bucket outside the default jurisdiction carry its jurisdiction. */
   private scoped(): RequestOptions {
     const j = this.definition.jurisdiction;
@@ -363,21 +394,28 @@ export class CloudflareR2Bucket extends CloudflareEntity<CloudflareR2BucketDefin
       this.state.storage_class = d.storage_class;
       cli.output(`Set the default storage class of R2 bucket ${current.name} to ${d.storage_class}`);
     }
-    if (d.cors_rules !== undefined) {
+    const cors = d.clear_cors_rules ? [] : d.cors_rules;
+    if (cors !== undefined) {
       const have = this.getOrUndefined<any>(`${base}/cors`, this.scoped())?.rules ?? [];
-      const want = d.cors_rules.map(corsRule);
+      const want = cors.map(corsRule);
       if (canonical(have.map(corsRule)) !== canonical(want)) {
-        if (want.length) this.call("PUT", `${base}/cors`, { rules: want }, this.scoped());
-        else this.remove(`${base}/cors`, this.scoped());
-        cli.output(`Set the CORS rules of R2 bucket ${current.name}`);
+        // R2 refuses an empty CORS list: no rules is no CORS configuration.
+        if (want.length) {
+          this.call("PUT", `${base}/cors`, { rules: want }, this.scoped());
+          cli.output(`Set the CORS rules of R2 bucket ${current.name}`);
+        } else {
+          this.remove(`${base}/cors`, this.scoped());
+          cli.output(`Removed the CORS rules of R2 bucket ${current.name}`);
+        }
       }
     }
-    if (d.lifecycle_rules !== undefined) {
+    const lifecycle = d.clear_lifecycle_rules ? [] : d.lifecycle_rules;
+    if (lifecycle !== undefined) {
       const have = this.call<any>("GET", `${base}/lifecycle`, undefined, this.scoped())?.rules ?? [];
-      const want = d.lifecycle_rules.map(lifecycleRule);
+      const want = lifecycle.map(lifecycleRule);
       if (canonical(have.map(lifecycleRule)) !== canonical(want)) {
         this.call("PUT", `${base}/lifecycle`, { rules: want }, this.scoped());
-        cli.output(`Set the lifecycle rules of R2 bucket ${current.name}`);
+        cli.output(want.length ? `Set the lifecycle rules of R2 bucket ${current.name}` : `Removed the lifecycle rules of R2 bucket ${current.name}`);
       }
     }
     if (d.r2_dev_access !== undefined) {
