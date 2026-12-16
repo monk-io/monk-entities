@@ -18,8 +18,8 @@ export interface CloudflarePagesDomainDefinition extends CloudflareEntityDefinit
   /** @description Fully-qualified hostname to attach (e.g. `app.example.com`) */
   domain: string;
   /**
-   * @description If true, deleting the entity detaches the domain; by default it is left attached
-   * @default false
+   * @description Detach the domain when the entity is deleted; false makes delete fail until it is set
+   * @default true
    */
   allow_destructive_delete?: boolean;
 }
@@ -69,8 +69,10 @@ interface PagesDomain {
  * - Make the DNS record with `cloudflare-dns-record`: a CNAME to `<project>.pages.dev`.
  *
  * ## Delete posture
- * Deleting the entity leaves the domain attached unless
- * `allow_destructive_delete: true` is set or `force-delete` is run.
+ * Deleting the entity detaches the domain it attached.
+ * `allow_destructive_delete: false` makes delete fail on purpose, keeping the
+ * domain and the entity's claim on it; `force-delete` detaches anyway.
+ * Adopted domains are never detached.
  *
  * ## Actions
  * - `get-info` - the domain as Cloudflare has it
@@ -127,13 +129,10 @@ export class CloudflarePagesDomain extends CloudflareEntity<CloudflarePagesDomai
       cli.output("Pages domain was never attached; nothing to delete");
       return;
     }
-    if (!this.definition.allow_destructive_delete) {
-      cli.output(
-        `Pages domain ${domain} is left attached (set allow_destructive_delete: true, or run force-delete, to detach it). ` +
-          `Monk no longer manages it: an entity for the same domain needs adopt: true to use it.`
+    if (this.definition.allow_destructive_delete === false) {
+      throw new Error(
+        `Pages domain ${domain} is kept: allow_destructive_delete is false. Remove it, or run the force-delete action, to detach the domain`
       );
-      this.state.id = undefined;
-      return;
     }
     this.detach(domain);
   }

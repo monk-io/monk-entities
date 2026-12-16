@@ -29,8 +29,8 @@ export interface CloudflarePagesProjectDefinition extends CloudflareEntityDefini
   /** @description Plain (non-secret) environment variables of the preview deployments, name to value */
   preview_env_vars?: Record<string, string>;
   /**
-   * @description If true, deleting the entity deletes the project (and its deployments); by default the project is left in place
-   * @default false
+   * @description Delete the project (and its deployments) when the entity is deleted; false makes delete fail until it is set
+   * @default true
    */
   allow_destructive_delete?: boolean;
 }
@@ -92,11 +92,11 @@ interface PagesProject {
  * - `state.subdomain` - the `<name>.pages.dev` host
  *
  * ## Delete posture
- * Like `r2-bucket` and `workers-script`: deleting the entity leaves the
- * project in place unless `allow_destructive_delete: true` is set or the
- * `force-delete` action is run. A project left in place this way is no
- * longer known to Monk: a new entity of the same name needs `adopt: true`.
- * Adopted projects are never deleted.
+ * Like `r2-bucket` and `workers-script`: deleting the entity deletes the
+ * project it made, with its deployments. `allow_destructive_delete: false`
+ * makes delete fail on purpose, keeping the project and the entity's claim
+ * on it; the `force-delete` action deletes anyway. Adopted projects are
+ * never deleted.
  *
  * ## Actions
  * - `get-info` - the project as Cloudflare has it
@@ -136,7 +136,7 @@ export class CloudflarePagesProject extends CloudflareEntity<CloudflarePagesProj
     if (leaveAdopted(this.state.existing, `Pages project ${name}`, "update")) return;
     const account = this.accountId();
     if (this.state.id && this.state.id !== name) {
-      // A project can't be renamed: make the new one; the old one stays as the delete posture says.
+      // A project can't be renamed: make the new one. The old one is left in place and no longer Monk's.
       cli.output(`Pages project name changed from ${this.state.id} to ${name}; making ${name}`);
       this.state.id = undefined;
     }
@@ -158,13 +158,10 @@ export class CloudflarePagesProject extends CloudflareEntity<CloudflarePagesProj
       cli.output("Pages project was never created; nothing to delete");
       return;
     }
-    if (!this.definition.allow_destructive_delete) {
-      cli.output(
-        `Pages project ${name} is left in place (set allow_destructive_delete: true, or run force-delete, to delete it). ` +
-          `Monk no longer manages it: an entity of the same name needs adopt: true to use it.`
+    if (this.definition.allow_destructive_delete === false) {
+      throw new Error(
+        `Pages project ${name} is kept: allow_destructive_delete is false. Remove it, or run the force-delete action, to delete the project`
       );
-      this.state.id = undefined;
-      return;
     }
     this.destroy(name);
   }

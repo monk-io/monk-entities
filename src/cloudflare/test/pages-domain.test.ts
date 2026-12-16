@@ -31,7 +31,7 @@ function recordedSetup(t: Test, from?: string) {
   rememberCreated(t, "POST /zones/:zone/dns_records", "GET /zones/:zone/dns_records");
   const account = testAccount(t);
   const zone = testZone(t);
-  const project = t.entity(CloudflarePagesProject, { account_id: account, name: PROJECT, allow_destructive_delete: true });
+  const project = t.entity(CloudflarePagesProject, { account_id: account, name: PROJECT });
   token(t, project);
   const record = t.entity(CloudflareDNSRecord, {
     zone_name: zone,
@@ -45,7 +45,6 @@ function recordedSetup(t: Test, from?: string) {
     account_id: account,
     project_name: PROJECT,
     domain: `monk-test-pages.${zone}`,
-    allow_destructive_delete: true,
   };
   return { project, record, def };
 }
@@ -156,23 +155,32 @@ test("a Pages domain moved to another project or name is detached from the old o
   expect([...domains(api.state).keys()]).toEqual(["site2/app.example.com"]);
 });
 
-test("a Pages domain is left attached on delete unless allow_destructive_delete", (t) => {
+test("deleting a Pages domain detaches it by default", (t) => {
   const api = setup(t);
   const d = make(t);
   d.create();
   d.delete();
-  expect(domains(api.state).size).toBe(1);
-  expect(d.output.join("\n")).toContain("left attached");
+  expect(domains(api.state).size).toBe(0);
+  if (!t.exploring) expect(d.output.join("\n")).toContain("Detached Pages domain www.example.com");
+  expect(d.state.id).toBeFalsy();
+});
 
-  const e = make(t, { ...DEF, domain: "app.example.com", allow_destructive_delete: true });
-  e.create();
-  e.delete();
-  expect(domains(api.state).has("site/app.example.com")).toBe(false);
+test("allow_destructive_delete: false keeps the Pages domain, and the entity's claim on it, until force-delete", (t) => {
+  const api = setup(t);
+  const d = make(t, { ...DEF, allow_destructive_delete: false });
+  d.create();
+  expect(() => d.delete()).toThrow(/allow_destructive_delete is false/);
+  expect(domains(api.state).size).toBe(1);
+  expect(d.state.id).toBe("www.example.com");
+  d.update();
+  expect(d.state.existing).toBe(false);
+  d.do("force-delete");
+  expect(domains(api.state).size).toBe(0);
 });
 
 test("force-delete detaches a Pages domain", (t) => {
   const api = setup(t);
-  const d = make(t);
+  const d = make(t, { ...DEF, allow_destructive_delete: false });
   d.create();
   d.do("force-delete");
   expect(domains(api.state).size).toBe(0);
@@ -188,7 +196,7 @@ test("a Pages domain lookup that fails is not taken for no domain", (t) => {
 
 test("a Pages domain that is already gone counts as deleted", (t) => {
   const api = setup(t);
-  const d = make(t, { ...DEF, allow_destructive_delete: true });
+  const d = make(t);
   d.create();
   domains(api.state).clear();
   d.delete();
@@ -211,7 +219,7 @@ let contractApi: any;
 adoptionContract("a Pages domain", {
   entity: CloudflarePagesDomain,
   // The contract makes its own instances; they read the token as a global secret.
-  definition: { ...DEF, allow_destructive_delete: true, "permitted-secrets": { "cloudflare-api-token": true } } as CloudflarePagesDomainDefinition,
+  definition: { ...DEF, "permitted-secrets": { "cloudflare-api-token": true } } as CloudflarePagesDomainDefinition,
   setup: (t) => {
     contractApi = t.use(cloudflare);
     addProject(contractApi.state, "site");
