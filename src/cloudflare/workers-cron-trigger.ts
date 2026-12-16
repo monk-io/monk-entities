@@ -1,22 +1,23 @@
 import { action } from "monkec/base";
+import { ensureOwned, leaveAdopted } from "monkec-ts/resilience";
 import cli from "cli";
 import {
   CloudflareEntity,
+  isNotFound,
   type CloudflareEntityDefinition,
   type CloudflareEntityState,
 } from "./cloudflare-base.ts";
 
+// ownership: state-only, a script's schedules are a bare list of cron strings with nowhere to put a marker
+
 /**
  * Definition interface for a Cloudflare Workers cron trigger.
- * Owns the full cron list for a Worker script — applying this entity is a
- * full-replace of the script's `/schedules`. Don't mix with crons managed
- * by wrangler.toml; this entity will clobber them.
- * @see https://developers.cloudflare.com/api/operations/worker-cron-trigger-update-cron-triggers
+ * Owns the whole cron list of a Worker script: applying this entity
+ * replaces the script's `/schedules`.
+ * @see https://developers.cloudflare.com/api/resources/workers/subresources/scripts/subresources/schedules/
  * @interface CloudflareWorkersCronTriggerDefinition
  */
 export interface CloudflareWorkersCronTriggerDefinition extends CloudflareEntityDefinition {
-  /** @description Cloudflare account ID */
-  account_id: string;
   /** @description Worker script name whose cron list this entity owns */
   script_name: string;
   /**
@@ -33,25 +34,37 @@ export interface CloudflareWorkersCronTriggerDefinition extends CloudflareEntity
 export interface CloudflareWorkersCronTriggerState extends CloudflareEntityState {
   /** @description Synthetic id: "{account_id}/{script_name}" */
   id?: string;
+  /** @description Script whose schedules this entity set */
+  script_name?: string;
   /** @description Most recently applied cron list */
   applied_crons?: string[];
 }
 
+interface Schedules {
+  crons: string[];
+}
+
 /**
  * @description Cloudflare Workers Cron Trigger entity.
- * Manages the cron schedule list for a Worker script via the
- * `PUT /schedules` endpoint (full-replace semantics — this entity owns
- * the entire list). Adoption: any pre-existing list with the same set of
- * cron strings is treated as adopted; otherwise a PUT is issued on create.
- * Delete clears the schedule list (PUT []) unless `state.existing` is true.
+ * Manages the cron schedule list of a Worker script via `PUT /schedules`,
+ * which replaces the whole list: this entity owns all of it.
+ *
+ * Someone else's schedule: a script whose schedule list is not empty when
+ * this entity first applies it (set by wrangler.toml `[triggers]`, the
+ * dashboard or another tool) is refused unless `adopt: true`, even if it
+ * holds the same crons; an adopted list is never changed or cleared. A
+ * script with no crons is free to take. The list can't carry a marker, so
+ * the entity knows its own by its state.
+ *
+ * Delete clears the list (PUT []).
  *
  * ## Secrets
  * - Reads: `secret_ref` (defaults to `cloudflare-api-token`) — needs
- *   `Workers Scripts: Edit` scope on the account.
+ *   `Workers Scripts: Edit` on the account.
  *
  * ## Actions
  * - `get-schedules` — list current schedules from Cloudflare
- * - `apply` — re-apply the configured cron list (useful after script swap)
+ * - `apply` — re-apply the configured cron list (useful after a script swap)
  */
 export class CloudflareWorkersCronTrigger extends CloudflareEntity<
   CloudflareWorkersCronTriggerDefinition,
@@ -60,142 +73,127 @@ export class CloudflareWorkersCronTrigger extends CloudflareEntity<
   static readonly readiness = { period: 5, initialDelay: 1, attempts: 6 };
 
   override create(): void {
-    const accountId = this.definition.account_id;
-    const scriptName = this.definition.script_name;
-    const desired: string[] = ((this.definition.crons as any) || []).slice();
-
-    const current = this.getSchedules(accountId, scriptName);
-    const currentList = (current || []).map((s) => s.cron).filter(Boolean);
-
-    if (
-      currentList.length > 0 &&
-      this.sameSet(currentList, desired)
-    ) {
-      this.state = {
-        id: `${accountId}/${scriptName}`,
-        applied_crons: currentList,
-        existing: true,
-      };
-      cli.output(
-        `⏰ Adopted existing cron schedule on ${scriptName}: [${currentList.join(", ")}]`
-      );
-      return;
+    const accountId = this.accountId();
+    const script = this.definition.script_name;
+    const desired = this.desired();
+    const { resource, existing } = ensureOwned<Schedules>({
+      find: () => {
+        const crons = this.getSchedules(accountId, script);
+        return crons.length ? { crons } : undefined;
+      },
+      create: () => ({ crons: this.putSchedules(accountId, script, desired) }),
+      owner: this.path,
+      adopt: this.definition.adopt,
+      ownedBefore: !!this.state.id && !this.state.existing && (this.state.script_name ?? script) === script,
+      what: `cron schedule of Worker ${script}`,
+    });
+    this.state.existing = existing;
+    this.state.id = `${accountId}/${script}`;
+    this.state.script_name = script;
+    this.state.applied_crons = resource.crons.slice();
+    if (existing) return;
+    if (!sameSet(resource.crons, desired)) {
+      this.state.applied_crons = this.putSchedules(accountId, script, desired);
     }
-
-    this.putSchedules(accountId, scriptName, desired);
-    this.state = {
-      id: `${accountId}/${scriptName}`,
-      applied_crons: desired.slice(),
-      existing: false,
-    };
-    cli.output(
-      `✅ Applied ${desired.length} cron(s) on ${scriptName}: [${desired.join(", ")}]`
-    );
+    cli.output(`Cron schedule of Worker ${script}: [${desired.join(", ")}]`);
   }
 
   override update(): void {
+    const script = this.definition.script_name;
+    if (leaveAdopted(this.state.existing, `cron schedule of Worker ${script}`, "update")) return;
+    const accountId = this.accountId();
+    if (this.state.id && this.state.script_name && this.state.script_name !== script) {
+      // Moved to another script: take that one's list, then clear ours on the old one.
+      const old = this.state.script_name;
+      this.state.id = undefined;
+      this.create();
+      this.clear(accountId, old);
+      return;
+    }
     if (!this.state.id) {
       this.create();
       return;
     }
-    const accountId = this.definition.account_id;
-    const scriptName = this.definition.script_name;
-    const desired: string[] = ((this.definition.crons as any) || []).slice();
-
-    if (
-      this.state.applied_crons &&
-      this.sameSet(this.state.applied_crons, desired)
-    ) {
+    const current = this.getSchedules(accountId, script);
+    const desired = this.desired();
+    if (sameSet(current, desired)) {
+      this.state.applied_crons = current;
       return;
     }
-    this.putSchedules(accountId, scriptName, desired);
-    this.state.applied_crons = desired.slice();
+    this.state.applied_crons = this.putSchedules(accountId, script, desired);
+    cli.output(`Set cron schedule of Worker ${script}: [${desired.join(", ")}]`);
   }
 
   override delete(): void {
-    if (!this.state.id) return;
-    if (this.state.existing) {
-      cli.output("Cron schedule existed before this entity; skipping delete");
+    const script = this.state.script_name ?? this.definition.script_name;
+    if (leaveAdopted(this.state.existing, `cron schedule of Worker ${script}`, "delete")) return;
+    if (!this.state.id) {
+      cli.output("Cron schedule was never applied; nothing to clear");
       return;
     }
-    const accountId = this.definition.account_id;
-    const scriptName = this.definition.script_name;
-    try {
-      this.putSchedules(accountId, scriptName, []);
-      cli.output(`🗑️ Cleared cron schedule on ${scriptName}`);
-    } catch (e: any) {
-      const msg = e?.message || String(e);
-      if (msg.includes("404") || msg.includes("10007")) {
-        cli.output(`Script ${scriptName} already gone; nothing to clear`);
-        return;
-      }
-      throw e;
-    }
+    this.clear(this.accountId(), script);
+    this.state.id = undefined;
+    this.state.applied_crons = undefined;
   }
 
   override checkReadiness(): boolean {
-    return Boolean(this.state.id);
+    if (!this.state.id) return false;
+    const current = this.getSchedules(this.accountId(), this.definition.script_name);
+    return this.state.existing ? true : sameSet(current, this.desired());
   }
 
   @action("get-schedules")
   getSchedulesAction(): void {
-    const accountId = this.definition.account_id;
-    const scriptName = this.definition.script_name;
-    const schedules = this.getSchedules(accountId, scriptName);
-    cli.output(JSON.stringify(schedules || [], null, 2));
+    const schedules = this.getSchedules(this.accountId(), this.definition.script_name);
+    cli.output(JSON.stringify(schedules, null, 2));
   }
 
   @action("apply")
   apply(): void {
-    const accountId = this.definition.account_id;
-    const scriptName = this.definition.script_name;
-    const desired: string[] = ((this.definition.crons as any) || []).slice();
-    this.putSchedules(accountId, scriptName, desired);
-    this.state.applied_crons = desired.slice();
-    cli.output(`✅ Re-applied cron schedule on ${scriptName}`);
+    const script = this.definition.script_name;
+    if (leaveAdopted(this.state.existing, `cron schedule of Worker ${script}`, "update")) return;
+    this.state.applied_crons = this.putSchedules(this.accountId(), script, this.desired());
+    cli.output(`Re-applied cron schedule on ${script}`);
   }
 
-  private getSchedules(
-    accountId: string,
-    scriptName: string
-  ): Array<{ cron: string }> {
+  private desired(): string[] {
+    return ((this.definition.crons as string[] | undefined) ?? []).slice();
+  }
+
+  /** Clears the list on a script; a script that's gone has no schedule left to clear. */
+  private clear(accountId: string, script: string): void {
     try {
-      const res = this.request<any>(
-        "GET",
-        `/accounts/${accountId}/workers/scripts/${scriptName}/schedules`
-      );
-      const result = res?.result;
-      if (Array.isArray(result)) return result;
-      if (Array.isArray(result?.schedules)) return result.schedules;
-      return [];
-    } catch {
-      return [];
+      this.putSchedules(accountId, script, []);
+      cli.output(`Cleared cron schedule on ${script}`);
+    } catch (e) {
+      if (!isNotFound(e)) throw e;
+      cli.output(`Worker ${script} is gone; no cron schedule to clear`);
     }
   }
 
-  private putSchedules(
-    accountId: string,
-    scriptName: string,
-    crons: string[]
-  ): void {
-    const body = crons.map((c) => ({ cron: c }));
-    this.request<any>(
+  private getSchedules(accountId: string, script: string): string[] {
+    const res = this.call<any>("GET", `/accounts/${accountId}/workers/scripts/${script}/schedules`);
+    return crons(res);
+  }
+
+  private putSchedules(accountId: string, script: string, list: string[]): string[] {
+    const res = this.call<any>(
       "PUT",
-      `/accounts/${accountId}/workers/scripts/${scriptName}/schedules`,
-      body
+      `/accounts/${accountId}/workers/scripts/${script}/schedules`,
+      list.map((c) => ({ cron: c }))
     );
+    return crons(res);
   }
+}
 
-  private sameSet(
-    a: readonly string[],
-    b: readonly string[]
-  ): boolean {
-    if (a.length !== b.length) return false;
-    const sa = [...a].sort();
-    const sb = [...b].sort();
-    for (let i = 0; i < sa.length; i++) {
-      if (sa[i] !== sb[i]) return false;
-    }
-    return true;
-  }
+function crons(result: any): string[] {
+  const list = Array.isArray(result) ? result : Array.isArray(result?.schedules) ? result.schedules : [];
+  return list.map((s: any) => s?.cron).filter((c: unknown): c is string => typeof c === "string" && c !== "");
+}
+
+function sameSet(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false;
+  const sa = [...a].sort();
+  const sb = [...b].sort();
+  return sa.every((v, i) => v === sb[i]);
 }
