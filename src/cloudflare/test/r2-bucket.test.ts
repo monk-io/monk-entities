@@ -119,6 +119,29 @@ test("a bucket is created with its CORS rules, lifecycle rules and r2.dev access
   expect(b.state.r2_dev_domain).toBe(`pub-${live?.bucket_id}.r2.dev`);
 });
 
+test("a bucket name deleted moments ago is made again once R2 allows it", (t) => {
+  const api = setup(t);
+  let refused = 0;
+  t.http.use(`POST ${API}/accounts/:account/r2/buckets`, (_req, next) => {
+    if (refused++ > 0) return next();
+    const until = new Date(Date.now() + 2000).toISOString();
+    return json(409, { success: false, errors: [{ code: 10073, message: `Bucket was deleted at x; same-name recreation is blocked until ${until}` }], messages: [], result: null });
+  });
+  const b = make(t);
+  b.create();
+  expect(bucket(api.state, "assets")).toBeTruthy();
+  expect(b.state.existing).toBe(false);
+  expect(refused >= 2).toBe(true);
+});
+
+test("a recreate refusal that lasts is reported, not retried forever", (t) => {
+  setup(t);
+  t.http.use(`POST ${API}/accounts/:account/r2/buckets`, () =>
+    json(409, { success: false, errors: [{ code: 10073, message: "same-name recreation is blocked until 2026-01-01T00:00:00.000Z" }], messages: [], result: null }));
+  const b = make(t);
+  expect(() => b.create()).toThrow(/10073|blocked/);
+});
+
 test("bucket settings changed outside Monk are put back", (t) => {
   const api = setup(t);
   const b = make(t);
