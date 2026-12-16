@@ -294,10 +294,13 @@ same and nothing is sent again; removing the field moves it back. A secret
 that already holds a value the entity didn't write is used as the key, never
 written over, and left on delete.
 
-A key with the same provider and name that existed before is used as it is:
-never changed, and left in place on delete; then `existing` is true in state.
+A provider key can't carry an owner marker (no tags or free-text field), so
+one with the same provider and name that is there before the create is
+someone else's: create fails and says to set `adopt: true` or choose another
+name. With `adopt: true` it is used as it is: never changed (no API key is
+sent to it), and left in place on delete; then `existing` is true in state.
 A create whose response is lost finds the key it made (by name, made since
-the create). Delete refuses while agents use the key (it names them), since
+the create), which is the entity's own. Delete refuses while agents use the key (it names them), since
 they would lose it.
 
 State: `id`, `name`, `provider`, `existing`. Actions: `get` (the key's details,

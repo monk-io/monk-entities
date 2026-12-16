@@ -1,6 +1,6 @@
 import cli from "cli";
 import { action, Args, MonkEntity } from "monkec/base";
-import { deleteIfExists, httpFailure } from "monkec/resilience";
+import { deleteIfExists, ensureOwned, leaveAdopted, httpFailure } from "monkec/resilience";
 import { request, field, listAll, getOrNone, createOnce, findPending, clearPending, madeSince, secretValue, FindCreated, PendingCreate } from "monkec/digitalocean";
 import { digest, forgetDigestKey, Digesting } from "./gen-ai.ts";
 
@@ -21,6 +21,11 @@ export interface ProviderKeyDefinition {
      * it the key is kept in state
      */
     digest_key_secret_ref?: string;
+    /**
+     * @description Use a key someone else made (same provider and name), as
+     * it is: never changed or deleted, and no API key sent to it
+     */
+    adopt?: boolean;
 }
 
 export interface ProviderKeyState extends PendingCreate, Digesting {
@@ -36,7 +41,7 @@ export interface ProviderKeyState extends PendingCreate, Digesting {
     digest_key?: string;
     /** @description Secret holding that key, which the entity wrote and removes on delete */
     digest_key_secret?: string;
-    /** @description Whether it existed before the entity; then it is not changed, and left in place on delete */
+    /** @description Whether it was adopted (adopt: true): someone else's, not changed, and left in place on delete */
     existing?: boolean;
     /** @description When a create whose answer was lost was sent (ms), until the key is found */
     create_sent?: number;
@@ -45,6 +50,8 @@ export interface ProviderKeyState extends PendingCreate, Digesting {
 }
 
 const PROVIDERS = ["openai", "anthropic"];
+
+// ownership: state-only, provider keys carry no tags or free-text field
 
 /**
  * The agents listed at path, none when it is not found. Out of the methods:
@@ -72,8 +79,9 @@ function agentsAt(path: string): any[] {
  * the next update (the key keeps its UUID and the agents that use it);
  * state keeps only a keyed digest of what was sent.
  *
- * A key with the same provider and name that existed before is used as it
- * is: never changed, and left in place on delete.
+ * A key with the same provider and name that someone else made is refused,
+ * unless adopt: true; then it is used as it is: never changed, and left in
+ * place on delete.
  *
  * ## Secrets
  * - Reads: `api_key_secret_ref`, `digest_key_secret_ref`
@@ -137,28 +145,44 @@ export class ProviderKey extends MonkEntity<ProviderKeyDefinition, ProviderKeySt
         if (!d.name) throw new Error("A provider key needs a name");
         const base = this.base();
         const key = this.apiKey();
-        const made = createOnce(this.state, {
+        const lookup = this.lookup();
+        let made: any;
+        const { resource, existing } = ensureOwned<any>({
             what: this.what(),
-            ...this.lookup(),
-            post: () => field(request("POST", base, { name: d.name, api_key: key }, { hide: [key] }), "api_key_info", "POST", base),
-            digest: this.keyDigest(key),
+            // While a create whose answer was lost is unresolved, createOnce
+            // looks for what it made (by name, made since it was sent).
+            find: () => (this.state.create_sent != null ? undefined : (lookup.find() as any[])[0]),
+            create: () => {
+                made = createOnce(this.state, {
+                    what: this.what(),
+                    ...lookup,
+                    adopt: false,
+                    post: () => field(request("POST", base, { name: d.name, api_key: key }, { hide: [key] }), "api_key_info", "POST", base),
+                    digest: this.keyDigest(key),
+                });
+                return made.resource ?? {};
+            },
+            owner: this.path,
+            adopt: d.adopt,
+            ownedBefore: !!this.state.id && !this.state.existing,
         });
         // Unknown yet whether a create whose answer was lost made it: the
         // readiness check looks for it.
-        if (made.pending) return;
-        this.record(made.resource);
-        this.state.existing = made.adopted ? true : undefined;
-        if (made.adopted) {
-            cli.output(`The ${this.what()} existed already; it is used as it is, and left in place on delete`);
+        if (made?.pending) return;
+        this.record(resource);
+        this.state.existing = existing ? true : undefined;
+        if (existing) {
+            cli.output(`The ${this.what()} is used as it is, and left in place on delete`);
             return;
         }
         // What was sent: a key rotated since a lost create was sent is sent
         // by the next update.
-        this.state.sent_digest = made.digest;
+        this.state.sent_digest = made?.digest;
         cli.output(`Created ${this.what()} (${this.state.id})`);
     }
 
     override update(): void {
+        if (leaveAdopted(this.state.existing, `the ${this.what()}`, "update")) return;
         if (this.state.create_sent != null && !this.state.id) {
             this.create();
             if (this.state.create_sent != null || !this.state.id) return;
@@ -180,10 +204,6 @@ export class ProviderKey extends MonkEntity<ProviderKeyDefinition, ProviderKeySt
             return;
         }
         this.state.name = current.name;
-        if (this.state.existing) {
-            cli.output(`The ${this.what()} existed before; it is not changed`);
-            return;
-        }
         const d = this.definition;
         const key = this.apiKey();
         const sum = this.keyDigest(key);
@@ -224,7 +244,7 @@ export class ProviderKey extends MonkEntity<ProviderKeyDefinition, ProviderKeySt
         if (!this.state.id) {
             if (lostDeleted === 0) cli.output("No provider key to delete");
         } else if (this.state.existing) {
-            cli.output(`Leaving the ${this.state.provider} key ${this.state.name} in place: it existed before`);
+            leaveAdopted(true, `the ${this.state.provider} key ${this.state.name}`, "delete");
         } else {
             const base = this.base(this.state.provider || this.provider());
             // Agents that use the key are someone's; they are not changed

@@ -4,6 +4,7 @@
 import { test, expect, Test } from "monk/test";
 import { ProviderKey, ProviderKeyDefinition } from "../provider-key.ts";
 import { evaluations, addKey, GOOD_KEYS, EvalState } from "./fake-do-evaluations.ts";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
 
 const PERMITTED = { "openai-key": true, "anthropic-key": true };
 
@@ -83,20 +84,32 @@ test("an Anthropic key is made at the Anthropic keys", (t) => {
     expect(keys(api.state, "anthropic")).toHaveLength(0);
 }, { explore: false }); // the lifecycle test explores the same code on the OpenAI keys
 
-test("a key with the same name that existed before is used, never changed, and left in place", (t) => {
+let contractApi: { state: EvalState };
+
+adoptionContract("a provider key", {
+    entity: ProviderKey,
+    definition: { provider: "openai", name: "team-openai", api_key_secret_ref: "openai-key", "permitted-secrets": PERMITTED } as any,
+    setup: (t) => { contractApi = fake(t); },
+    foreign: (_t) => { addKey(contractApi.state, "openai", "team-openai"); },
+    exists: (_t) => keys(contractApi.state).some((k) => k.name === "team-openai"),
+    writes: (t) => t.http.requests().filter((r) => !r.startsWith("GET ")).length,
+    loseCreate: (_t) => (contractApi as any).fault("POST /gen-ai/openai/keys", "lost", { times: 1 }),
+});
+
+test("an adopted key is used, never changed, and left in place", (t) => {
     const api = fake(t);
     const theirs = addKey(api.state, "openai", "team-openai");
-    const k = key(t);
+    const k = key(t, { adopt: true });
     k.create();
     expect(k.state.existing).toBe(true);
     expect(k.state.id).toBe(theirs.uuid);
     t.secret("openai-key", GOOD_KEYS[1]);
     k.update();
     expect(theirs._apiKey).toBe(GOOD_KEYS[0]);
-    expect(k.output.join("\n")).toContain("existed before");
+    expect(k.output.join("\n")).toContain("was adopted");
     k.delete();
     expect(api.state.keys.openai.has(theirs.uuid)).toBe(true);
-    expect(k.output.join("\n")).toContain("Leaving the openai key team-openai in place");
+    expect(k.output.join("\n")).toContain("the openai key team-openai was adopted");
 });
 
 test("a key's provider can't change", (t) => {
