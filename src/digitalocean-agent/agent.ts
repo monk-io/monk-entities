@@ -146,6 +146,20 @@ export function olderVersionKey(keys: readonly any[]): string | undefined {
     return named.length === 1 ? named[0].uuid : undefined;
 }
 
+/**
+ * The API keys listed at path, none when the agent is not found. Out of the
+ * methods: goja reads a catch parameter wrong in a function where any arrow
+ * function uses `this`.
+ */
+function keysAt(path: string): any[] {
+    try {
+        return listAll(path, "api_key_infos");
+    } catch (e) {
+        if (httpFailure(e)?.status === 404) return [];
+        throw e;
+    }
+}
+
 /** Keys whose string values are secrets, wherever they are in a response. */
 const SECRET_KEYS = /(^|_)(secret|secret_key|api_key|key|token|password)$/i;
 
@@ -631,7 +645,9 @@ export class Agent extends MonkEntity<DOAgentDefinition, DOAgentState> {
             this.state.api_key_secret = this.secretName();
             // The key is the entity's: without its UUID, ensureApiKey would
             // make another and write it over the secret, leaving this one behind.
-            this.state.api_key_uuid = olderVersionKey(listAll(`${AGENTS}/${this.state.id}/api_keys`, "api_key_infos"));
+            // An agent deleted outside Monk has no keys: the update makes it
+            // again, with a new key written to the same secret.
+            this.state.api_key_uuid = olderVersionKey(keysAt(`${AGENTS}/${this.state.id}/api_keys`));
             cli.output(this.keyInState()
                 ? `Wrote the endpoint API key to secret ${this.secretName()}; it stays in state as endpoint_api_key until api_key_secret_ref is set`
                 : `Moved the endpoint API key from state to secret ${this.secretName()}`);
