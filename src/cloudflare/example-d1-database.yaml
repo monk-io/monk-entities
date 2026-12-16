@@ -1,0 +1,34 @@
+namespace: cloudflare-d1-example
+
+# A D1 database.
+#
+#   monk do cloudflare-d1-example/db/query sql="CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT)"
+#   monk do cloudflare-d1-example/db/query sql="INSERT INTO notes (body) VALUES (?)" params='["hello"]'
+#   monk do cloudflare-d1-example/db/query sql="SELECT * FROM notes"
+#   monk do cloudflare-d1-example/db/get-info
+#   monk do cloudflare-d1-example/db/get-cost-estimate
+#
+# Binding it to a Worker: cloudflare/wrangler-deploy's bindings-json has no
+# D1 entry yet, so add to the wrangler.toml your bundle carries
+#   [[d1_databases]]
+#   binding = "DB"
+#   database_name = "my-app-db"
+#   database_id = "<state.id of this entity: monk describe cloudflare-d1-example/db>"
+
+db:
+  defines: cloudflare/cloudflare-d1-database
+  name: my-app-db
+  # Placement and jurisdiction are fixed when the database is made.
+  primary_location_hint: weur
+  read_replication: disabled
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+  services:
+    data:
+      protocol: custom
+
+stack:
+  defines: group
+  members:
+    - cloudflare-d1-example/db
