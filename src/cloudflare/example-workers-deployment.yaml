@@ -1,0 +1,118 @@
+namespace: cloudflare-workers-deployment-example
+
+# A Worker deployed by one entity: cloudflare-workers-deployment runs
+# `wrangler deploy` in a container Monk runs to completion (a task), from
+# the Worker's source in a Monk blob, with a wrangler.toml generated from
+# the definition. It deploys again only when the definition or the blob
+# changes; Worker secrets are set through the Cloudflare API from Monk
+# secrets and never stored in state. Deleting it deletes the Worker and the
+# container applications Cloudflare would otherwise leave running.
+#
+# Prerequisites:
+#   - The Worker's source (or built bundle) in a blob: a MANIFEST line
+#     `BLOBS worker` next to this file uploads ./worker with `monk load`, and
+#     `source_blob: blobs://worker` names it by its content hash, so a new
+#     version deploys again. (Or: monk blobs store --name worker ./worker.)
+#     Its index.js exports the container's Durable Object class, e.g. with
+#     @cloudflare/containers (set build_command: npm ci to install it):
+#       import { Container, getContainer } from "@cloudflare/containers";
+#       export class WebContainer extends Container { defaultPort = 80; sleepAfter = "5m"; }
+#       export default { fetch: (req, env) => getContainer(env.WEB, "one").fetch(req) };
+#   - Secrets: cloudflare-api-token (Workers Scripts:Edit, Containers:Edit,
+#     and Zone Workers Routes:Edit for routes), optionally
+#     cloudflare-account-id, and my-app-database-url for the Worker secret.
+#   - Containers need the Workers Paid plan. Images must be registry
+#     references: the deploy task has no Docker daemon to build a Dockerfile.
+
+my-bucket:
+  defines: cloudflare/cloudflare-r2-bucket
+  name: my-app-assets
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+  services:
+    data:
+      protocol: custom
+
+app:
+  defines: cloudflare/cloudflare-workers-deployment
+  script_name: my-app
+  source_blob: blobs://worker
+  deploy_dir: "."
+  main: index.js
+  compatibility_date: "2026-12-01"
+  compatibility_flags: [nodejs_compat]
+  build_command: npm ci
+  vars:
+    APP_ENV: production
+  r2:
+    - name: ASSETS
+      bucket_name: <- connection-target("bucket") entity-state get-member("id")
+  # Without routes the Worker is served on workers.dev (state.url). With
+  # routes, workers.dev is off unless workers_dev: true.
+  # routes:
+  #   - pattern: api.example.com/*
+  #     zone_name: example.com
+  #   - pattern: app.example.com
+  #     custom_domain: true
+  containers:
+    # Cloudflare schedules up to max_instances lite instances.
+    - class_name: WebContainer
+      image: docker.io/library/nginx:alpine
+      instance_type: lite
+      max_instances: 1
+      binding: WEB
+    # A container its Durable Object manages instead: images pinned by
+    # digest in the account's registry (push with `npx wrangler containers push`).
+    # - class_name: Sandbox
+    #   scheduling_policy: durable_object
+    #   images:
+    #     web: registry.cloudflare.com/<account-id>/sandbox@sha256:<64 hex>
+    #   binding: SANDBOX
+  secrets:
+    DATABASE_URL: my-app-database-url
+  permissions:
+    tasks: {max: 1}
+    blobs: [worker]
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+    my-app-database-url: true
+  services:
+    data:
+      protocol: custom
+  connections:
+    bucket:
+      runnable: cloudflare-workers-deployment-example/my-bucket
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - cloudflare-workers-deployment-example/my-bucket
+      timeout: 60
+
+# Watches the container application the deploy made: rollout, instances
+# and its cost estimate.
+web-container:
+  defines: cloudflare/cloudflare-container-application
+  worker_name: <- connection-target("app") entity-state get-member("id")
+  class_name: WebContainer
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+  connections:
+    app:
+      runnable: cloudflare-workers-deployment-example/app
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - cloudflare-workers-deployment-example/app
+      timeout: 1200
+
+stack:
+  defines: process-group
+  runnable-list:
+    - cloudflare-workers-deployment-example/my-bucket
+    - cloudflare-workers-deployment-example/app
+    - cloudflare-workers-deployment-example/web-container

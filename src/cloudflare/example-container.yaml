@@ -17,9 +17,11 @@ namespace: cloudflare-container-example
 #   export class WebContainer extends Container { defaultPort = 80; sleepAfter = "5m"; }
 #   export default { fetch: (req, env) => getContainer(env.WEB, "one").fetch(req) };
 #
-# Deleting the Worker leaves its container application running (and
-# billed): remove it with `npx wrangler containers delete <id>`, the id
-# being the watcher's state.id.
+# Cloudflare leaves a deleted Worker's container application running (and
+# billed); deleting the worker entity below deletes it with the script. A
+# Worker deployed some other way: `npx wrangler containers delete <id>`, the
+# id being the watcher's state.id. cloudflare-workers-deployment
+# (example-workers-deployment.yaml) does all of this as one entity.
 
 # Reserves the Worker; the deploy below replaces its stub.
 worker:
