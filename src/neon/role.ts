@@ -2,6 +2,15 @@ import { action, Args } from "monkec/base";
 import { NeonEntity, NeonEntityDefinition, NeonEntityState } from "./neon-base.ts";
 import secret from "secret";
 import cli from "cli";
+import { retry, httpFailure } from "monkec/resilience";
+
+/** Whether err is Neon refusing to delete a role that still owns objects. */
+export function ownsObjects(err: unknown): boolean {
+    const f = httpFailure(err);
+    if (f === undefined || f.status !== 422) return false;
+    const body = typeof f.body === "string" ? f.body : JSON.stringify(f.body ?? "");
+    return body.includes("ROLE_OWNS_OBJECTS");
+}
 
 /**
  * Defines the immutable configuration properties for a Neon role entity.
@@ -208,10 +217,18 @@ export class Role extends NeonEntity<NeonRoleDefinition, NeonRoleState> {
             return;
         }
 
-        this.deleteResource(
-            `/projects/${this.definition.project_id}/branches/${this.definition.branch_id}/roles/${this.state.name}`,
-            `Role ${this.state.name}`
-        );
+        // Neon refuses to delete a role that still owns a database
+        // (422 ROLE_OWNS_OBJECTS), as it does while that database's delete
+        // is still running: wait for it, a minute at most.
+        const path = `/projects/${this.definition.project_id}/branches/${this.definition.branch_id}/roles/${this.state.name}`;
+        retry(() => this.deleteResource(path, `Role ${this.state.name}`), {
+            attempts: 8,
+            delayMs: 2000,
+            maxDelayMs: 10000,
+            budgetMs: 60000,
+            when: ownsObjects,
+            what: `deleting Neon role ${this.state.name}, which still owns a database`,
+        });
     }
 
     override checkReadiness(): boolean {
