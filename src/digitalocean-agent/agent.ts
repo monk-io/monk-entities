@@ -777,6 +777,13 @@ export class Agent extends MonkEntity<DOAgentDefinition, DOAgentState> {
         return this.state.id;
     }
 
+    /** The agent's UUID, for an action that changes it: never an adopted one. */
+    private requireOwn(verb: string): string {
+        const id = this.requireId();
+        if (this.state.existing) throw new Error(`Agent ${this.state.name ?? id} was adopted (adopt: true); Monk doesn't ${verb}`);
+        return id;
+    }
+
     /** Shows the agent, without its API keys */
     @action()
     get(_args?: Args): void {
@@ -810,7 +817,7 @@ export class Agent extends MonkEntity<DOAgentDefinition, DOAgentState> {
     /** Makes an API key and writes it to a secret: --name=<key name> --secret=<secret name> */
     @action()
     createApiKey(args?: Args): void {
-        const id = this.requireId();
+        const id = this.requireOwn("make API keys for it");
         const name = (args?.name as string) || (args?._?.[0] as string);
         const target = args?.secret as string;
         if (!name || !target) {
@@ -838,7 +845,7 @@ export class Agent extends MonkEntity<DOAgentDefinition, DOAgentState> {
     /** Deletes an API key: --api_key_uuid=<uuid> */
     @action()
     deleteApiKey(args?: Args): void {
-        const id = this.requireId();
+        const id = this.requireOwn("delete its API keys");
         const keyUuid = (args?.api_key_uuid as string) || (args?._?.[0] as string);
         if (!keyUuid) throw new Error("Usage: monk do <agent>/delete-api-key --api_key_uuid=<uuid>");
         if (deleteIfExists(() => request("DELETE", `${AGENTS}/${id}/api_keys/${keyUuid}`))) {

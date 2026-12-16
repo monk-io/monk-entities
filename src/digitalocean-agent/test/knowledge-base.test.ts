@@ -192,6 +192,48 @@ test("another knowledge base with the same name is left alone", (t) => {
     expect([...api.state.kbs.keys()]).toEqual([other.uuid]);
 }, { explore: false }); // same requests as the lifecycle test, which is explored
 
+/** The requests that change something on DigitalOcean. */
+function writes(t: Test): string[] {
+    return t.http.requests().filter((r) => !r.startsWith("GET "));
+}
+
+test("adoption: a knowledge base someone else made is used as it is with adopt: true", (t) => {
+    const api = fake(t);
+    const other = addKb(api.state, { name: "product-docs", tags: ["theirs"] });
+    const k = knowledge(t, { adopt: true, data_sources: [SITE] });
+    k.create();
+    expect(k.state.existing).toBe(true);
+    expect(k.state.id).toBe(other.uuid);
+    k.waitReady();
+    k.redefine({ ...k.definition, tags: ["mine"] });
+    k.update();
+    k.delete();
+    expect(writes(t)).toEqual([]);
+    expect(api.state.kbs.get(other.uuid)!.tags).toEqual(["theirs"]);
+    expect(api.state.databases.has(other.database_id)).toBe(true);
+    expect(keys(api.state, other.uuid)).toEqual([]);
+}, { explore: false }); // pins down that nothing is written; the lifecycle test explores create
+
+test("adoption: adopt: true refuses to pick among knowledge bases with the same name", (t) => {
+    const api = fake(t);
+    addKb(api.state, { name: "product-docs" });
+    addKb(api.state, { name: "product-docs" });
+    expect(() => knowledge(t, { adopt: true }).create()).toThrow(/2 knowledge bases are named product-docs/);
+    expect(writes(t)).toEqual([]);
+}, { explore: false }); // checks an error message, which faults change
+
+test("adoption: a knowledge base whose create answer was lost is the entity's, not adopted", (t) => {
+    const api = fake(t);
+    api.fault("POST /gen-ai/knowledge_bases", "lost", { times: 1 });
+    const k = knowledge(t, { adopt: true });
+    k.create();
+    k.waitReady();
+    expect(k.state.existing ?? false).toBe(false);
+    expect(api.state.kbs.size).toBe(1);
+    k.delete();
+    expect(api.state.kbs.size).toBe(0);
+}, { explore: false }); // the test makes its own fault
+
 test("deleting a knowledge base that is gone already succeeds, and deletes its database", (t) => {
     const api = fake(t);
     const k = knowledge(t);

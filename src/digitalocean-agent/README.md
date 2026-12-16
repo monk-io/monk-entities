@@ -180,9 +180,11 @@ docs:
 | `database_id` | no | OpenSearch database to use (default: DigitalOcean makes one) |
 | `size` | no | Size of the database DigitalOcean makes: `small`, `medium`, `large`, `extra_large` |
 | `vpc_uuid`, `tags` | no | VPC for the database; tags |
+| `adopt` | no | Use a knowledge base someone else made, as it is: the one with this `name` (default `false`) |
 
 State: `id` (give it to an agent's `knowledge_base_uuids`), `name`,
-`database_id`, `database_status`, `indexing` (status of the last indexing job).
+`database_id`, `database_status`, `indexing` (status of the last indexing job),
+`existing`.
 
 It is ready when its database is online. Data sources that were never
 indexed are indexed on update (only those, since indexing costs embedding
@@ -201,7 +203,13 @@ is handled the same way: create looks for it by the tag, sends it again only
 when the listings answer that it isn't there, and otherwise leaves it to the
 readiness check, which only looks. Delete deletes every knowledge base with the
 tag, each with the database DigitalOcean made for it (by the rules above).
-Another with the same name is left alone.
+
+The tag is the knowledge base's owner marker. As with agents, names aren't
+unique, so another knowledge base with the same name is left alone and the
+entity makes its own, unless `adopt: true`: then it uses the one with its
+`name` (it fails if there are several): `existing` is true in state, and
+create, update, delete and `reindex-now` never change, index or delete it or
+its database.
 
 Actions: `get`, `models`, `data-sources`, `reindex-now`.
 

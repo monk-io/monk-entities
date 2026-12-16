@@ -1,6 +1,6 @@
 import cli from "cli";
 import { action, Args, MonkEntity } from "monkec/base";
-import { deleteIfExists, httpFailure } from "monkec/resilience";
+import { deleteIfExists, ensureOwned, leaveAdopted, httpFailure } from "monkec/resilience";
 import { request, field, listAll, createOnce, findPending, clearPending, FindCreated, PendingCreate } from "monkec/digitalocean";
 import { byMarker, defaultProject, markerTag, resolveModel, short } from "./gen-ai.ts";
 
@@ -43,6 +43,11 @@ export interface KnowledgeBaseDefinition {
     tags?: string[];
     /** @description Keep the OpenSearch database DigitalOcean made for it when the knowledge base is deleted (default false) */
     keep_database?: boolean;
+    /**
+     * @description Use a knowledge base someone else made, as it is: the one
+     * with this name, never changed or deleted (nor its database)
+     */
+    adopt?: boolean;
 }
 
 export interface KnowledgeBaseState extends PendingCreate {
@@ -58,6 +63,8 @@ export interface KnowledgeBaseState extends PendingCreate {
     indexing?: string;
     /** @description Whether DigitalOcean made the database for this knowledge base; then it is deleted with it */
     database_created?: boolean;
+    /** @description Whether the knowledge base was adopted (adopt: true): someone else's, never changed or deleted */
+    existing?: boolean;
     /** @description Random part of the tag that marks the knowledge base as this instance's */
     marker?: string;
     /** @description When a create whose answer was lost was sent (ms); the readiness check looks for the knowledge base by its tag */
@@ -67,6 +74,14 @@ export interface KnowledgeBaseState extends PendingCreate {
 }
 
 const KBS = "/v2/gen-ai/knowledge_bases";
+
+// Ownership: the knowledge base's tags carry the marker tag
+// monk:<path>:<random> (markerTag in gen-ai.ts), not OWNER_TAG:
+// DigitalOcean's tags are plain strings of letters, numbers, colons, dashes
+// and underscores. Knowledge base names aren't unique on DigitalOcean, so
+// another with the same name is no conflict: without adopt the entity makes
+// its own, and finds only those with its marker; with adopt: true it uses
+// the one with the name.
 
 /** A data source as the API takes it, from one of the definition's. */
 function apiSource(s: DataSource): any {
@@ -192,26 +207,64 @@ export class KnowledgeBase extends MonkEntity<KnowledgeBaseDefinition, Knowledge
         return body;
     }
 
+    /**
+     * The knowledge base adopt: true names: the one with the definition's
+     * name. Nothing without adopt (another with the same name is no
+     * conflict), or while a create whose answer was lost is unresolved
+     * (createOnce looks for that one by its marker).
+     */
+    private adoptable(): any {
+        if (!this.definition.adopt || this.state.create_sent != null) return undefined;
+        const name = this.definition.name;
+        const named = listAll(KBS, "knowledge_bases").filter((k: any) => k.name === name);
+        if (named.length > 1) {
+            throw new Error(`${named.length} knowledge bases are named ${name}; adopt: true can't tell which one to use`);
+        }
+        return named[0];
+    }
+
     override create(): void {
         const d = this.definition;
-        const body = this.createBody();
-        // Found by the marker tag, a knowledge base is this instance's own:
-        // nothing is adopted.
-        const made = createOnce(this.state, {
-            what: `knowledge base ${d.name}`,
-            ...this.lookup(),
-            adopt: false,
-            post: () => field(request("POST", KBS, body), "knowledge_base", "POST", KBS),
+        const what = `knowledge base ${d.name}`;
+        let pending = false;
+        const { resource, existing } = ensureOwned<any>({
+            what,
+            find: () => this.adoptable(),
+            create: () => {
+                const body = this.createBody();
+                // Found by the marker tag, a knowledge base is this instance's own.
+                const made = createOnce(this.state, {
+                    what,
+                    ...this.lookup(),
+                    adopt: false,
+                    post: () => field(request("POST", KBS, body), "knowledge_base", "POST", KBS),
+                });
+                pending = made.pending;
+                return made.resource ?? {};
+            },
+            owner: this.marker(),
+            ownerOf: (k) => (Array.isArray(k.tags) ? k.tags : []).find((g: string) => g === this.marker()),
+            adopt: d.adopt,
+            ownedBefore: !!this.state.id && !this.state.existing,
         });
         // When unknown yet whether a create whose answer was lost made it,
         // the readiness check looks for it.
-        if (made.pending) return;
-        this.remember(made.resource);
+        if (pending) return;
+        this.remember(resource);
+        if (existing) {
+            this.state.existing = true;
+            this.state.marker = undefined; // its tags are its owner's
+            this.state.database_created = undefined;
+            cli.output(`Adopted knowledge base ${d.name} (${this.state.id}); Monk won't change or delete it, nor its database`);
+            return;
+        }
+        this.state.existing = undefined;
         this.state.database_created = !d.database_id;
         cli.output(`Created knowledge base ${d.name} (${this.state.id})`);
     }
 
     override update(): void {
+        if (leaveAdopted(this.state.existing, `knowledge base ${this.definition.name}`, "update")) return;
         if (!this.state.id) {
             this.create();
             return;
@@ -324,6 +377,14 @@ export class KnowledgeBase extends MonkEntity<KnowledgeBaseDefinition, Knowledge
     }
 
     override delete(): void {
+        if (leaveAdopted(this.state.existing, `knowledge base ${this.state.name ?? this.definition.name}`, "delete")) {
+            this.state.id = undefined;
+            this.state.database_id = undefined;
+            this.state.database_status = undefined;
+            this.state.indexing = undefined;
+            this.state.existing = undefined;
+            return;
+        }
         const all = this.ownKbs();
         clearPending(this.state);
         if (!this.state.id && all.length > 0) {
@@ -439,6 +500,7 @@ export class KnowledgeBase extends MonkEntity<KnowledgeBaseDefinition, Knowledge
     @action()
     reindexNow(_args?: Args): void {
         if (!this.state.id) throw new Error("No knowledge base yet");
+        if (this.state.existing) throw new Error(`Knowledge base ${this.state.name} was adopted (adopt: true); Monk doesn't index it`);
         this.reindex();
     }
 }

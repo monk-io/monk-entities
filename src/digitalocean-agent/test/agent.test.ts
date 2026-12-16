@@ -515,6 +515,8 @@ test("adoption: an agent someone else made is used as it is with adopt: true", (
     expect(a.state.id).toBe(other.uuid);
     a.waitReady();
     expect(a.state.endpoint).toContain("agents.do-ai.run");
+    expect(() => a.do("create-api-key", { name: "x", secret: "x" })).toThrow(/was adopted/);
+    expect(() => a.do("delete-api-key", { api_key_uuid: "k" })).toThrow(/was adopted/);
     a.redefine({ ...a.definition, instruction: "be brief" });
     a.update();
     a.waitDeleted();
