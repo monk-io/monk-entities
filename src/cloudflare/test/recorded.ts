@@ -24,9 +24,14 @@ export function testZone(t: Test): string {
   return t.env("CLOUDFLARE_TEST_ZONE", "example.com");
 }
 
-/** The account ID, the fake one on replays (scrub-recordings.py puts it there). Call after live(). */
+/**
+ * The account ID: the real one on live runs, the fake one on replays.
+ * Not read as a secret: the recorder would write a placeholder into request
+ * URLs, which replays can't match; scrub-recordings.py puts the fake account
+ * in place of the real one instead. Call after live().
+ */
 export function testAccount(t: Test): string {
-  return t.env("CLOUDFLARE_ACCOUNT_ID", ACCOUNT, { secret: true });
+  return t.env("CLOUDFLARE_ACCOUNT_ID", ACCOUNT);
 }
 
 /** Gives an instance the API token. Call after live(). */
