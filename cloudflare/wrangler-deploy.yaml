@@ -57,7 +57,7 @@ wrangler-deploy:
         if [ "$CONTAINERS_JSON" != "[]" ] && [ -n "$CONTAINERS_JSON" ]; then
           BAD=$(echo "$CONTAINERS_JSON" | jq -r '.[] |
             if (.scheduling_policy // "default") == "durable_object" then
-              select((.class_name // "") == "" or .image != null or .instance_type != null or .max_instances != null or ((.images // {}) | to_entries | any(.value | test("^registry\\.cloudflare\\.com/[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*(?:/[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*)+@sha256:[a-f0-9]{64}$") | not))) | "\(.class_name // "?"): durable_object takes class_name and images only, each pinned by digest in registry.cloudflare.com"
+              select((.class_name // "") == "" or .image != null or .instance_type != null or .max_instances != null or .vcpu != null or .memory_mib != null or .disk_mb != null or ((.images // {}) | to_entries | any(.value | test("^registry\\.cloudflare\\.com/[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*(?:/[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*)+@sha256:[a-f0-9]{64}$") | not))) | "\(.class_name // "?"): durable_object takes class_name and images only, each pinned by digest in registry.cloudflare.com"
             else
               select((.class_name // "") == "" or ((.image // "") | test("^[A-Za-z0-9.-]+\\.[A-Za-z0-9.-]+(:[0-9]+)?/[^ ]+$") | not) or ((.image // "") | test("(^|/)Dockerfile[^/]*$"))) | "\(.class_name // "?"): \(.image // "no image")"
             end')
