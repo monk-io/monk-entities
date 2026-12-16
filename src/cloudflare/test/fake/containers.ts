@@ -1,5 +1,5 @@
-// Cloudflare Containers in the fake Cloudflare API, read side only (wrangler
-// deploy makes applications; tests add them with addApplication):
+// Cloudflare Containers in the fake Cloudflare API (wrangler deploy makes
+// applications; tests add them with addApplication, and entities delete them):
 // /accounts/:account/containers/applications[/:id[/rollouts|/instances]].
 // Shapes follow what the real API answered for a lite nginx application.
 import { Request } from "monk/test";
@@ -160,6 +160,14 @@ export function routes(st: CFState): Record<string, Route> {
     "GET /accounts/:account/containers/applications/:id": (req: Request) => {
       const a = app(req);
       return a ? ok(a) : missingApp();
+    },
+    "DELETE /accounts/:account/containers/applications/:id": (req: Request) => {
+      const a = app(req);
+      // As the real API answers an unknown application: 404 with code 1609.
+      if (!a) return fail(404, 1609, '{"error":"APPLICATION_NOT_FOUND"}');
+      applications(st).delete(a.id);
+      st.changes.push(`DELETE container application ${a.name}`);
+      return ok({ message: `Application ${a.id} has been deleted. It might take a while for all the app instances to completely shutdown.` });
     },
     "GET /accounts/:account/containers/applications/:id/rollouts": (req: Request) => {
       const a = app(req);

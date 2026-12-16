@@ -4,7 +4,8 @@ import { test, expect, Test } from "monk/test";
 import { adoptionContract } from "../../monkec/test/adoption.ts";
 import { CloudflareWorkersScript, CloudflareWorkersScriptDefinition } from "../workers-script.ts";
 import { cloudflare } from "./fake-cloudflare.ts";
-import { scripts, addScript, usage } from "./fake/workers.ts";
+import { scripts, addScript, addNamespace, usage } from "./fake/workers.ts";
+import { addApplication, applications } from "./fake/containers.ts";
 import { API, live, testAccount, token, rememberCreated } from "./recorded.ts";
 
 const RECORDED = "recorded: a Worker script is reserved, renamed, read and deleted";
@@ -53,6 +54,32 @@ test("a Worker script whose upload answer was lost is found again and not duplic
   expect(w.state.id).toBe("monk-test-workers-script");
   expect(w.state.existing).toBe(false);
 }, { explore: false });
+
+// Recorded against a real Worker with a lite nginx container: before
+// recording, deploy monk-test-wd-containers with a container (class
+// MonkTestContainer) and set its tags to
+// ["monk.io/owner=templates/local/enttest/cloudflare-workers-script-1"], so
+// the entity finds it as its own. Cloudflare keeps a Worker's container
+// application when the Worker is deleted; the entity deletes it first.
+test("recorded: deleting a Worker script deletes the container application Cloudflare would keep", (t) => {
+  live(t);
+  const w = t.entity(CloudflareWorkersScript, { account_id: testAccount(t), name: "monk-test-wd-containers" });
+  token(t, w);
+  w.create();
+  expect(w.state.existing).toBe(false);
+  w.delete();
+  const out = w.output.join("\n");
+  if (!t.exploring) {
+    expect(out).toContain("Deleted container application monk-test-wd-containers-monktestcontainer");
+    expect(out).toContain("Deleted Worker script monk-test-wd-containers");
+  }
+  const deletes = t.http.requests().filter((q) => q.startsWith("DELETE "));
+  if (!t.exploring) {
+    expect(deletes.length).toBe(2);
+    expect(deletes[0]).toMatch(/\/containers\/applications\//);
+    expect(deletes[1]).toMatch(/\/workers\/scripts\/monk-test-wd-containers/);
+  }
+});
 
 // The fake API, for what a recording can't show.
 
@@ -138,6 +165,28 @@ test("a Worker script with allow_destructive_delete: false is kept until force-d
   expect(scripts(api.state).has("my-worker")).toBe(true);
   w.do("force-delete");
   expect(scripts(api.state).has("my-worker")).toBe(false);
+});
+
+test("deleting an owned Worker script deletes its container applications first", (t) => {
+  const { api, w } = setup(t);
+  w.create();
+  const ns = addNamespace(api.state, "my-worker", "Api", true);
+  addApplication(api.state, "my-worker-api", { durable_objects: { namespace_id: ns.id } });
+  addApplication(api.state, "unrelated-app", { durable_objects: { namespace_id: "f".repeat(32) } });
+  w.waitDeleted();
+  expect(scripts(api.state).has("my-worker")).toBe(false);
+  expect([...applications(api.state).values()].map((a) => a.name)).toEqual(["unrelated-app"]);
+  if (!t.exploring) {
+    expect(api.state.changes.filter((c) => c.startsWith("DELETE"))).toEqual(["DELETE container application my-worker-api", "DELETE script my-worker"]);
+  }
+});
+
+test("deleting a Worker script without Durable Object classes looks for no containers", (t) => {
+  const { api, w } = setup(t);
+  w.create();
+  w.delete();
+  expect(scripts(api.state).has("my-worker")).toBe(false);
+  if (!t.exploring) expect(t.http.requests().some((r) => r.includes("durable_objects") || r.includes("containers"))).toBe(false);
 });
 
 test("a Worker script's costs are its last 30 days of usage at Workers Paid rates", (t) => {
