@@ -1,6 +1,6 @@
 import cli from "cli";
 import { action, Args, MonkEntity } from "monkec/base";
-import { deleteIfExists, httpFailure } from "monkec/resilience";
+import { deleteIfExists, ensureOwned, leaveAdopted, httpFailure } from "monkec/resilience";
 import { request, field, listAll, createOnce, findPending, clearPending, madeSince, FindCreated, PendingCreate } from "monkec/digitalocean";
 
 export interface WorkspaceDefinition {
@@ -13,6 +13,11 @@ export interface WorkspaceDefinition {
      * out); not into a workspace that existed before, which is never changed
      */
     agent_uuids?: string[];
+    /**
+     * @description Use a workspace someone else made, as it is: never
+     * changed (no agents moved into it) or deleted
+     */
+    adopt?: boolean;
 }
 
 export interface WorkspaceState extends PendingCreate {
@@ -20,7 +25,7 @@ export interface WorkspaceState extends PendingCreate {
     id?: string;
     /** @description Name */
     name?: string;
-    /** @description Whether it existed before the entity; then it is not changed, and left in place on delete */
+    /** @description Whether it was adopted (adopt: true): someone else's, not changed, and left in place on delete */
     existing?: boolean;
     /** @description When a create whose answer was lost was sent (ms), until the workspace is found */
     create_sent?: number;
@@ -29,6 +34,8 @@ export interface WorkspaceState extends PendingCreate {
 }
 
 const WORKSPACES = "/v2/gen-ai/workspaces";
+
+// ownership: state-only, workspaces carry no tags, and their description is the user's
 
 /**
  * The agents listed at path, none when it is not found. Out of the methods:
@@ -48,9 +55,9 @@ function agentsAt(path: string): any[] {
  * A workspace on DigitalOcean's Agent Platform: a group of agents. Agents
  * can also join one with their own workspace_uuid.
  *
- * A workspace with the same name that existed before is used as it is:
- * never changed (agent_uuids are not moved into it), and left in place on
- * delete.
+ * A workspace with the same name that someone else made is refused, unless
+ * adopt: true; then it is used as it is: never changed (agent_uuids are not
+ * moved into it), and left in place on delete.
  *
  * ## Secrets
  * - Reads: none (authenticated via DigitalOcean provider)
@@ -85,45 +92,60 @@ export class Workspace extends MonkEntity<WorkspaceDefinition, WorkspaceState> {
         const body: any = { name: d.name };
         if (d.workspace_description) body.description = d.workspace_description;
         if (d.agent_uuids?.length) body.agent_uuids = d.agent_uuids;
-        const { resource, adopted, pending } = createOnce(this.state, {
-            what: `workspace ${d.name}`,
-            ...this.lookup(),
-            post: () => field(request("POST", WORKSPACES, body), "workspace", "POST", WORKSPACES),
+        const what = `workspace ${d.name}`;
+        let pending = false;
+        const { resource, existing } = ensureOwned<any>({
+            what,
+            // While a create whose answer was lost is unresolved, createOnce
+            // looks for what it made (by name, made since it was sent).
+            find: () => (this.state.create_sent != null ? undefined : (this.lookup().find() as any[])[0]),
+            create: () => {
+                const made = createOnce(this.state, {
+                    what,
+                    ...this.lookup(),
+                    adopt: false,
+                    post: () => field(request("POST", WORKSPACES, body), "workspace", "POST", WORKSPACES),
+                });
+                pending = made.pending;
+                return made.resource ?? {};
+            },
+            owner: this.path,
+            adopt: d.adopt,
+            ownedBefore: !!this.state.id && !this.state.existing,
         });
         // Unknown yet whether a create whose answer was lost made it: the
         // readiness check looks for it.
         if (pending) return;
         this.state.id = resource.uuid;
         this.state.name = resource.name;
-        this.state.existing = adopted ? true : undefined;
-        if (adopted) {
-            cli.output(`Workspace ${d.name} existed already; it is used as it is, and left in place on delete`);
+        this.state.existing = existing ? true : undefined;
+        if (existing) {
+            cli.output(`Workspace ${d.name} is used as it is, and left in place on delete`);
             this.notMoving();
         } else {
             cli.output(`Created workspace ${d.name} (${this.state.id})`);
         }
     }
 
-    /** Says that agent_uuids are not moved into a workspace that existed before. */
+    /** Says that agent_uuids are not moved into an adopted workspace. */
     private notMoving(): void {
         if (this.definition.agent_uuids?.length) {
-            cli.output(`Not moving agents into workspace ${this.definition.name}: it existed before, and is never changed`);
+            cli.output(`Not moving agents into workspace ${this.definition.name}: it was adopted, and is never changed`);
         }
     }
 
     override update(): void {
+        // An adopted one is its owner's: its name, description and agents are theirs.
+        if (leaveAdopted(this.state.existing, `workspace ${this.definition.name}`, "update")) {
+            this.notMoving();
+            return;
+        }
         if (!this.state.id) {
             this.create();
             return;
         }
         const d = this.definition;
         const path = `${WORKSPACES}/${this.state.id}`;
-        if (this.state.existing) {
-            // It is its owner's: its name, description and agents are theirs.
-            cli.output(`Workspace ${d.name} existed before; it is not changed`);
-            this.notMoving();
-            return;
-        }
         const body: any = { workspace_uuid: this.state.id, name: d.name };
         if (d.workspace_description !== undefined) body.description = d.workspace_description;
         let w: any;
@@ -184,7 +206,7 @@ export class Workspace extends MonkEntity<WorkspaceDefinition, WorkspaceState> {
             return;
         }
         if (this.state.existing) {
-            cli.output(`Leaving workspace ${this.state.name} in place: it existed before`);
+            leaveAdopted(true, `workspace ${this.state.name}`, "delete");
         } else {
             // DigitalOcean won't delete a workspace with agents in it; the
             // agents are someone's, so they are not moved or deleted here.
@@ -227,7 +249,7 @@ export class Workspace extends MonkEntity<WorkspaceDefinition, WorkspaceState> {
         } catch (e) {
             if (httpFailure(e)?.status === 404) {
                 throw new Error(this.state.existing
-                    ? `workspace ${this.state.name ?? this.state.id} not found; it existed before, and the entity doesn't make it again`
+                    ? `workspace ${this.state.name ?? this.state.id} not found; it was adopted, and the entity doesn't make it again`
                     : `workspace ${this.state.id} not found (deleted outside Monk?); an update creates it again`);
             }
             throw e;

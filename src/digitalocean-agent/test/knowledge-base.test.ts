@@ -5,6 +5,7 @@ import { test, expect, Test } from "monk/test";
 import { KnowledgeBase, KnowledgeBaseDefinition } from "../knowledge-base.ts";
 import { Workspace, WorkspaceDefinition } from "../workspace.ts";
 import { kb, addKb, EMBEDDINGS, KbState } from "./fake-do-kb.ts";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
 
 function fake(t: Test) {
     t.provider("digitalocean", { token: "test-token" });
@@ -269,11 +270,39 @@ test("a workspace's agents are moved into it, and never out", (t) => {
     expect(api.state.members.get(w.state.id!)!.sort()).toEqual(["agent-a", "agent-b", "agent-z"]);
 }, { explore: false }); // the workspace lifecycle test explores create and update
 
-test("a workspace that existed before is used, never changed, and left in place", (t) => {
+/** Plants a workspace someone else made. */
+function addWorkspace(s: KbState, name: string): any {
+    const w = { uuid: `ws-theirs-${s.next++}`, name, description: "theirs", created_at: "2026-01-01T00:00:00Z" };
+    s.workspaces.set(w.uuid, w);
+    s.members.set(w.uuid, []);
+    return w;
+}
+
+let contractKb: { state: KbState };
+
+adoptionContract("a workspace", {
+    entity: Workspace,
+    definition: { name: "support", workspace_description: "mine" } as WorkspaceDefinition,
+    setup: (t) => { contractKb = fake(t); },
+    foreign: (_t) => { addWorkspace(contractKb.state, "support"); },
+    exists: (_t) => [...contractKb.state.workspaces.values()].some((w) => w.name === "support"),
+    writes: (t) => t.http.requests().filter((r) => !r.startsWith("GET ")).length,
+    loseCreate: (_t) => (contractKb as any).fault("POST /gen-ai/workspaces", "lost", { times: 1 }),
+});
+
+test("a workspace made by another instance is refused", (t) => {
     const api = fake(t);
     const w0 = workspace(t);
     w0.create();
-    const w = t.entity(Workspace, { name: "support", agent_uuids: ["agent-a"] });
+    expect(() => workspace(t).create()).toThrow(/adopt: true/);
+    expect(api.state.workspaces.size).toBe(1);
+}, { explore: false }); // checks an error message, which faults change
+
+test("an adopted workspace is used, never changed, and left in place", (t) => {
+    const api = fake(t);
+    const w0 = workspace(t);
+    w0.create();
+    const w = t.entity(Workspace, { name: "support", agent_uuids: ["agent-a"], adopt: true });
     w.create();
     expect(w.state.existing).toBe(true);
     expect(w.state.id).toBe(w0.state.id);
@@ -287,7 +316,7 @@ test("a workspace that existed before is used, never changed, and left in place"
     expect(t.http.requests().some((r) => /^PUT /.test(r))).toBe(false);
     w.delete();
     expect(api.state.workspaces.size).toBe(1);
-    expect(w.output.join("\n")).toContain("existed before");
+    expect(w.output.join("\n")).toContain("was adopted");
 }, { explore: false }); // checks output, which retries change
 
 test("a source added by a failed update is indexed when the update runs again", (t) => {

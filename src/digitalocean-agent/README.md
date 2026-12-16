@@ -238,15 +238,19 @@ doesn't move or delete them; such a delete fails and names the agents.
 
 `agent_uuids` moves existing agents (made elsewhere) into the workspace; agents
 are never moved out (DigitalOcean can only move agents into another
-workspace). A workspace with the same name that existed before is used as it
-is: it is never changed (its name, description and agents are its owner's, so
-`agent_uuids` are not moved into it; create and update say so), and it is left
-in place on delete; then `existing` is true in state. A create whose response
-is lost finds the workspace it made (by name, made since the create).
+workspace). A workspace can't carry an owner marker (no tags, and its
+description is yours), so one with the same name that is there before the
+create is someone else's: create fails and says to set `adopt: true` or
+choose another name. With `adopt: true` it is used as it is: it is never
+changed (its name, description and agents are its owner's, so `agent_uuids`
+are not moved into it; create and update say so), and it is left in place on
+delete; then `existing` is true in state. A create whose response is lost
+finds the workspace it made (by name, made since the create), which is the
+entity's own.
 
 An update of a workspace the entity made that was deleted outside Monk creates
-it again; until then the readiness check fails and says so. One that existed
-before is not made again. State: `id`, `name`, `existing`. Action: `agents`.
+it again; until then the readiness check fails and says so. An adopted one is
+not made again. State: `id`, `name`, `existing`. Action: `agents`.
 
 ## Provider key
 
