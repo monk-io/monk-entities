@@ -326,6 +326,19 @@ export abstract class CloudflareEntity<
     return zone.id;
   }
 
+  private zoneNames: Record<string, string> = {};
+
+  /**
+   * fullName, with the zone's name looked up from zoneId when only that is
+   * given and raw is "@" or a bare label (Cloudflare stores full names).
+   */
+  protected qualifiedName(raw: string, zoneId?: string, zoneName?: string): string {
+    if (!zoneName && zoneId && (raw === "@" || !raw.includes("."))) {
+      zoneName = this.zoneNames[zoneId] ??= this.call<{ name: string }>("GET", `/zones/${zoneId}`).name;
+    }
+    return this.fullName(raw, zoneName);
+  }
+
   /** A record or hostname name as Cloudflare stores it: "@" and bare labels made full. */
   protected fullName(raw: string, zoneName?: string): string {
     if (raw === "@" && zoneName) return zoneName;

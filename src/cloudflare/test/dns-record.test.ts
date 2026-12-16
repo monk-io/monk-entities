@@ -104,6 +104,17 @@ test("a record changed outside Monk is put back, and a deleted one made again", 
   expect([...records(api.state).values()][0].content).toBe("192.0.2.10");
 });
 
+test("a bare name with only zone_id is made full, so reconciles don't rewrite the record", (t) => {
+  const { api, zone } = setup(t);
+  const r = t.entity(CloudflareDNSRecord, { zone_id: zone.id, record_type: "A", name: "www", content: "192.0.2.10", proxied: true });
+  r.secret("cloudflare-api-token", "t");
+  r.create();
+  r.update();
+  r.update();
+  expect(records(api.state).get(r.state.id ?? "")?.name).toBe("www.example.com");
+  expect(t.http.requests().filter((q) => q.startsWith("PUT ")).length).toBe(0);
+});
+
 test("a record moved to another zone is made there and removed from the old one", (t) => {
   const { api } = setup(t);
   const other = addZone(api.state, "example.org");

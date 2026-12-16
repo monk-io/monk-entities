@@ -181,7 +181,7 @@ export class CloudflareR2CustomDomain extends CloudflareEntity<CloudflareR2Custo
 
   /** The hostname as Cloudflare keeps it: a bare label made full with zone_name. */
   private hostname(): string {
-    return this.fullName(this.definition.domain, this.definition.zone_name).toLowerCase();
+    return this.qualifiedName(this.definition.domain, this.definition.zone_id, this.definition.zone_name).toLowerCase();
   }
 
   private scoped(): RequestOptions {
