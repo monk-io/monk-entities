@@ -1,273 +1,226 @@
 import { action } from "monkec/base";
+import { ensureOwned, leaveAdopted, OWNER_TAG } from "monkec-ts/resilience";
 import cli from "cli";
 import { CloudflareEntity, type CloudflareEntityDefinition, type CloudflareEntityState } from "./cloudflare-base.ts";
 
+// ownership: the record's comment carries "monk.io/owner=<path>" (comments exist on every plan; tags don't)
+
 /**
  * Cloudflare DNS Record entity
- * @see https://developers.cloudflare.com/api/resources/dns/records/
+ * @see https://developers.cloudflare.com/api/resources/dns/subresources/records/
  */
 export interface CloudflareDNSRecordDefinition extends CloudflareEntityDefinition {
-  /** @description Zone ID; alternatively provide zone_name */
+  /** @description Zone ID; alternatively give zone_name */
   zone_id?: string;
-  /** @description Zone name; used to resolve zone_id if zone_id not provided */
+  /** @description Zone name (e.g. example.com); looked up when zone_id is left out */
   zone_name?: string;
-  /** @description DNS record type (A, AAAA, CNAME, TXT, MX, NS, SRV, CAA, etc.) */
+  /** @description DNS record type (A, AAAA, CNAME, TXT, MX, NS, SRV, CAA, ...) */
   record_type: string;
-  /** @description Record name (e.g., www or full name like www.example.com) */
+  /** @description Record name: "@", a label like "www", or a full name like www.example.com */
   name: string;
-  /** @description Record content (IP address, target, text, etc.) */
+  /** @description Record content (IP address, target, text, ...) */
   content?: string;
-  /** @description TTL in seconds (1 for auto) */
+  /**
+   * @description TTL in seconds (1 for automatic)
+   * @default 1
+   */
   ttl?: number;
-  /** @description Whether the record is proxied by Cloudflare (A/AAAA/CNAME only) */
+  /** @description Whether Cloudflare proxies the record (A, AAAA and CNAME only) */
   proxied?: boolean;
-  /** @description Record priority (for MX/SRV) */
+  /** @description Priority (MX, SRV, URI) */
   priority?: number;
-  /** @description Additional data for complex types (SRV/CAA) */
-  data?: any;
+  /** @description Structured data for SRV, CAA, CERT, ... records */
+  data?: Record<string, unknown>;
+  /** @description A note kept on the record next to Monk's owner marker */
+  comment?: string;
 }
 
 export interface CloudflareDNSRecordState extends CloudflareEntityState {
-  /** @description Record identifier in Cloudflare */
-  record_id?: string;
-  /** @description Zone id resolved for this record */
+  /** @description Record ID */
+  id?: string;
+  /** @description Zone the record is in */
   zone_id?: string;
-  /** @description Zone name applied on last successful operation (for change detection) */
-  applied_zone_name?: string;
+  /** @description Full record name as Cloudflare stores it */
+  name?: string;
+  /** @description Record type */
+  record_type?: string;
+  /** @description Record content */
+  content?: string;
+  /** @description Whether Cloudflare proxies the record */
+  proxied?: boolean;
 }
+
+interface DnsRecord {
+  id: string;
+  type: string;
+  name: string;
+  content?: string;
+  ttl?: number;
+  proxied?: boolean;
+  priority?: number;
+  data?: Record<string, unknown>;
+  comment?: string | null;
+}
+
+/** Record types a name can have only one of. */
+const SINGLETON = new Set(["CNAME"]);
+
+const MARKER = new RegExp(`${OWNER_TAG.replace(/[.]/g, "\\.")}=(\\S+)`);
 
 /**
  * @description Cloudflare DNS Record entity.
- * Creates and manages DNS records within a Cloudflare DNS zone.
- * Supports A, AAAA, CNAME, TXT, MX, and other record types.
- * 
+ * Creates and manages a DNS record in a Cloudflare zone.
+ *
+ * A record someone else made (same type and name, and same content, or any
+ * CNAME of that name) is refused unless `adopt: true`; an adopted record is
+ * never changed or deleted. Records Monk makes carry
+ * `monk.io/owner=<entity path>` in their comment.
+ *
  * ## Secrets
- * - Reads: secret name from `secret_ref` property - Cloudflare API token (defaults to `cloudflare-api-token`)
- * - Writes: none
- * 
+ * - Reads: `secret_ref` (default `cloudflare-api-token`) — needs DNS:Edit on the zone
+ *
  * ## State Fields for Composition
  * - `state.id` - DNS record ID
- * - `state.name` - Full record name (e.g., subdomain.example.com)
- * - `state.type` - Record type (A, CNAME, etc.)
- * - `state.content` - Record value
- * 
+ * - `state.name` - Full record name (e.g. www.example.com)
+ * - `state.zone_id` - Zone the record is in
+ *
  * ## Composing with Other Entities
  * Works with:
- * - `cloudflare/dns-zone` - The parent zone containing this record
+ * - `cloudflare/cloudflare-dns-zone` - The zone the record is in
  */
 export class CloudflareDNSRecord extends CloudflareEntity<CloudflareDNSRecordDefinition, CloudflareDNSRecordState> {
   static readonly readiness = { period: 5, initialDelay: 1, attempts: 20 };
 
   override create(): void {
-    const zoneId = this.resolveZoneId();
-    if (!zoneId) {
-      // Detection-only: cannot resolve without zone, mark as non-existing
-      this.state.existing = false;
-      return;
-    }
-    // Try to find existing record by type and name
-    const existing = this.findRecord(zoneId, this.definition.record_type, this.definition.name);
-    if (existing) {
-      this.state.record_id = existing.id;
-      this.state.zone_id = zoneId;
-      this.state.existing = true;
-      this.state.applied_zone_name = this.definition.zone_name;
-      return;
-    }
-    // Create DNS record when missing
-    const payload: any = {
-      type: this.definition.record_type,
-      name: this.definition.name,
-    };
-    if (this.definition.content != null && this.definition.content !== "") payload.content = this.definition.content;
-    if (typeof this.definition.ttl === "number") payload.ttl = this.definition.ttl;
-    if (typeof this.definition.proxied === "boolean") payload.proxied = this.definition.proxied;
-    if (typeof this.definition.priority === "number") payload.priority = this.definition.priority;
-    if (this.definition.data) payload.data = this.definition.data;
-
-    const created = this.request<any>("POST", `/zones/${zoneId}/dns_records`, payload);
-    const createdId = created?.result?.id;
-    if (createdId) {
-      this.state.record_id = createdId;
-      this.state.zone_id = zoneId;
-      this.state.existing = false;
-      this.state.applied_zone_name = this.definition.zone_name;
-    } else {
-      // Fallback: attempt to locate after creation
-      const newRec = this.findRecord(zoneId, this.definition.record_type, this.definition.name);
-      if (newRec) {
-        this.state.record_id = newRec.id;
-        this.state.zone_id = zoneId;
-        this.state.existing = false;
-        this.state.applied_zone_name = this.definition.zone_name;
-      }
-    }
-    return;
+    const zoneId = this.resolveZone(this.definition.zone_id, this.definition.zone_name);
+    const name = this.fullName(this.definition.name, this.definition.zone_name);
+    const what = `DNS record ${this.definition.record_type} ${name}`;
+    const { resource, existing } = ensureOwned<DnsRecord>({
+      find: () => this.findRecord(zoneId, name),
+      create: () => this.call<DnsRecord>("POST", `/zones/${zoneId}/dns_records`, this.payload(name), { once: true }),
+      ownerOf: (r) => r.comment?.match(MARKER)?.[1],
+      owner: this.path,
+      adopt: this.definition.adopt,
+      ownedBefore: !!this.state.id && !this.state.existing,
+      what,
+    });
+    this.state.existing = existing;
+    this.state.zone_id = zoneId;
+    this.record(resource);
+    // A record of ours found again (a create that failed partway, or made
+    // before it carried a marker) gets the definition applied.
+    if (!existing) this.converge(zoneId, resource, name);
   }
 
   override update(): void {
-    const currentZoneId = this.state.zone_id;
-    const desiredZoneId = this.definition.zone_id ?? (this.definition.zone_name ? this.findZoneByName(this.definition.zone_name)?.id : currentZoneId);
-    if (!desiredZoneId) return; // nothing to do
-
-    const payload: any = {
-      type: this.definition.record_type,
-      name: this.definition.name,
-    };
-    if (this.definition.content != null && this.definition.content !== "") payload.content = this.definition.content;
-    if (typeof this.definition.ttl === "number") payload.ttl = this.definition.ttl;
-    if (typeof this.definition.proxied === "boolean") payload.proxied = this.definition.proxied;
-    if (typeof this.definition.priority === "number") payload.priority = this.definition.priority;
-    if (this.definition.data) payload.data = this.definition.data;
-
-    // Detect zone change by id or explicit zone_name change
-    const nameChanged = this.definition.zone_name !== undefined && this.state.applied_zone_name !== undefined && this.definition.zone_name !== this.state.applied_zone_name;
-    const idChanged = Boolean(currentZoneId && currentZoneId !== desiredZoneId);
-    if (nameChanged || idChanged) {
-      const old = { zone: currentZoneId, id: this.state.record_id, owned: this.state.existing === false } as {
-        zone?: string;
-        id?: string;
-        owned: boolean;
-      };
-      // Try to adopt in the new zone
-      const existing = this.findRecord(desiredZoneId, this.definition.record_type, this.definition.name);
-      if (existing) {
-        this.state.record_id = existing.id;
-        this.state.zone_id = desiredZoneId;
-        this.state.existing = true;
-      } else {
-        const created = this.request<any>("POST", `/zones/${desiredZoneId}/dns_records`, payload);
-        const newId = created?.result?.id;
-        if (newId) {
-          this.state.record_id = newId;
-          this.state.zone_id = desiredZoneId;
-          this.state.existing = false;
-        } else {
-          // Fallback adopt attempt
-          const newRec = this.findRecord(desiredZoneId, this.definition.record_type, this.definition.name);
-          if (newRec) {
-            this.state.record_id = newRec.id;
-            this.state.zone_id = desiredZoneId;
-            this.state.existing = true;
-          }
-        }
-      }
-      // Delete old record if we created it previously
-      if (old.zone && old.id && old.owned) {
-        this.request("DELETE", `/zones/${old.zone}/dns_records/${old.id}`);
-      }
-      if (this.definition.zone_name !== undefined) {
-        this.state.applied_zone_name = this.definition.zone_name;
-      }
+    const name = this.fullName(this.definition.name, this.definition.zone_name);
+    if (leaveAdopted(this.state.existing, `DNS record ${this.definition.record_type} ${name}`, "update")) return;
+    const zoneId = this.resolveZone(this.definition.zone_id, this.definition.zone_name);
+    if (this.state.id && this.state.zone_id && this.state.zone_id !== zoneId) {
+      // Moved to another zone: make it there, then remove ours from the old one.
+      const oldZone = this.state.zone_id;
+      const oldId = this.state.id;
+      this.state.id = undefined;
+      this.create();
+      this.remove(`/zones/${oldZone}/dns_records/${oldId}`);
       return;
     }
-
-    // Same zone path
-    if (!this.state.record_id) {
-      // Try to resolve existing or create
-      const existing = this.findRecord(desiredZoneId, this.definition.record_type, this.definition.name);
-      if (!existing) {
-        const created = this.request<any>("POST", `/zones/${desiredZoneId}/dns_records`, payload);
-        const newId = created?.result?.id;
-        if (newId) {
-          this.state.record_id = newId;
-          this.state.zone_id = desiredZoneId;
-          this.state.existing = false;
-          if (this.definition.zone_name !== undefined) this.state.applied_zone_name = this.definition.zone_name;
-        } else {
-          const newRec = this.findRecord(desiredZoneId, this.definition.record_type, this.definition.name);
-          if (newRec) {
-            this.state.record_id = newRec.id;
-            this.state.zone_id = desiredZoneId;
-            this.state.existing = true;
-            if (this.definition.zone_name !== undefined) this.state.applied_zone_name = this.definition.zone_name;
-          }
-        }
-        return;
-      }
-      this.state.record_id = existing.id;
-      this.state.zone_id = desiredZoneId;
-      this.state.existing = true;
+    const current = this.state.id ? this.getOrUndefined<DnsRecord>(`/zones/${zoneId}/dns_records/${this.state.id}`) : undefined;
+    if (!current) {
+      // Gone (deleted outside Monk): make it again.
+      this.state.id = undefined;
+      this.create();
+      return;
     }
-
-    // Update in place
-    this.request("PUT", `/zones/${desiredZoneId}/dns_records/${this.state.record_id}`, payload);
-    this.state.zone_id = desiredZoneId;
-    if (this.definition.zone_name !== undefined) {
-      this.state.applied_zone_name = this.definition.zone_name;
-    }
+    this.converge(zoneId, current, name);
   }
 
   override delete(): void {
-    if (!this.state.zone_id || !this.state.record_id) {
-      cli.output("DNS record does not exist, nothing to delete");
+    const name = this.state.name ?? this.definition.name;
+    if (leaveAdopted(this.state.existing, `DNS record ${this.definition.record_type} ${name}`, "delete")) return;
+    if (!this.state.id || !this.state.zone_id) {
+      cli.output("DNS record was never created; nothing to delete");
       return;
     }
-    if (this.state.existing) {
-      cli.output("Record wasn't created by this entity, skipping delete");
-      return;
+    if (this.remove(`/zones/${this.state.zone_id}/dns_records/${this.state.id}`)) {
+      cli.output(`Deleted DNS record ${name}`);
+    } else {
+      cli.output(`DNS record ${name} was already gone`);
     }
-    this.request("DELETE", `/zones/${this.state.zone_id}/dns_records/${this.state.record_id}`);
-    cli.output("Deleted DNS record");
+    this.state.id = undefined;
   }
 
   override checkReadiness(): boolean {
-    const zoneId = this.state.zone_id || this.definition.zone_id || this.resolveZoneId();
-    if (!zoneId) return true;
-    if (!this.state.record_id) {
-      const existing = this.findRecord(zoneId, this.definition.record_type, this.definition.name);
-      if (existing) this.state.record_id = existing.id;
-    }
-    return Boolean(this.state.record_id);
+    if (!this.state.id || !this.state.zone_id) return false;
+    return !!this.getOrUndefined<DnsRecord>(`/zones/${this.state.zone_id}/dns_records/${this.state.id}`);
   }
 
-  
   @action("get-info")
   getInfo(): void {
-    const zoneId = this.resolveZoneId();
-    if (!zoneId) {
-      cli.output("Zone not found or not accessible; cannot fetch record info");
+    if (!this.state.id || !this.state.zone_id) {
+      cli.output("No DNS record yet");
       return;
     }
-    const rec = this.findRecord(zoneId, this.definition.record_type, this.definition.name);
-    cli.output(JSON.stringify(rec || {}, null, 2));
+    const rec = this.getOrUndefined<DnsRecord>(`/zones/${this.state.zone_id}/dns_records/${this.state.id}`);
+    cli.output(JSON.stringify(rec ?? { missing: true }, null, 2));
   }
 
-  private resolveZoneId(): string | undefined {
-    if (this.state.zone_id) return this.state.zone_id;
-    if (this.definition.zone_id) {
-      this.state.zone_id = this.definition.zone_id;
-      return this.state.zone_id;
-    }
-    if (!this.definition.zone_name) return undefined;
-    const z = this.findZoneByName(this.definition.zone_name);
-    if (!z?.id) return undefined;
-    this.state.zone_id = z.id;
-    return z.id;
+  /** The record this definition names, if one exists. */
+  private findRecord(zoneId: string, name: string): DnsRecord | undefined {
+    const type = this.definition.record_type.toUpperCase();
+    const records = this.list<DnsRecord>(`/zones/${zoneId}/dns_records`, { type, name });
+    const same = records.filter((r) => r.type === type && r.name === name);
+    return (
+      same.find((r) => r.comment?.match(MARKER)?.[1] === this.path) ??
+      same.find((r) => this.definition.content !== undefined && r.content === this.definition.content) ??
+      (SINGLETON.has(type) ? same[0] : undefined)
+    );
   }
 
-  private findRecord(zoneId: string, recordType: string, name: string): { id: string; type: string; name: string } | null {
-    const candidateNames: string[] = [name];
-    const zoneName = this.definition.zone_name;
-    if (zoneName) {
-      if (name == "@") {
-        candidateNames.push(zoneName);
-      } else if (!name.includes(".")) {
-        candidateNames.push(`${name}.${zoneName}`);
-      }
-    }
-    for (const candidate of candidateNames) {
-      try {
-        const query = `/zones/${zoneId}/dns_records?type=${encodeURIComponent(recordType)}&name=${encodeURIComponent(candidate)}`;
-        const res = this.request<any>("GET", query);
-        const first = res?.result?.[0];
-        if (first?.id) return { id: first.id, type: first.type, name: first.name };
-      } catch {
-        // continue trying other candidates
-      }
-    }
-    return null;
+  /** The comment a record of ours carries: the definition's note and the owner marker. */
+  private comment(): string {
+    const marker = `${OWNER_TAG}=${this.path}`;
+    return this.definition.comment ? `${this.definition.comment} ${marker}` : marker;
+  }
+
+  private payload(name: string): Record<string, unknown> {
+    const d = this.definition;
+    const body: Record<string, unknown> = {
+      type: d.record_type.toUpperCase(),
+      name,
+      ttl: typeof d.ttl === "number" ? d.ttl : 1,
+      comment: this.comment(),
+    };
+    if (d.content !== undefined && d.content !== "") body.content = d.content;
+    if (typeof d.proxied === "boolean") body.proxied = d.proxied;
+    if (typeof d.priority === "number") body.priority = d.priority;
+    if (d.data) body.data = d.data;
+    return body;
+  }
+
+  /** Puts the definition on one of our records, if it differs. */
+  private converge(zoneId: string, current: DnsRecord, name: string): void {
+    const want = this.payload(name);
+    const differs =
+      current.type !== want.type ||
+      current.name !== want.name ||
+      (want.content !== undefined && current.content !== want.content) ||
+      (current.ttl ?? 1) !== want.ttl ||
+      (want.proxied !== undefined && current.proxied !== want.proxied) ||
+      (want.priority !== undefined && current.priority !== want.priority) ||
+      (want.data !== undefined && JSON.stringify(current.data ?? {}) !== JSON.stringify(want.data)) ||
+      (current.comment ?? "") !== want.comment;
+    if (!differs) return;
+    const updated = this.call<DnsRecord>("PUT", `/zones/${zoneId}/dns_records/${current.id}`, want);
+    this.record(updated);
+    cli.output(`Updated DNS record ${name}`);
+  }
+
+  private record(r: DnsRecord): void {
+    this.state.id = r.id;
+    this.state.name = r.name;
+    this.state.record_type = r.type;
+    this.state.content = r.content;
+    this.state.proxied = r.proxied;
   }
 }
-
-
