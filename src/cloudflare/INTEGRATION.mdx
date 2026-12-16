@@ -20,12 +20,19 @@ templates, and deploys Worker and Pages code with wrangler.
 |---|---|
 | DNS | `cloudflare-dns-zone`, `cloudflare-dns-record` |
 | Cloudflare for SaaS | `cloudflare-custom-hostname`, `cloudflare-custom-hostname-fallback-origin` |
-| Workers | `cloudflare-workers-script`, `cloudflare-workers-route`, `cloudflare-workers-cron-trigger`, `cloudflare-workers-custom-domain`, `cloudflare-workers-secret` |
+| Workers | `cloudflare-workers-script`, `cloudflare-workers-deployment`, `cloudflare-workers-route`, `cloudflare-workers-cron-trigger`, `cloudflare-workers-custom-domain`, `cloudflare-workers-secret` |
 | Storage | `cloudflare-kv-namespace`, `cloudflare-d1-database`, `cloudflare-hyperdrive-config`, `cloudflare-r2-bucket`, `cloudflare-r2-custom-domain` |
 | Queues | `cloudflare-queue`, `cloudflare-queue-consumer` |
 | Pages | `cloudflare-pages-project`, `cloudflare-pages-domain` |
 | Tunnels | `cloudflare-tunnel`, `cloudflare-tunnel-application` |
 | Containers | `cloudflare-container-application` (watches what a Worker deploy makes) |
+
+`cloudflare-workers-deployment` deploys a Worker as an entity: it runs
+`wrangler deploy` in a Monk task, from the Worker's source in a Monk blob,
+with routes, typed bindings (vars, R2, KV, D1, Hyperdrive, Queues, Durable
+Objects), Containers, and secrets set through the Cloudflare API. It deploys
+again only when its inputs change, and deleting it deletes the Worker and its
+container applications. It has not yet been verified on a real cluster.
 
 Runnables:
 
@@ -79,9 +86,9 @@ Give the token the scopes for the entities you use:
 | Zone: Read | zone | all zone-scoped entities |
 | Zone: Edit | zone | `cloudflare-dns-zone` with `create: true` |
 | DNS: Edit | zone | DNS records, tunnel applications, Workers custom domains |
-| Workers Routes: Edit | zone | Workers routes and custom domains |
+| Workers Routes: Edit | zone | Workers routes and custom domains, Workers deployments with routes |
 | SSL and Certificates: Edit | zone | custom hostnames and the fallback origin |
-| Workers Scripts: Edit | account | Workers scripts, crons, custom domains, secrets, `wrangler-deploy` |
+| Workers Scripts: Edit | account | Workers scripts and deployments, crons, custom domains, secrets, `wrangler-deploy` |
 | Workers KV Storage: Edit | account | KV namespaces |
 | Workers R2 Storage: Edit | account | R2 buckets and custom domains |
 | D1: Edit | account | D1 databases |
@@ -89,7 +96,7 @@ Give the token the scopes for the entities you use:
 | Queues: Edit | account | queues and consumers |
 | Cloudflare Pages: Edit | account | Pages projects, domains, `wrangler-pages-deploy` |
 | Cloudflare Tunnel: Edit | account | tunnels and tunnel applications |
-| Containers: Edit | account | `wrangler-deploy` with containers (Read for the watcher) |
+| Containers: Edit | account | deploying containers (`wrangler-deploy`, `cloudflare-workers-deployment`) and deleting a Worker that has them (Read for the watcher) |
 | Account Settings: Read | account | finding the account when `account_id` is left out |
 | Account Analytics: Read | account | usage in cost estimates |
 
@@ -211,7 +218,70 @@ stack:
     - cloudflare-dns/mx-record
 ```
 
-### Worker with storage bindings
+### Worker deployed by an entity
+
+`cloudflare-workers-deployment` deploys the Worker from a blob with wrangler,
+in a Monk task, with typed bindings, a container and a secret. The instance
+needs a tasks grant and read access to the blob. See
+`src/cloudflare/example-workers-deployment.yaml` for the full template,
+including the container-application watcher.
+
+```yaml
+namespace: cloudflare-workers-deployment-example
+
+my-bucket:
+  defines: cloudflare/cloudflare-r2-bucket
+  name: my-app-assets
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+  services:
+    data:
+      protocol: custom
+
+app:
+  defines: cloudflare/cloudflare-workers-deployment
+  script_name: my-app
+  source_blob: blobs://worker
+  main: index.js
+  compatibility_date: "2026-12-01"
+  compatibility_flags: [nodejs_compat]
+  build_command: npm ci
+  vars:
+    APP_ENV: production
+  r2:
+    - name: ASSETS
+      bucket_name: <- connection-target("bucket") entity-state get-member("id")
+  containers:
+    - class_name: WebContainer
+      image: docker.io/library/nginx:alpine
+      instance_type: lite
+      max_instances: 1
+      binding: WEB
+  secrets:
+    DATABASE_URL: my-app-database-url
+  permissions:
+    tasks: {max: 1}
+    blobs: [worker]
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+    my-app-database-url: true
+  services:
+    data:
+      protocol: custom
+  connections:
+    bucket:
+      runnable: cloudflare-workers-deployment-example/my-bucket
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - cloudflare-workers-deployment-example/my-bucket
+      timeout: 60
+```
+
+### Worker with storage bindings (runnable)
 
 A Worker reserved by `cloudflare-workers-script`, deployed by
 `wrangler-deploy` with a KV namespace and a D1 database bound to it. Pack the
@@ -299,11 +369,19 @@ cron trigger, R2 binding), `example-queue.yaml` (queues and consumers),
 
 ### Worker with a Container
 
-See `src/cloudflare/example-container.yaml`. `wrangler-deploy`'s
-`containers-json` deploys the container with the Worker (registry images
-only; Workers Paid plan), and `cloudflare-container-application` watches its
-rollout, instances and costs. Deleting the Worker does not delete the
-container application: remove it with `npx wrangler containers delete <id>`.
+Containers need the Workers Paid plan and registry images (no Dockerfile
+builds). Deploy them with `cloudflare-workers-deployment`'s `containers`
+(above) or `wrangler-deploy`'s `containers-json` (see
+`src/cloudflare/example-container.yaml`), in either scheduling policy:
+`default` (an image, instance type and maximum instances) or
+`durable_object` (images pinned by digest in `registry.cloudflare.com`).
+`cloudflare-container-application` watches the rollout, instances and costs.
+
+Cloudflare keeps a deleted Worker's container applications running and
+billing, so deleting a Worker through `cloudflare-workers-deployment` or
+`cloudflare-workers-script` deletes its container applications too. For a
+Worker deployed some other way, run `npx wrangler containers delete <id>`
+with the watcher's `state.id`.
 
 ### Tunnel: single app
 
@@ -388,7 +466,10 @@ stack:
 ### Tunnel: multiple apps through one tunnel
 
 Each `cloudflare-tunnel-application` adds only its own hostname's ingress rule,
-so several can share a tunnel.
+so several can share a tunnel. Cloudflare's ingress list has no write
+precondition, so each application reads the list right before writing it,
+reads it back afterwards, and writes its rule again if another writer dropped
+it.
 
 ```yaml
 namespace: cloudflare-multi-app
@@ -591,9 +672,22 @@ does.
 hostname and issues a certificate first; a Pages domain also needs a CNAME to
 `<project>.pages.dev`.
 
-**Containers keep billing after the stack is deleted**: deleting the Worker
-does not delete its container application. Run
-`npx wrangler containers delete <id>` with the watcher's `state.id`.
+**Containers keep billing after the stack is deleted**: Cloudflare does not
+delete container applications with their Worker. `cloudflare-workers-deployment`
+and `cloudflare-workers-script` delete them when they delete a Worker they own
+(the token needs Containers: Edit); a Worker deployed some other way, or an
+adopted one, leaves them. Run `npx wrangler containers delete <id>` with the
+watcher's `state.id`.
+
+**A Workers deployment stays not ready**: the readiness check waits up to 20
+minutes for the deploy task. Check that the instance has
+`permissions: tasks: {max: 1}` and the blob in `permissions: blobs`, and run
+the `get-info` action to see the deploy task. A failed deploy shows the end
+of wrangler's output; the next update tries again.
+
+**Deleting a Pages project or domain fails**: the entity sets
+`allow_destructive_delete: false`. Remove the setting, or run the
+`force-delete` action.
 
 ## Support & Resources
 
