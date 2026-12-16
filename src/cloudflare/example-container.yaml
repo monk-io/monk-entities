@@ -1,0 +1,91 @@
+namespace: cloudflare-container-example
+
+# A Worker with a Cloudflare Container, deployed by the wrangler-deploy
+# runnable, and a cloudflare-container-application entity watching the
+# container application that deploy makes (rollout, instances, costs).
+#
+# Containers need the Workers Paid plan and an API token with Workers
+# Scripts:Edit and Containers:Edit. The image must be a registry
+# reference (Docker Hub, ECR, Artifact Registry or registry.cloudflare.com):
+# the runnable has no Docker daemon to build a Dockerfile.
+#
+# Prerequisite: pack the Worker into a Monk blob:
+#   monk blobs store --name container-worker /path/to/worker
+# Its src/index.js exports the Durable Object class the container runs
+# behind, e.g. with @cloudflare/containers (run npm ci in pre-deploy):
+#   import { Container, getContainer } from "@cloudflare/containers";
+#   export class WebContainer extends Container { defaultPort = 80; sleepAfter = "5m"; }
+#   export default { fetch: (req, env) => getContainer(env.WEB, "one").fetch(req) };
+#
+# Deleting the Worker leaves its container application running (and
+# billed): remove it with `npx wrangler containers delete <id>`, the id
+# being the watcher's state.id.
+
+# Reserves the Worker; the deploy below replaces its stub.
+worker:
+  defines: cloudflare/cloudflare-workers-script
+  name: my-container-app
+  compatibility_date: "2026-12-01"
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+  services:
+    data:
+      protocol: custom
+
+deploy:
+  defines: runnable
+  inherits: cloudflare/wrangler-deploy
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+  variables:
+    source-path: container-worker
+    script-name: <- connection-target("worker") entity-state get-member("id")
+    worker-main: src/index.js
+    compatibility-date: "2026-12-01"
+    # One lite instance at most; binding WEB gives the Worker the class.
+    containers-json: '[{"class_name":"WebContainer","image":"docker.io/library/nginx:alpine","instance_type":"lite","max_instances":1,"binding":"WEB"}]'
+    # For a private image, configure its registry first, e.g. Docker Hub:
+    #   registry-domain: docker.io
+    #   registry-username: my-dockerhub-user
+    #   registry-secret: <- secret("dockerhub-token")   (and permit dockerhub-token)
+    pre-deploy: |
+      npm ci
+  connections:
+    worker:
+      runnable: cloudflare-container-example/worker
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - cloudflare-container-example/worker
+      timeout: 60
+
+# Watches the application: Cloudflare names it <worker>-<class>, lower case.
+containers:
+  defines: cloudflare/cloudflare-container-application
+  worker_name: <- connection-target("worker") entity-state get-member("id")
+  class_name: WebContainer
+  # Cost estimate assumptions: awake 8 h a day, half the vCPU busy.
+  active_hours_per_month: 240
+  cpu_utilization: 0.5
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+  connections:
+    worker:
+      runnable: cloudflare-container-example/worker
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - cloudflare-container-example/deploy
+      timeout: 600
+
+stack:
+  defines: group
+  members:
+    - cloudflare-container-example/worker
+    - cloudflare-container-example/deploy
+    - cloudflare-container-example/containers
