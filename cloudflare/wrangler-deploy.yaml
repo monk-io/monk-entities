@@ -52,6 +52,47 @@ wrangler-deploy:
         # Optional pre-deploy step (template-substituted into the script).
         {{ v "pre-deploy" }}
 
+        # Containers use registry images only: there is no Docker daemon
+        # here to build a Dockerfile.
+        if [ "$CONTAINERS_JSON" != "[]" ] && [ -n "$CONTAINERS_JSON" ]; then
+          BAD=$(echo "$CONTAINERS_JSON" | jq -r '.[] | select((.class_name // "") == "" or ((.image // "") | test("^[A-Za-z0-9.-]+\\.[A-Za-z0-9.-]+(:[0-9]+)?/[^ ]+$") | not) or ((.image // "") | test("(^|/)Dockerfile[^/]*$"))) | "\(.class_name // "?"): \(.image // "no image")"')
+          if [ -n "$BAD" ]; then
+            echo "❌ containers-json needs a class_name and a registry image reference for each container" >&2
+            echo "   (registry.cloudflare.com/<account>/..., docker.io/<namespace>/..., <account>.dkr.ecr.<region>.amazonaws.com/..., <region>-docker.pkg.dev/...)." >&2
+            echo "   This runnable has no Docker daemon, so it can't build a Dockerfile; build and push the image first. Not usable:" >&2
+            echo "$BAD" | sed 's/^/     /' >&2
+            exit 1
+          fi
+        fi
+
+        # Credentials for a private registry (Docker Hub, ECR, Artifact
+        # Registry), kept in Cloudflare Secrets Store. A domain that is
+        # already configured is left as it is.
+        if [ -n "$REGISTRY_DOMAIN" ]; then
+          if npx --yes "wrangler@$WRANGLER_VERSION" containers registries list --json 2>/dev/null | jq -e --arg d "$REGISTRY_DOMAIN" 'any(.[]?; .domain == $d)' >/dev/null; then
+            echo "🔑 Registry $REGISTRY_DOMAIN is already configured"
+          else
+            case "$REGISTRY_DOMAIN" in
+              docker.io) USER_FLAG="--dockerhub-username=$REGISTRY_USERNAME" ;;
+              *.dkr.ecr.*.amazonaws.com) USER_FLAG="--aws-access-key-id=$REGISTRY_USERNAME" ;;
+              *-docker.pkg.dev) USER_FLAG="--gar-email=$REGISTRY_USERNAME" ;;
+              *) echo "❌ registry-domain $REGISTRY_DOMAIN is not docker.io, an ECR or an Artifact Registry domain" >&2; exit 1 ;;
+            esac
+            if [ -z "$REGISTRY_USERNAME" ] || [ -z "$REGISTRY_SECRET" ]; then
+              echo "❌ registry-domain needs registry-username and registry-secret" >&2
+              exit 1
+            fi
+            SECRET_NAME="$REGISTRY_SECRET_NAME"
+            if [ -z "$SECRET_NAME" ]; then
+              SECRET_NAME=$(printf '%s' "$WORKER_NAME-$REGISTRY_DOMAIN" | tr -c 'A-Za-z0-9' '_')
+            fi
+            set -- "$USER_FLAG" --secret-name="$SECRET_NAME" --skip-confirmation
+            if [ -n "$REGISTRY_SECRET_STORE_ID" ]; then set -- "$@" --secret-store-id="$REGISTRY_SECRET_STORE_ID"; fi
+            echo "🔑 Configuring registry $REGISTRY_DOMAIN"
+            printf '%s' "$REGISTRY_SECRET" | npx --yes "wrangler@$WRANGLER_VERSION" containers registries configure "$REGISTRY_DOMAIN" "$@"
+          fi
+        fi
+
         # Build wrangler.toml from the JSON inputs. We always write a
         # fresh file — any committed wrangler.toml in the bundle is
         # overwritten so the entity definition is the source of truth.
@@ -90,6 +131,42 @@ wrangler-deploy:
             # Durable Object bindings
             echo "$BINDINGS_JSON" | jq -r '.durable_objects // [] | .[] | "[[durable_objects.bindings]]\nname = \"\(.name)\"\nclass_name = \"\(.class_name)\"" + (if .script_name then "\nscript_name = \"" + .script_name + "\"" else "" end)'
           fi
+
+          # Containers (see containers-json). Each one runs behind the
+          # Durable Object class it names; a `binding` gives Worker code
+          # that class as env.<binding>.
+          if [ "$CONTAINERS_JSON" != "[]" ] && [ -n "$CONTAINERS_JSON" ]; then
+            echo "$CONTAINERS_JSON" | jq -r '.[] |
+              "[[containers]]\nclass_name = \(.class_name | tojson)\nimage = \(.image | tojson)" +
+              (if .name then "\nname = \(.name | tojson)" else "" end) +
+              (if .instance_type == null then ""
+               elif (.instance_type | type) == "object" then "\ninstance_type = { " + (.instance_type | to_entries | map("\(.key) = \(.value | tojson)") | join(", ")) + " }"
+               else "\ninstance_type = \(.instance_type | tojson)" end) +
+              (if .max_instances != null then "\nmax_instances = \(.max_instances)" else "" end)'
+            echo "$CONTAINERS_JSON" | jq -r '.[] | select(.binding) | "[[durable_objects.bindings]]\nname = \(.binding | tojson)\nclass_name = \(.class_name | tojson)"'
+          fi
+
+          # Durable Object classes this Worker declares (SQLite storage):
+          # durable-object-classes, or else every container's class.
+          DO_CLASSES=$(printf '%s' "${DO_CLASSES_JSON:-[]}" | jq -c 'if type == "array" then . else [] end')
+          if [ "$DO_CLASSES" = "[]" ] && [ "$CONTAINERS_JSON" != "[]" ] && [ -n "$CONTAINERS_JSON" ]; then
+            DO_CLASSES=$(echo "$CONTAINERS_JSON" | jq -c '[.[].class_name] | unique')
+          fi
+          if [ "$DO_CLASSES" != "[]" ]; then
+            case "$DO_DECLARATION" in
+              exports)
+                echo "$DO_CLASSES" | jq -r '.[] | "[exports.\(tojson)]\ntype = \"durable-object\"\nstorage = \"sqlite\""'
+                ;;
+              migrations)
+                printf '[[migrations]]\ntag = "%s"\nnew_sqlite_classes = %s\n' "$DO_MIGRATION_TAG" "$(echo "$DO_CLASSES" | jq -c '.')"
+                ;;
+              none) ;;
+              *) echo "durable-object-declaration must be exports, migrations or none, not $DO_DECLARATION" >&2; exit 1 ;;
+            esac
+          fi
+
+          # Anything else wrangler.toml should say, as written.
+          if [ -n "${EXTRA_TOML:-}" ]; then printf '%s\n' "$EXTRA_TOML"; fi
         } > "$TOML"
 
         echo "── wrangler.toml ─────────────────────────────────────"
@@ -167,6 +244,79 @@ wrangler-deploy:
       description: |
         Wrangler version passed to `npx wrangler@${WRANGLER_VERSION}`.
         Defaults to `latest`. Pin (e.g. `4.20.0`) for reproducible builds.
+    containers-json:
+      env: CONTAINERS_JSON
+      type: string
+      value: "[]"
+      description: |
+        Cloudflare Containers the Worker runs, as a JSON list. Each entry:
+        {"class_name": "MyContainer", "image": "docker.io/library/nginx:alpine",
+         "instance_type": "lite", "max_instances": 2, "name": "optional-app-name",
+         "binding": "MY_CONTAINER"}.
+        image must be a registry reference (registry.cloudflare.com/<account>/...,
+        docker.io/<namespace>/..., <account>.dkr.ecr.<region>.amazonaws.com/...,
+        <region>-docker.pkg.dev/...); a Dockerfile path is refused, as there is no
+        Docker daemon here. instance_type is lite, basic, standard-1..4, or
+        {"vcpu": 1, "memory_mib": 4096, "disk_mb": 8000}. binding (optional) adds a
+        Durable Object binding for the class. name defaults to Cloudflare's
+        <script>-<class_name> (lower case). The Worker's main module must export
+        each class.
+    durable-object-classes:
+      env: DO_CLASSES_JSON
+      type: string
+      value: ""
+      description: |
+        Durable Object classes (SQLite storage) the Worker declares, as a JSON list
+        of class names. Empty means every class in containers-json.
+    durable-object-declaration:
+      env: DO_DECLARATION
+      type: string
+      value: exports
+      description: |
+        How the classes are declared: exports ([exports.<class>], the current form),
+        migrations (one [[migrations]] entry with new_sqlite_classes, for Workers
+        that already use migrations; Cloudflare refuses both together), or none
+        (the Worker declares them some other way, e.g. through extra-toml).
+    durable-object-migration-tag:
+      env: DO_MIGRATION_TAG
+      type: string
+      value: v1
+    extra-toml:
+      env: EXTRA_TOML
+      type: string
+      value: ""
+      description: Text appended to the generated wrangler.toml as written.
+    registry-domain:
+      env: REGISTRY_DOMAIN
+      type: string
+      value: ""
+      description: |
+        A private registry to configure before deploying: docker.io,
+        <account>.dkr.ecr.<region>.amazonaws.com or <region>-docker.pkg.dev.
+        Empty (default) configures none. A domain already configured is kept.
+    registry-username:
+      env: REGISTRY_USERNAME
+      type: string
+      value: ""
+      description: Docker Hub username, AWS access key ID, or Google service account email.
+    registry-secret:
+      env: REGISTRY_SECRET
+      type: string
+      value: ""
+      description: |
+        The registry secret (Docker Hub access token, AWS secret access key, or the
+        service account JSON key), piped to wrangler on stdin. Set it from a Monk
+        secret: `registry-secret: <- secret("my-registry-secret")`, and permit it.
+    registry-secret-name:
+      env: REGISTRY_SECRET_NAME
+      type: string
+      value: ""
+      description: Secrets Store name to keep the registry secret under (default <script>_<domain>).
+    registry-secret-store-id:
+      env: REGISTRY_SECRET_STORE_ID
+      type: string
+      value: ""
+      description: Secrets Store store to use (default the account's store).
     pre-deploy:
       type: string
       value: |
