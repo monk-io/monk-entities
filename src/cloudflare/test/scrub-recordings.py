@@ -6,9 +6,10 @@ account. Run after `monk entity test --record`, with the same environment:
   set -a; . src/cloudflare/test/.env; set +a
   python3 src/cloudflare/test/scrub-recordings.py
 
-Tests that use an account read it with
-t.env("CLOUDFLARE_ACCOUNT_ID", ACCOUNT, { secret: true }), so replays send the
-fake account, which the scrubbed recordings then hold.
+Tests that use an account read it with testAccount() (test/recorded.ts):
+the real account on live runs, the fake one on replays, which the scrubbed
+recordings then hold. A placeholder the recorder wrote into account URLs is
+replaced with the fake account too, and tunnel connector tokens are redacted.
 
 It also trims account-wide listings to the tests' own monk-test-* items, so
 recordings name none of the account's other resources.
@@ -28,7 +29,7 @@ if not account:
 names = [n for n in os.environ.get("CLOUDFLARE_ACCOUNT_NAMES", "Monk.io").split(",") if n]
 
 # Account-wide listings, and the field naming each item.
-LISTINGS = re.compile(r"/accounts/[^/]+/(workers/scripts|storage/kv/namespaces|d1/database|queues|r2/buckets|pages/projects|cfd_tunnel|hyperdrive/configs|workers/domains)$")
+LISTINGS = re.compile(r"/accounts/[^/]+/(workers/scripts|storage/kv/namespaces|d1/database|queues|r2/buckets|pages/projects|cfd_tunnel|hyperdrive/configs|workers/domains|workers/durable_objects/namespaces|containers/applications)$")
 NAME_FIELDS = ("id", "name", "title", "queue_name", "hostname")
 
 
@@ -54,16 +55,32 @@ def trim(text):
     return json.dumps(d, indent=2, sort_keys=True) + "\n"
 
 
+# Tunnel connector tokens (GET .../cfd_tunnel/:id/token answers a bare
+# string, which the recorder doesn't take for a secret).
+TUNNEL_TOKEN = re.compile(r"/cfd_tunnel/[^/]+/token$")
+
+
+def scrub_tokens(text):
+    data = json.loads(text)
+    for i in data.get("interactions", []):
+        if TUNNEL_TOKEN.search(i.get("url", "")) and isinstance(i.get("response"), dict) and isinstance(i["response"].get("result"), str):
+            i["response"]["result"] = "redacted-tunnel-token"
+    return json.dumps(data, indent=2, ensure_ascii=False) + "\n" if data != json.loads(text) else text
+
+
 root = pathlib.Path(__file__).parent / "recordings"
 changed = 0
 for path in sorted(root.rglob("*.json")):
     text = path.read_text()
-    new = text.replace(account, FAKE_ACCOUNT)
+    new = scrub_tokens(text).replace(account, FAKE_ACCOUNT)
     # The recorder puts a placeholder where a secret t.env value was (the
     # account, read with { secret: true }); in account URLs it is the account.
     new = re.sub(r"/accounts/redacted-\d+", "/accounts/" + FAKE_ACCOUNT, new)
     for n in names:
         new = new.replace(json.dumps(n), json.dumps(FAKE_ACCOUNT_NAME))
+    # Worker deployments name who made them (author_email), which the
+    # recorder doesn't take for a field about a person.
+    new = re.sub(r'("author_email":\s*)"[^"]*"', r'\1"redacted@example.com"', new)
     trimmed = trim(new)
     if json.loads(trimmed) != json.loads(new):
         new = trimmed

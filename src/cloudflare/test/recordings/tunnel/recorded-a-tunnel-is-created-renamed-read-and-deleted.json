@@ -1,0 +1,350 @@
+{
+  "interactions": [
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [],
+        "result_info": {
+          "count": 0,
+          "page": 1,
+          "per_page": 50,
+          "total_count": 0
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-tunnel-1 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel?name=monk-test-tunnel&is_deleted=false&per_page=50&page=1"
+    },
+    {
+      "body": {
+        "config_src": "cloudflare",
+        "metadata": {
+          "monk.io/owner": "templates/local/enttest/cloudflare-tunnel-1"
+        },
+        "name": "monk-test-tunnel"
+      },
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "POST",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "account_tag": "0123456789abcdef0123456789abcdef",
+          "config_src": "cloudflare",
+          "connections": [],
+          "conns_active_at": null,
+          "conns_inactive_at": "2026-12-16T01:20:03.127172Z",
+          "created_at": "2026-12-16T01:20:03.127172Z",
+          "credentials_file": {
+            "AccountTag": "0123456789abcdef0123456789abcdef",
+            "TunnelID": "redacted-2",
+            "TunnelName": "redacted-3",
+            "TunnelSecret": "redacted-4"
+          },
+          "deleted_at": null,
+          "id": "4731ac1b-26e8-4fa1-afd0-2c2e9b56c125",
+          "metadata": {
+            "monk.io/owner": "templates/local/enttest/cloudflare-tunnel-1"
+          },
+          "name": "monk-test-tunnel",
+          "remote_config": true,
+          "status": "inactive",
+          "token": "redacted-5",
+          "tun_type": "cfd_tunnel"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-tunnel-1 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": "redacted-tunnel-token",
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-tunnel-1 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/4731ac1b-26e8-4fa1-afd0-2c2e9b56c125/token"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "account_tag": "0123456789abcdef0123456789abcdef",
+          "config_src": "cloudflare",
+          "connections": [],
+          "conns_active_at": null,
+          "conns_inactive_at": "2026-12-16T01:20:03.127172Z",
+          "created_at": "2026-12-16T01:20:03.127172Z",
+          "deleted_at": null,
+          "id": "4731ac1b-26e8-4fa1-afd0-2c2e9b56c125",
+          "metadata": {
+            "monk.io/owner": "templates/local/enttest/cloudflare-tunnel-1"
+          },
+          "name": "monk-test-tunnel",
+          "remote_config": true,
+          "status": "inactive",
+          "tun_type": "cfd_tunnel"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-tunnel-1 check-readiness",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/4731ac1b-26e8-4fa1-afd0-2c2e9b56c125"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "account_tag": "0123456789abcdef0123456789abcdef",
+          "config_src": "cloudflare",
+          "connections": [],
+          "conns_active_at": null,
+          "conns_inactive_at": "2026-12-16T01:20:03.127172Z",
+          "created_at": "2026-12-16T01:20:03.127172Z",
+          "deleted_at": null,
+          "id": "4731ac1b-26e8-4fa1-afd0-2c2e9b56c125",
+          "metadata": {
+            "monk.io/owner": "templates/local/enttest/cloudflare-tunnel-1"
+          },
+          "name": "monk-test-tunnel",
+          "remote_config": true,
+          "status": "inactive",
+          "tun_type": "cfd_tunnel"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-tunnel-1 update",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/4731ac1b-26e8-4fa1-afd0-2c2e9b56c125"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": "redacted-tunnel-token",
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-tunnel-1 update",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/4731ac1b-26e8-4fa1-afd0-2c2e9b56c125/token"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "account_tag": "0123456789abcdef0123456789abcdef",
+          "config_src": "cloudflare",
+          "connections": [],
+          "conns_active_at": null,
+          "conns_inactive_at": "2026-12-16T01:20:03.127172Z",
+          "created_at": "2026-12-16T01:20:03.127172Z",
+          "deleted_at": null,
+          "id": "4731ac1b-26e8-4fa1-afd0-2c2e9b56c125",
+          "metadata": {
+            "monk.io/owner": "templates/local/enttest/cloudflare-tunnel-1"
+          },
+          "name": "monk-test-tunnel",
+          "remote_config": true,
+          "status": "inactive",
+          "tun_type": "cfd_tunnel"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-tunnel-1 update",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/4731ac1b-26e8-4fa1-afd0-2c2e9b56c125"
+    },
+    {
+      "body": {
+        "name": "monk-test-tunnel-renamed"
+      },
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "PATCH",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "account_tag": "0123456789abcdef0123456789abcdef",
+          "config_src": "cloudflare",
+          "connections": [],
+          "conns_active_at": null,
+          "conns_inactive_at": "2026-12-16T01:20:03.127172Z",
+          "created_at": "2026-12-16T01:20:03.127172Z",
+          "deleted_at": null,
+          "id": "4731ac1b-26e8-4fa1-afd0-2c2e9b56c125",
+          "metadata": {
+            "monk.io/owner": "templates/local/enttest/cloudflare-tunnel-1"
+          },
+          "name": "monk-test-tunnel-renamed",
+          "remote_config": true,
+          "status": "inactive",
+          "tun_type": "cfd_tunnel"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-tunnel-1 update",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/4731ac1b-26e8-4fa1-afd0-2c2e9b56c125"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": "redacted-tunnel-token",
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-tunnel-1 update",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/4731ac1b-26e8-4fa1-afd0-2c2e9b56c125/token"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "account_tag": "0123456789abcdef0123456789abcdef",
+          "config_src": "cloudflare",
+          "connections": [],
+          "conns_active_at": null,
+          "conns_inactive_at": "2026-12-16T01:20:03.127172Z",
+          "created_at": "2026-12-16T01:20:03.127172Z",
+          "deleted_at": null,
+          "id": "4731ac1b-26e8-4fa1-afd0-2c2e9b56c125",
+          "metadata": {
+            "monk.io/owner": "templates/local/enttest/cloudflare-tunnel-1"
+          },
+          "name": "monk-test-tunnel-renamed",
+          "remote_config": true,
+          "status": "inactive",
+          "tun_type": "cfd_tunnel"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-tunnel-1 get-info",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/4731ac1b-26e8-4fa1-afd0-2c2e9b56c125"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "account_tag": "0123456789abcdef0123456789abcdef",
+          "config_src": "cloudflare",
+          "connections": [],
+          "conns_active_at": null,
+          "conns_inactive_at": "2026-12-16T01:20:03.127172Z",
+          "created_at": "2026-12-16T01:20:03.127172Z",
+          "deleted_at": null,
+          "id": "4731ac1b-26e8-4fa1-afd0-2c2e9b56c125",
+          "metadata": {
+            "monk.io/owner": "templates/local/enttest/cloudflare-tunnel-1"
+          },
+          "name": "monk-test-tunnel-renamed",
+          "remote_config": true,
+          "status": "inactive",
+          "tun_type": "cfd_tunnel"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-tunnel-1 purge",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/4731ac1b-26e8-4fa1-afd0-2c2e9b56c125"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "DELETE",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {},
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-tunnel-1 purge",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/4731ac1b-26e8-4fa1-afd0-2c2e9b56c125/connections"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "DELETE",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "account_tag": "0123456789abcdef0123456789abcdef",
+          "connections": [],
+          "conns_active_at": null,
+          "conns_inactive_at": "2026-12-16T01:20:03.127172Z",
+          "created_at": "2026-12-16T01:20:03.127172Z",
+          "deleted_at": "2026-12-16T01:20:11.530727Z",
+          "id": "4731ac1b-26e8-4fa1-afd0-2c2e9b56c125",
+          "metadata": {
+            "monk.io/owner": "templates/local/enttest/cloudflare-tunnel-1"
+          },
+          "name": "monk-test-tunnel-renamed",
+          "remote_config": false,
+          "status": "inactive",
+          "tun_type": "cfd_tunnel"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-tunnel-1 purge",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/4731ac1b-26e8-4fa1-afd0-2c2e9b56c125"
+    }
+  ],
+  "recorded": "2026-12-16T01:20:01Z"
+}
