@@ -1,0 +1,3291 @@
+{
+  "interactions": [
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "databases": [
+          {
+            "autoscale": {
+              "storage": {
+                "enabled": false,
+                "increment_gib": 0,
+                "threshold_percent": 0
+              }
+            },
+            "connection": {
+              "database": "defaultdb",
+              "host": "twenty-crm-db-do-user-0-0.i.db.ondigitalocean.com",
+              "password": "redacted-1",
+              "port": 25060,
+              "protocol": "postgresql",
+              "ssl": true,
+              "uri": "postgresql://doadmin:redacted-1@twenty-crm-db-do-user-0-0.i.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+              "user": "redacted-2"
+            },
+            "controlled_switchover": {
+              "enabled": false,
+              "state": "INACTIVE"
+            },
+            "created_at": "2026-12-03T19:26:57Z",
+            "db_names": [
+              "defaultdb"
+            ],
+            "engine": "pg",
+            "id": "c4005418-d65d-4697-ab65-97231f340a6c",
+            "maintenance_window": {
+              "day": "monday",
+              "hour": "06:07:02",
+              "pending": true
+            },
+            "metrics_endpoints": [
+              {
+                "host": "twenty-crm-db-do-user-0-0.i.db.ondigitalocean.com",
+                "port": 9273
+              }
+            ],
+            "name": "twenty-crm-db",
+            "num_nodes": 1,
+            "private_connection": {
+              "database": "defaultdb",
+              "host": "private-twenty-crm-db-do-user-0-0.i.db.ondigitalocean.com",
+              "password": "redacted-1",
+              "port": 25060,
+              "protocol": "postgresql",
+              "ssl": true,
+              "uri": "postgresql://doadmin:redacted-1@private-twenty-crm-db-do-user-0-0.i.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+              "user": "redacted-2"
+            },
+            "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+            "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+            "read_only": false,
+            "region": "fra1",
+            "semantic_version": "16.16",
+            "size": "db-s-1vcpu-2gb",
+            "status": "online",
+            "storage_size_mib": 30720,
+            "tags": null,
+            "users": [
+              {
+                "name": "doadmin",
+                "password": "redacted-1",
+                "role": "primary"
+              }
+            ],
+            "version": "16",
+            "version_end_of_availability": "2028-05-09T00:00:00Z",
+            "version_end_of_life": "2028-11-09T00:00:00Z"
+          }
+        ]
+      },
+      "status": 200,
+      "step": "database-1 create",
+      "url": "https://api.digitalocean.com/v2/databases?page=1\u0026per_page=100"
+    },
+    {
+      "body": {
+        "engine": "pg",
+        "name": "monk-qa-db-1797451052",
+        "num_nodes": 1,
+        "region": "fra1",
+        "size": "db-s-1vcpu-1gb",
+        "tags": [
+          "monk-qa",
+          "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+        ]
+      },
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "POST",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18.0"
+        }
+      },
+      "status": 201,
+      "step": "database-1 create",
+      "url": "https://api.digitalocean.com/v2/databases"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": null,
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": null,
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": [
+            "defaultdb"
+          ],
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18.7",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": [
+            {
+              "name": "doadmin",
+              "password": "redacted-3",
+              "role": "primary"
+            }
+          ],
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": [
+            "defaultdb"
+          ],
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18.7",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": [
+            {
+              "name": "doadmin",
+              "password": "redacted-3",
+              "role": "primary"
+            }
+          ],
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": [
+            "defaultdb"
+          ],
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18.7",
+          "size": "db-s-1vcpu-1gb",
+          "status": "creating",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": [
+            {
+              "name": "doadmin",
+              "password": "redacted-3",
+              "role": "primary"
+            }
+          ],
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": [
+            "defaultdb"
+          ],
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18.7",
+          "size": "db-s-1vcpu-1gb",
+          "status": "online",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": [
+            {
+              "name": "doadmin",
+              "password": "redacted-3",
+              "role": "primary"
+            }
+          ],
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "body": {
+        "name": "orders"
+      },
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "POST",
+      "response": {
+        "db": {
+          "name": "orders"
+        }
+      },
+      "status": 201,
+      "step": "database-1 create-database",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89/dbs"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "dbs": [
+          {
+            "name": "defaultdb"
+          },
+          {
+            "name": "orders"
+          }
+        ]
+      },
+      "status": 200,
+      "step": "database-1 list-databases",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89/dbs"
+    },
+    {
+      "method": "DELETE",
+      "status": 204,
+      "step": "database-1 delete-database",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89/dbs/orders"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "backups": [
+          {
+            "created_at": "2026-12-16T20:00:48Z",
+            "incremental": false,
+            "name": "2026-12-16_20-00_0.00000000.pghoard",
+            "size_gigabytes": 0.035000432
+          }
+        ],
+        "scheduled_backup_time": {
+          "backup_hour": 22,
+          "backup_interval_hours": 24,
+          "backup_minute": 11
+        }
+      },
+      "status": 200,
+      "step": "database-1 list-backups",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89/backups"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": [
+            "defaultdb"
+          ],
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18.7",
+          "size": "db-s-1vcpu-1gb",
+          "status": "online",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": [
+            {
+              "name": "doadmin",
+              "password": "redacted-3",
+              "role": "primary"
+            }
+          ],
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 get-cost-estimate",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "method": "GET",
+      "response": {
+        "database": {
+          "autoscale": {
+            "storage": {
+              "enabled": false,
+              "increment_gib": 0,
+              "threshold_percent": 0
+            }
+          },
+          "connection": {
+            "database": "defaultdb",
+            "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "controlled_switchover": {
+            "enabled": false,
+            "state": "INACTIVE"
+          },
+          "created_at": "2026-12-16T19:57:37Z",
+          "db_names": [
+            "defaultdb"
+          ],
+          "engine": "pg",
+          "id": "9b0475a1-e4a1-408f-adb0-a01ba1c83e89",
+          "maintenance_window": {
+            "day": "sunday",
+            "hour": "08:29:14",
+            "pending": false
+          },
+          "metrics_endpoints": [
+            {
+              "host": "monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+              "port": 9273
+            }
+          ],
+          "name": "monk-qa-db-1797451052",
+          "num_nodes": 1,
+          "private_connection": {
+            "database": "defaultdb",
+            "host": "private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com",
+            "password": "redacted-3",
+            "port": 25060,
+            "protocol": "postgresql",
+            "ssl": true,
+            "uri": "postgresql://doadmin:redacted-1@private-monk-qa-db-1797451052-do-user-0-0.l.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+            "user": "redacted-2"
+          },
+          "private_network_uuid": "367863de-7144-4c21-8d2a-accd2a6a9c75",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "read_only": false,
+          "region": "fra1",
+          "semantic_version": "18.7",
+          "size": "db-s-1vcpu-1gb",
+          "status": "online",
+          "storage_size_mib": 10240,
+          "tags": [
+            "monk-qa",
+            "monk-owner:e6e98c12916abada0077b2868897c21dd725cd55"
+          ],
+          "users": [
+            {
+              "name": "doadmin",
+              "password": "redacted-3",
+              "role": "primary"
+            }
+          ],
+          "version": "18",
+          "version_end_of_availability": "2030-05-07T00:00:00Z",
+          "version_end_of_life": "2030-11-07T00:00:00Z"
+        }
+      },
+      "status": 200,
+      "step": "database-1 costs",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    },
+    {
+      "method": "DELETE",
+      "status": 204,
+      "step": "database-1 purge",
+      "url": "https://api.digitalocean.com/v2/databases/9b0475a1-e4a1-408f-adb0-a01ba1c83e89"
+    }
+  ],
+  "recorded": "2026-12-16T19:57:33Z",
+  "vars": {
+    "DO_TEST_NAME": "monk-qa-db-1797451052"
+  }
+}

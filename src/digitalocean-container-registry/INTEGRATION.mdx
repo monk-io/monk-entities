@@ -12,7 +12,9 @@ hosting_models: [managed]
 Host private container registries with regional options and tiers.
 
 ## What Monk manages
-- Registry lifecycle and configuration
+- A registry (`/v2/registries`); an account can have several, sharing one subscription tier
+- A registry with the same name that Monk didn't make is refused unless `adopt: true` is set; then it is used as it is, left in place on delete, and costs nothing
+- Docker credentials for it, written to a secret by an action
 
 ## Getting Started
 

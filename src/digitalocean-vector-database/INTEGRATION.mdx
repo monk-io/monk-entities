@@ -1,0 +1,50 @@
+---
+title: DigitalOcean Vector Database
+description: Managed Weaviate vector databases (public preview), with the admin API token in a secret.
+website_url: https://www.digitalocean.com/products/vector-database
+docs_url: https://docs.digitalocean.com/reference/api/digitalocean/#tag/Vector-Databases
+primary_category: database
+tags: [digitalocean, ai, vector-database, weaviate, rag]
+hosting_models: [managed]
+---
+
+## What is this integration?
+Manage DigitalOcean Vector Databases, in public preview since 2026-07-01:
+managed Weaviate clusters for semantic search and retrieval-augmented
+generation.
+
+## What Monk manages
+- Vector databases (`vector-database`): size, region, project, tags and Weaviate settings; resize in place; the admin API token in a secret; backups and in-place restores
+
+## Auth
+- Uses DigitalOcean provider credentials (`database` scopes)
+
+## Docs
+- Vector Databases API: https://docs.digitalocean.com/reference/api/digitalocean/#tag/Vector-Databases
+
+## Getting Started
+
+1) Add DO provider (PAT configured in provider).
+
+2) Define a vector database (save as do-vector-db.yaml):
+```yaml
+namespace: do-vector-db-example
+
+vectors:
+  defines: digitalocean-vector-database/vector-database
+  name: docs-search
+  region: tor1
+  size: small
+  permitted-secrets:
+    docs-search-vector-db-api-token: true
+```
+
+3) Create/update and check state:
+```bash
+monk update do-vector-db-example/vectors
+monk describe do-vector-db-example/vectors
+monk do do-vector-db-example/vectors/plans
+```
+
+The Weaviate endpoint is in `state.http_endpoint`; the admin API token is in
+the secret `docs-search-vector-db-api-token` (send it as a Bearer token).

@@ -5,9 +5,7 @@
 #
 # Listed by hand, as the check can't see what's wrong in them:
 #   k8s: adopted objects are applied (changed), not left as they are
-#   digitalocean-monitoring: adopts alert policies without recording it
 k8s
-digitalocean-monitoring
 auth0
 azure-cosmosdb
 azure-eventhubs
@@ -15,11 +13,6 @@ azure-postgresql
 azure-servicebus
 azure-storage-account
 clerk
-digitalocean-agent
-digitalocean-container-registry
-digitalocean-database
-digitalocean-domains
-digitalocean-spaces
 gcp
 hetzner-storage-box
 mongodb-atlas

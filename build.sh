@@ -13,7 +13,7 @@ set -e
 #
 # monkec_modules compile with monkec (./monkec.sh compile): templates with
 # the compiled JavaScript, which Monk 3 needs.
-monkec_modules=(monkec monk-bridge monk-endpoints mongodb-atlas neon netlify vercel aws-dynamo-db aws-s3 aws-sqs aws-iam aws-lambda aws-rds digitalocean-spaces digitalocean-database digitalocean-domains digitalocean-agent digitalocean-container-registry aws-api-gateway aws-ec2 aws-cloudfront aws-ses aws-sns aws-neptune aws-glue-schema-registry aws-route53 aws-cognito digitalocean-monitoring stripe azure-cosmosdb azure-storage-account azure-eventhubs azure-servicebus azure-postgresql supabase gcp clerk workos resend hetzner-storage-box runpod auth0 redis-cloud aws-secrets-manager aws-acm aws-ecr)
+monkec_modules=(monkec monk-bridge monk-endpoints mongodb-atlas neon netlify vercel aws-dynamo-db aws-s3 aws-sqs aws-iam aws-lambda aws-rds digitalocean-spaces digitalocean-database digitalocean-domains digitalocean-agent digitalocean-inference digitalocean-managed-agents digitalocean-vector-database digitalocean-container-registry aws-api-gateway aws-ec2 aws-cloudfront aws-ses aws-sns aws-neptune aws-glue-schema-registry aws-route53 aws-cognito digitalocean-monitoring stripe azure-cosmosdb azure-storage-account azure-eventhubs azure-servicebus azure-postgresql supabase gcp clerk workos resend hetzner-storage-box runpod auth0 redis-cloud aws-secrets-manager aws-acm aws-ecr)
 # monk4_modules use what only Monk 4 has, so monkec can't compile them; they
 # build with `monk entity build`: templates with the TypeScript sources, which
 # Monk 4 compiles itself.
@@ -88,11 +88,12 @@ if [ "$#" -eq 0 ]; then
     # Instances of cloud entities in examples and docs grant themselves the
     # cloud (permissions: {cloud: [aws]}); Monk 4 refuses them otherwise.
     python3 scripts/check-cloud-grant.py || failed=1
-    # AWS packages built for Goja keep clear of its catch bug (see the script).
+    # AWS and DigitalOcean packages built for Goja keep clear of its catch bug
+    # (see the script).
     if command -v deno >/dev/null 2>&1; then
-        goja_aws=()
-        for m in "${monkec_modules[@]}"; do case "$m" in aws-*) goja_aws+=(src/$m/*.ts) ;; esac; done
-        deno run -A scripts/check-goja-catch.ts "${goja_aws[@]}" || failed=1
+        goja_pkgs=()
+        for m in "${monkec_modules[@]}"; do case "$m" in aws-*|digitalocean-*) goja_pkgs+=(src/$m/*.ts) ;; esac; done
+        deno run -A scripts/check-goja-catch.ts "${goja_pkgs[@]}" || failed=1
     else
         echo "build.sh: deno not found; skipping the Goja catch check" >&2
     fi

@@ -1,0 +1,82 @@
+{
+  "interactions": [
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "links": {
+          "pages": {
+            "first": "https://api.digitalocean.com/v2/gen-ai/openai_api_keys?page=1\u0026per_page=100",
+            "last": "https://api.digitalocean.com/v2/gen-ai/openai_api_keys?page=0\u0026per_page=100"
+          }
+        },
+        "meta": {
+          "page": 1
+        }
+      },
+      "status": 200,
+      "step": "provider-key-1 create",
+      "url": "https://api.digitalocean.com/v2/gen-ai/openai/keys?page=1\u0026per_page=100"
+    },
+    {
+      "body": {
+        "api_key": "redacted-1",
+        "name": "monk-qa-pk-1796326162-openai"
+      },
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "POST",
+      "response": {
+        "id": "bad_request",
+        "message": "invalid openai api key"
+      },
+      "status": 400,
+      "step": "provider-key-1 create",
+      "url": "https://api.digitalocean.com/v2/gen-ai/openai/keys"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "links": {
+          "pages": {
+            "first": "https://api.digitalocean.com/v2/gen-ai/anthropic_api_keys?page=1\u0026per_page=100",
+            "last": "https://api.digitalocean.com/v2/gen-ai/anthropic_api_keys?page=0\u0026per_page=100"
+          }
+        },
+        "meta": {
+          "page": 1
+        }
+      },
+      "status": 200,
+      "step": "provider-key-2 create",
+      "url": "https://api.digitalocean.com/v2/gen-ai/anthropic/keys?page=1\u0026per_page=100"
+    },
+    {
+      "body": {
+        "api_key": "redacted-1",
+        "name": "monk-qa-pk-1796326162-anthropic"
+      },
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "POST",
+      "response": {
+        "id": "bad_request",
+        "message": "invalid anthropic key"
+      },
+      "status": 400,
+      "step": "provider-key-2 create",
+      "url": "https://api.digitalocean.com/v2/gen-ai/anthropic/keys"
+    }
+  ],
+  "recorded": "2026-12-03T19:29:23Z",
+  "vars": {
+    "DO_TEST_NAME": "monk-qa-pk-1796326162"
+  }
+}
