@@ -13,10 +13,6 @@ azure-postgresql
 azure-servicebus
 azure-storage-account
 clerk
-digitalocean-container-registry
-digitalocean-domains
-digitalocean-managed-agents
-digitalocean-spaces
 gcp
 hetzner-storage-box
 mongodb-atlas
