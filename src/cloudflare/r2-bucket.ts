@@ -9,6 +9,24 @@ import {
   type RequestOptions,
 } from "./cloudflare-base.ts";
 
+/** R2's code for a bucket name deleted too recently to be made again. */
+const RECREATE_BLOCKED = 10073;
+
+/**
+ * How long to wait (ms, at most 75 s) when e is R2 refusing to make a bucket
+ * whose name was deleted moments ago; undefined for any other failure.
+ */
+export function recreateBlockedFor(e: unknown, now = Date.now()): number | undefined {
+  const f = httpFailure(e);
+  if (f === undefined) return undefined;
+  const body = f.body;
+  if (f.status !== 409 || !errorCodes(body).includes(RECREATE_BLOCKED)) return undefined;
+  const text = typeof body === "string" ? body : JSON.stringify(body ?? "");
+  const until = Date.parse(text.match(/blocked until (\S+?Z)/)?.[1] ?? "");
+  const ms = Number.isNaN(until) ? 60_000 : until - now + 1_000;
+  return Math.min(Math.max(ms, 1_000), 75_000);
+}
+
 // ownership: state-only, R2 buckets carry no tags, labels or free-text field to hold a marker
 
 /** A CORS rule, as R2 takes it. */
@@ -185,7 +203,18 @@ export class CloudflareR2Bucket extends CloudflareEntity<CloudflareR2BucketDefin
         const body: Record<string, unknown> = { name };
         if (this.definition.location_hint) body.locationHint = this.definition.location_hint;
         if (this.definition.storage_class) body.storageClass = this.definition.storage_class;
-        return this.call<Bucket>("POST", `/accounts/${accountId}/r2/buckets`, body, { ...this.scoped(), once: true });
+        const post = () => this.call<Bucket>("POST", `/accounts/${accountId}/r2/buckets`, body, { ...this.scoped(), once: true });
+        try {
+          return post();
+        } catch (e) {
+          // A name deleted in the last minute can't be made again until a
+          // time the answer gives: wait for it once (nothing was created).
+          const wait = recreateBlockedFor(e);
+          if (wait === undefined) throw e;
+          cli.output(`R2 bucket ${name} was deleted moments ago; waiting ${Math.ceil(wait / 1000)} s to make it again`);
+          sleep(wait);
+          return post();
+        }
       },
       owner: this.path,
       adopt: this.definition.adopt,
