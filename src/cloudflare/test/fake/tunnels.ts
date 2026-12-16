@@ -134,9 +134,14 @@ export function routes(st: CFState): Record<string, Route> {
       if (ingress.length && (last.hostname || last.path)) {
         return fail(400, 1056, "Bad Configuration: The last ingress rule must match all URLs (i.e. it should not have a hostname or path filter)");
       }
-      t.config = req.json().config;
-      t.version++;
-      st.changes.push(`PUT cfd_tunnel_config ${t.name}`);
+      // As Cloudflare: the version goes up only when the configuration changes.
+      // There is no precondition: a PUT replaces whatever is there.
+      const config = req.json().config;
+      if (JSON.stringify(config) !== JSON.stringify(t.config)) {
+        t.config = config;
+        t.version++;
+        st.changes.push(`PUT cfd_tunnel_config ${t.name}`);
+      }
       return ok({ tunnel_id: t.id, version: t.version, config: t.config, source: "cloudflare" });
     },
   };

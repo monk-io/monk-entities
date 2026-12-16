@@ -41,16 +41,16 @@
           "config_src": "cloudflare",
           "connections": [],
           "conns_active_at": null,
-          "conns_inactive_at": "2026-12-16T01:24:56.474011Z",
-          "created_at": "2026-12-16T01:24:56.474011Z",
+          "conns_inactive_at": "2026-12-16T02:13:47.402632Z",
+          "created_at": "2026-12-16T02:13:47.402632Z",
           "credentials_file": {
-            "AccountTag": "0123456789abcdef0123456789abcdef",
+            "AccountTag": "redacted-1",
             "TunnelID": "redacted-2",
             "TunnelName": "redacted-3",
             "TunnelSecret": "redacted-4"
           },
           "deleted_at": null,
-          "id": "a8e11b6b-85e2-40d3-998a-84a3573120f4",
+          "id": "953ddaac-75e5-4eea-adca-07c7b3608ec6",
           "metadata": {
             "monk.io/owner": "templates/local/enttest/cloudflare-tunnel-1"
           },
@@ -79,7 +79,7 @@
       },
       "status": 200,
       "step": "cloudflare-tunnel-1 create",
-      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/a8e11b6b-85e2-40d3-998a-84a3573120f4/token"
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/953ddaac-75e5-4eea-adca-07c7b3608ec6/token"
     },
     {
       "headers": {
@@ -91,16 +91,16 @@
         "messages": [],
         "result": {
           "config": null,
-          "created_at": "2026-12-16T01:24:56.474011Z",
+          "created_at": "2026-12-16T02:13:47.402632Z",
           "source": "cloudflare",
-          "tunnel_id": "a8e11b6b-85e2-40d3-998a-84a3573120f4",
+          "tunnel_id": "953ddaac-75e5-4eea-adca-07c7b3608ec6",
           "version": 0
         },
         "success": true
       },
       "status": 200,
       "step": "cloudflare-tunnel-application-2 create",
-      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/a8e11b6b-85e2-40d3-998a-84a3573120f4/configurations"
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/953ddaac-75e5-4eea-adca-07c7b3608ec6/configurations"
     },
     {
       "headers": {
@@ -112,16 +112,16 @@
         "messages": [],
         "result": {
           "config": null,
-          "created_at": "2026-12-16T01:24:56.474011Z",
+          "created_at": "2026-12-16T02:13:47.402632Z",
           "source": "cloudflare",
-          "tunnel_id": "a8e11b6b-85e2-40d3-998a-84a3573120f4",
+          "tunnel_id": "953ddaac-75e5-4eea-adca-07c7b3608ec6",
           "version": 0
         },
         "success": true
       },
       "status": 200,
       "step": "cloudflare-tunnel-application-2 create",
-      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/a8e11b6b-85e2-40d3-998a-84a3573120f4/configurations"
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/953ddaac-75e5-4eea-adca-07c7b3608ec6/configurations"
     },
     {
       "headers": {
@@ -133,16 +133,16 @@
         "messages": [],
         "result": {
           "config": null,
-          "created_at": "2026-12-16T01:24:56.474011Z",
+          "created_at": "2026-12-16T02:13:47.402632Z",
           "source": "cloudflare",
-          "tunnel_id": "a8e11b6b-85e2-40d3-998a-84a3573120f4",
+          "tunnel_id": "953ddaac-75e5-4eea-adca-07c7b3608ec6",
           "version": 0
         },
         "success": true
       },
       "status": 200,
       "step": "cloudflare-tunnel-application-2 create",
-      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/a8e11b6b-85e2-40d3-998a-84a3573120f4/configurations"
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/953ddaac-75e5-4eea-adca-07c7b3608ec6/configurations"
     },
     {
       "body": {
@@ -180,16 +180,16 @@
               "enabled": false
             }
           },
-          "created_at": "2026-12-16T01:25:00.355658Z",
+          "created_at": "2026-12-16T02:13:51.583333Z",
           "source": "cloudflare",
-          "tunnel_id": "a8e11b6b-85e2-40d3-998a-84a3573120f4",
+          "tunnel_id": "953ddaac-75e5-4eea-adca-07c7b3608ec6",
           "version": 1
         },
         "success": true
       },
       "status": 200,
       "step": "cloudflare-tunnel-application-2 create",
-      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/a8e11b6b-85e2-40d3-998a-84a3573120f4/configurations"
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/953ddaac-75e5-4eea-adca-07c7b3608ec6/configurations"
     },
     {
       "headers": {
@@ -214,16 +214,50 @@
               "enabled": false
             }
           },
-          "created_at": "2026-12-16T01:25:00.355658Z",
+          "created_at": "2026-12-16T02:13:51.583333Z",
           "source": "cloudflare",
-          "tunnel_id": "a8e11b6b-85e2-40d3-998a-84a3573120f4",
+          "tunnel_id": "953ddaac-75e5-4eea-adca-07c7b3608ec6",
+          "version": 1
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-tunnel-application-2 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/953ddaac-75e5-4eea-adca-07c7b3608ec6/configurations"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "config": {
+            "ingress": [
+              {
+                "hostname": "monk-test-tunnel-app-other.sonaric.xyz",
+                "service": "http://localhost:8002"
+              },
+              {
+                "service": "http_status:404"
+              }
+            ],
+            "warp-routing": {
+              "enabled": false
+            }
+          },
+          "created_at": "2026-12-16T02:13:51.583333Z",
+          "source": "cloudflare",
+          "tunnel_id": "953ddaac-75e5-4eea-adca-07c7b3608ec6",
           "version": 1
         },
         "success": true
       },
       "status": 200,
       "step": "cloudflare-tunnel-application-3 create",
-      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/a8e11b6b-85e2-40d3-998a-84a3573120f4/configurations"
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/953ddaac-75e5-4eea-adca-07c7b3608ec6/configurations"
     },
     {
       "headers": {
@@ -341,7 +375,7 @@
     {
       "body": {
         "comment": "monk.io/owner=templates/local/enttest/cloudflare-tunnel-application-3",
-        "content": "a8e11b6b-85e2-40d3-998a-84a3573120f4.cfargotunnel.com",
+        "content": "953ddaac-75e5-4eea-adca-07c7b3608ec6.cfargotunnel.com",
         "name": "monk-test-tunnel-app.sonaric.xyz",
         "proxied": true,
         "ttl": 1,
@@ -356,12 +390,12 @@
         "messages": [],
         "result": {
           "comment": "monk.io/owner=templates/local/enttest/cloudflare-tunnel-application-3",
-          "comment_modified_on": "2026-12-16T01:25:03.213066Z",
-          "content": "a8e11b6b-85e2-40d3-998a-84a3573120f4.cfargotunnel.com",
-          "created_on": "2026-12-16T01:25:03.213066Z",
-          "id": "5811de96167eba12dba6f247a93456be",
+          "comment_modified_on": "2026-12-16T02:13:57.710255Z",
+          "content": "953ddaac-75e5-4eea-adca-07c7b3608ec6.cfargotunnel.com",
+          "created_on": "2026-12-16T02:13:57.710255Z",
+          "id": "2c223da90651f76da26c6a2190a3c614",
           "meta": {},
-          "modified_on": "2026-12-16T01:25:03.213066Z",
+          "modified_on": "2026-12-16T02:13:57.710255Z",
           "name": "monk-test-tunnel-app.sonaric.xyz",
           "proxiable": true,
           "proxied": true,
@@ -401,16 +435,16 @@
               "enabled": false
             }
           },
-          "created_at": "2026-12-16T01:25:00.355658Z",
+          "created_at": "2026-12-16T02:13:51.583333Z",
           "source": "cloudflare",
-          "tunnel_id": "a8e11b6b-85e2-40d3-998a-84a3573120f4",
+          "tunnel_id": "953ddaac-75e5-4eea-adca-07c7b3608ec6",
           "version": 1
         },
         "success": true
       },
       "status": 200,
       "step": "cloudflare-tunnel-application-3 create",
-      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/a8e11b6b-85e2-40d3-998a-84a3573120f4/configurations"
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/953ddaac-75e5-4eea-adca-07c7b3608ec6/configurations"
     },
     {
       "headers": {
@@ -435,16 +469,16 @@
               "enabled": false
             }
           },
-          "created_at": "2026-12-16T01:25:00.355658Z",
+          "created_at": "2026-12-16T02:13:51.583333Z",
           "source": "cloudflare",
-          "tunnel_id": "a8e11b6b-85e2-40d3-998a-84a3573120f4",
+          "tunnel_id": "953ddaac-75e5-4eea-adca-07c7b3608ec6",
           "version": 1
         },
         "success": true
       },
       "status": 200,
       "step": "cloudflare-tunnel-application-3 create",
-      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/a8e11b6b-85e2-40d3-998a-84a3573120f4/configurations"
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/953ddaac-75e5-4eea-adca-07c7b3608ec6/configurations"
     },
     {
       "body": {
@@ -493,16 +527,16 @@
               "enabled": false
             }
           },
-          "created_at": "2026-12-16T01:25:05.014765Z",
+          "created_at": "2026-12-16T02:13:59.780153Z",
           "source": "cloudflare",
-          "tunnel_id": "a8e11b6b-85e2-40d3-998a-84a3573120f4",
+          "tunnel_id": "953ddaac-75e5-4eea-adca-07c7b3608ec6",
           "version": 2
         },
         "success": true
       },
       "status": 200,
       "step": "cloudflare-tunnel-application-3 create",
-      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/a8e11b6b-85e2-40d3-998a-84a3573120f4/configurations"
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/953ddaac-75e5-4eea-adca-07c7b3608ec6/configurations"
     },
     {
       "headers": {
@@ -531,16 +565,54 @@
               "enabled": false
             }
           },
-          "created_at": "2026-12-16T01:25:05.014765Z",
+          "created_at": "2026-12-16T02:13:59.780153Z",
           "source": "cloudflare",
-          "tunnel_id": "a8e11b6b-85e2-40d3-998a-84a3573120f4",
+          "tunnel_id": "953ddaac-75e5-4eea-adca-07c7b3608ec6",
+          "version": 2
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-tunnel-application-3 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/953ddaac-75e5-4eea-adca-07c7b3608ec6/configurations"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "config": {
+            "ingress": [
+              {
+                "hostname": "monk-test-tunnel-app-other.sonaric.xyz",
+                "service": "http://localhost:8002"
+              },
+              {
+                "hostname": "monk-test-tunnel-app.sonaric.xyz",
+                "service": "http://localhost:8001"
+              },
+              {
+                "service": "http_status:404"
+              }
+            ],
+            "warp-routing": {
+              "enabled": false
+            }
+          },
+          "created_at": "2026-12-16T02:13:59.780153Z",
+          "source": "cloudflare",
+          "tunnel_id": "953ddaac-75e5-4eea-adca-07c7b3608ec6",
           "version": 2
         },
         "success": true
       },
       "status": 200,
       "step": "cloudflare-tunnel-application-3 check-readiness",
-      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/a8e11b6b-85e2-40d3-998a-84a3573120f4/configurations"
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/953ddaac-75e5-4eea-adca-07c7b3608ec6/configurations"
     },
     {
       "headers": {
@@ -552,12 +624,12 @@
         "messages": [],
         "result": {
           "comment": "monk.io/owner=templates/local/enttest/cloudflare-tunnel-application-3",
-          "comment_modified_on": "2026-12-16T01:25:03.213066Z",
-          "content": "a8e11b6b-85e2-40d3-998a-84a3573120f4.cfargotunnel.com",
-          "created_on": "2026-12-16T01:25:03.213066Z",
-          "id": "5811de96167eba12dba6f247a93456be",
+          "comment_modified_on": "2026-12-16T02:13:57.710255Z",
+          "content": "953ddaac-75e5-4eea-adca-07c7b3608ec6.cfargotunnel.com",
+          "created_on": "2026-12-16T02:13:57.710255Z",
+          "id": "2c223da90651f76da26c6a2190a3c614",
           "meta": {},
-          "modified_on": "2026-12-16T01:25:03.213066Z",
+          "modified_on": "2026-12-16T02:13:57.710255Z",
           "name": "monk-test-tunnel-app.sonaric.xyz",
           "proxiable": true,
           "proxied": true,
@@ -572,7 +644,7 @@
       },
       "status": 200,
       "step": "cloudflare-tunnel-application-3 check-readiness",
-      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/dns_records/5811de96167eba12dba6f247a93456be"
+      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/dns_records/2c223da90651f76da26c6a2190a3c614"
     },
     {
       "headers": {
@@ -692,16 +764,16 @@
               "enabled": false
             }
           },
-          "created_at": "2026-12-16T01:25:05.014765Z",
+          "created_at": "2026-12-16T02:13:59.780153Z",
           "source": "cloudflare",
-          "tunnel_id": "a8e11b6b-85e2-40d3-998a-84a3573120f4",
+          "tunnel_id": "953ddaac-75e5-4eea-adca-07c7b3608ec6",
           "version": 2
         },
         "success": true
       },
       "status": 200,
       "step": "cloudflare-tunnel-application-3 update",
-      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/a8e11b6b-85e2-40d3-998a-84a3573120f4/configurations"
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/953ddaac-75e5-4eea-adca-07c7b3608ec6/configurations"
     },
     {
       "headers": {
@@ -713,12 +785,12 @@
         "messages": [],
         "result": {
           "comment": "monk.io/owner=templates/local/enttest/cloudflare-tunnel-application-3",
-          "comment_modified_on": "2026-12-16T01:25:03.213066Z",
-          "content": "a8e11b6b-85e2-40d3-998a-84a3573120f4.cfargotunnel.com",
-          "created_on": "2026-12-16T01:25:03.213066Z",
-          "id": "5811de96167eba12dba6f247a93456be",
+          "comment_modified_on": "2026-12-16T02:13:57.710255Z",
+          "content": "953ddaac-75e5-4eea-adca-07c7b3608ec6.cfargotunnel.com",
+          "created_on": "2026-12-16T02:13:57.710255Z",
+          "id": "2c223da90651f76da26c6a2190a3c614",
           "meta": {},
-          "modified_on": "2026-12-16T01:25:03.213066Z",
+          "modified_on": "2026-12-16T02:13:57.710255Z",
           "name": "monk-test-tunnel-app.sonaric.xyz",
           "proxiable": true,
           "proxied": true,
@@ -733,7 +805,7 @@
       },
       "status": 200,
       "step": "cloudflare-tunnel-application-3 update",
-      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/dns_records/5811de96167eba12dba6f247a93456be"
+      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/dns_records/2c223da90651f76da26c6a2190a3c614"
     },
     {
       "headers": {
@@ -853,16 +925,16 @@
               "enabled": false
             }
           },
-          "created_at": "2026-12-16T01:25:05.014765Z",
+          "created_at": "2026-12-16T02:13:59.780153Z",
           "source": "cloudflare",
-          "tunnel_id": "a8e11b6b-85e2-40d3-998a-84a3573120f4",
+          "tunnel_id": "953ddaac-75e5-4eea-adca-07c7b3608ec6",
           "version": 2
         },
         "success": true
       },
       "status": 200,
       "step": "cloudflare-tunnel-application-3 update",
-      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/a8e11b6b-85e2-40d3-998a-84a3573120f4/configurations"
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/953ddaac-75e5-4eea-adca-07c7b3608ec6/configurations"
     },
     {
       "headers": {
@@ -891,16 +963,16 @@
               "enabled": false
             }
           },
-          "created_at": "2026-12-16T01:25:05.014765Z",
+          "created_at": "2026-12-16T02:13:59.780153Z",
           "source": "cloudflare",
-          "tunnel_id": "a8e11b6b-85e2-40d3-998a-84a3573120f4",
+          "tunnel_id": "953ddaac-75e5-4eea-adca-07c7b3608ec6",
           "version": 2
         },
         "success": true
       },
       "status": 200,
       "step": "cloudflare-tunnel-application-3 update",
-      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/a8e11b6b-85e2-40d3-998a-84a3573120f4/configurations"
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/953ddaac-75e5-4eea-adca-07c7b3608ec6/configurations"
     },
     {
       "body": {
@@ -955,48 +1027,16 @@
               "enabled": false
             }
           },
-          "created_at": "2026-12-16T01:25:10.371447Z",
+          "created_at": "2026-12-16T02:14:09.604842Z",
           "source": "cloudflare",
-          "tunnel_id": "a8e11b6b-85e2-40d3-998a-84a3573120f4",
+          "tunnel_id": "953ddaac-75e5-4eea-adca-07c7b3608ec6",
           "version": 3
         },
         "success": true
       },
       "status": 200,
       "step": "cloudflare-tunnel-application-3 update",
-      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/a8e11b6b-85e2-40d3-998a-84a3573120f4/configurations"
-    },
-    {
-      "headers": {
-        "Content-Type": "application/json"
-      },
-      "method": "GET",
-      "response": {
-        "errors": [],
-        "messages": [],
-        "result": {
-          "comment": "monk.io/owner=templates/local/enttest/cloudflare-tunnel-application-3",
-          "comment_modified_on": "2026-12-16T01:25:03.213066Z",
-          "content": "a8e11b6b-85e2-40d3-998a-84a3573120f4.cfargotunnel.com",
-          "created_on": "2026-12-16T01:25:03.213066Z",
-          "id": "5811de96167eba12dba6f247a93456be",
-          "meta": {},
-          "modified_on": "2026-12-16T01:25:03.213066Z",
-          "name": "monk-test-tunnel-app.sonaric.xyz",
-          "proxiable": true,
-          "proxied": true,
-          "settings": {
-            "flatten_cname": false
-          },
-          "tags": [],
-          "ttl": 1,
-          "type": "CNAME"
-        },
-        "success": true
-      },
-      "status": 200,
-      "step": "cloudflare-tunnel-application-3 update",
-      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/dns_records/5811de96167eba12dba6f247a93456be"
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/953ddaac-75e5-4eea-adca-07c7b3608ec6/configurations"
     },
     {
       "headers": {
@@ -1028,16 +1068,16 @@
               "enabled": false
             }
           },
-          "created_at": "2026-12-16T01:25:10.371447Z",
+          "created_at": "2026-12-16T02:14:09.604842Z",
           "source": "cloudflare",
-          "tunnel_id": "a8e11b6b-85e2-40d3-998a-84a3573120f4",
+          "tunnel_id": "953ddaac-75e5-4eea-adca-07c7b3608ec6",
           "version": 3
         },
         "success": true
       },
       "status": 200,
-      "step": "cloudflare-tunnel-application-3 get-info",
-      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/a8e11b6b-85e2-40d3-998a-84a3573120f4/configurations"
+      "step": "cloudflare-tunnel-application-3 update",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/953ddaac-75e5-4eea-adca-07c7b3608ec6/configurations"
     },
     {
       "headers": {
@@ -1049,12 +1089,12 @@
         "messages": [],
         "result": {
           "comment": "monk.io/owner=templates/local/enttest/cloudflare-tunnel-application-3",
-          "comment_modified_on": "2026-12-16T01:25:03.213066Z",
-          "content": "a8e11b6b-85e2-40d3-998a-84a3573120f4.cfargotunnel.com",
-          "created_on": "2026-12-16T01:25:03.213066Z",
-          "id": "5811de96167eba12dba6f247a93456be",
+          "comment_modified_on": "2026-12-16T02:13:57.710255Z",
+          "content": "953ddaac-75e5-4eea-adca-07c7b3608ec6.cfargotunnel.com",
+          "created_on": "2026-12-16T02:13:57.710255Z",
+          "id": "2c223da90651f76da26c6a2190a3c614",
           "meta": {},
-          "modified_on": "2026-12-16T01:25:03.213066Z",
+          "modified_on": "2026-12-16T02:13:57.710255Z",
           "name": "monk-test-tunnel-app.sonaric.xyz",
           "proxiable": true,
           "proxied": true,
@@ -1068,8 +1108,8 @@
         "success": true
       },
       "status": 200,
-      "step": "cloudflare-tunnel-application-3 get-info",
-      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/dns_records/5811de96167eba12dba6f247a93456be"
+      "step": "cloudflare-tunnel-application-3 update",
+      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/dns_records/2c223da90651f76da26c6a2190a3c614"
     },
     {
       "headers": {
@@ -1101,16 +1141,89 @@
               "enabled": false
             }
           },
-          "created_at": "2026-12-16T01:25:10.371447Z",
+          "created_at": "2026-12-16T02:14:09.604842Z",
           "source": "cloudflare",
-          "tunnel_id": "a8e11b6b-85e2-40d3-998a-84a3573120f4",
+          "tunnel_id": "953ddaac-75e5-4eea-adca-07c7b3608ec6",
+          "version": 3
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-tunnel-application-3 get-info",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/953ddaac-75e5-4eea-adca-07c7b3608ec6/configurations"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "comment": "monk.io/owner=templates/local/enttest/cloudflare-tunnel-application-3",
+          "comment_modified_on": "2026-12-16T02:13:57.710255Z",
+          "content": "953ddaac-75e5-4eea-adca-07c7b3608ec6.cfargotunnel.com",
+          "created_on": "2026-12-16T02:13:57.710255Z",
+          "id": "2c223da90651f76da26c6a2190a3c614",
+          "meta": {},
+          "modified_on": "2026-12-16T02:13:57.710255Z",
+          "name": "monk-test-tunnel-app.sonaric.xyz",
+          "proxiable": true,
+          "proxied": true,
+          "settings": {
+            "flatten_cname": false
+          },
+          "tags": [],
+          "ttl": 1,
+          "type": "CNAME"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-tunnel-application-3 get-info",
+      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/dns_records/2c223da90651f76da26c6a2190a3c614"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "config": {
+            "ingress": [
+              {
+                "hostname": "monk-test-tunnel-app-other.sonaric.xyz",
+                "service": "http://localhost:8002"
+              },
+              {
+                "hostname": "monk-test-tunnel-app.sonaric.xyz",
+                "originRequest": {
+                  "noTLSVerify": true
+                },
+                "service": "http://localhost:8003"
+              },
+              {
+                "service": "http_status:404"
+              }
+            ],
+            "warp-routing": {
+              "enabled": false
+            }
+          },
+          "created_at": "2026-12-16T02:14:09.604842Z",
+          "source": "cloudflare",
+          "tunnel_id": "953ddaac-75e5-4eea-adca-07c7b3608ec6",
           "version": 3
         },
         "success": true
       },
       "status": 200,
       "step": "cloudflare-tunnel-application-3 purge",
-      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/a8e11b6b-85e2-40d3-998a-84a3573120f4/configurations"
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/953ddaac-75e5-4eea-adca-07c7b3608ec6/configurations"
     },
     {
       "body": {
@@ -1151,16 +1264,50 @@
               "enabled": false
             }
           },
-          "created_at": "2026-12-16T01:25:14.271087Z",
+          "created_at": "2026-12-16T02:14:17.054898Z",
           "source": "cloudflare",
-          "tunnel_id": "a8e11b6b-85e2-40d3-998a-84a3573120f4",
+          "tunnel_id": "953ddaac-75e5-4eea-adca-07c7b3608ec6",
           "version": 4
         },
         "success": true
       },
       "status": 200,
       "step": "cloudflare-tunnel-application-3 purge",
-      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/a8e11b6b-85e2-40d3-998a-84a3573120f4/configurations"
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/953ddaac-75e5-4eea-adca-07c7b3608ec6/configurations"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "config": {
+            "ingress": [
+              {
+                "hostname": "monk-test-tunnel-app-other.sonaric.xyz",
+                "service": "http://localhost:8002"
+              },
+              {
+                "service": "http_status:404"
+              }
+            ],
+            "warp-routing": {
+              "enabled": false
+            }
+          },
+          "created_at": "2026-12-16T02:14:17.054898Z",
+          "source": "cloudflare",
+          "tunnel_id": "953ddaac-75e5-4eea-adca-07c7b3608ec6",
+          "version": 4
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-tunnel-application-3 purge",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/953ddaac-75e5-4eea-adca-07c7b3608ec6/configurations"
     },
     {
       "headers": {
@@ -1171,13 +1318,13 @@
         "errors": [],
         "messages": [],
         "result": {
-          "id": "5811de96167eba12dba6f247a93456be"
+          "id": "2c223da90651f76da26c6a2190a3c614"
         },
         "success": true
       },
       "status": 200,
       "step": "cloudflare-tunnel-application-3 purge",
-      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/dns_records/5811de96167eba12dba6f247a93456be"
+      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/dns_records/2c223da90651f76da26c6a2190a3c614"
     },
     {
       "headers": {
@@ -1202,16 +1349,16 @@
               "enabled": false
             }
           },
-          "created_at": "2026-12-16T01:25:14.271087Z",
+          "created_at": "2026-12-16T02:14:17.054898Z",
           "source": "cloudflare",
-          "tunnel_id": "a8e11b6b-85e2-40d3-998a-84a3573120f4",
+          "tunnel_id": "953ddaac-75e5-4eea-adca-07c7b3608ec6",
           "version": 4
         },
         "success": true
       },
       "status": 200,
       "step": "cloudflare-tunnel-application-2 check-readiness",
-      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/a8e11b6b-85e2-40d3-998a-84a3573120f4/configurations"
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/953ddaac-75e5-4eea-adca-07c7b3608ec6/configurations"
     },
     {
       "headers": {
@@ -1236,16 +1383,16 @@
               "enabled": false
             }
           },
-          "created_at": "2026-12-16T01:25:14.271087Z",
+          "created_at": "2026-12-16T02:14:17.054898Z",
           "source": "cloudflare",
-          "tunnel_id": "a8e11b6b-85e2-40d3-998a-84a3573120f4",
+          "tunnel_id": "953ddaac-75e5-4eea-adca-07c7b3608ec6",
           "version": 4
         },
         "success": true
       },
       "status": 200,
       "step": "cloudflare-tunnel-application-2 purge",
-      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/a8e11b6b-85e2-40d3-998a-84a3573120f4/configurations"
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/953ddaac-75e5-4eea-adca-07c7b3608ec6/configurations"
     },
     {
       "body": {
@@ -1278,16 +1425,46 @@
               "enabled": false
             }
           },
-          "created_at": "2026-12-16T01:25:17.059301Z",
+          "created_at": "2026-12-16T02:14:23.471264Z",
           "source": "cloudflare",
-          "tunnel_id": "a8e11b6b-85e2-40d3-998a-84a3573120f4",
+          "tunnel_id": "953ddaac-75e5-4eea-adca-07c7b3608ec6",
           "version": 5
         },
         "success": true
       },
       "status": 200,
       "step": "cloudflare-tunnel-application-2 purge",
-      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/a8e11b6b-85e2-40d3-998a-84a3573120f4/configurations"
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/953ddaac-75e5-4eea-adca-07c7b3608ec6/configurations"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "config": {
+            "ingress": [
+              {
+                "service": "http_status:404"
+              }
+            ],
+            "warp-routing": {
+              "enabled": false
+            }
+          },
+          "created_at": "2026-12-16T02:14:23.471264Z",
+          "source": "cloudflare",
+          "tunnel_id": "953ddaac-75e5-4eea-adca-07c7b3608ec6",
+          "version": 5
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-tunnel-application-2 purge",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/953ddaac-75e5-4eea-adca-07c7b3608ec6/configurations"
     },
     {
       "headers": {
@@ -1302,10 +1479,10 @@
           "config_src": "cloudflare",
           "connections": [],
           "conns_active_at": null,
-          "conns_inactive_at": "2026-12-16T01:24:56.474011Z",
-          "created_at": "2026-12-16T01:24:56.474011Z",
+          "conns_inactive_at": "2026-12-16T02:13:47.402632Z",
+          "created_at": "2026-12-16T02:13:47.402632Z",
           "deleted_at": null,
-          "id": "a8e11b6b-85e2-40d3-998a-84a3573120f4",
+          "id": "953ddaac-75e5-4eea-adca-07c7b3608ec6",
           "metadata": {
             "monk.io/owner": "templates/local/enttest/cloudflare-tunnel-1"
           },
@@ -1318,7 +1495,7 @@
       },
       "status": 200,
       "step": "cloudflare-tunnel-1 purge",
-      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/a8e11b6b-85e2-40d3-998a-84a3573120f4"
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/953ddaac-75e5-4eea-adca-07c7b3608ec6"
     },
     {
       "headers": {
@@ -1333,7 +1510,7 @@
       },
       "status": 200,
       "step": "cloudflare-tunnel-1 purge",
-      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/a8e11b6b-85e2-40d3-998a-84a3573120f4/connections"
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/953ddaac-75e5-4eea-adca-07c7b3608ec6/connections"
     },
     {
       "headers": {
@@ -1347,10 +1524,10 @@
           "account_tag": "0123456789abcdef0123456789abcdef",
           "connections": [],
           "conns_active_at": null,
-          "conns_inactive_at": "2026-12-16T01:24:56.474011Z",
-          "created_at": "2026-12-16T01:24:56.474011Z",
-          "deleted_at": "2026-12-16T01:25:20.566842Z",
-          "id": "a8e11b6b-85e2-40d3-998a-84a3573120f4",
+          "conns_inactive_at": "2026-12-16T02:13:47.402632Z",
+          "created_at": "2026-12-16T02:13:47.402632Z",
+          "deleted_at": "2026-12-16T02:14:30.368454Z",
+          "id": "953ddaac-75e5-4eea-adca-07c7b3608ec6",
           "metadata": {
             "monk.io/owner": "templates/local/enttest/cloudflare-tunnel-1"
           },
@@ -1363,11 +1540,12 @@
       },
       "status": 200,
       "step": "cloudflare-tunnel-1 purge",
-      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/a8e11b6b-85e2-40d3-998a-84a3573120f4"
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/cfd_tunnel/953ddaac-75e5-4eea-adca-07c7b3608ec6"
     }
   ],
-  "recorded": "2026-12-16T01:24:55Z",
+  "recorded": "2026-12-16T02:13:45Z",
   "vars": {
+    "CLOUDFLARE_ACCOUNT_ID": "0123456789abcdef0123456789abcdef",
     "CLOUDFLARE_TEST_ZONE": "sonaric.xyz"
   }
 }

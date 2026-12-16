@@ -1,5 +1,5 @@
 import { action } from "monkec/base";
-import { ensureOwned, leaveAdopted, OWNER_TAG } from "monkec-ts/resilience";
+import { ensureOwned, leaveAdopted, isRetryable, OWNER_TAG } from "monkec-ts/resilience";
 import cli from "cli";
 import { CloudflareEntity, isNotFound, type CloudflareEntityDefinition, type CloudflareEntityState } from "./cloudflare-base.ts";
 
@@ -86,6 +86,11 @@ interface DnsRecord {
 
 const MARKER = new RegExp(`${OWNER_TAG.replace(/[.]/g, "\\.")}=(\\S+)`);
 
+/** How many times a change to the shared ingress list is written before the step gives up. */
+const INGRESS_ATTEMPTS = 5;
+/** How long after writing the ingress list it is read again, to see the change stuck. */
+const SETTLE_MS = 3000;
+
 /**
  * @description Cloudflare Tunnel Application entity.
  * Publishes a service through a Cloudflare Tunnel: adds an ingress rule for
@@ -98,6 +103,28 @@ const MARKER = new RegExp(`${OWNER_TAG.replace(/[.]/g, "\\.")}=(\\S+)`);
  * hostname without Monk's marker, is refused unless `adopt: true`; adopted
  * ones are never changed or deleted. CNAME records Monk makes carry
  * `monk.io/owner=<entity path>` in their comment.
+ *
+ * ## Concurrent writers
+ * Cloudflare keeps the whole ingress list as one document, written with a
+ * PUT of all of it, and offers no precondition: the configuration's
+ * `version` comes back from GET and PUT, but PUT ignores a version in the
+ * body and If-Match headers (checked December 2026). Two writers that read
+ * the list at the same time and both write it lose one change. So the
+ * entity reads the list right before each write, writes once (a failed
+ * write is not resent with what it read before; the list is read again),
+ * waits a few seconds and reads it back: if its own change is gone, it
+ * merges it into the list as it is now and writes again, up to five times.
+ * Readiness checks put a missing rule of its own back too. Two of these
+ * entities on one tunnel therefore both end up with their rules, as long as
+ * the overwriting write lands within the few seconds the other one waits.
+ *
+ * What remains: a write that overwrote someone else's is told only by the
+ * version jumping by more than one, and the lost rule can't be read back
+ * from anywhere; the entity says so, and leaves the rule to its owner (a
+ * tunnel application puts its own back on its next readiness check or
+ * update). Rules of other hostnames that vanish are reported, never put
+ * back: that can't be told apart from their owner removing them. Rules
+ * written by hand or by other tools are not watched over.
  *
  * ## Secrets
  * - Reads: `secret_ref` (default `cloudflare-api-token`) - needs Cloudflare Tunnel:Edit on the account and DNS:Edit on the zone
@@ -200,7 +227,14 @@ export class CloudflareTunnelApplication extends CloudflareEntity<
 
   override checkReadiness(): boolean {
     if (!this.state.tunnel_id || !this.state.hostname) return false;
-    if (!this.findRule(this.accountId(), this.state.tunnel_id, this.state.hostname)) return false;
+    const account = this.accountId();
+    if (!this.findRule(account, this.state.tunnel_id, this.state.hostname)) {
+      // Our rule, overwritten by another writer of the shared list: put it back.
+      if (!this.state.existing && this.state.applied_hostname === this.state.hostname) {
+        this.putRule(account, this.state.tunnel_id, this.state.hostname);
+      }
+      return false;
+    }
     if (this.state.dns_record_id && this.state.zone_id) {
       return !!this.getOrUndefined<DnsRecord>(`/zones/${this.state.zone_id}/dns_records/${this.state.dns_record_id}`);
     }
@@ -247,11 +281,78 @@ export class CloudflareTunnelApplication extends CloudflareEntity<
     return this.call<TunnelConfig>("GET", `/accounts/${account}/cfd_tunnel/${tunnelId}/configurations`) ?? {};
   }
 
-  private writeConfig(account: string, tunnelId: string, current: TunnelConfig, ingress: IngressRule[]): void {
-    // PUT replaces the whole configuration: keep everything else in it as it is.
-    this.call("PUT", `/accounts/${account}/cfd_tunnel/${tunnelId}/configurations`, {
-      config: { ...(current.config ?? {}), ingress },
-    });
+  /**
+   * PUTs the ingress list, keeping everything else in the configuration as
+   * read. Sent once: resending later would write a list read before other
+   * writers' changes; applyIngress reads again instead.
+   */
+  private writeConfig(account: string, tunnelId: string, current: TunnelConfig, ingress: IngressRule[]): TunnelConfig {
+    return (
+      this.call<TunnelConfig>(
+        "PUT",
+        `/accounts/${account}/cfd_tunnel/${tunnelId}/configurations`,
+        { config: { ...(current.config ?? {}), ingress } },
+        { once: true }
+      ) ?? {}
+    );
+  }
+
+  /**
+   * Changes the tunnel's shared ingress list: reads it, asks change for the
+   * new list (undefined: nothing to change), writes it, waits SETTLE_MS and
+   * reads it back. If holds says the change is gone (another writer read
+   * before our write and wrote after it), does it again on the list as it
+   * is then, up to INGRESS_ATTEMPTS times. Returns whether it wrote.
+   */
+  private applyIngress(
+    account: string,
+    tunnelId: string,
+    what: string,
+    change: (rules: IngressRule[]) => IngressRule[] | undefined,
+    holds: (rules: IngressRule[]) => boolean
+  ): boolean {
+    let wrote = false;
+    for (let attempt = 1; attempt <= INGRESS_ATTEMPTS; attempt++) {
+      const current = this.readConfig(account, tunnelId);
+      const rules = current.config?.ingress ?? [];
+      const next = change(rules);
+      if (!next) return wrote;
+      let written: TunnelConfig;
+      try {
+        written = this.writeConfig(account, tunnelId, current, next);
+      } catch (e) {
+        // It may or may not have gone through: read again and see.
+        if (attempt < INGRESS_ATTEMPTS && isRetryable(e, "PUT")) {
+          cli.output(`Writing tunnel ${tunnelId}'s ingress failed (${e instanceof Error ? e.message.split("\n")[0] : String(e)}); reading it again`);
+          sleep(1000 * attempt);
+          continue;
+        }
+        throw e;
+      }
+      wrote = true;
+      if (typeof current.version === "number" && typeof written.version === "number" && written.version > current.version + 1) {
+        cli.output(
+          `Tunnel ${tunnelId}'s configuration was written by someone else between our read and our write (version ` +
+            `${current.version} to ${written.version}); a rule they added then may be lost, and is theirs to put back`
+        );
+      }
+      sleep(SETTLE_MS);
+      const back = this.readConfig(account, tunnelId).config?.ingress ?? [];
+      if (holds(back)) {
+        const now = new Set(back.map((r) => r?.hostname));
+        const vanished = rules.filter((r) => r?.hostname && !now.has(r.hostname) && next.some((n) => n?.hostname === r.hostname));
+        if (vanished.length) {
+          cli.output(
+            `Rules for ${vanished.map((r) => r.hostname).join(", ")} left tunnel ${tunnelId}'s ingress after our write; left to their owners`
+          );
+        }
+        return true;
+      }
+      cli.output(`Another writer overwrote our change to tunnel ${tunnelId}'s ingress (${what}); doing it again`);
+    }
+    throw new Error(
+      `Could not ${what} on tunnel ${tunnelId}: other writers kept overwriting its ingress configuration. The next run tries again`
+    );
   }
 
   private findRule(account: string, tunnelId: string, hostname: string): IngressRule | undefined {
@@ -264,47 +365,60 @@ export class CloudflareTunnelApplication extends CloudflareEntity<
     return rule;
   }
 
+  /** Whether a rule is what the definition wants for its hostname. */
+  private matches(current: IngressRule | undefined, want: IngressRule): boolean {
+    return (
+      !!current &&
+      current.service === want.service &&
+      !current.path &&
+      JSON.stringify(current.originRequest ?? null) === JSON.stringify(want.originRequest ?? null)
+    );
+  }
+
   /** Adds (or replaces) this hostname's rule, before the catch-all, keeping every other rule. */
   private putRule(account: string, tunnelId: string, hostname: string): IngressRule {
-    const current = this.readConfig(account, tunnelId);
-    const rules = (current.config?.ingress ?? []).filter((r) => r && r.hostname !== hostname);
-    const catchAll = rules.findIndex((r) => !r.hostname && !r.path);
     const want = this.wantRule(hostname);
-    if (catchAll >= 0) rules.splice(catchAll, 0, want);
-    else rules.push(want, { service: this.definition.catch_all_service || "http_status:404" });
-    this.writeConfig(account, tunnelId, current, rules);
-    cli.output(`Put ingress rule for ${hostname} on tunnel ${tunnelId}`);
+    const ours = (rules: IngressRule[]) => this.matches(rules.find((r) => r?.hostname === hostname), want);
+    const wrote = this.applyIngress(
+      account,
+      tunnelId,
+      `put the ingress rule for ${hostname}`,
+      (current) => {
+        if (ours(current)) return undefined;
+        const rules = current.filter((r) => r && r.hostname !== hostname);
+        const catchAll = rules.findIndex((r) => !r.hostname && !r.path);
+        if (catchAll >= 0) rules.splice(catchAll, 0, want);
+        else rules.push(want, { service: this.definition.catch_all_service || "http_status:404" });
+        return rules;
+      },
+      ours
+    );
+    if (wrote) cli.output(`Put ingress rule for ${hostname} on tunnel ${tunnelId}`);
     return want;
   }
 
   /** Puts the definition on our rule, if it is missing or differs. */
   private convergeRule(account: string, tunnelId: string, hostname: string, current: IngressRule | undefined): void {
-    const want = this.wantRule(hostname);
-    if (
-      current &&
-      current.service === want.service &&
-      !current.path &&
-      JSON.stringify(current.originRequest ?? null) === JSON.stringify(want.originRequest ?? null)
-    ) {
-      return;
-    }
+    if (this.matches(current, this.wantRule(hostname))) return;
     this.putRule(account, tunnelId, hostname);
   }
 
   /** Takes this hostname's rule out of the tunnel's ingress, leaving every other rule. */
   private removeRule(account: string, tunnelId: string, hostname: string): void {
-    let current: TunnelConfig;
+    const gone = (rules: IngressRule[]) => !rules.some((r) => r?.hostname === hostname);
     try {
-      current = this.readConfig(account, tunnelId);
+      this.applyIngress(
+        account,
+        tunnelId,
+        `remove the ingress rule for ${hostname}`,
+        (rules) => (gone(rules) ? undefined : rules.filter((r) => r && r.hostname !== hostname)),
+        gone
+      );
     } catch (e) {
       // A tunnel that is gone has no rule left to take out.
       if (isNotFound(e)) return;
       throw e;
     }
-    const rules = current.config?.ingress ?? [];
-    const kept = rules.filter((r) => r && r.hostname !== hostname);
-    if (kept.length === rules.length) return;
-    this.writeConfig(account, tunnelId, current, kept);
   }
 
   // The CNAME record.

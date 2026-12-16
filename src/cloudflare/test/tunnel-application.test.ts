@@ -4,7 +4,7 @@
 // replayed from test/recordings/ after that; see test/recorded.ts for how to
 // record it again (a token with Cloudflare Tunnel:Edit on the account and
 // DNS:Edit on the test zone).
-import { test, expect, Test } from "monk/test";
+import { test, expect, Test, withJson } from "monk/test";
 import { adoptionContract } from "../../monkec/test/adoption.ts";
 import { CloudflareTunnel } from "../tunnel.ts";
 import { CloudflareTunnelApplication, CloudflareTunnelApplicationDefinition } from "../tunnel-application.ts";
@@ -261,6 +261,113 @@ test("a tunnel application's CNAME made before it marked its records stays its o
   expect(records(api.state).size).toBe(1);
   expect(records(api.state).get(a.state.dns_record_id ?? "")?.comment).toMatch(/monk\.io\/owner=/);
 });
+
+// Two writers of one tunnel's ingress list. Cloudflare has no precondition
+// on the PUT, so these stand in another writer at the moments that matter.
+
+const CONFIG = `${API}/accounts/:account/cfd_tunnel/:id/configurations`;
+
+test("a writer that read before our write and wrote after it doesn't make our rule disappear", (t) => {
+  const { tun } = setup(t);
+  const a = make(t, def(tun));
+  // Right after our first write, another writer that read the list before it
+  // writes what it read plus its own rule, dropping ours.
+  let raced = false;
+  t.http.use(`PUT ${CONFIG}`, (req, next) => {
+    const before = JSON.parse(JSON.stringify(tun.config));
+    const resp = next();
+    if (!raced && resp.status === 200) {
+      raced = true;
+      const ingress = [...(before?.ingress ?? [])];
+      ingress.splice(ingress.length - 1, 0, { hostname: "b.example.com", service: "http://b:80" });
+      tun.config = { ...before, ingress };
+      tun.version++;
+    }
+    return resp;
+  });
+  a.create();
+  expect(hosts(tun)).toEqual(["other.example.com", "b.example.com", "app.example.com", "*"]);
+  if (!t.exploring) expect(a.output.join("\n")).toContain("Another writer overwrote our change");
+  a.waitReady();
+});
+
+test("a rule another application wrote between our read and our write is put back by that application", (t) => {
+  const { api, tun } = setup(t);
+  const b = make(t, { tunnel_id: tun.id, hostname: "b.example.com", service: "http://b:80" });
+  b.create();
+  expect(hosts(tun)).toEqual(["other.example.com", "b.example.com", "*"]);
+
+  // a read the list before b wrote it: its reads show the list without b's
+  // rule, at the version before, until its write lands and drops b's rule.
+  const a = make(t, def(tun));
+  let stale = true;
+  t.http.use(`GET ${CONFIG}`, (req, next) =>
+    withJson(next(), (body) => {
+      if (!stale || !body?.result?.config) return;
+      body.result.config.ingress = body.result.config.ingress.filter((r: any) => r.hostname !== "b.example.com");
+      body.result.version -= 1;
+    })
+  );
+  t.http.use(`PUT ${CONFIG}`, (req, next) => {
+    const resp = next();
+    if (resp.status === 200) stale = false;
+    return resp;
+  });
+  a.create();
+  stale = false;
+  expect(hosts(tun)).toEqual(["other.example.com", "app.example.com", "*"]);
+  if (!t.exploring) expect(a.output.join("\n")).toContain("written by someone else between our read and our write");
+
+  // b notices its rule is gone and puts it back, keeping a's.
+  b.waitReady();
+  expect(hosts(tun)).toEqual(["other.example.com", "app.example.com", "b.example.com", "*"]);
+  a.waitReady();
+  expect(api.state.changes.filter((c: string) => c.startsWith("PUT cfd_tunnel_config")).length).toBeGreaterThan(2);
+});
+
+test("a rule removed while a stale writer puts it back is removed again", (t) => {
+  const { tun } = setup(t);
+  const a = make(t, def(tun));
+  a.create();
+  let raced = false;
+  t.http.use(`PUT ${CONFIG}`, (req, next) => {
+    const before = JSON.parse(JSON.stringify(tun.config));
+    const resp = next();
+    if (!raced && resp.status === 200) {
+      raced = true;
+      tun.config = before;
+      tun.version++;
+    }
+    return resp;
+  });
+  a.delete();
+  expect(hosts(tun)).toEqual(["other.example.com", "*"]);
+});
+
+test("a writer that keeps overwriting our rule fails the step, saying so", (t) => {
+  const { tun } = setup(t);
+  const a = make(t, def(tun));
+  t.http.use(`PUT ${CONFIG}`, (req, next) => {
+    const before = JSON.parse(JSON.stringify(tun.config));
+    const resp = next();
+    tun.config = before;
+    tun.version++;
+    return resp;
+  });
+  expect(() => a.create()).toThrow(/other writers kept overwriting/);
+  expect(hosts(tun)).toEqual(["other.example.com", "*"]);
+}, { explore: false });
+
+test("the configuration is written once per read: a failed write is not resent with what was read before", (t) => {
+  const { tun } = setup(t);
+  const a = make(t, def(tun));
+  t.fault(`PUT ${CONFIG}`, 503, { times: 1 });
+  a.create();
+  expect(hosts(tun)).toEqual(["other.example.com", "app.example.com", "*"]);
+  const reqs = t.http.requests().filter((r) => r.includes("/configurations"));
+  const firstPut = reqs.findIndex((r) => r.startsWith("PUT "));
+  expect(reqs[firstPut + 1].startsWith("GET ")).toBe(true);
+}, { explore: false });
 
 let contractApi: any;
 let contractTunnel: FakeTunnel;

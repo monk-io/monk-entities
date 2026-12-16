@@ -5,6 +5,9 @@ namespace: cloudflare-tunnel-example
 # secret, which the cloudflared runnable reads. The account is read from the
 # cloudflare-account-id secret (or set account_id). A tunnel, ingress rule or
 # CNAME record someone else made is refused unless the entity sets adopt: true.
+# Several tunnel applications may share one tunnel: each adds and removes only
+# its own hostname's ingress rule, reads the list back after writing it, and
+# writes its rule again if another application's write dropped it.
 
 app:
   defines: runnable
