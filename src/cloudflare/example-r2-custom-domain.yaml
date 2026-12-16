@@ -1,0 +1,39 @@
+namespace: cloudflare-r2-domain-example
+
+bucket:
+  defines: cloudflare/cloudflare-r2-bucket
+  name: my-app-public-files
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+  services:
+    data:
+      protocol: custom
+
+# Serves the bucket at https://files.example.com. Cloudflare makes the
+# hostname's DNS record and certificate; the entity is ready once both are
+# active.
+domain:
+  defines: cloudflare/cloudflare-r2-custom-domain
+  bucket: <- connection-target("bucket") entity-state get-member("id")
+  zone_name: example.com
+  domain: files
+  min_tls: "1.2"
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+  connections:
+    bucket:
+      runnable: cloudflare-r2-domain-example/bucket
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - cloudflare-r2-domain-example/bucket
+      timeout: 60
+
+stack:
+  defines: group
+  members:
+    - cloudflare-r2-domain-example/bucket
+    - cloudflare-r2-domain-example/domain

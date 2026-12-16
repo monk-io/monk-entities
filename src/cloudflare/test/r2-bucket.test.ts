@@ -3,11 +3,11 @@
 // The recorded test runs against the real Cloudflare API once and is
 // replayed from test/recordings/ after that; see test/recorded.ts for how to
 // record it again (a token with Workers R2 Storage:Edit on the account).
-import { test, expect, json, withJson, Test } from "monk/test";
+import { test, expect, json, Test } from "monk/test";
 import { adoptionContract } from "../../monkec/test/adoption.ts";
 import { CloudflareR2Bucket, CloudflareR2BucketDefinition } from "../r2-bucket.ts";
 import { cloudflare } from "./fake-cloudflare.ts";
-import { buckets, bucket, addBucket } from "./fake/r2.ts";
+import { buckets, bucket, addBucket, trackR2Lookups } from "./fake/r2.ts";
 import { API, ACCOUNT, live, token } from "./recorded.ts";
 
 const RECORDED = "recorded: an R2 bucket is created with its settings, changed, read and deleted";
@@ -38,46 +38,9 @@ function recordedDef(t: Test): CloudflareR2BucketDefinition {
   };
 }
 
-/**
- * A recording answers lookups of the bucket by name in the order they were
- * made, not by what exists: one made after a failed create would find the
- * bucket the recorded run had made by then. This answers them from what this
- * run did: not found until a create went through (even one whose answer was
- * lost), the bucket after that.
- */
-function trackBucket(t: Test): void {
-  let made: any;
-  t.http.use(`POST ${API}/accounts/:account/r2/buckets`, (req, next) => {
-    const resp = next();
-    try {
-      const r = JSON.parse(resp.body ?? "").result;
-      if (r?.name) made = r;
-    } catch (_e) {
-      // not a create answer
-    }
-    return resp;
-  });
-  // A storage class change (even one whose answer was lost) shows in later lookups.
-  let storageClass: string | undefined;
-  t.http.use(`PATCH ${API}/accounts/:account/r2/buckets/:bucket`, (req, next) => {
-    const k = Object.keys(req.headers ?? {}).find((h) => h.toLowerCase() === "cf-r2-storage-class");
-    if (k) storageClass = req.headers[k];
-    return next();
-  });
-  const notFound = () => json(404, { success: false, errors: [{ code: 10006, message: "The specified bucket does not exist." }], messages: [], result: null });
-  t.http.use(`GET ${API}/accounts/:account/r2/buckets/:bucket`, (req, next) => {
-    if (!made) return notFound();
-    const resp = next();
-    const answer = resp.status === 404 ? json(200, { success: true, errors: [], messages: [], result: made }) : resp;
-    return withJson(answer, (b) => {
-      if (storageClass && b?.result) b.result.storage_class = storageClass;
-    });
-  });
-}
-
 test(RECORDED, (t) => {
   live(t);
-  if (!t.live) trackBucket(t);
+  if (!t.live) trackR2Lookups(t);
   const def = recordedDef(t);
   const b = t.entity(CloudflareR2Bucket, def);
   token(t, b);
@@ -122,7 +85,7 @@ test("an R2 bucket whose create answer was lost is found again and not duplicate
   live(t, RECORDED);
   const b = t.entity(CloudflareR2Bucket, recordedDef(t));
   token(t, b);
-  trackBucket(t);
+  trackR2Lookups(t);
   t.fault(`POST ${API}/accounts/:account/r2/buckets`, "lost", { times: 1 });
   b.create();
   expect(b.state.id).toBe("monk-test-r2-bucket");
