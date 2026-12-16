@@ -1,5 +1,4 @@
 REPO cloudflare
-DESCRIPTION Managed DNS and CDN.
+DESCRIPTION Cloudflare DNS zones and records, Cloudflare for SaaS custom hostnames, Workers (scripts, routes, crons, custom domains, secrets), KV, D1, Hyperdrive, R2, Queues, Pages, Tunnels and Containers.
 HOSTING managed
-TAGS cloudflare,dns,cdn
-
+TAGS cloudflare,dns,cdn,workers,serverless,edge,storage,object-storage,kv,d1,sqlite,hyperdrive,r2,queues,pages,tunnel,containers

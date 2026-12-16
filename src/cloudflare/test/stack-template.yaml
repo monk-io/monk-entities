@@ -1,8 +1,16 @@
 namespace: cloudflare-test
 
+# Stack for the YAML integration test (stack-integration.test.yaml), run
+# against a Monk daemon. It works in the test zone, sonaric.xyz (the zone
+# CLOUDFLARE_TEST_ZONE names in test/.env; change it here too if you use
+# another), and names everything it makes monk-test-*. The account is read
+# from the cloudflare-account-id secret.
+
+# The test zone already exists: adopt it, so Monk never changes or deletes it.
 zone:
   defines: cloudflare/cloudflare-dns-zone
-  name: thisbetterbe.online
+  name: sonaric.xyz
+  adopt: true
   permitted-secrets:
     cloudflare-api-token: true
   services:
@@ -13,10 +21,30 @@ record:
   defines: cloudflare/cloudflare-dns-record
   zone_name: <- connection-target("zone") entity-state get-member("name")
   record_type: A
-  name: www2
+  name: monk-test-www
   content: 198.51.100.4
   ttl: 1 # automatic
-  proxied: true # toggle orange cloud
+  proxied: true
+  permitted-secrets:
+    cloudflare-api-token: true
+  connections:
+    zone:
+      runnable: cloudflare-test/zone
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - cloudflare-test/zone
+      timeout: 60
+
+# The fallback origin must be a proxied record in the zone.
+origin-record:
+  defines: cloudflare/cloudflare-dns-record
+  zone_id: <- connection-target("zone") entity-state get-member("id")
+  record_type: A
+  name: monk-test-proxy
+  content: 198.51.100.5
+  proxied: true
   permitted-secrets:
     cloudflare-api-token: true
   connections:
@@ -32,7 +60,7 @@ record:
 fallback-origin:
   defines: cloudflare/cloudflare-custom-hostname-fallback-origin
   zone_id: <- connection-target("zone") entity-state get-member("id")
-  origin: proxy.thisbetterbe.online
+  origin: monk-test-proxy.sonaric.xyz
   permitted-secrets:
     cloudflare-api-token: true
   connections:
@@ -42,7 +70,7 @@ fallback-origin:
   depends:
     wait-for:
       runnables:
-        - cloudflare-test/zone
+        - cloudflare-test/origin-record
       timeout: 60
 
 custom-hostname:
@@ -68,9 +96,28 @@ custom-hostname:
 
 bucket:
   defines: cloudflare/cloudflare-r2-bucket
-  account_id: <- secret("cloudflare-account-id")
-  name: monk-r2-test-bucket
+  name: monk-test-bucket
   storage_class: Standard
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+  services:
+    data:
+      protocol: custom
+
+kv:
+  defines: cloudflare/cloudflare-kv-namespace
+  name: monk-test-kv
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+  services:
+    data:
+      protocol: custom
+
+d1:
+  defines: cloudflare/cloudflare-d1-database
+  name: monk-test-d1
   permitted-secrets:
     cloudflare-api-token: true
     cloudflare-account-id: true
@@ -80,7 +127,6 @@ bucket:
 
 worker:
   defines: cloudflare/cloudflare-workers-script
-  account_id: <- secret("cloudflare-account-id")
   name: monk-test-worker
   compatibility_date: "2025-04-01"
   permitted-secrets:
@@ -93,7 +139,7 @@ worker:
 route:
   defines: cloudflare/cloudflare-workers-route
   zone_id: <- connection-target("zone") entity-state get-member("id")
-  route_pattern: "thisbetterbe.online/monk-test-worker/*"
+  route_pattern: "sonaric.xyz/monk-test-worker/*"
   script_name: <- connection-target("worker") entity-state get-member("id")
   permitted-secrets:
     cloudflare-api-token: true
@@ -113,11 +159,10 @@ route:
 
 main-queue:
   defines: cloudflare/cloudflare-queue
-  account_id: <- secret("cloudflare-account-id")
   name: monk-test-queue
   settings:
     message_retention_period: 3600
-  # Hermetic test: blow it away on teardown.
+  # Hermetic test: delete the queue on teardown.
   allow_destructive_delete: true
   permitted-secrets:
     cloudflare-api-token: true
@@ -128,7 +173,6 @@ main-queue:
 
 dlq:
   defines: cloudflare/cloudflare-queue
-  account_id: <- secret("cloudflare-account-id")
   name: monk-test-queue-dlq
   allow_destructive_delete: true
   permitted-secrets:
@@ -140,13 +184,13 @@ dlq:
 
 dlq-puller:
   defines: cloudflare/cloudflare-queue-consumer
-  account_id: <- secret("cloudflare-account-id")
   queue_id: <- connection-target("queue") entity-state get-member("id")
   consumer_type: http_pull
   settings:
     batch_size: 10
     max_retries: 1
     retry_delay: 1
+    visibility_timeout_ms: 5000
   permitted-secrets:
     cloudflare-api-token: true
     cloudflare-account-id: true
@@ -162,7 +206,6 @@ dlq-puller:
 
 consumer:
   defines: cloudflare/cloudflare-queue-consumer
-  account_id: <- secret("cloudflare-account-id")
   queue_id: <- connection-target("queue") entity-state get-member("id")
   script_name: <- connection-target("worker") entity-state get-member("id")
   dead_letter_queue: monk-test-queue-dlq
@@ -190,45 +233,8 @@ consumer:
         - cloudflare-test/dlq
       timeout: 60
 
-pages-project:
-  defines: cloudflare/cloudflare-pages-project
-  account_id: <- secret("cloudflare-account-id")
-  name: monk-test-pages
-  production_branch: main
-  production_env_vars:
-    MONK_TEST: hello-from-monk
-  # Hermetic test: blow it away on teardown.
-  allow_destructive_delete: true
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
-  services:
-    data:
-      protocol: custom
-
-pages-domain:
-  defines: cloudflare/cloudflare-pages-domain
-  account_id: <- secret("cloudflare-account-id")
-  project_name: <- connection-target("project") entity-state get-member("id")
-  domain: pages-test.thisbetterbe.online
-  allow_destructive_delete: true
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
-  connections:
-    project:
-      runnable: cloudflare-test/pages-project
-      service: data
-  depends:
-    wait-for:
-      runnables:
-        - cloudflare-test/pages-project
-        - cloudflare-test/zone
-      timeout: 60
-
 crons:
   defines: cloudflare/cloudflare-workers-cron-trigger
-  account_id: <- secret("cloudflare-account-id")
   script_name: <- connection-target("worker") entity-state get-member("id")
   crons:
     - "*/30 * * * *"
@@ -246,14 +252,75 @@ crons:
         - cloudflare-test/worker
       timeout: 60
 
+pages-project:
+  defines: cloudflare/cloudflare-pages-project
+  name: monk-test-pages
+  production_branch: main
+  production_env_vars:
+    MONK_TEST: hello-from-monk
+  # Hermetic test: delete the project on teardown.
+  allow_destructive_delete: true
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+  services:
+    data:
+      protocol: custom
+
+# The DNS record the Pages domain needs to become active.
+pages-record:
+  defines: cloudflare/cloudflare-dns-record
+  zone_id: <- connection-target("zone") entity-state get-member("id")
+  record_type: CNAME
+  name: monk-test-pages
+  content: <- connection-target("project") entity-state get-member("subdomain")
+  proxied: true
+  permitted-secrets:
+    cloudflare-api-token: true
+  connections:
+    zone:
+      runnable: cloudflare-test/zone
+      service: data
+    project:
+      runnable: cloudflare-test/pages-project
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - cloudflare-test/zone
+        - cloudflare-test/pages-project
+      timeout: 60
+
+pages-domain:
+  defines: cloudflare/cloudflare-pages-domain
+  project_name: <- connection-target("project") entity-state get-member("id")
+  domain: monk-test-pages.sonaric.xyz
+  allow_destructive_delete: true
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+  connections:
+    project:
+      runnable: cloudflare-test/pages-project
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - cloudflare-test/pages-project
+        - cloudflare-test/pages-record
+      timeout: 60
+
 stack:
   defines: group
   members:
     - cloudflare-test/zone
     - cloudflare-test/record
+    - cloudflare-test/origin-record
     - cloudflare-test/fallback-origin
     - cloudflare-test/custom-hostname
     - cloudflare-test/bucket
+    - cloudflare-test/kv
+    - cloudflare-test/d1
     - cloudflare-test/worker
     - cloudflare-test/route
     - cloudflare-test/main-queue
@@ -262,4 +329,5 @@ stack:
     - cloudflare-test/consumer
     - cloudflare-test/crons
     - cloudflare-test/pages-project
+    - cloudflare-test/pages-record
     - cloudflare-test/pages-domain

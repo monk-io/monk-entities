@@ -1,37 +1,125 @@
 ---
-title: Cloudflare DNS and Tunnel
-description: Managed DNS and Cloudflare Tunnel for secure connectivity.
+title: Cloudflare
+description: Cloudflare DNS, Cloudflare for SaaS, Workers, KV, D1, Hyperdrive, R2, Queues, Pages, Tunnels and Containers.
 website_url: https://www.cloudflare.com/
-docs_url: https://developers.cloudflare.com/dns/
+docs_url: https://developers.cloudflare.com/
 primary_category: cdn-dns
-tags: [cloudflare, dns, cdn]
+tags: [cloudflare, dns, cdn, workers, serverless, edge, storage, queues, pages, tunnel, containers]
 hosting_models: [managed]
 ---
 
 ## What is this integration?
-Cloudflare provides globally distributed DNS, CDN, and edge services.
+Cloudflare runs DNS, a CDN and an edge platform: Workers (serverless code),
+storage (Workers KV, D1, R2), Hyperdrive connection pooling, Queues, Pages,
+Tunnels and Containers. This integration manages those resources from Monk
+templates, and deploys Worker and Pages code with wrangler.
 
 ## What Monk manages
-- DNS Zone and DNS Record
-- Cloudflare Tunnel
-- Cloudflare Tunnel Application
+
+| Area | Entity types (`cloudflare/...`) |
+|---|---|
+| DNS | `cloudflare-dns-zone`, `cloudflare-dns-record` |
+| Cloudflare for SaaS | `cloudflare-custom-hostname`, `cloudflare-custom-hostname-fallback-origin` |
+| Workers | `cloudflare-workers-script`, `cloudflare-workers-route`, `cloudflare-workers-cron-trigger`, `cloudflare-workers-custom-domain`, `cloudflare-workers-secret` |
+| Storage | `cloudflare-kv-namespace`, `cloudflare-d1-database`, `cloudflare-hyperdrive-config`, `cloudflare-r2-bucket`, `cloudflare-r2-custom-domain` |
+| Queues | `cloudflare-queue`, `cloudflare-queue-consumer` |
+| Pages | `cloudflare-pages-project`, `cloudflare-pages-domain` |
+| Tunnels | `cloudflare-tunnel`, `cloudflare-tunnel-application` |
+| Containers | `cloudflare-container-application` (watches what a Worker deploy makes) |
+
+Runnables:
+
+- `cloudflare/wrangler-deploy`: deploys a Worker from a Monk blob, with routes,
+  bindings (vars, R2, KV, D1, Hyperdrive, Queues, Durable Objects), secrets
+  and Containers.
+- `cloudflare/wrangler-pages-deploy`: deploys a site to a Pages project.
+- `cloudflare/cloudflared`: runs a tunnel connector.
+
+How the entities behave:
+
+- **Existing resources**: a resource Monk didn't create is refused unless the
+  entity sets `adopt: true`. An adopted resource is read but never changed or
+  deleted. To use a zone you already have, set `adopt: true` on
+  `cloudflare-dns-zone`; to have Monk create it, set `create: true`.
+- **Drift**: every reconcile puts back settings changed outside Monk and
+  re-creates resources deleted outside Monk.
+- **Costs**: billable entities have `get-cost-estimate` and `costs` actions,
+  from Cloudflare's published rates and the last 30 days of usage.
+
+The full reference (every field, state field and action) is in the package
+README, `src/cloudflare/README.md`.
 
 ## Credentials
-- `cloudflare-api-token`: Cloudflare API token with account/tunnel and DNS edit permissions
-- `cloudflare-account-id`: Account tag/UUID from the dashboard URL (`/accounts/<ACCOUNT_ID>`)
-- `cloudflare-tunnel-token`: Tunnel token created by `cloudflare/cloudflare-tunnel` on first run (distinct from API token)
+
+| Secret | Contents |
+|---|---|
+| `cloudflare-api-token` | Cloudflare API token (default name; an entity's `secret_ref` can name another) |
+| `cloudflare-account-id` | Optional. Account ID, from the dashboard URL (`/accounts/<ACCOUNT_ID>`). Needed when the token sees more than one account and the entity sets no `account_id`. `wrangler-deploy` always reads it |
+| `cloudflare-tunnel-token` | Written by `cloudflare-tunnel` (the connector token), read by `cloudflared`. Not the API token |
+
+Add them, then grant them on each instance with `permitted-secrets`:
+
+```bash
+monk secrets add -g cloudflare-api-token='<token>'
+monk secrets add -g cloudflare-account-id='<account id>'
+```
+
+```yaml
+permitted-secrets:
+  cloudflare-api-token: true
+  cloudflare-account-id: true
+```
+
+### Token scopes
+
+Give the token the scopes for the entities you use:
+
+| Scope | Level | For |
+|---|---|---|
+| Zone: Read | zone | all zone-scoped entities |
+| Zone: Edit | zone | `cloudflare-dns-zone` with `create: true` |
+| DNS: Edit | zone | DNS records, tunnel applications, Workers custom domains |
+| Workers Routes: Edit | zone | Workers routes and custom domains |
+| SSL and Certificates: Edit | zone | custom hostnames and the fallback origin |
+| Workers Scripts: Edit | account | Workers scripts, crons, custom domains, secrets, `wrangler-deploy` |
+| Workers KV Storage: Edit | account | KV namespaces |
+| Workers R2 Storage: Edit | account | R2 buckets and custom domains |
+| D1: Edit | account | D1 databases |
+| Hyperdrive: Edit | account | Hyperdrive configs |
+| Queues: Edit | account | queues and consumers |
+| Cloudflare Pages: Edit | account | Pages projects, domains, `wrangler-pages-deploy` |
+| Cloudflare Tunnel: Edit | account | tunnels and tunnel applications |
+| Containers: Edit | account | `wrangler-deploy` with containers (Read for the watcher) |
+| Account Settings: Read | account | finding the account when `account_id` is left out |
+| Account Analytics: Read | account | usage in cost estimates |
 
 ## Links
-- Provider docs: https://developers.cloudflare.com/dns/
-- Tunnel API docs: https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel-api/
+- Cloudflare API: https://developers.cloudflare.com/api/
+- DNS: https://developers.cloudflare.com/dns/
+- Workers: https://developers.cloudflare.com/workers/
+- Cloudflare for SaaS: https://developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/
+- Tunnels: https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/
+- Containers: https://developers.cloudflare.com/containers/
 
 ## Templates
 
-### DNS record template
+Each template below is also in `src/cloudflare/` as an `example-*.yaml` file.
+
+### DNS record in a zone you already have
 
 Save as `example-record.yaml` (see `src/cloudflare/example-record.yaml`):
 ```yaml
 namespace: cloudflare-examples
+
+zone:
+  defines: cloudflare/cloudflare-dns-zone
+  name: example.com
+  adopt: true
+  permitted-secrets:
+    cloudflare-api-token: true
+  services:
+    data:
+      protocol: custom
 
 nginx:
   defines: runnable
@@ -39,31 +127,183 @@ nginx:
 
 example-record:
   defines: cloudflare/cloudflare-dns-record
-  zone_name: example.com
+  zone_id: <- connection-target("zone") entity-state get-member("id")
   name: www
   record_type: CNAME
   content: <- connection-domain-name("nginx")
   ttl: 1
   proxied: true
-  services:
-    data:
-      protocol: custom
+  permitted-secrets:
+    cloudflare-api-token: true
   connections:
+    zone:
+      runnable: cloudflare-examples/zone
+      service: data
     nginx:
       runnable: cloudflare-examples/nginx
       service: nginx
   depends:
     wait-for:
       runnables:
+        - cloudflare-examples/zone
         - cloudflare-examples/nginx
       timeout: 60
 
 stack:
   defines: group
   members:
+    - cloudflare-examples/zone
     - cloudflare-examples/nginx
     - cloudflare-examples/example-record
 ```
+
+### Several records in one zone
+
+```yaml
+namespace: cloudflare-dns
+
+zone:
+  defines: cloudflare/cloudflare-dns-zone
+  name: myapp.com
+  adopt: true
+  permitted-secrets:
+    cloudflare-api-token: true
+  services:
+    data:
+      protocol: custom
+
+www-record:
+  defines: cloudflare/cloudflare-dns-record
+  zone_name: myapp.com
+  name: www
+  record_type: CNAME
+  content: myapp.com
+  proxied: true
+  permitted-secrets:
+    cloudflare-api-token: true
+
+api-record:
+  defines: cloudflare/cloudflare-dns-record
+  zone_name: myapp.com
+  name: api
+  record_type: A
+  content: 203.0.113.100
+  proxied: false
+  permitted-secrets:
+    cloudflare-api-token: true
+
+mx-record:
+  defines: cloudflare/cloudflare-dns-record
+  zone_name: myapp.com
+  name: "@"
+  record_type: MX
+  content: mail.myapp.com
+  priority: 10
+  permitted-secrets:
+    cloudflare-api-token: true
+
+stack:
+  defines: group
+  members:
+    - cloudflare-dns/zone
+    - cloudflare-dns/www-record
+    - cloudflare-dns/api-record
+    - cloudflare-dns/mx-record
+```
+
+### Worker with storage bindings
+
+A Worker reserved by `cloudflare-workers-script`, deployed by
+`wrangler-deploy` with a KV namespace and a D1 database bound to it. Pack the
+built Worker first: `monk blobs store --name worker /path/to/worker`.
+
+```yaml
+namespace: cloudflare-worker-example
+
+worker:
+  defines: cloudflare/cloudflare-workers-script
+  name: my-app-worker
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+  services:
+    data:
+      protocol: custom
+
+cache:
+  defines: cloudflare/cloudflare-kv-namespace
+  name: my-app-cache
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+  services:
+    data:
+      protocol: custom
+
+db:
+  defines: cloudflare/cloudflare-d1-database
+  name: my-app-db
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+  services:
+    data:
+      protocol: custom
+
+deploy:
+  defines: runnable
+  inherits: cloudflare/wrangler-deploy
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+  variables:
+    source-path: worker
+    script-name: <- connection-target("worker") entity-state get-member("id")
+    worker-main: src/index.js
+    compatibility-date: "2025-04-01"
+    routes-json: '[{"pattern":"api.example.com/*","zone_name":"example.com"}]'
+    bindings-json: <- `{"kv":[{"name":"CACHE","namespace_id":"${connection-target("cache") entity-state get-member("id")}"}],"d1":[{"name":"DB","database_name":"${connection-target("db") entity-state get-member("name")}","database_id":"${connection-target("db") entity-state get-member("id")}"}]}`
+    pre-deploy: |
+      npm ci
+  connections:
+    worker:
+      runnable: cloudflare-worker-example/worker
+      service: data
+    cache:
+      runnable: cloudflare-worker-example/cache
+      service: data
+    db:
+      runnable: cloudflare-worker-example/db
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - cloudflare-worker-example/worker
+        - cloudflare-worker-example/cache
+        - cloudflare-worker-example/db
+      timeout: 60
+
+stack:
+  defines: group
+  members:
+    - cloudflare-worker-example/worker
+    - cloudflare-worker-example/cache
+    - cloudflare-worker-example/db
+    - cloudflare-worker-example/deploy
+```
+
+More Workers templates: `example-workers.yaml` (route, custom domain, secret,
+cron trigger, R2 binding), `example-queue.yaml` (queues and consumers),
+`example-hyperdrive-config.yaml`, `example-r2-bucket.yaml`,
+`example-r2-custom-domain.yaml`, `example-pages.yaml`.
+
+### Worker with a Container
+
+See `src/cloudflare/example-container.yaml`. `wrangler-deploy`'s
+`containers-json` deploys the container with the Worker (registry images
+only; Workers Paid plan), and `cloudflare-container-application` watches its
+rollout, instances and costs. Deleting the Worker does not delete the
+container application: remove it with `npx wrangler containers delete <id>`.
 
 ### Tunnel: single app
 
@@ -84,7 +324,6 @@ app:
 
 tunnel:
   defines: cloudflare/cloudflare-tunnel
-  account_id: <- secret("cloudflare-account-id")
   name: "example-tunnel"
   token_secret_ref: cloudflare-tunnel-token
   permitted-secrets:
@@ -95,14 +334,11 @@ tunnel:
     data:
       protocol: custom
 
-# cloudflare-tunnel-token is created by the tunnel entity on first run (distinct from cloudflare-api-token)
-
 tunnel-app:
   defines: cloudflare/cloudflare-tunnel-application
-  account_id: <- secret("cloudflare-account-id")
   tunnel_id: <- connection-target("tunnel") entity-state get-member("id")
   zone_name: example.com
-  hostname: app.example.com # use "@" for apex domain
+  hostname: app.example.com
   service: <- "http://" connection-ip("app") ":" connection-port("app") concat-all
   permitted-secrets:
     cloudflare-api-token: true
@@ -123,6 +359,12 @@ tunnel-app:
 cloudflared:
   defines: runnable
   inherits: cloudflare/cloudflared
+  permitted-secrets:
+    cloudflare-tunnel-token: true
+  variables:
+    token_secret_ref:
+      type: string
+      value: cloudflare-tunnel-token
   connections:
     app:
       runnable: cloudflare-tunnel-example/app
@@ -145,12 +387,14 @@ stack:
 
 ### Tunnel: multiple apps through one tunnel
 
+Each `cloudflare-tunnel-application` adds only its own hostname's ingress rule,
+so several can share a tunnel.
+
 ```yaml
 namespace: cloudflare-multi-app
 
 tunnel:
   defines: cloudflare/cloudflare-tunnel
-  account_id: <- secret("cloudflare-account-id")
   name: "multi-app-tunnel"
   token_secret_ref: cloudflare-tunnel-token
   permitted-secrets:
@@ -174,7 +418,6 @@ frontend:
 
 frontend-tunnel:
   defines: cloudflare/cloudflare-tunnel-application
-  account_id: <- secret("cloudflare-account-id")
   tunnel_id: <- connection-target("tunnel") entity-state get-member("id")
   zone_name: example.com
   hostname: app.example.com
@@ -186,7 +429,7 @@ frontend-tunnel:
     tunnel:
       runnable: cloudflare-multi-app/tunnel
       service: data
-    app:
+    frontend:
       runnable: cloudflare-multi-app/frontend
       service: http
 
@@ -203,7 +446,6 @@ api:
 
 api-tunnel:
   defines: cloudflare/cloudflare-tunnel-application
-  account_id: <- secret("cloudflare-account-id")
   tunnel_id: <- connection-target("tunnel") entity-state get-member("id")
   zone_name: example.com
   hostname: api.example.com
@@ -215,13 +457,15 @@ api-tunnel:
     tunnel:
       runnable: cloudflare-multi-app/tunnel
       service: data
-    app:
+    api:
       runnable: cloudflare-multi-app/api
       service: http
 
 cloudflared:
   defines: runnable
   inherits: cloudflare/cloudflared
+  permitted-secrets:
+    cloudflare-tunnel-token: true
   connections:
     frontend:
       runnable: cloudflare-multi-app/frontend
@@ -246,9 +490,14 @@ stack:
     - cloudflare-multi-app/cloudflared
 ```
 
-### Tunnel: cloudflared only (tunnel connector already exists)
+### Tunnel: cloudflared only (tunnel already exists)
 
-Use this when you already have a tunnel token (in this case it's in global secret cloudflare-tunnel-token) and just need to run cloudflared. You must create the tunnel and DNS records manually in Cloudflare for the hostname(s) in your ingress. Each hostname should have a CNAME record pointing to `<tunnel-id>.cfargotunnel.com`. For a full setup that creates tunnels and DNS records, use the `cloudflare/cloudflare-tunnel` and `cloudflare/cloudflare-tunnel-application` entities instead.
+Use this when you already have a tunnel token (here in the global secret
+`cloudflare-tunnel-token`) and only need to run cloudflared. You create the
+tunnel and the DNS records in Cloudflare yourself: each hostname in the
+ingress needs a CNAME to `<tunnel-id>.cfargotunnel.com`. To have Monk create
+the tunnel and records, use `cloudflare/cloudflare-tunnel` and
+`cloudflare/cloudflare-tunnel-application` instead.
 
 ```yaml
 namespace: example
@@ -315,142 +564,40 @@ stack:
     - example/cloudflare-tunnel
 ```
 
-## Advanced Configuration Examples
-
-### DNS Zone Management
-
-```yaml
-namespace: cloudflare-dns-management
-
-# Create a new DNS zone
-my-zone:
-  defines: cloudflare/cloudflare-dns-zone
-  zone_name: myapp.com
-  plan: free  # free, pro, business, enterprise
-
-# Add multiple DNS records
-www-record:
-  defines: cloudflare/cloudflare-dns-record
-  zone_name: myapp.com
-  name: www
-  record_type: CNAME
-  content: myapp.com
-  ttl: 1
-  proxied: true
-
-api-record:
-  defines: cloudflare/cloudflare-dns-record
-  zone_name: myapp.com
-  name: api
-  record_type: A
-  content: 192.168.1.100
-  ttl: 1
-  proxied: false
-
-# MX record for email
-mx-record:
-  defines: cloudflare/cloudflare-dns-record
-  zone_name: myapp.com
-  name: "@"
-  record_type: MX
-  content: mail.myapp.com
-  priority: 10
-  ttl: 1
-```
-
-### Page Rules for CDN Optimization
-
-```yaml
-namespace: cloudflare-cdn
-
-# Page rule for caching static assets
-static-assets-rule:
-  defines: cloudflare/cloudflare-page-rule
-  zone_name: myapp.com
-  target: "*myapp.com/static/*"
-  actions:
-    - id: cache_level
-      value: cache_everything
-    - id: browser_cache_ttl
-      value: 31536000  # 1 year
-
-# Page rule for API endpoints (no caching)
-api-rule:
-  defines: cloudflare/cloudflare-page-rule
-  zone_name: myapp.com
-  target: "*myapp.com/api/*"
-  actions:
-    - id: cache_level
-      value: bypass
-```
-
-### Firewall Rules
-
-```yaml
-namespace: cloudflare-security
-
-# Block traffic from specific countries
-geo-block-rule:
-  defines: cloudflare/cloudflare-firewall-rule
-  zone_name: myapp.com
-  action: block
-  filter:
-    expression: "(ip.geoip.country in {\"CN\" \"RU\"})"
-
-# Rate limiting for login endpoints
-rate-limit-rule:
-  defines: cloudflare/cloudflare-firewall-rule
-  zone_name: myapp.com
-  action: challenge
-  filter:
-    expression: "(http.request.uri.path contains \"/login\")"
-  rate_limit:
-    requests_per_period: 10
-    period: 60
-    action: challenge
-```
-
 ## Troubleshooting
 
-### Common Issues
+**"... exists already and was not created by this entity"**: the resource
+was made outside Monk (or by another entity). Set `adopt: true` to use it as
+it is, or pick another name.
 
-**API token permission errors:**
-```bash
-# Verify token has correct permissions in Cloudflare dashboard
-# Ensure token has Zone:DNS:Edit and Zone:Page Rules:Edit permissions
-```
+**"No Cloudflare zone ... that the API token can see"**: check the zone name
+and that the token has Zone: Read on it. For a zone Monk should create, set
+`create: true` on `cloudflare-dns-zone` (needs Zone: Edit).
 
-**Zone not found errors:**
-```bash
-# Check zone name spelling and that it exists in your Cloudflare account
-# Verify the API token has access to the specified zone
-```
+**"The Cloudflare API token sees N accounts"**: set `account_id`, or add the
+`cloudflare-account-id` secret and permit it on the instance.
 
-**DNS propagation delays:**
-- DNS changes can take up to 24 hours to propagate globally
-- Use Cloudflare's development mode for testing to bypass cache
+**"Missing Cloudflare API token in secret ..."**: add the secret and list it
+under the instance's `permitted-secrets`.
 
-### Best Practices
+**Permission errors (403)**: the token lacks a scope; see the token scopes
+table above.
 
-1. **API Token Security**: Use restricted API tokens with minimal required permissions
-2. **Zone Organization**: Group related DNS records in logical namespaces
-3. **CDN Optimization**: Use page rules to optimize caching for different content types
-4. **Security First**: Enable firewall rules and rate limiting for sensitive endpoints
-5. **Monitoring**: Enable Cloudflare Analytics to monitor traffic patterns
+**A custom hostname stays `pending_validation`**: the tenant's DNS does not
+point at your SaaS zone yet. Run the `trigger-revalidation` action after it
+does.
 
-## Integration with Other Services
+**A Pages domain or R2 custom domain is not ready**: Cloudflare validates the
+hostname and issues a certificate first; a Pages domain also needs a CNAME to
+`<project>.pages.dev`.
 
-Cloudflare works seamlessly with:
-
-- **Monk Applications**: Proxy traffic through Cloudflare's global network
-- **Load Balancers**: Distribute traffic across multiple origins
-- **CDNs**: Combine with other CDNs for multi-layer caching
-- **Security Tools**: Integrate with WAF and DDoS protection services
-- **Analytics**: Feed traffic data into monitoring dashboards
+**Containers keep billing after the stack is deleted**: deleting the Worker
+does not delete its container application. Run
+`npx wrangler containers delete <id>` with the watcher's `state.id`.
 
 ## Support & Resources
 
-- **Cloudflare Documentation**: [DNS API Reference](https://developers.cloudflare.com/dns/)
-- **API Documentation**: [Cloudflare API v4](https://developers.cloudflare.com/api/)
-- **Community**: [Cloudflare Community](https://community.cloudflare.com/)
-- **Status Page**: [Cloudflare Status](https://www.cloudflarestatus.com/)
+- **Cloudflare Documentation**: https://developers.cloudflare.com/
+- **API Documentation**: https://developers.cloudflare.com/api/
+- **Community**: https://community.cloudflare.com/
+- **Status Page**: https://www.cloudflarestatus.com/
