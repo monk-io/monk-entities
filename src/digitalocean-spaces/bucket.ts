@@ -1,7 +1,13 @@
 import { DOSpacesS3Entity, DOSpacesS3DefinitionBase, DOSpacesS3StateBase } from "./do-s3-base.ts";
 import cli from "cli";
 import { action, Args } from "monkec/base";
-import { createOnce, findPending, clearPending, FindCreated, PendingCreate } from "monkec/digitalocean";
+import { ensureOwned, leaveAdopted } from "monkec/resilience";
+import { createOnce, findPending, clearPending, CreateOnce, Created, FindCreated, PendingCreate } from "monkec/digitalocean";
+
+// ownership: state-only, Spaces answers 501 Not Implemented to bucket
+// tagging (PutBucketTagging, seen in the recorded lifecycle), and a Space
+// has no other field to carry an owner marker; a Space found before the
+// create is someone else's.
 
 /**
  * Definition interface for DigitalOcean Spaces Bucket entity.
@@ -11,6 +17,13 @@ import { createOnce, findPending, clearPending, FindCreated, PendingCreate } fro
 export interface SpacesBucketDefinition extends DOSpacesS3DefinitionBase {
     /** @description Space (bucket) name */
     bucket_name: string;
+    /**
+     * @description Use a Space someone else made, as it is: none of the
+     * definition's settings are applied to it, and it is left in place on
+     * delete. Without it, a Space with bucket_name that this entity didn't
+     * make is refused
+     */
+    adopt?: boolean;
     /** @description Enable or disable bucket versioning (default: false) */
     versioning?: boolean;
     /**
@@ -84,6 +97,51 @@ export function deletePlan(created: boolean | null | undefined, emptyOnDelete: b
 }
 
 /**
+ * Whether state is of a Space someone else made, adopted: one this version
+ * recorded as not created. State from an older version has no created (and
+ * `existing` set whether it made the Space or found it); it is this
+ * entity's, as that version treated it (see deletePlan).
+ */
+export function isAdopted(state: { created?: boolean | null }): boolean {
+    return state.created === false;
+}
+
+/** What createOwned found or made. */
+export interface OwnedCreate<T> {
+    made: Created<T>;
+    /** Someone else's, adopted (adopt: true): never changed or deleted. */
+    existing: boolean;
+}
+
+/**
+ * createOnce under the adoption rule (ensureOwned): a resource found before
+ * any create is sent is someone else's, refused unless rule.adopt (or
+ * rule.ownedBefore); a create whose answer was lost is the entity's own,
+ * found by createOnce (also across steps, while state.create_sent is set).
+ */
+export function createOwned<T>(
+    state: PendingCreate,
+    spec: CreateOnce<T>,
+    rule: { owner: string; adopt?: boolean; ownedBefore?: boolean },
+): OwnedCreate<T> {
+    const create = () => createOnce(state, { ...spec, adopt: false });
+    if (state.create_sent != null) return { made: create(), existing: false };
+    const { resource, existing } = ensureOwned<Created<T>>({
+        find: (): Created<T> | undefined => {
+            const r = spec.find();
+            const first: T | undefined | null = Array.isArray(r) ? r[0] : r;
+            return first === undefined || first === null ? undefined : { resource: first as T, adopted: false, pending: false };
+        },
+        create,
+        owner: rule.owner,
+        adopt: rule.adopt,
+        ownedBefore: rule.ownedBefore,
+        what: spec.what,
+    });
+    return { made: resource, existing };
+}
+
+/**
  * @description DigitalOcean Spaces Bucket entity.
  * Creates and manages DigitalOcean Spaces buckets for S3-compatible object storage.
  * 
@@ -95,9 +153,15 @@ export function deletePlan(created: boolean | null | undefined, emptyOnDelete: b
  * - Writes: none
  *
  * ## A Space that existed before
- * If a Space with `bucket_name` already exists, the entity adopts it
- * (`state.created` false): it applies none of the definition's settings
- * (versioning, CORS, lifecycle, tags) to it, and leaves it in place on delete.
+ * A Space with `bucket_name` that this entity didn't make is refused,
+ * unless the definition sets `adopt: true`. Then it is adopted
+ * (`state.existing` true, `state.created` false): none of the definition's
+ * settings (versioning, CORS, lifecycle, tags) are applied to it, it is left
+ * in place on delete, and it costs nothing. Spaces can't carry an owner
+ * marker (bucket tagging answers 501), so only state tells this entity's
+ * Space from someone else's. State from an older version (no `created`) is
+ * this entity's, as that version treated it: its settings are applied, and
+ * delete deletes it only while it is empty.
  *
  * ## A create whose answer is lost
  * S3 gives a Space no creation time, so a Space found while a create of it
@@ -141,10 +205,10 @@ export class SpacesBucket extends DOSpacesS3Entity<SpacesBucketDefinition, Space
         };
     }
 
-    /** Records a Space: made by this entity (created), or one that existed before. */
-    private record(bucketName: string, created: boolean): void {
-        this.state.existing = created ? undefined : true;
-        this.state.created = created;
+    /** Records a Space: this entity's, or (existing) one someone else made, adopted. */
+    private record(bucketName: string, existing: boolean): void {
+        this.state.existing = existing || undefined;
+        this.state.created = !existing;
         this.state.bucket_name = bucketName;
         this.state.region = this.region;
         this.state.endpoint = `${this.region}.digitaloceanspaces.com`;
@@ -164,28 +228,42 @@ export class SpacesBucket extends DOSpacesS3Entity<SpacesBucketDefinition, Space
         // one this entity makes would delete it, and its objects, on delete.
         // A refusal (a 4xx, such as 409 for a name that is taken) made
         // nothing; a create whose answer is lost is looked for.
-        const made = createOnce(this.state, {
+        // A Space that is there and isn't this entity's is refused unless
+        // the definition adopts it.
+        const { made, existing } = createOwned(this.state, {
             what: `Space '${bucketName}'`,
             ...this.lookup(bucketName),
             post: () => {
                 this.createBucket(bucketName);
                 return { name: bucketName };
             },
+        }, {
+            owner: this.path,
+            adopt: this.definition.adopt,
+            ownedBefore: !!this.state.bucket_name && this.state.created !== false,
         });
         if (made.pending) return;
-        if (made.adopted) {
-            this.record(bucketName, false);
-            cli.output(`Space '${bucketName}' already exists in region ${this.region}; it will be left in place on delete`);
+        this.record(bucketName, existing);
+        if (existing) {
+            cli.output(`Space '${bucketName}' is adopted; it will be left in place on delete`);
             this.skipSettings(bucketName);
             return;
         }
-        this.record(bucketName, true);
         cli.output(`Created Space '${bucketName}' in region ${this.region}`);
         this.configureBucket();
     }
 
+    /** Whether the Space was adopted (state from older versions, without created, is this entity's). */
+    private adopted(): boolean {
+        return isAdopted(this.state);
+    }
+
     override update(): void {
         const bucketName = this.getBucketName();
+        if (leaveAdopted(this.adopted(), `Space '${this.state.bucket_name}'`, "update")) {
+            this.skipSettings(this.state.bucket_name!);
+            return;
+        }
         if (this.state.create_sent != null || !this.state.bucket_name) {
             this.create();
             return;
@@ -203,10 +281,6 @@ export class SpacesBucket extends DOSpacesS3Entity<SpacesBucketDefinition, Space
         if (!this.state.endpoint) {
             this.state.endpoint = `${this.region}.digitaloceanspaces.com`;
         }
-        if (this.state.created === false) {
-            this.skipSettings(bucketName);
-            return;
-        }
         this.configureBucket();
     }
 
@@ -216,10 +290,15 @@ export class SpacesBucket extends DOSpacesS3Entity<SpacesBucketDefinition, Space
     }
 
     override delete(): void {
+        // A Space that existed before the entity (adopted) is left as it is.
+        if (leaveAdopted(this.adopted(), `Space '${this.state.bucket_name}'`, "delete")) {
+            this.clear();
+            return;
+        }
         if (this.state.create_sent != null) {
             // A Space a create whose answer was lost made, looked for a while.
             const found = findPending(this.state, this.lookup(this.getBucketName()), { looks: 9, delayMs: 10000 });
-            if (found.length > 0 && !this.state.bucket_name) this.record(found[0].name, true);
+            if (found.length > 0 && !this.state.bucket_name) this.record(found[0].name, false);
             clearPending(this.state);
         }
         const bucketName = this.state.bucket_name;
@@ -228,7 +307,6 @@ export class SpacesBucket extends DOSpacesS3Entity<SpacesBucketDefinition, Space
             return;
         }
         const plan = deletePlan(this.state.created, this.definition.empty_on_delete);
-        // A Space that existed before the entity is left as it is.
         if (plan === "leave") {
             cli.output(`Leaving Space '${bucketName}' in place: it existed before`);
             this.clear();
@@ -279,7 +357,7 @@ export class SpacesBucket extends DOSpacesS3Entity<SpacesBucketDefinition, Space
                 cli.output(`Space '${this.getBucketName()}' isn't there yet; an update creates it again if it never is`);
                 return false;
             }
-            this.record(found[0].name, true);
+            this.record(found[0].name, false);
             clearPending(this.state);
             cli.output(`Found Space '${found[0].name}', which a create whose answer was lost made`);
             // The settings the create would have applied; each failure is a warning.
@@ -398,6 +476,10 @@ export class SpacesBucket extends DOSpacesS3Entity<SpacesBucketDefinition, Space
     @action()
     getCostEstimate(_args?: Args): void {
         const bucketName = this.getBucketName();
+        if (this.adopted()) {
+            cli.output(`Space ${bucketName} was adopted (adopt: true): it is someone else's, and costs this entity nothing`);
+            return;
+        }
 
         cli.output(`\nCost Estimate for DigitalOcean Spaces: ${bucketName}`);
         cli.output(`${'='.repeat(60)}`);
@@ -461,6 +543,14 @@ export class SpacesBucket extends DOSpacesS3Entity<SpacesBucketDefinition, Space
      */
     @action()
     costs(): void {
+        if (this.adopted()) {
+            // Someone else's Space: it is billed to them, not to this entity.
+            cli.output(JSON.stringify({
+                type: "digitalocean-spaces-bucket",
+                costs: { month: { amount: "0.00", currency: "USD", account_base_monthly: "0.00", note: "Adopted Space: not this entity's" } },
+            }));
+            return;
+        }
         try {
             const pricing = this.getSpacesPricing();
             const usage = this.getBucketStorageUsage();

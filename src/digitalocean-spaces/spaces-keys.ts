@@ -47,6 +47,12 @@ export interface DOSpacesKeysState extends PendingCreate {
     others_key?: string;
 }
 
+// adoption: none, a Spaces key's secret is only in the answer to its
+// create, so a key someone else made can't be used: every create makes a
+// new key, and the keys found by name are only ones this instance's lost
+// creates made. state.existing, which older versions set on every key they
+// made, is not read: such a key is this entity's, kept by update and
+// deleted by delete, as before.
 const KEYS = "/v2/spaces/keys";
 
 /** A random part for a default key name: 8 lowercase letters and digits. */

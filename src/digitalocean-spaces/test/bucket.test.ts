@@ -3,7 +3,8 @@
 // Spaces S3 API that, like DigitalOcean, won't delete a bucket that still
 // has object versions, delete markers or unfinished multipart uploads.
 import { test, expect, Test } from "monk/test";
-import { SpacesBucket, SpacesBucketDefinition, deletePlan } from "../bucket.ts";
+import { SpacesBucket, SpacesBucketDefinition, deletePlan, isAdopted } from "../bucket.ts";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
 
 const BUCKET = "test-space";
 const HOST = `https://${BUCKET}.nyc3.digitaloceanspaces.com`;
@@ -187,19 +188,43 @@ test("the empty-bucket action empties a versioned Space", (t) => {
     expect(s.exists).toBe(false);
 }, { explore: false }); // the action runs once; a fault fails it, by design
 
-test("a Space that existed before is left in place, contents and all", (t) => {
+test("a Space that existed before is refused without adopt: true", (t) => {
     const s = fakeSpaces(t);
     s.exists = true;
     fill(s, 3);
     const b = space(t, { empty_on_delete: true });
+    expect(() => b.create()).toThrow(/adopt: true/);
+    expect(b.state.bucket_name ?? undefined).toBe(undefined);
+    b.delete();
+    expect(s.exists).toBe(true);
+    expect(s.items).toHaveLength(5);
+});
+
+test("a Space that existed before is left in place with adopt: true, contents and all", (t) => {
+    const s = fakeSpaces(t);
+    s.exists = true;
+    fill(s, 3);
+    const b = space(t, { empty_on_delete: true, adopt: true });
     b.create();
     expect(b.state.created).toBe(false);
+    expect(b.state.existing).toBe(true);
+    b.do("costs");
+    expect(JSON.parse(b.output.join("\n")).costs.month.amount).toBe("0.00");
     b.delete();
     expect(s.exists).toBe(true);
     expect(s.items).toHaveLength(5);
     expect(s.uploads).toHaveLength(1);
-    expect(b.output.join("\n")).toContain("existed before");
+    expect(b.output.join("\n")).toContain("was adopted");
 });
+
+test("an adopted Space isn't a legacy one: state from an older version is this entity's", (_t) => {
+    // The test API can't seed state, so the decision is checked on its own:
+    // older versions set existing: true on every Space, made or found.
+    expect(isAdopted({ created: false })).toBe(true);
+    expect(isAdopted({ created: true })).toBe(false);
+    expect(isAdopted({})).toBe(false);
+    expect(isAdopted({ created: null })).toBe(false);
+}, { explore: false }); // no requests
 
 test("a Space that existed before keeps its settings, on create and on update", (t) => {
     const s = fakeSpaces(t);
@@ -210,7 +235,7 @@ test("a Space that existed before keeps its settings, on create and on update", 
         cors_configuration: { cors_rules: [{ allowed_methods: ["GET"], allowed_origins: ["*"] }] },
         lifecycle_configuration: { rules: [{ id: "expire", status: "Enabled", expiration: { days: 30 } }] },
     };
-    const b = space(t, settings);
+    const b = space(t, { ...settings, adopt: true });
     b.create();
     expect(b.state.created).toBe(false);
     b.redefine({ ...b.definition, tags: { team: "other" } });
@@ -250,7 +275,7 @@ test("a failed check doesn't turn a Space that existed before into one to delete
     s.exists = true;
     s.headFailures = 1;
     fill(s, 3);
-    const b = space(t, { empty_on_delete: true });
+    const b = space(t, { empty_on_delete: true, adopt: true });
     expect(() => b.create()).toThrow(/503/);
     expect(b.state.created === true).toBe(false);
     b.create();
@@ -345,3 +370,25 @@ test("changing the region of a Space is refused, and delete still deletes it whe
     b.delete();
     expect(s.exists).toBe(false);
 }, { explore: false }); // expects the update to fail
+
+/** The requests that change something (creates, settings, deletes). */
+function writes(t: Test): number {
+    return t.http.requests().filter((x) => /^(POST|PUT|PATCH|DELETE) /.test(x)).length;
+}
+
+let contractSpace: Space;
+adoptionContract("a Space", {
+    entity: SpacesBucket,
+    definition: {
+        region: "nyc3",
+        bucket_name: BUCKET,
+        versioning: true,
+        empty_on_delete: true,
+        "permitted-secrets": { "do-spaces-access-key": true, "do-spaces-secret-key": true },
+    } as any,
+    setup: (t) => { contractSpace = fakeSpaces(t); },
+    foreign: (_t) => { contractSpace.exists = true; fill(contractSpace, 2); },
+    exists: (_t) => contractSpace.exists,
+    writes: (t) => writes(t),
+    loseCreate: (_t) => { contractSpace.lostCreates = 1; },
+});

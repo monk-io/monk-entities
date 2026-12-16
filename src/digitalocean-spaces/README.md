@@ -66,14 +66,29 @@ secrets. State: `access_key`, `name`, `name_marker`, `access_key_secret`,
 - `empty_on_delete` (boolean, default `false`): when the bucket is deleted, delete its contents first — every object version, delete marker and unfinished multipart upload. Only a Space the entity made is emptied. One caveat: S3 gives a Space no creation time, so a Space with this name found while a create whose response was lost is pending is taken as the entity's (see below); if someone else made a Space with that name in that window, it is emptied too.
 - `public_read_access` / `public_write_access` (boolean): **not applied**. DigitalOcean Spaces has no Public Access Block; setting either to `true` only logs a warning. Make objects public with their ACL.
 - `access_key_secret_ref` / `secret_key_secret_ref` (string): secrets holding the Spaces keys (default `do-spaces-access-key` / `do-spaces-secret-key`).
+- `adopt` (boolean, default `false`): use a Space someone else made, as it is (see below).
 
 ## A Space that existed before
 
-If a Space named `bucket_name` already exists when the entity is created, the
-entity adopts it (`state.created` is `false`) and doesn't change it: versioning,
-CORS, lifecycle rules and tags from the definition are not applied, on create
-or on update; the entity says so in its output. Deleting the entity leaves the
-Space and its contents in place.
+If a Space named `bucket_name` already exists when the entity is created and
+the entity didn't make it, the create fails: set `adopt: true` to use it, or
+choose another name. With `adopt: true` the entity adopts it
+(`state.existing` is `true`, `state.created` is `false`) and doesn't change
+it: versioning, CORS, lifecycle rules and tags from the definition are not
+applied, on create or on update; the entity says so in its output. Deleting
+the entity leaves the Space and its contents in place, and its `costs` are 0.
+
+Spaces can't carry an owner marker (Spaces answers bucket tagging with 501),
+so only the entity's state tells its own Space from someone else's.
+
+## Spaces keys and existing keys
+
+A Spaces key's secret is only in the answer to its create, so `spaces-keys`
+never uses a key someone else made: every create makes a new key, and it
+has no `adopt`. A key an older version of the entity made (state with
+`existing: true`, no `name_marker` and no secret names) is the entity's: an
+update keeps it, its name and its secrets (`do-spaces-access-key` /
+`do-spaces-secret-key`) as they are, and delete deletes it, as before.
 
 ## A create whose response is lost
 
@@ -99,10 +114,11 @@ monk do <namespace>/space/empty-bucket
 ```
 
 State written by an older version may have `existing: true` and no `created`:
-that version didn't record whether it made the Space or adopted it. Such a
-Space is never emptied on delete (even with `empty_on_delete`), and is
-deleted only if it is empty; the delete says why. If the Space is the
-entity's, run `empty-bucket`, then delete again.
+that version set `existing` on every Space, made or found, so it doesn't say
+which. Such a Space is not taken for an adopted one: its settings are
+applied on update, as that version did. It is never emptied on delete (even
+with `empty_on_delete`), and is deleted only if it is empty; the delete says
+why. If the Space is the entity's, run `empty-bucket`, then delete again.
 
 ## Actions
 
@@ -123,11 +139,11 @@ monk do <namespace>/space/list-objects --prefix=photos/
 ## State
 
 - `created` (boolean): whether the entity made the Space. `false` means it
-  existed before: it is not changed, and deleting the entity leaves it in place.
+  was adopted (`adopt: true`): it is not changed, and deleting the entity
+  leaves it in place.
 - `bucket_name` (string), `region` (string), `endpoint` (string, e.g. `nyc3.digitaloceanspaces.com`).
-- `existing` (`true` or unset): `true` for a Space that existed before;
-  redundant with `created`, kept so state written by older versions still
-  loads. Delete decides on `created` only.
+- `existing` (`true` or unset): `true` for an adopted Space. Older versions
+  set it on every Space, so update and delete decide on `created` only.
 
 ## Auth
 
