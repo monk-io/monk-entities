@@ -5,6 +5,8 @@ import crypto from "crypto";
 import { httpFailure, isAmbiguous } from "monkec/resilience";
 import { request, storedSecret, removeSecret } from "monkec/digitalocean";
 
+// adoption: none, every create asks DigitalOcean for a new token; there is no list of tokens to look one up in
+
 /** The secret the token is written to. */
 const TOKEN_SECRET = "do-api-token";
 

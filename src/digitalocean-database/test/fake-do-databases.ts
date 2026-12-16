@@ -65,8 +65,19 @@ export const databases = fakeApi<DbState>(DO, () => {
             if (!c) return notFound();
             const n = (s.reads.get(c.id) ?? 0) + 1;
             s.reads.set(c.id, n);
-            if (n >= s.onlineReads && c.status === "creating") c.status = "online";
+            if (n >= s.onlineReads && (c.status === "creating" || c.status === "resizing")) c.status = "online";
             return json(200, { database: shown(s, c) });
+        },
+        "PUT /databases/:id/resize": (req) => {
+            const c = s.clusters.get(req.params.id);
+            if (!c) return notFound();
+            const b = req.json();
+            c.size = b.size ?? c.size;
+            c.num_nodes = b.num_nodes ?? c.num_nodes;
+            if (b.storage_size_mib !== undefined) c.storage_size_mib = b.storage_size_mib;
+            c.status = "resizing";
+            s.reads.set(c.id, 0);
+            return { status: 204 };
         },
         "DELETE /databases/:id": (req) => {
             if (!s.clusters.delete(req.params.id)) return notFound();

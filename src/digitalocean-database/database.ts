@@ -1,6 +1,6 @@
 import { action, Args, MonkEntity } from "monkec/base";
-import { deleteIfExists, httpFailure } from "monkec/resilience";
-import { request, field, listAll, madeSince, createOnce, findPending, clearPending, removeSecret, FindCreated, PendingCreate } from "monkec/digitalocean";
+import { deleteIfExists, httpFailure, ensureOwned, leaveAdopted, ownerLabel, OWNER_LABEL } from "monkec/resilience";
+import { request, field, listAll, createOnce, findPending, clearPending, removeSecret, Created, FindCreated, PendingCreate } from "monkec/digitalocean";
 import {
     DatabaseEngine,
     DatabaseRegion,
@@ -12,6 +12,28 @@ import {
 } from "./common.ts";
 import cli from "cli";
 import secret from "secret";
+
+// ownership: the cluster carries the tag monk-owner:<ownerLabel(path)>, as
+// DigitalOcean tags take only letters, digits, ":", "-" and "_" (not
+// OWNER_TAG=path). Clusters older versions made carry none, and stay the
+// entity's own by ownedBefore; the tag isn't added to them later, since
+// DigitalOcean takes a cluster's tags only on create (no update API has
+// them, and the tag-resources API documents no "database" resource type).
+
+/** The prefix of the owner tag: OWNER_LABEL and a colon. */
+const OWNER_TAG_PREFIX = `${OWNER_LABEL}:`;
+
+/** The owner a cluster's tags name, if one does. */
+function ownerOf(tags: unknown): string | undefined {
+    if (!Array.isArray(tags)) return undefined;
+    const t = tags.find((x) => typeof x === "string" && x.startsWith(OWNER_TAG_PREFIX));
+    return t ? t.slice(OWNER_TAG_PREFIX.length) : undefined;
+}
+
+/** Tags without the owner tag, as a definition names them. */
+function userTags(tags: unknown): string[] {
+    return Array.isArray(tags) ? tags.filter((x) => !(typeof x === "string" && x.startsWith(OWNER_TAG_PREFIX))) : [];
+}
 
 /** A connection URI without the password in it. */
 function withoutPassword(uri: string | undefined): string | undefined {
@@ -96,6 +118,13 @@ export interface DatabaseDefinition {
      * password) to; list it in permitted-secrets
      */
     uri_secret_ref?: string;
+
+    /**
+     * @description Use a cluster of this name that someone else made, as it
+     * is: Monk never resizes, changes or deletes it, and its costs are 0.
+     * Without it, such a cluster is refused
+     */
+    adopt?: boolean;
 }
 
 /**
@@ -103,9 +132,8 @@ export interface DatabaseDefinition {
  */
 export interface DigitalOceanDatabaseState extends PendingCreate {
     /**
-     * @description Whether the cluster existed before this entity managed it
-     * (true, or unset). Such a cluster is someone else's: it is not resized,
-     * and is left in place on delete.
+     * @description Whether the cluster is adopted (someone else's, used as it
+     * is): never resized, changed or deleted
      */
     existing?: boolean;
 
@@ -203,7 +231,12 @@ export interface DigitalOceanDatabaseState extends PendingCreate {
  * @description DigitalOcean Database entity.
  * Creates and manages DigitalOcean managed database clusters.
  * Supports PostgreSQL, MySQL, Redis, MongoDB, and Kafka engines.
- * 
+ *
+ * A cluster of the same name that this entity didn't make is refused,
+ * unless `adopt: true`: then it is used as it is, never resized, changed
+ * or deleted, and costs 0. The clusters it makes carry the tag
+ * `monk-owner:<hash of the instance path>`.
+ *
  * ## Secrets
  * - Reads: none (authenticated via DigitalOcean provider)
  * - Writes: the admin password to password_secret_ref and the connection
@@ -255,15 +288,19 @@ export class Database extends MonkEntity<
         return this.state.create_sent == null;
     }
 
+    /** This entity's owner marker, the value of its owner tag. */
+    private owner(): string {
+        return ownerLabel(this.path);
+    }
+
     /**
-     * How a create is found: by name. One made since the create was sent is
-     * that create's (and so this entity's, never taken for one that existed
-     * before); an older one is someone else's.
+     * How a create whose answer was lost is found: by name, carrying this
+     * entity's owner tag (the create sends it).
      */
     private lookup(): FindCreated<any> {
         return {
             find: () => this.findExistingDatabase(),
-            owned: (db: any, sentAt: number) => madeSince(db.created_at, sentAt),
+            owned: (db: any) => ownerOf(db.tags) === this.owner(),
         };
     }
 
@@ -276,7 +313,7 @@ export class Database extends MonkEntity<
             region: validateDatabaseRegion(this.definition.region),
             size: validateDatabaseSize(this.definition.size),
             num_nodes: this.definition.num_nodes,
-            tags: this.definition.tags || [],
+            tags: [...userTags(this.definition.tags), `${OWNER_TAG_PREFIX}${this.owner()}`],
             private_network_uuid: this.definition.private_network_uuid,
             storage_size_mib: this.definition.storage_size_mib,
             project_id: this.definition.project_id,
@@ -288,24 +325,43 @@ export class Database extends MonkEntity<
     create(): void {
         cli.output(`Creating DigitalOcean database cluster: ${this.definition.name}`);
         const body = this.createRequest();
-        // A cluster by this name is adopted (a failed lookup fails the
-        // create). A create whose answer is lost is looked for, and the one
-        // it made is never taken for someone else's.
-        const made = createOnce(this.state, {
-            what: `database cluster ${this.definition.name}`,
-            ...this.lookup(),
-            post: () => field(request("POST", "/v2/databases", body), "database", "POST", "/v2/databases"),
-        });
-        if (made.pending) return;
-        if (made.adopted) {
-            cli.output(`Database cluster ${this.definition.name} already exists; using it, and leaving it in place on delete`);
-            this.state.existing = true;
-            this.updateStateFromDatabase(made.resource);
-            return;
+        const what = `database cluster ${this.definition.name}`;
+        // A cluster by this name that isn't this entity's is refused, or used
+        // as it is with adopt: true (a failed lookup fails the create). A
+        // create whose answer is lost is looked for by its owner tag, and
+        // left pending for the readiness check while it can't be told.
+        const sent: { made?: Created<any> } = {};
+        const send = (): any => {
+            sent.made = createOnce(this.state, {
+                what,
+                ...this.lookup(),
+                post: () => field(request("POST", "/v2/databases", body), "database", "POST", "/v2/databases"),
+                adopt: false,
+            });
+            return sent.made.resource ?? {};
+        };
+        let found: any;
+        let existing = false;
+        if (this.state.create_sent != null) {
+            send();
+        } else {
+            ({ resource: found, existing } = ensureOwned<any>({
+                find: () => this.findExistingDatabase(),
+                create: send,
+                ownerOf: (db) => ownerOf(db.tags),
+                owner: this.owner(),
+                adopt: this.definition.adopt,
+                // A cluster an older version made carries no owner tag.
+                ownedBefore: !!this.state.id && !this.state.existing,
+                what,
+            }));
         }
-        this.state.existing = undefined;
-        this.updateStateFromDatabase(made.resource);
-        cli.output(`Database cluster creation initiated: ${this.state.id}`);
+        if (sent.made?.pending) return;
+        this.state.existing = existing || undefined;
+        this.updateStateFromDatabase(sent.made?.resource ?? found);
+        cli.output(existing
+            ? `Database cluster ${this.definition.name} is adopted: used as it is, never resized or deleted`
+            : `Database cluster ${this.state.id}: creation initiated`);
     }
 
     update(): void {
@@ -313,6 +369,8 @@ export class Database extends MonkEntity<
             this.create();
             return;
         }
+
+        if (leaveAdopted(this.state.existing, `database cluster ${this.state.name || this.state.id}`, "update")) return;
 
         cli.output(`Checking for DigitalOcean database cluster updates: ${this.state.id}`);
         this.refuseFixedChanges();
@@ -325,10 +383,7 @@ export class Database extends MonkEntity<
         const storageChanged = this.definition.storage_size_mib !== undefined
             && this.definition.storage_size_mib !== this.state.storage_size_mib;
 
-        if ((sizeChanged || nodesChanged || storageChanged) && this.state.existing) {
-            // It is someone else's cluster: resizing it would change their bill and their nodes.
-            cli.output(`Database cluster ${this.state.name} existed before; it is not resized`);
-        } else if (sizeChanged || nodesChanged || storageChanged) {
+        if (sizeChanged || nodesChanged || storageChanged) {
             const resizeReq: any = {
                 size: validateDatabaseSize(this.definition.size),
                 num_nodes: this.definition.num_nodes,
@@ -350,9 +405,9 @@ export class Database extends MonkEntity<
         }
 
         // Tags cannot be updated via API for DigitalOcean databases
-        if (JSON.stringify(this.definition.tags || []) !== JSON.stringify(this.state.tags || [])) {
+        if (JSON.stringify(userTags(this.definition.tags)) !== JSON.stringify(userTags(this.state.tags))) {
             cli.output(`Note: tags cannot be updated for existing DigitalOcean database clusters`);
-            cli.output(`   Current tags will remain: ${(this.state.tags || []).join(', ')}`);
+            cli.output(`   Current tags will remain: ${userTags(this.state.tags).join(', ')}`);
         }
 
         if (!hasUpdates) {
@@ -409,8 +464,8 @@ export class Database extends MonkEntity<
 
         const what = `database cluster ${this.state.name || this.state.id}`;
         const existing = !!this.state.existing;
-        if (existing) {
-            cli.output(`The ${what} wasn't created by this entity; leaving it in place`);
+        if (leaveAdopted(existing, what, "delete")) {
+            // Adopted: the cluster stays as it is; only state is cleared.
         } else if (deleteIfExists(() => request("DELETE", this.clusterPath()))) {
             cli.output(`Deleted ${what}`);
         } else {
@@ -1147,6 +1202,11 @@ export class Database extends MonkEntity<
     getCostEstimate(): void {
         cli.output(`\nCost Estimate for DigitalOcean Database: ${this.state.name || this.definition.name}`);
         cli.output(`${'='.repeat(60)}`);
+        if (this.state.existing) {
+            cli.output(`The cluster is adopted (someone else's, adopt: true): it costs this entity nothing`);
+            cli.output(`ESTIMATED MONTHLY COST: $0.00`);
+            return;
+        }
         const c = this.costClusterInfo();
         this.printClusterConfig(c);
         const pricing = this.getDatabasePricing();
@@ -1241,6 +1301,11 @@ export class Database extends MonkEntity<
      */
     @action("costs")
     costs(): void {
+        if (this.state.existing) {
+            // Adopted: someone else's cluster, billed to them.
+            cli.output(JSON.stringify({ type: "digitalocean-database", costs: { month: { amount: "0.00", currency: "USD" } } }));
+            return;
+        }
         // Get current database info
         let dbInfo: any = null;
         if (this.state.id) {

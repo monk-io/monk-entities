@@ -2,6 +2,7 @@
 // in fake-do-databases.ts. The live end-to-end tests are the YAML ones next
 // to this file.
 import { test, expect, Test } from "monk/test";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
 import { Database, DatabaseDefinition } from "../database.ts";
 import { databases, addCluster, DbState } from "./fake-do-databases.ts";
 
@@ -61,15 +62,27 @@ test("setting a secret ref later moves the password out of state", (t) => {
     expect(api.state.clusters.size).toBe(1);
 }, { explore: false }); // checks where the password goes; same requests as the secrets lifecycle test
 
-test("a cluster that existed before is left in place", (t) => {
+test("a cluster someone else made is refused without adopt: true", (t) => {
     const api = fake(t);
     addCluster(api.state, { name: "shop-db", engine: "pg", num_nodes: 1, region: "fra1", size: "db-s-1vcpu-1gb" }, "online");
     const d = db(t);
+    expect(() => d.create()).toThrow(/adopt: true/);
+    expect(d.state.id ?? undefined).toBe(undefined);
+    expect(t.http.requests().filter((r) => !r.startsWith("GET"))).toHaveLength(0);
+}, { explore: false }); // makes no writes; its read is explored in the secrets lifecycle test
+
+test("an adopted cluster is left in place, never resized, and costs nothing", (t) => {
+    const api = fake(t);
+    addCluster(api.state, { name: "shop-db", engine: "pg", num_nodes: 1, region: "fra1", size: "db-s-1vcpu-1gb" }, "online");
+    const d = db(t, { adopt: true });
     d.create();
     expect(d.state.existing).toBe(true);
     d.redefine({ ...d.definition, size: "db-s-2vcpu-4gb", num_nodes: 2 });
     d.update();
-    expect(d.output.join("\n")).toContain("existed before; it is not resized");
+    expect(d.output.join("\n")).toContain("was adopted (adopt: true); Monk doesn't update it");
+    d.do("costs");
+    expect(JSON.parse(d.output[d.output.length - 1]).costs.month.amount).toBe("0.00");
+    expect(t.http.requests().filter((r) => !r.startsWith("GET"))).toHaveLength(0);
     expect([...api.state.clusters.values()][0].size).toBe("db-s-1vcpu-1gb");
     d.delete();
     expect(api.state.clusters.size).toBe(1);
@@ -171,7 +184,7 @@ test("connection info without secrets doesn't print the password either", (t) =>
 test("deleting a cluster clears existing", (t) => {
     const api = fake(t);
     addCluster(api.state, { name: "shop-db", engine: "pg", num_nodes: 1, region: "fra1", size: "db-s-1vcpu-1gb" }, "online");
-    const d = db(t);
+    const d = db(t, { adopt: true });
     d.create();
     expect(d.state.existing).toBe(true);
     d.delete();
@@ -233,7 +246,7 @@ test("without the password, no secret is named as holding it", (t) => {
 test("actions that change a cluster refuse one that existed before", (t) => {
     const api = fake(t);
     addCluster(api.state, { name: "shop-db", engine: "pg", num_nodes: 1, region: "fra1", size: "db-s-1vcpu-1gb" }, "online");
-    const d = db(t);
+    const d = db(t, { adopt: true });
     d.create();
     expect(d.state.existing).toBe(true);
     expect(() => d.do("resize-cluster", { size: "db-s-2vcpu-4gb" })).toThrow(/existed before this entity/);
@@ -257,3 +270,49 @@ test("an update that changes the engine, region or name fails clearly", (t) => {
     d.update();
     expect(api.state.clusters.size).toBe(1);
 }, { explore: false }); // fails before any write; reads are explored in the secrets lifecycle test
+
+test("a cluster carries the entity's owner tag besides its own tags, which an update doesn't report as changed", (t) => {
+    const api = fake(t);
+    const d = db(t, { tags: ["shop"] });
+    d.create();
+    const made = [...api.state.clusters.values()][0];
+    expect(made.tags).toHaveLength(2);
+    expect(made.tags[0]).toBe("shop");
+    expect(made.tags[1]).toMatch(/^monk-owner:[0-9a-f]{40}$/);
+    d.update();
+    expect(d.output.join("\n").includes("tags cannot be updated")).toBe(false);
+}, { explore: false }); // same requests as the secrets lifecycle test
+
+test("a cluster an older version made, without the owner tag, stays the entity's own", (t) => {
+    const api = fake(t);
+    const d = db(t);
+    d.create();
+    d.waitReady();
+    // As an older version made it: no owner tag. State still holds its ID.
+    const made = [...api.state.clusters.values()][0];
+    made.tags = [];
+    d.create();
+    expect(d.state.existing ?? undefined).toBe(undefined);
+    expect(api.state.clusters.size).toBe(1);
+    d.redefine({ ...d.definition, size: "db-s-2vcpu-4gb" });
+    d.update();
+    expect(t.http.requests().some((r) => r.startsWith("PUT") && r.includes("/resize"))).toBe(true);
+    d.delete();
+    expect(api.state.clusters.size).toBe(0);
+}, { explore: false }); // checks ownership; the requests are explored in the other tests
+
+let contractApi: any;
+adoptionContract("a database cluster", {
+    entity: Database,
+    definition: { name: "shop-db", engine: "pg", num_nodes: 1, region: "fra1", size: "db-s-1vcpu-1gb" } as DatabaseDefinition,
+    setup: (t) => {
+        t.provider("digitalocean", { token: "test-token" });
+        contractApi = t.use(databases);
+    },
+    foreign: (_t) => {
+        addCluster(contractApi.state, { name: "shop-db", engine: "pg", num_nodes: 1, region: "fra1", size: "db-s-1vcpu-1gb" }, "online");
+    },
+    exists: (_t) => [...contractApi.state.clusters.values()].some((c: any) => c.name === "shop-db"),
+    writes: (t) => t.http.requests().filter((r) => !r.startsWith("GET")).length,
+    loseCreate: (_t) => contractApi.fault("POST /databases", "lost", { times: 1 }),
+});

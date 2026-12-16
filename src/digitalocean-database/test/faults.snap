@@ -49,3 +49,10 @@ a cluster's password goes to secrets, and not to state or output | database-1 pu
 a cluster's password goes to secrets, and not to state or output | database-1 purge | DELETE api.digitalocean.com/v2/databases/:id | malformed => recovered
 a cluster's password goes to secrets, and not to state or output | database-1 purge | DELETE api.digitalocean.com/v2/databases/:id | reset => recovered
 a cluster's password goes to secrets, and not to state or output | database-1 purge | DELETE api.digitalocean.com/v2/databases/:id | timeout => recovered
+adoption: a database cluster someone else made is refused without adopt: true | database-1 create | GET api.digitalocean.com/v2/databases | 429 => converged
+adoption: a database cluster someone else made is refused without adopt: true | database-1 create | GET api.digitalocean.com/v2/databases | 500 => converged
+adoption: a database cluster someone else made is refused without adopt: true | database-1 create | GET api.digitalocean.com/v2/databases | 503 => converged
+adoption: a database cluster someone else made is refused without adopt: true | database-1 create | GET api.digitalocean.com/v2/databases | lost => converged
+adoption: a database cluster someone else made is refused without adopt: true | database-1 create | GET api.digitalocean.com/v2/databases | malformed => converged
+adoption: a database cluster someone else made is refused without adopt: true | database-1 create | GET api.digitalocean.com/v2/databases | reset => converged
+adoption: a database cluster someone else made is refused without adopt: true | database-1 create | GET api.digitalocean.com/v2/databases | timeout => converged

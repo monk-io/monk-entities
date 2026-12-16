@@ -38,7 +38,8 @@ This directory contains a TypeScript entity for managing DigitalOcean Database c
 | Property | Type | Description |
 |----------|------|-------------|
 | `version` | string | Database engine version (uses latest if not specified) |
-| `tags` | array | Tags to apply to the database cluster |
+| `tags` | array | Tags to apply to the database cluster (the entity adds its owner tag, below) |
+| `adopt` | boolean | Use a cluster of this name that someone else made, as it is (see "Clusters that exist already") |
 | `private_network_uuid` | string | VPC UUID for private networking |
 | `storage_size_mib` | number | Additional storage in MiB beyond base amount from size |
 | `project_id` | string | Project ID to assign the cluster to (defaults to default project) |
@@ -68,9 +69,31 @@ state from before), nothing is written: `state.password_secret` /
 `state.uri_secret` stay empty, and `get-connection-info` says the password is
 not known. They name a secret only once it has been written.
 
-The secrets are removed when the entity deletes the cluster. A cluster that
-existed before (same name) is left in place on delete, secrets and all; a
-cluster whose create response was lost is recognised as this entity's.
+The secrets are removed when the entity deletes the cluster. An adopted
+cluster is left in place on delete, secrets and all; a cluster whose create
+response was lost is recognised as this entity's.
+
+### Clusters that exist already
+
+A managed database bills by the hour, so the entity never takes over a
+cluster it didn't make by accident:
+
+- The clusters it makes carry the tag `monk-owner:<40 hex characters>` (a
+  hash of the instance's path; DigitalOcean tags can't hold the path itself).
+  A cluster of the definition's name carrying this entity's tag is its own,
+  e.g. one a create whose answer was lost made.
+- A cluster of that name without it is **refused**, with an error saying to
+  set `adopt: true` or choose another name.
+- With `adopt: true` it is used as it is (`state.existing` is true): never
+  resized or changed (`resize-cluster`, `create-database` and
+  `delete-database` are refused), left in place on delete, and its costs
+  are 0.
+- Clusters made by versions before the owner tag carry none; their
+  instances' state already holds the cluster's ID, so they stay the entity's
+  own, resized and deleted as before. The tag isn't added to them later:
+  DigitalOcean takes a cluster's tags only on create. A cluster an older
+  version adopted (`state.existing` true) stays adopted: unlike before, it
+  is no longer resized on update or deleted on delete.
 
 The `api-token` entity in this package is **legacy and unsupported**: it
 calls `POST /v2/tokens`, which is not in DigitalOcean's public API, so it may
@@ -196,7 +219,7 @@ monk do my-app/my-postgres/resize-cluster --size=db-s-2vcpu-4gb --num_nodes=3 --
 ```
 
 `resize-cluster`, `create-database` and `delete-database` change the cluster,
-so they refuse a cluster that existed before the entity (`state.existing`).
+so they refuse an adopted cluster (`state.existing`).
 
 ### Cost Estimate
 
@@ -350,8 +373,8 @@ A resize (changing `size`, `num_nodes` or `storage_size_mib`) starts the
 resize and returns; readiness then waits for the cluster to be online again.
 
 `name`, `engine` and `region` can't change: an update that changes one of
-them fails, naming the field (a cluster that existed before is never changed,
-so it isn't checked). A change to `version`, `private_network_uuid`,
+them fails, naming the field (an adopted cluster is never changed, so it
+isn't checked). A change to `version`, `private_network_uuid`,
 `project_id` or `tags` is ignored: version because DigitalOcean answers it in
 two forms ("18.0", then "18"), the others because state doesn't keep them or
 the API can't change them.
@@ -367,8 +390,8 @@ Requests go through the DigitalOcean provider (`monkec/digitalocean`):
 rate limits and unavailability are waited out, and reads, PUTs and DELETEs
 whose answer is lost are retried. A create whose answer is lost (no answer,
 500/502/504 or a garbled answer) is not sent blindly again: the entity looks
-for a cluster by its name made since the create was sent, and takes it as its
-own (never as one that existed before). When it can't be found yet, the
+for a cluster by its name carrying its owner tag, and takes it as its own
+(never one without the tag). When it can't be found yet, the
 create is left pending (`state.create_sent`): the readiness check and the next
 update look for it (the update sends it again only if the lookups answer
 that it isn't there), and a delete looks for it a while and deletes it. A
