@@ -123,6 +123,16 @@ test("a Pages project deleted outside Monk is made again", (t) => {
   expect(projects(api.state).has("site")).toBe(true);
 });
 
+test("renaming a Pages project is refused, and neither project changes", (t) => {
+  const api = t.use(cloudflare);
+  const p = make(t);
+  p.create();
+  p.redefine({ ...DEF, name: "site-2" });
+  expect(() => p.update()).toThrow();
+  expect(projects(api.state).has("site")).toBe(true);
+  expect(projects(api.state).has("site-2")).toBe(false);
+});
+
 test("deleting a Pages project deletes it by default", (t) => {
   const api = t.use(cloudflare);
   const p = make(t);

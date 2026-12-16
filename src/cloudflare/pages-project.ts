@@ -136,9 +136,11 @@ export class CloudflarePagesProject extends CloudflareEntity<CloudflarePagesProj
     if (leaveAdopted(this.state.existing, `Pages project ${name}`, "update")) return;
     const account = this.accountId();
     if (this.state.id && this.state.id !== name) {
-      // A project can't be renamed: make the new one. The old one is left in place and no longer Monk's.
-      cli.output(`Pages project name changed from ${this.state.id} to ${name}; making ${name}`);
-      this.state.id = undefined;
+      // A project can't be renamed, and making a new one would leave the old one behind.
+      throw new Error(
+        `Pages project ${this.state.id} can't be renamed to ${name}: Pages has no rename. ` +
+        `Delete the entity and create it again with the new name`,
+      );
     }
     const current = this.state.id ? this.getProject(account, this.state.id) : undefined;
     if (!current) {
