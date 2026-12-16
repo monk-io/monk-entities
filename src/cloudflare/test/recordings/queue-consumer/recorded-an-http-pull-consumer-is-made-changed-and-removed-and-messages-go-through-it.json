@@ -8,54 +8,7 @@
       "response": {
         "errors": null,
         "messages": null,
-        "result": [
-          {
-            "consumers": [
-              {
-                "consumer_id": "a1dbd09c14ec42c395c60a777cafebb2",
-                "dead_letter_queue": "grove-events-dlq",
-                "script": "grove",
-                "settings": {
-                  "batch_size": 10,
-                  "max_retries": 5,
-                  "max_wait_time_ms": 1000,
-                  "retry_delay": 0
-                },
-                "type": "worker"
-              }
-            ],
-            "consumers_total_count": 1,
-            "created_on": "2026-11-28T16:38:39.102807Z",
-            "modified_on": "2026-11-28T16:38:39.102807Z",
-            "producers": [
-              {
-                "script": "grove",
-                "type": "worker"
-              }
-            ],
-            "producers_total_count": 1,
-            "queue_id": "e60705a2b8c1450689c710eee4fa4df0",
-            "queue_name": "grove-events",
-            "settings": {
-              "delivery_delay": 0,
-              "message_retention_period": 345600
-            }
-          },
-          {
-            "consumers": [],
-            "consumers_total_count": 0,
-            "created_on": "2026-11-28T16:38:41.672721Z",
-            "modified_on": "2026-11-28T16:38:41.672721Z",
-            "producers": [],
-            "producers_total_count": 0,
-            "queue_id": "8d24a806801643e6bbd1742396d00ddf",
-            "queue_name": "grove-events-dlq",
-            "settings": {
-              "delivery_delay": 0,
-              "message_retention_period": 345600
-            }
-          }
-        ],
+        "result": [],
         "result_info": {
           "count": 2,
           "page": 1,
@@ -67,7 +20,7 @@
       },
       "status": 200,
       "step": "cloudflare-queue-1 create",
-      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/queues?per_page=50\u0026page=1"
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/queues?per_page=50&page=1"
     },
     {
       "body": {
@@ -144,7 +97,7 @@
       },
       "status": 200,
       "step": "cloudflare-queue-consumer-2 create",
-      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/queues/b385e56059aa4136be431b5ac8d459b4/consumers?per_page=50\u0026page=1"
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/queues/b385e56059aa4136be431b5ac8d459b4/consumers?per_page=50&page=1"
     },
     {
       "body": {
