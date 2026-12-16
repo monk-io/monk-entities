@@ -21,9 +21,11 @@ my-bucket:
 # The script entity reserves the Worker as a Cloudflare resource. On
 # first apply it uploads a tiny stub so the resource exists and
 # dependents (the deploy runnable, the route entity) can wire to it.
+# A Worker of that name someone else made is refused unless adopt: true.
+# account_id can be left out: it is read from the cloudflare-account-id
+# secret, or is the token's only account.
 worker:
   defines: cloudflare/cloudflare-workers-script
-  account_id: <- secret("cloudflare-account-id")
   name: my-app-worker
   compatibility_date: "2025-04-01"
   permitted-secrets:
@@ -74,12 +76,75 @@ deploy:
 # deployed Worker (e.g. per-tenant dynamic routes added after deploy).
 extra-route:
   defines: cloudflare/cloudflare-workers-route
-  zone_id: <- secret("cloudflare-zone-id")
+  zone_name: example.com
   route_pattern: "admin.example.com/*"
   script_name: <- connection-target("worker") entity-state get-member("id")
   permitted-secrets:
     cloudflare-api-token: true
-    cloudflare-zone-id: true
+    cloudflare-account-id: true
+  connections:
+    worker:
+      runnable: cloudflare-workers-example/worker
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - cloudflare-workers-example/deploy
+      timeout: 600
+
+# A custom domain: the whole hostname is served by the Worker. Cloudflare
+# makes the DNS record and the certificate itself.
+custom-domain:
+  defines: cloudflare/cloudflare-workers-custom-domain
+  hostname: app.example.com
+  zone_name: example.com
+  service: <- connection-target("worker") entity-state get-member("id")
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+  connections:
+    worker:
+      runnable: cloudflare-workers-example/worker
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - cloudflare-workers-example/deploy
+      timeout: 600
+
+# A secret binding the Worker reads as env.STRIPE_KEY. Its value comes from
+# the Monk secret named in value_secret (set it with
+# `monk secrets add -g my-app-stripe-key=...`); a new value is sent on the
+# next update. Use this or the runnable's secrets-json for a name, not both.
+stripe-key:
+  defines: cloudflare/cloudflare-workers-secret
+  script_name: <- connection-target("worker") entity-state get-member("id")
+  name: STRIPE_KEY
+  value_secret: my-app-stripe-key
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+    my-app-stripe-key: true
+  connections:
+    worker:
+      runnable: cloudflare-workers-example/worker
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - cloudflare-workers-example/deploy
+      timeout: 600
+
+# Cron triggers: this entity owns the script's whole schedule list. A script
+# that already has crons it didn't set is refused unless adopt: true.
+nightly:
+  defines: cloudflare/cloudflare-workers-cron-trigger
+  script_name: <- connection-target("worker") entity-state get-member("id")
+  crons:
+    - "0 3 * * *"
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
   connections:
     worker:
       runnable: cloudflare-workers-example/worker
@@ -97,3 +162,6 @@ stack:
     - cloudflare-workers-example/worker
     - cloudflare-workers-example/deploy
     - cloudflare-workers-example/extra-route
+    - cloudflare-workers-example/custom-domain
+    - cloudflare-workers-example/stripe-key
+    - cloudflare-workers-example/nightly
