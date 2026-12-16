@@ -1,0 +1,931 @@
+{
+  "interactions": [
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [
+          {
+            "account": {
+              "id": "0123456789abcdef0123456789abcdef",
+              "name": "Test Account"
+            },
+            "activated_on": "2024-11-22T10:54:18.177829Z",
+            "created_on": "2024-11-22T10:17:03.396815Z",
+            "development_mode": 0,
+            "id": "ef1ff36440e565b8675c5afe8bfa29e4",
+            "meta": {
+              "custom_certificate_quota": 0,
+              "page_rule_quota": 3,
+              "phishing_detected": false,
+              "step": 2
+            },
+            "modified_on": "2024-11-22T10:54:18.177829Z",
+            "name": "sonaric.xyz",
+            "name_servers": [
+              "donna.ns.cloudflare.com",
+              "hank.ns.cloudflare.com"
+            ],
+            "original_dnshost": null,
+            "original_name_servers": [
+              "ns37.domaincontrol.com",
+              "ns38.domaincontrol.com"
+            ],
+            "original_registrar": null,
+            "owner": {
+              "email": null,
+              "id": null,
+              "type": "redacted-1"
+            },
+            "paused": false,
+            "permissions": [
+              "#zone:read",
+              "#zone_settings:read",
+              "#zone_settings:edit",
+              "#worker:edit",
+              "#worker:read",
+              "#ssl:edit",
+              "#ssl:read",
+              "#dns_records:edit",
+              "#dns_records:read"
+            ],
+            "plan": {
+              "can_subscribe": false,
+              "currency": "USD",
+              "externally_managed": false,
+              "frequency": "",
+              "id": "0feeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+              "is_subscribed": false,
+              "legacy_discount": false,
+              "legacy_id": "free",
+              "name": "Free Website",
+              "price": 0
+            },
+            "status": "active",
+            "tenant": {
+              "id": null,
+              "name": null
+            },
+            "tenant_unit": {
+              "id": null
+            },
+            "type": "full",
+            "vanity_name_servers": [],
+            "vanity_name_servers_ips": null
+          }
+        ],
+        "result_info": {
+          "count": 1,
+          "page": 1,
+          "per_page": 50,
+          "total_count": 1,
+          "total_pages": 1
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-custom-hostname-1 create",
+      "url": "https://api.cloudflare.com/client/v4/zones?name=sonaric.xyz\u0026per_page=50\u0026page=1"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [],
+        "result_info": {
+          "count": 0,
+          "page": 1,
+          "per_page": 50,
+          "total_count": 0,
+          "total_pages": 0
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-custom-hostname-1 create",
+      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/custom_hostnames?hostname=monk-test-custom-hostname.sonaric.xyz\u0026per_page=50\u0026page=1"
+    },
+    {
+      "body": {
+        "hostname": "monk-test-custom-hostname.sonaric.xyz",
+        "ssl": {
+          "method": "http",
+          "type": "dv"
+        }
+      },
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "POST",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "created_at": "2026-12-16T01:20:22.883328Z",
+          "hostname": "monk-test-custom-hostname.sonaric.xyz",
+          "id": "744067de-e1c7-4598-953f-cce124e6d54d",
+          "ownership_verification": {
+            "name": "_cf-custom-hostname.monk-test-custom-hostname.sonaric.xyz",
+            "type": "txt",
+            "value": "416ac1c4-f739-4d62-b320-d22edbac0183"
+          },
+          "ownership_verification_http": {
+            "http_body": "416ac1c4-f739-4d62-b320-d22edbac0183",
+            "http_url": "http://monk-test-custom-hostname.sonaric.xyz/.well-known/cf-custom-hostname-challenge/744067de-e1c7-4598-953f-cce124e6d54d"
+          },
+          "ssl": {
+            "certificate_authority": "ssl_com",
+            "id": "ce5d1263-472e-4cfe-802e-bf7acd29cc07",
+            "method": "http",
+            "status": "initializing",
+            "type": "dv",
+            "wildcard": false
+          },
+          "status": "pending"
+        },
+        "success": true
+      },
+      "status": 201,
+      "step": "cloudflare-custom-hostname-1 create",
+      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/custom_hostnames"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "created_at": "2026-12-16T01:20:22.883328Z",
+          "hostname": "monk-test-custom-hostname.sonaric.xyz",
+          "id": "744067de-e1c7-4598-953f-cce124e6d54d",
+          "ownership_verification": {
+            "name": "_cf-custom-hostname.monk-test-custom-hostname.sonaric.xyz",
+            "type": "txt",
+            "value": "416ac1c4-f739-4d62-b320-d22edbac0183"
+          },
+          "ownership_verification_http": {
+            "http_body": "416ac1c4-f739-4d62-b320-d22edbac0183",
+            "http_url": "http://monk-test-custom-hostname.sonaric.xyz/.well-known/cf-custom-hostname-challenge/744067de-e1c7-4598-953f-cce124e6d54d"
+          },
+          "ssl": {
+            "bundle_method": "ubiquitous",
+            "certificate_authority": "ssl_com",
+            "id": "ce5d1263-472e-4cfe-802e-bf7acd29cc07",
+            "method": "http",
+            "status": "initializing",
+            "type": "dv",
+            "wildcard": false
+          },
+          "status": "pending",
+          "verification_errors": [
+            "fallback origin is not active yet"
+          ]
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-custom-hostname-1 check-readiness",
+      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/custom_hostnames/744067de-e1c7-4598-953f-cce124e6d54d"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [
+          {
+            "account": {
+              "id": "0123456789abcdef0123456789abcdef",
+              "name": "Test Account"
+            },
+            "activated_on": "2024-11-22T10:54:18.177829Z",
+            "created_on": "2024-11-22T10:17:03.396815Z",
+            "development_mode": 0,
+            "id": "ef1ff36440e565b8675c5afe8bfa29e4",
+            "meta": {
+              "custom_certificate_quota": 0,
+              "page_rule_quota": 3,
+              "phishing_detected": false,
+              "step": 2
+            },
+            "modified_on": "2024-11-22T10:54:18.177829Z",
+            "name": "sonaric.xyz",
+            "name_servers": [
+              "donna.ns.cloudflare.com",
+              "hank.ns.cloudflare.com"
+            ],
+            "original_dnshost": null,
+            "original_name_servers": [
+              "ns37.domaincontrol.com",
+              "ns38.domaincontrol.com"
+            ],
+            "original_registrar": null,
+            "owner": {
+              "email": null,
+              "id": null,
+              "type": "redacted-1"
+            },
+            "paused": false,
+            "permissions": [
+              "#zone:read",
+              "#zone_settings:read",
+              "#zone_settings:edit",
+              "#worker:edit",
+              "#worker:read",
+              "#ssl:edit",
+              "#ssl:read",
+              "#dns_records:edit",
+              "#dns_records:read"
+            ],
+            "plan": {
+              "can_subscribe": false,
+              "currency": "USD",
+              "externally_managed": false,
+              "frequency": "",
+              "id": "0feeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+              "is_subscribed": false,
+              "legacy_discount": false,
+              "legacy_id": "free",
+              "name": "Free Website",
+              "price": 0
+            },
+            "status": "active",
+            "tenant": {
+              "id": null,
+              "name": null
+            },
+            "tenant_unit": {
+              "id": null
+            },
+            "type": "full",
+            "vanity_name_servers": [],
+            "vanity_name_servers_ips": null
+          }
+        ],
+        "result_info": {
+          "count": 1,
+          "page": 1,
+          "per_page": 50,
+          "total_count": 1,
+          "total_pages": 1
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-custom-hostname-1 update",
+      "url": "https://api.cloudflare.com/client/v4/zones?name=sonaric.xyz\u0026per_page=50\u0026page=1"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "created_at": "2026-12-16T01:20:22.883328Z",
+          "hostname": "monk-test-custom-hostname.sonaric.xyz",
+          "id": "744067de-e1c7-4598-953f-cce124e6d54d",
+          "ownership_verification": {
+            "name": "_cf-custom-hostname.monk-test-custom-hostname.sonaric.xyz",
+            "type": "txt",
+            "value": "416ac1c4-f739-4d62-b320-d22edbac0183"
+          },
+          "ownership_verification_http": {
+            "http_body": "416ac1c4-f739-4d62-b320-d22edbac0183",
+            "http_url": "http://monk-test-custom-hostname.sonaric.xyz/.well-known/cf-custom-hostname-challenge/744067de-e1c7-4598-953f-cce124e6d54d"
+          },
+          "ssl": {
+            "bundle_method": "ubiquitous",
+            "certificate_authority": "ssl_com",
+            "id": "ce5d1263-472e-4cfe-802e-bf7acd29cc07",
+            "method": "http",
+            "status": "initializing",
+            "type": "dv",
+            "wildcard": false
+          },
+          "status": "pending",
+          "verification_errors": [
+            "fallback origin is not active yet"
+          ]
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-custom-hostname-1 update",
+      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/custom_hostnames/744067de-e1c7-4598-953f-cce124e6d54d"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [
+          {
+            "account": {
+              "id": "0123456789abcdef0123456789abcdef",
+              "name": "Test Account"
+            },
+            "activated_on": "2024-11-22T10:54:18.177829Z",
+            "created_on": "2024-11-22T10:17:03.396815Z",
+            "development_mode": 0,
+            "id": "ef1ff36440e565b8675c5afe8bfa29e4",
+            "meta": {
+              "custom_certificate_quota": 0,
+              "page_rule_quota": 3,
+              "phishing_detected": false,
+              "step": 2
+            },
+            "modified_on": "2024-11-22T10:54:18.177829Z",
+            "name": "sonaric.xyz",
+            "name_servers": [
+              "donna.ns.cloudflare.com",
+              "hank.ns.cloudflare.com"
+            ],
+            "original_dnshost": null,
+            "original_name_servers": [
+              "ns37.domaincontrol.com",
+              "ns38.domaincontrol.com"
+            ],
+            "original_registrar": null,
+            "owner": {
+              "email": null,
+              "id": null,
+              "type": "redacted-1"
+            },
+            "paused": false,
+            "permissions": [
+              "#zone:read",
+              "#zone_settings:read",
+              "#zone_settings:edit",
+              "#worker:edit",
+              "#worker:read",
+              "#ssl:edit",
+              "#ssl:read",
+              "#dns_records:edit",
+              "#dns_records:read"
+            ],
+            "plan": {
+              "can_subscribe": false,
+              "currency": "USD",
+              "externally_managed": false,
+              "frequency": "",
+              "id": "0feeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+              "is_subscribed": false,
+              "legacy_discount": false,
+              "legacy_id": "free",
+              "name": "Free Website",
+              "price": 0
+            },
+            "status": "active",
+            "tenant": {
+              "id": null,
+              "name": null
+            },
+            "tenant_unit": {
+              "id": null
+            },
+            "type": "full",
+            "vanity_name_servers": [],
+            "vanity_name_servers_ips": null
+          }
+        ],
+        "result_info": {
+          "count": 1,
+          "page": 1,
+          "per_page": 50,
+          "total_count": 1,
+          "total_pages": 1
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-custom-hostname-1 update",
+      "url": "https://api.cloudflare.com/client/v4/zones?name=sonaric.xyz\u0026per_page=50\u0026page=1"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "created_at": "2026-12-16T01:20:22.883328Z",
+          "hostname": "monk-test-custom-hostname.sonaric.xyz",
+          "id": "744067de-e1c7-4598-953f-cce124e6d54d",
+          "ownership_verification": {
+            "name": "_cf-custom-hostname.monk-test-custom-hostname.sonaric.xyz",
+            "type": "txt",
+            "value": "416ac1c4-f739-4d62-b320-d22edbac0183"
+          },
+          "ownership_verification_http": {
+            "http_body": "416ac1c4-f739-4d62-b320-d22edbac0183",
+            "http_url": "http://monk-test-custom-hostname.sonaric.xyz/.well-known/cf-custom-hostname-challenge/744067de-e1c7-4598-953f-cce124e6d54d"
+          },
+          "ssl": {
+            "bundle_method": "ubiquitous",
+            "certificate_authority": "ssl_com",
+            "id": "ce5d1263-472e-4cfe-802e-bf7acd29cc07",
+            "method": "http",
+            "status": "pending_validation",
+            "type": "dv",
+            "validation_records": [
+              {
+                "http_body": "XqYYln55FkGDO27mbN6UeA.CtZ76JGVVHEIJgj6CTplUflYEwVudVC0eWch8Khczr8",
+                "http_url": "http://monk-test-custom-hostname.sonaric.xyz/.well-known/acme-challenge/XqYYln55FkGDO27mbN6UeA",
+                "status": "pending"
+              },
+              {
+                "http_body": "HsvrPtE1EhTkml3p5cBNoQ.8RhCkqD-KcHEWOnPKnN9k2rWDcVDt-FG4Iaod1UDPNI",
+                "http_url": "http://monk-test-custom-hostname.sonaric.xyz/.well-known/acme-challenge/HsvrPtE1EhTkml3p5cBNoQ",
+                "status": "pending"
+              }
+            ],
+            "wildcard": false
+          },
+          "status": "pending",
+          "verification_errors": [
+            "fallback origin is not active yet"
+          ]
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-custom-hostname-1 update",
+      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/custom_hostnames/744067de-e1c7-4598-953f-cce124e6d54d"
+    },
+    {
+      "body": {
+        "ssl": {
+          "method": "txt",
+          "settings": {
+            "min_tls_version": "1.2"
+          },
+          "type": "dv"
+        }
+      },
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "PATCH",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "created_at": "2026-12-16T01:20:22.883328Z",
+          "custom_metadata": null,
+          "hostname": "monk-test-custom-hostname.sonaric.xyz",
+          "id": "744067de-e1c7-4598-953f-cce124e6d54d",
+          "ownership_verification": {
+            "name": "_cf-custom-hostname.monk-test-custom-hostname.sonaric.xyz",
+            "type": "txt",
+            "value": "416ac1c4-f739-4d62-b320-d22edbac0183"
+          },
+          "ownership_verification_http": {
+            "http_body": "416ac1c4-f739-4d62-b320-d22edbac0183",
+            "http_url": "http://monk-test-custom-hostname.sonaric.xyz/.well-known/cf-custom-hostname-challenge/744067de-e1c7-4598-953f-cce124e6d54d"
+          },
+          "ssl": {
+            "bundle_method": "ubiquitous",
+            "certificate_authority": "ssl_com",
+            "dcv_delegation_records": [
+              {
+                "cname": "_acme-challenge.monk-test-custom-hostname.sonaric.xyz",
+                "cname_target": "monk-test-custom-hostname.sonaric.xyz.b2699e6de340a414.dcv.cloudflare.com"
+              }
+            ],
+            "id": "ce5d1263-472e-4cfe-802e-bf7acd29cc07",
+            "method": "txt",
+            "settings": {
+              "min_tls_version": "1.2"
+            },
+            "status": "pending_validation",
+            "type": "dv",
+            "validation_records": [
+              {
+                "status": "pending",
+                "txt_name": "_acme-challenge.monk-test-custom-hostname.sonaric.xyz",
+                "txt_value": "-bdHGnm5Pcec_vq0nEv-TfpeFSkNRlMs9gu92CX5k64"
+              },
+              {
+                "status": "pending",
+                "txt_name": "_acme-challenge.monk-test-custom-hostname.sonaric.xyz",
+                "txt_value": "wA4xk_x8veoSdUBYXWbi-JOgO8SOUYaC5gZ1cZdOxlA"
+              }
+            ],
+            "wildcard": false
+          },
+          "status": "pending",
+          "verification_errors": [
+            "fallback origin is not active yet"
+          ]
+        },
+        "success": true
+      },
+      "status": 202,
+      "step": "cloudflare-custom-hostname-1 update",
+      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/custom_hostnames/744067de-e1c7-4598-953f-cce124e6d54d"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [
+          {
+            "account": {
+              "id": "0123456789abcdef0123456789abcdef",
+              "name": "Test Account"
+            },
+            "activated_on": "2024-11-22T10:54:18.177829Z",
+            "created_on": "2024-11-22T10:17:03.396815Z",
+            "development_mode": 0,
+            "id": "ef1ff36440e565b8675c5afe8bfa29e4",
+            "meta": {
+              "custom_certificate_quota": 0,
+              "page_rule_quota": 3,
+              "phishing_detected": false,
+              "step": 2
+            },
+            "modified_on": "2024-11-22T10:54:18.177829Z",
+            "name": "sonaric.xyz",
+            "name_servers": [
+              "donna.ns.cloudflare.com",
+              "hank.ns.cloudflare.com"
+            ],
+            "original_dnshost": null,
+            "original_name_servers": [
+              "ns37.domaincontrol.com",
+              "ns38.domaincontrol.com"
+            ],
+            "original_registrar": null,
+            "owner": {
+              "email": null,
+              "id": null,
+              "type": "redacted-1"
+            },
+            "paused": false,
+            "permissions": [
+              "#zone:read",
+              "#zone_settings:read",
+              "#zone_settings:edit",
+              "#worker:edit",
+              "#worker:read",
+              "#ssl:edit",
+              "#ssl:read",
+              "#dns_records:edit",
+              "#dns_records:read"
+            ],
+            "plan": {
+              "can_subscribe": false,
+              "currency": "USD",
+              "externally_managed": false,
+              "frequency": "",
+              "id": "0feeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+              "is_subscribed": false,
+              "legacy_discount": false,
+              "legacy_id": "free",
+              "name": "Free Website",
+              "price": 0
+            },
+            "status": "active",
+            "tenant": {
+              "id": null,
+              "name": null
+            },
+            "tenant_unit": {
+              "id": null
+            },
+            "type": "full",
+            "vanity_name_servers": [],
+            "vanity_name_servers_ips": null
+          }
+        ],
+        "result_info": {
+          "count": 1,
+          "page": 1,
+          "per_page": 50,
+          "total_count": 1,
+          "total_pages": 1
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-custom-hostname-1 update",
+      "url": "https://api.cloudflare.com/client/v4/zones?name=sonaric.xyz\u0026per_page=50\u0026page=1"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "created_at": "2026-12-16T01:20:22.883328Z",
+          "hostname": "monk-test-custom-hostname.sonaric.xyz",
+          "id": "744067de-e1c7-4598-953f-cce124e6d54d",
+          "ownership_verification": {
+            "name": "_cf-custom-hostname.monk-test-custom-hostname.sonaric.xyz",
+            "type": "txt",
+            "value": "416ac1c4-f739-4d62-b320-d22edbac0183"
+          },
+          "ownership_verification_http": {
+            "http_body": "416ac1c4-f739-4d62-b320-d22edbac0183",
+            "http_url": "http://monk-test-custom-hostname.sonaric.xyz/.well-known/cf-custom-hostname-challenge/744067de-e1c7-4598-953f-cce124e6d54d"
+          },
+          "ssl": {
+            "bundle_method": "ubiquitous",
+            "certificate_authority": "ssl_com",
+            "dcv_delegation_records": [
+              {
+                "cname": "_acme-challenge.monk-test-custom-hostname.sonaric.xyz",
+                "cname_target": "monk-test-custom-hostname.sonaric.xyz.b2699e6de340a414.dcv.cloudflare.com"
+              }
+            ],
+            "id": "ce5d1263-472e-4cfe-802e-bf7acd29cc07",
+            "method": "txt",
+            "settings": {
+              "min_tls_version": "1.2"
+            },
+            "status": "pending_validation",
+            "type": "dv",
+            "validation_records": [
+              {
+                "status": "pending",
+                "txt_name": "_acme-challenge.monk-test-custom-hostname.sonaric.xyz",
+                "txt_value": "-bdHGnm5Pcec_vq0nEv-TfpeFSkNRlMs9gu92CX5k64"
+              },
+              {
+                "status": "pending",
+                "txt_name": "_acme-challenge.monk-test-custom-hostname.sonaric.xyz",
+                "txt_value": "wA4xk_x8veoSdUBYXWbi-JOgO8SOUYaC5gZ1cZdOxlA"
+              }
+            ],
+            "wildcard": false
+          },
+          "status": "pending",
+          "verification_errors": [
+            "fallback origin is not active yet"
+          ]
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-custom-hostname-1 update",
+      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/custom_hostnames/744067de-e1c7-4598-953f-cce124e6d54d"
+    },
+    {
+      "body": {
+        "ssl": {
+          "method": "txt",
+          "settings": {
+            "min_tls_version": "1.2"
+          },
+          "type": "dv"
+        }
+      },
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "PATCH",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "created_at": "2026-12-16T01:20:22.883328Z",
+          "custom_metadata": null,
+          "hostname": "monk-test-custom-hostname.sonaric.xyz",
+          "id": "744067de-e1c7-4598-953f-cce124e6d54d",
+          "ownership_verification": {
+            "name": "_cf-custom-hostname.monk-test-custom-hostname.sonaric.xyz",
+            "type": "txt",
+            "value": "416ac1c4-f739-4d62-b320-d22edbac0183"
+          },
+          "ownership_verification_http": {
+            "http_body": "416ac1c4-f739-4d62-b320-d22edbac0183",
+            "http_url": "http://monk-test-custom-hostname.sonaric.xyz/.well-known/cf-custom-hostname-challenge/744067de-e1c7-4598-953f-cce124e6d54d"
+          },
+          "ssl": {
+            "bundle_method": "ubiquitous",
+            "certificate_authority": "ssl_com",
+            "dcv_delegation_records": [
+              {
+                "cname": "_acme-challenge.monk-test-custom-hostname.sonaric.xyz",
+                "cname_target": "monk-test-custom-hostname.sonaric.xyz.b2699e6de340a414.dcv.cloudflare.com"
+              }
+            ],
+            "id": "ce5d1263-472e-4cfe-802e-bf7acd29cc07",
+            "method": "txt",
+            "settings": {
+              "min_tls_version": "1.2"
+            },
+            "status": "pending_validation",
+            "type": "dv",
+            "validation_records": [
+              {
+                "status": "pending",
+                "txt_name": "_acme-challenge.monk-test-custom-hostname.sonaric.xyz",
+                "txt_value": "wA4xk_x8veoSdUBYXWbi-JOgO8SOUYaC5gZ1cZdOxlA"
+              },
+              {
+                "status": "pending",
+                "txt_name": "_acme-challenge.monk-test-custom-hostname.sonaric.xyz",
+                "txt_value": "-bdHGnm5Pcec_vq0nEv-TfpeFSkNRlMs9gu92CX5k64"
+              }
+            ],
+            "wildcard": false
+          },
+          "status": "pending",
+          "verification_errors": [
+            "fallback origin is not active yet"
+          ]
+        },
+        "success": true
+      },
+      "status": 202,
+      "step": "cloudflare-custom-hostname-1 trigger-revalidation",
+      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/custom_hostnames/744067de-e1c7-4598-953f-cce124e6d54d"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "created_at": "2026-12-16T01:20:22.883328Z",
+          "hostname": "monk-test-custom-hostname.sonaric.xyz",
+          "id": "744067de-e1c7-4598-953f-cce124e6d54d",
+          "ownership_verification": {
+            "name": "_cf-custom-hostname.monk-test-custom-hostname.sonaric.xyz",
+            "type": "txt",
+            "value": "416ac1c4-f739-4d62-b320-d22edbac0183"
+          },
+          "ownership_verification_http": {
+            "http_body": "416ac1c4-f739-4d62-b320-d22edbac0183",
+            "http_url": "http://monk-test-custom-hostname.sonaric.xyz/.well-known/cf-custom-hostname-challenge/744067de-e1c7-4598-953f-cce124e6d54d"
+          },
+          "ssl": {
+            "bundle_method": "ubiquitous",
+            "certificate_authority": "ssl_com",
+            "dcv_delegation_records": [
+              {
+                "cname": "_acme-challenge.monk-test-custom-hostname.sonaric.xyz",
+                "cname_target": "monk-test-custom-hostname.sonaric.xyz.b2699e6de340a414.dcv.cloudflare.com"
+              }
+            ],
+            "id": "ce5d1263-472e-4cfe-802e-bf7acd29cc07",
+            "method": "txt",
+            "settings": {
+              "min_tls_version": "1.2"
+            },
+            "status": "pending_validation",
+            "type": "dv",
+            "validation_records": [
+              {
+                "status": "pending",
+                "txt_name": "_acme-challenge.monk-test-custom-hostname.sonaric.xyz",
+                "txt_value": "wA4xk_x8veoSdUBYXWbi-JOgO8SOUYaC5gZ1cZdOxlA"
+              },
+              {
+                "status": "pending",
+                "txt_name": "_acme-challenge.monk-test-custom-hostname.sonaric.xyz",
+                "txt_value": "-bdHGnm5Pcec_vq0nEv-TfpeFSkNRlMs9gu92CX5k64"
+              }
+            ],
+            "wildcard": false
+          },
+          "status": "pending",
+          "verification_errors": [
+            "fallback origin is not active yet"
+          ]
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-custom-hostname-1 get-info",
+      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/custom_hostnames/744067de-e1c7-4598-953f-cce124e6d54d"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [
+          {
+            "created_at": "2026-12-16T01:20:22.883328Z",
+            "hostname": "monk-test-custom-hostname.sonaric.xyz",
+            "id": "744067de-e1c7-4598-953f-cce124e6d54d",
+            "ownership_verification": {
+              "name": "_cf-custom-hostname.monk-test-custom-hostname.sonaric.xyz",
+              "type": "txt",
+              "value": "416ac1c4-f739-4d62-b320-d22edbac0183"
+            },
+            "ownership_verification_http": {
+              "http_body": "416ac1c4-f739-4d62-b320-d22edbac0183",
+              "http_url": "http://monk-test-custom-hostname.sonaric.xyz/.well-known/cf-custom-hostname-challenge/744067de-e1c7-4598-953f-cce124e6d54d"
+            },
+            "ssl": {
+              "bundle_method": "ubiquitous",
+              "certificate_authority": "ssl_com",
+              "dcv_delegation_records": [
+                {
+                  "cname": "_acme-challenge.monk-test-custom-hostname.sonaric.xyz",
+                  "cname_target": "monk-test-custom-hostname.sonaric.xyz.b2699e6de340a414.dcv.cloudflare.com"
+                }
+              ],
+              "id": "ce5d1263-472e-4cfe-802e-bf7acd29cc07",
+              "method": "txt",
+              "settings": {
+                "min_tls_version": "1.2"
+              },
+              "status": "pending_validation",
+              "type": "dv",
+              "validation_records": [
+                {
+                  "status": "pending",
+                  "txt_name": "_acme-challenge.monk-test-custom-hostname.sonaric.xyz",
+                  "txt_value": "wA4xk_x8veoSdUBYXWbi-JOgO8SOUYaC5gZ1cZdOxlA"
+                },
+                {
+                  "status": "pending",
+                  "txt_name": "_acme-challenge.monk-test-custom-hostname.sonaric.xyz",
+                  "txt_value": "-bdHGnm5Pcec_vq0nEv-TfpeFSkNRlMs9gu92CX5k64"
+                }
+              ],
+              "wildcard": false
+            },
+            "status": "pending",
+            "verification_errors": [
+              "fallback origin is not active yet"
+            ]
+          }
+        ],
+        "result_info": {
+          "count": 1,
+          "page": 1,
+          "per_page": 5,
+          "total_count": 1,
+          "total_pages": 1
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-custom-hostname-1 costs",
+      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/custom_hostnames?per_page=5"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "DELETE",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "created_at": "2026-12-16T01:20:22.883328Z",
+          "id": "744067de-e1c7-4598-953f-cce124e6d54d",
+          "ssl": null
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-custom-hostname-1 purge",
+      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/custom_hostnames/744067de-e1c7-4598-953f-cce124e6d54d"
+    }
+  ],
+  "recorded": "2026-12-16T01:20:20Z",
+  "vars": {
+    "CLOUDFLARE_TEST_ZONE": "sonaric.xyz"
+  }
+}
