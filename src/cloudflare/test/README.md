@@ -72,19 +72,37 @@ monk entity test --explore --update src/cloudflare   # accept, then commit fault
 
 ## YAML stack test (Monk daemon)
 
-`stack-template.yaml` and `stack-integration.test.yaml` remain for runs
-against a Monk daemon with the monkec test runner. They create real
-resources in the test zone. The package builds with `monk entity build`, not
-monkec, so build and load it first:
+`stack-template.yaml` and `stack-integration.test.yaml` run every entity
+against a Monk daemon and the real Cloudflare API, in the test zone, and
+delete everything at the end. `MANIFEST` here loads the template and uploads
+`worker/` as the `monk-test-worker` blob that `cloudflare-workers-deployment`
+deploys with wrangler in a Monk task, with one nginx container (Workers Paid
+plan). Build and load the package first; it builds with
+`monk entity build`, not monkec:
 
 ```bash
 monk entity build --out ./dist ./src/cloudflare
 monk load dist/cloudflare/MANIFEST
 set -a; . src/cloudflare/test/.env; set +a
-MONK_SOCKET=tcp://127.0.0.1:2137 INPUT_DIR=./src/cloudflare/ ./monkec.sh test --verbose
+printf %s "$CLOUDFLARE_API_TOKEN" | monk secrets add -g cloudflare-api-token
+printf %s "$CLOUDFLARE_ACCOUNT_ID" | monk secrets add -g cloudflare-account-id
+printf %s monk-test-secret-value | monk secrets add -g cloudflare-test-worker-secret
+monk load src/cloudflare/test/MANIFEST
+monk run -l cloudflare-test/stack
+# ... the steps in stack-integration.test.yaml, then:
+monk delete --force cloudflare-test/stack
 ```
 
-The test maps `cloudflare-api-token` and `cloudflare-account-id` to
-`$CLOUDFLARE_API_TOKEN` and `$CLOUDFLARE_ACCOUNT_ID` in its `secrets`
-section. The stack adopts the test zone (`adopt: true`), so it never changes
-or deletes it.
+Or with the monkec test runner, where it works (its container is amd64
+only): `MONK_SOCKET=tcp://127.0.0.1:2137 INPUT_DIR=./src/cloudflare/ ./monkec.sh test --verbose`.
+
+The stack adopts the test zone (`adopt: true`), so it never changes or
+deletes it. A tunnel hostname is configured but no connector runs, so it
+answers 530.
+
+Hyperdrive is opt-in, in `cloudflare-test/hyperdrive-stack`: Cloudflare
+connects to the database when the config is made and requires TLS, so it
+needs a Postgres reachable from the internet. Store its address and login in
+the `cloudflare-test-db-host`, `cloudflare-test-db-name`,
+`cloudflare-test-db-user` and `cloudflare-test-db-password` secrets, then
+`monk run -l cloudflare-test/hyperdrive-stack`.
