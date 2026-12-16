@@ -1,0 +1,53 @@
+namespace: cloudflare-kv-example
+
+# A Workers KV namespace, bound to a Worker deployed with
+# cloudflare/wrangler-deploy.
+#
+#   monk do cloudflare-kv-example/cache/put-key key=greeting value=hello
+#   monk do cloudflare-kv-example/cache/get-key key=greeting
+#   monk do cloudflare-kv-example/cache/list-keys prefix=gr
+#   monk do cloudflare-kv-example/cache/delete-key key=greeting
+#   monk do cloudflare-kv-example/cache/get-cost-estimate
+#
+# Prerequisite for the deploy: the built Worker bundle in a Monk blob:
+#   monk blobs store --name worker /path/to/bundled-worker
+
+cache:
+  defines: cloudflare/cloudflare-kv-namespace
+  name: my-app-cache
+  # account_id is read from the cloudflare-account-id secret when left out
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+  services:
+    data:
+      protocol: custom
+
+deploy:
+  defines: runnable
+  inherits: cloudflare/wrangler-deploy
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+  variables:
+    source-path: worker
+    script-name: my-app-worker
+    worker-main: src/index.js
+    compatibility-date: "2025-04-01"
+    # The Worker reads the namespace as env.CACHE.
+    bindings-json: <- `{"kv":[{"name":"CACHE","namespace_id":"${connection-target("cache") entity-state get-member("id")}"}]}`
+  connections:
+    cache:
+      runnable: cloudflare-kv-example/cache
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - cloudflare-kv-example/cache
+      timeout: 60
+
+stack:
+  defines: group
+  members:
+    - cloudflare-kv-example/cache
+    - cloudflare-kv-example/deploy

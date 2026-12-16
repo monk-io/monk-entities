@@ -1,0 +1,271 @@
+{
+  "interactions": [
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [
+          {
+            "id": "f2692f4679014e8d8f08169386249191",
+            "supports_url_encoding": true,
+            "title": "platform_uptime"
+          }
+        ],
+        "result_info": {
+          "count": 1,
+          "page": 1,
+          "per_page": 100,
+          "total_count": 1,
+          "total_pages": 1
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-kv-namespace-1 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/storage/kv/namespaces?per_page=100\u0026page=1"
+    },
+    {
+      "body": {
+        "title": "monk-test-kv"
+      },
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "POST",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "id": "b9b203c93e8b4b899120c022a5d8cbe9",
+          "supports_url_encoding": true,
+          "title": "monk-test-kv"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-kv-namespace-1 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/storage/kv/namespaces"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "id": "b9b203c93e8b4b899120c022a5d8cbe9",
+          "supports_url_encoding": true,
+          "title": "monk-test-kv"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-kv-namespace-1 check-readiness",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/storage/kv/namespaces/b9b203c93e8b4b899120c022a5d8cbe9"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "id": "b9b203c93e8b4b899120c022a5d8cbe9",
+          "supports_url_encoding": true,
+          "title": "monk-test-kv"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-kv-namespace-1 update",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/storage/kv/namespaces/b9b203c93e8b4b899120c022a5d8cbe9"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "id": "b9b203c93e8b4b899120c022a5d8cbe9",
+          "supports_url_encoding": true,
+          "title": "monk-test-kv"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-kv-namespace-1 update",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/storage/kv/namespaces/b9b203c93e8b4b899120c022a5d8cbe9"
+    },
+    {
+      "body": {
+        "title": "monk-test-kv-renamed"
+      },
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "PUT",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "id": "b9b203c93e8b4b899120c022a5d8cbe9",
+          "supports_url_encoding": true,
+          "title": "monk-test-kv-renamed"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-kv-namespace-1 update",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/storage/kv/namespaces/b9b203c93e8b4b899120c022a5d8cbe9"
+    },
+    {
+      "body": [
+        {
+          "key": "greeting",
+          "value": "hello from monk"
+        }
+      ],
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "PUT",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "successful_key_count": 1,
+          "unsuccessful_keys": []
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-kv-namespace-1 put-key",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/storage/kv/namespaces/b9b203c93e8b4b899120c022a5d8cbe9/bulk"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/octet-stream"
+      },
+      "method": "GET",
+      "response": "hello from monk",
+      "status": 200,
+      "step": "cloudflare-kv-namespace-1 get-key",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/storage/kv/namespaces/b9b203c93e8b4b899120c022a5d8cbe9/values/greeting"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [
+          {
+            "name": "greeting"
+          }
+        ],
+        "result_info": {
+          "count": 1,
+          "cursor": ""
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-kv-namespace-1 list-keys",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/storage/kv/namespaces/b9b203c93e8b4b899120c022a5d8cbe9/keys?limit=100"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "DELETE",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": null,
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-kv-namespace-1 delete-key",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/storage/kv/namespaces/b9b203c93e8b4b899120c022a5d8cbe9/values/greeting"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "id": "b9b203c93e8b4b899120c022a5d8cbe9",
+          "supports_url_encoding": true,
+          "title": "monk-test-kv-renamed"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-kv-namespace-1 get-info",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/storage/kv/namespaces/b9b203c93e8b4b899120c022a5d8cbe9"
+    },
+    {
+      "body": {
+        "query": "query($account: String!, $id: String!, $from: Date!, $to: Date!) {\n  viewer { accounts(filter: {accountTag: $account}) {\n    ops: kvOperationsAdaptiveGroups(limit: 20, filter: {namespaceId: $id, date_geq: $from, date_leq: $to}) { sum { requests } dimensions { actionType } }\n    storage: kvStorageAdaptiveGroups(limit: 1, filter: {namespaceId: $id, date_geq: $from, date_leq: $to}, orderBy: [date_DESC]) { max { byteCount keyCount } dimensions { date } }\n  } }\n}",
+        "variables": {
+          "account": "0123456789abcdef0123456789abcdef",
+          "from": "2026-11-16",
+          "id": "b9b203c93e8b4b899120c022a5d8cbe9",
+          "to": "2026-12-16"
+        }
+      },
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "POST",
+      "response": {
+        "data": {
+          "viewer": {
+            "accounts": [
+              {
+                "ops": [],
+                "storage": []
+              }
+            ]
+          }
+        },
+        "errors": null
+      },
+      "status": 200,
+      "step": "cloudflare-kv-namespace-1 costs",
+      "url": "https://api.cloudflare.com/client/v4/graphql"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "DELETE",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": null,
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-kv-namespace-1 purge",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/storage/kv/namespaces/b9b203c93e8b4b899120c022a5d8cbe9"
+    }
+  ],
+  "recorded": "2026-12-16T01:17:48Z"
+}
