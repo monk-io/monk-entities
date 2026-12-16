@@ -96,7 +96,7 @@ export class CloudflareDNSRecord extends CloudflareEntity<CloudflareDNSRecordDef
   override create(): void {
     if (!this.state.id && this.state.record_id) this.state.id = this.state.record_id;
     const zoneId = this.resolveZone(this.definition.zone_id, this.definition.zone_name);
-    const name = this.fullName(this.definition.name, this.definition.zone_name);
+    const name = this.qualifiedName(this.definition.name, this.definition.zone_id, this.definition.zone_name);
     const what = `DNS record ${this.definition.record_type} ${name}`;
     const { resource, existing } = ensureOwned<DnsRecord>({
       find: () => this.findRecord(zoneId, name),
@@ -116,7 +116,7 @@ export class CloudflareDNSRecord extends CloudflareEntity<CloudflareDNSRecordDef
   }
 
   override update(): void {
-    const name = this.fullName(this.definition.name, this.definition.zone_name);
+    const name = this.qualifiedName(this.definition.name, this.definition.zone_id, this.definition.zone_name);
     if (leaveAdopted(this.state.existing, `DNS record ${this.definition.record_type} ${name}`, "update")) return;
     const zoneId = this.resolveZone(this.definition.zone_id, this.definition.zone_name);
     if (this.state.id && this.state.zone_id && this.state.zone_id !== zoneId) {

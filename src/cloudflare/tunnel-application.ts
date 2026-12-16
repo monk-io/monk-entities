@@ -262,7 +262,7 @@ export class CloudflareTunnelApplication extends CloudflareEntity<
   }
 
   private hostname(): string {
-    return this.fullName(this.definition.hostname, this.definition.zone_name);
+    return this.qualifiedName(this.definition.hostname, this.definition.zone_id, this.definition.zone_name);
   }
 
   /** The zone the CNAME goes in, or undefined when the definition names none. */
