@@ -35,10 +35,11 @@ test("a toolbelt goes through its lifecycle, each change a new version", (t) => 
     expectUnset(b.state.reference);
 });
 
-test("a toolbelt that existed before is used, not changed, and left in place", (t) => {
+test("a toolbelt someone else made is refused, and with adopt: true used, not changed, and left in place", (t) => {
     const api = fake(t);
     addToolbelt(api.state, "search-tools", ["exa_web_fetch@1"], "2026-01-01T00:00:00Z");
-    const b = toolbelt(t);
+    expect(() => toolbelt(t).create()).toThrow(/toolbelt search-tools exists already and was not created by this entity; set adopt: true/);
+    const b = toolbelt(t, { adopt: true });
     b.create();
     expect(b.state.existing).toBe(true);
     expect(b.state.reference).toBe("toolbelt:search-tools@1");
@@ -146,18 +147,15 @@ test("a 403 from the action gateway is not retried", (t) => {
     expect(t.http.requests().filter((r) => /^POST \S*\/action-gateway\/toolbelts /.test(r))).toHaveLength(1);
 }, { explore: false }); // expects the create to fail
 
-test("an adopted toolbelt deleted outside Monk, its re-create's answer lost, is the entity's own and deleted", (t) => {
+test("an adopted toolbelt deleted outside Monk isn't made again: it was never the entity's", (t) => {
     const api = fake(t);
     addToolbelt(api.state, "search-tools", ["exa_web_fetch@1"], "2026-01-01T00:00:00Z");
-    const b = toolbelt(t);
+    const b = toolbelt(t, { adopt: true });
     b.create();
     expect(b.state.existing).toBe(true);
     api.state.toolbelts.get("search-tools").deleted = true;
-    api.fault("POST /action-gateway/toolbelts", "lost", { times: 1 });
-    api.fault("GET /action-gateway/toolbelts/:name", 400, { times: 3, after: 2 });
     b.update();
-    expect(b.state.create_sent ?? undefined).toBeDefined();
-    expectUnset(b.state.existing);
-    b.waitDeleted();
-    expect(api.state.toolbelts.get("search-tools").deleted).toBe(true);
-}, { explore: false }); // injects its own faults
+    expect(b.state.existing).toBe(true);
+    b.delete();
+    expect(t.http.requests().filter((r) => /^(POST|PUT|PATCH|DELETE) /.test(r))).toHaveLength(0);
+}, { explore: false }); // only reads

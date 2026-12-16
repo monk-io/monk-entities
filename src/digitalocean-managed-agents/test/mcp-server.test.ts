@@ -120,10 +120,11 @@ test("an MCP server registration whose answer and lookups are lost is found by t
     expect(api.state.mcp.size).toBe(0);
 }, { explore: false }); // injects its own faults
 
-test("an MCP server that existed before is used, not changed, and left in place", (t) => {
+test("an MCP server someone else registered is refused, and with adopt: true used, not changed, and left in place", (t) => {
     const api = fake(t);
     addServer(api.state, "docs", "https://mcp.example.com/mcp", "2026-01-01T00:00:00Z");
-    const m = server(t);
+    expect(() => server(t).create()).toThrow(/MCP server docs exists already and was not created by this entity; set adopt: true/);
+    const m = server(t, { adopt: true });
     m.create();
     expect(m.state.existing).toBe(true);
     m.waitReady();
@@ -226,18 +227,16 @@ test("a key changed while a lost registration is pending is said to need a new r
     expectNoSecrets([...m.output, JSON.stringify(m.state)]);
 }, { explore: false }); // injects its own faults
 
-test("an adopted MCP server deleted outside Monk, its registration's answer lost, is the entity's own and deleted", (t) => {
+test("an adopted MCP server deleted outside Monk isn't registered again: it was never the entity's", (t) => {
     const api = fake(t);
     addServer(api.state, "docs", "https://mcp.example.com/mcp", "2026-01-01T00:00:00Z");
-    const m = server(t);
+    const m = server(t, { adopt: true });
     m.create();
     expect(m.state.existing).toBe(true);
     api.state.mcp.delete("docs");
-    api.fault("POST /action-gateway/mcp-servers", "lost", { times: 1 });
-    api.fault("GET /action-gateway/mcp-servers/:ref", 400, { times: 3, after: 2 });
     m.update();
-    expect(m.state.create_sent ?? undefined).toBeDefined();
-    expectUnset(m.state.existing);
-    m.waitDeleted();
+    expect(m.state.existing).toBe(true);
+    m.delete();
     expect(api.state.mcp.size).toBe(0);
-}, { explore: false }); // injects its own faults
+    expect(t.http.requests().filter((r) => /^(POST|PUT|PATCH|DELETE) /.test(r))).toHaveLength(0);
+}, { explore: false }); // only reads

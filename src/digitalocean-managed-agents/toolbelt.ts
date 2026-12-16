@@ -1,8 +1,8 @@
 import cli from "cli";
 import { action, Args, MonkEntity } from "monkec/base";
-import { deleteIfExists, httpFailure } from "monkec/resilience";
-import { request, field, getOrNone, listPages, createOnce, findPending, clearPending, FindCreated } from "monkec/digitalocean";
-import { byName, compareOnEveryUpdate, requireId } from "./common.ts";
+import { deleteIfExists, httpFailure, leaveAdopted } from "monkec/resilience";
+import { request, field, getOrNone, listPages, findPending, clearPending, FindCreated } from "monkec/digitalocean";
+import { byName, compareOnEveryUpdate, ownedOnce, requireId } from "./common.ts";
 
 export interface ToolbeltDefinition {
     /** @description Toolbelt name, unique among the team's active toolbelts: a-z, 0-9, _ and -, starting with a letter, at most 64 (search is reserved) */
@@ -13,7 +13,16 @@ export interface ToolbeltDefinition {
     toolbelt_description?: string;
     /** @description Catalog tool slugs (<provider>_<name>), each optionally pinned as <slug>@<version>; the toolbelt holds exactly these */
     tools?: string[];
+    /** @description Use a toolbelt of this name that someone else made, as it is: Monk never changes or deletes it. Without it, such a toolbelt is refused */
+    adopt?: boolean;
 }
+
+// ownership: state-only. A toolbelt carries no tags; its description could
+// hold a marker, but it is the definition's toolbelt_description, set once
+// at create and never changeable, so a toolbelt with the definition's name
+// found before the create is someone else's (refused unless adopt: true),
+// and only one this entity's state records, or one a create whose answer
+// was lost made since it was sent, is its own.
 
 export interface ToolbeltState {
     /** @description Toolbelt name */
@@ -54,8 +63,9 @@ function parse(entry: string): { slug: string; version?: string } {
  * added again with the new pin, which must be the tool's current released
  * version (checked first, so a refused pin changes nothing). The display name and
  * description are kept by every version and can't be changed. A toolbelt
- * with the same name that existed before is used, never changed, and left
- * in place on delete.
+ * with the same name that someone else made is refused unless the
+ * definition sets adopt: true; then it is used, never changed, and left in
+ * place on delete.
  *
  * ## Secrets
  * - Reads: none (authenticated via DigitalOcean provider)
@@ -107,9 +117,12 @@ export class Toolbelt extends MonkEntity<ToolbeltDefinition, ToolbeltState> {
         const body: any = { name: d.name, tools: this.wanted().map((t) => (t.version ? `${t.slug}@${t.version}` : t.slug)) };
         if (d.display_name != null) body.display_name = d.display_name;
         if (d.toolbelt_description != null) body.description = d.toolbelt_description;
-        const made = createOnce(this.state, {
+        const made = ownedOnce(this.state, {
             what: `toolbelt ${d.name}`,
             ...this.lookup(),
+            owner: this.path,
+            adopt: d.adopt,
+            ownedBefore: !!this.state.name && !this.state.existing,
             post: () => field(request("POST", BASE, body), "toolbelt", "POST", BASE),
         });
         if (made.pending) return;
@@ -117,11 +130,12 @@ export class Toolbelt extends MonkEntity<ToolbeltDefinition, ToolbeltState> {
         this.record(made.resource);
         this.state.existing = adopted ? true : undefined;
         cli.output(adopted
-            ? `Toolbelt ${d.name} existed already; it is used as it is, and left in place on delete`
+            ? `Toolbelt ${d.name} existed already; it is used as it is (adopt: true), and left in place on delete`
             : `Created toolbelt ${this.state.reference}`);
     }
 
     override update(): void {
+        if (leaveAdopted(this.state.existing, `toolbelt ${this.state.name}`, "update")) return;
         if (this.state.create_sent != null && !this.state.name) {
             this.create();
             if (this.state.create_sent != null || !this.state.name) return;
@@ -142,10 +156,6 @@ export class Toolbelt extends MonkEntity<ToolbeltDefinition, ToolbeltState> {
             return;
         }
         this.record(current);
-        if (this.state.existing) {
-            cli.output(`Toolbelt ${d.name} existed before; it is not changed`);
-            return;
-        }
         if (d.display_name != null && (current.display_name || "") !== d.display_name) {
             throw new Error(`A toolbelt's display_name can't change (it is "${current.display_name || ""}"); delete it and create it again`);
         }
@@ -235,6 +245,10 @@ export class Toolbelt extends MonkEntity<ToolbeltDefinition, ToolbeltState> {
     }
 
     override delete(): void {
+        if (leaveAdopted(this.state.existing, `toolbelt ${this.state.name}`, "delete")) {
+            this.clear();
+            return;
+        }
         if (!this.state.name) {
             // A create whose answer was lost, looked for a while (a name is
             // unique among active toolbelts: there is at most one).
@@ -243,8 +257,6 @@ export class Toolbelt extends MonkEntity<ToolbeltDefinition, ToolbeltState> {
         }
         if (!this.state.name) {
             cli.output("No toolbelt to delete");
-        } else if (this.state.existing) {
-            cli.output(`Leaving toolbelt ${this.state.name} in place: it existed before`);
         } else {
             const gone = !deleteIfExists(() => request("DELETE", `${BASE}/${this.state.name}`));
             cli.output(gone ? `Toolbelt ${this.state.name} not found (already deleted)` : `Deleted toolbelt ${this.state.name}`);

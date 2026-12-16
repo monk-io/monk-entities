@@ -64,12 +64,13 @@ test("a failed build fails the readiness check with the build's error", (t) => {
     expect(() => tp.waitReady()).toThrow(/failed to build: image not found/);
 }, { explore: false }); // expects the readiness check to throw
 
-test("a template that existed before is used, not rebuilt, and left in place", (t) => {
+test("a template someone else made is refused, and with adopt: true used, not rebuilt, and left in place", (t) => {
     const api = fake(t);
     const first = template(t);
     first.create();
     first.waitReady();
-    const tp = template(t);
+    expect(() => template(t).create()).toThrow(/template agent-base exists already and was not created by this entity; set adopt: true/);
+    const tp = template(t, { adopt: true });
     tp.create();
     expect(tp.state.existing).toBe(true);
     tp.redefine({ ...tp.definition, source_oci_ref: "registry.digitalocean.com/other/image:2" });

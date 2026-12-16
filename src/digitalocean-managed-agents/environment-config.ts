@@ -1,8 +1,8 @@
 import cli from "cli";
 import { action, Args, MonkEntity } from "monkec/base";
-import { deleteIfExists, httpFailure } from "monkec/resilience";
+import { deleteIfExists, httpFailure, leaveAdopted } from "monkec/resilience";
 import { request, field, getOrNone, listPages, createOnce, findPending, clearPending, FindCreated } from "monkec/digitalocean";
-import { byName, compareOnEveryUpdate, digest, forgetDigestKey, requireId, withSecrets } from "./common.ts";
+import { byName, compareOnEveryUpdate, digest, forgetDigestKey, ownedOnce, requireId, withSecrets } from "./common.ts";
 
 export interface EnvironmentConfigDefinition {
     /** @description Config name, unique (ignoring case) among the team's active configs: letters, digits, ., _ and -, at most 64, not ending in --r<n> (revisions' names) */
@@ -22,7 +22,16 @@ export interface EnvironmentConfigDefinition {
      * key is kept in state
      */
     digest_key_secret_ref?: string;
+    /** @description Use an active config of this name that someone else made, as it is: Monk never revises or deletes it. Without it, such a config is refused */
+    adopt?: boolean;
 }
+
+// ownership: state-only. A config carries no tags or free-text field (its
+// manifest is the definition's, and content-hashed), so an active config
+// with the definition's name found before the create is someone else's
+// (refused unless adopt: true), and only the configs this entity's state
+// records, or one a create whose answer was lost made since it was sent,
+// are its own. A revision is made under a name checked free first.
 
 export interface EnvironmentConfigState {
     /** @description ID of the current Environment Config; sessions are created from it */
@@ -83,7 +92,9 @@ function escapeRe(s: string): string {
  * configs, so a revision takes the defined name if no active config holds
  * it, else `<name>--r<n>` with the lowest n no active config holds (a
  * defined name can't end in `--r<n>`, so no other entity's config is named
- * like a revision). A config
+ * like a revision). An active config with the defined name that someone
+ * else made is refused unless the definition sets adopt: true; then it is
+ * used, never revised, and left in place on delete. A config
  * that still has active sessions can't be deleted: it is kept, and deleted
  * later by the readiness check, an update or delete.
  *
@@ -178,11 +189,14 @@ export class EnvironmentConfig extends MonkEntity<EnvironmentConfigDefinition, E
         // A pending create is looked for (and sent again) under its name.
         const name = this.state.create_sent != null && this.state.pending_name ? this.state.pending_name : this.definition.name;
         const { body, secrets, content } = this.body(name);
-        const made = createOnce(this.state, {
+        const made = ownedOnce(this.state, {
             what: `Environment Config ${name}`,
             ...this.lookup(name),
             post: () => this.post(body, secrets),
             digest: content,
+            owner: this.path,
+            adopt: this.definition.adopt,
+            ownedBefore: !!this.state.config_id && !this.state.existing,
         });
         if (made.pending) {
             this.state.pending_name = name;
@@ -193,7 +207,7 @@ export class EnvironmentConfig extends MonkEntity<EnvironmentConfigDefinition, E
         this.state.existing = made.adopted ? true : undefined;
         if (made.adopted) {
             this.state.manifest_digest = undefined;
-            cli.output(`Environment Config ${name} existed already; it is used as it is, and left in place on delete`);
+            cli.output(`Environment Config ${name} existed already; it is used as it is (adopt: true), and left in place on delete`);
         } else {
             // What was sent: a definition changed since a lost create was
             // sent is made by the next update.
@@ -203,7 +217,8 @@ export class EnvironmentConfig extends MonkEntity<EnvironmentConfigDefinition, E
     }
 
     override update(): void {
-        if (this.state.create_sent != null && !this.state.existing) {
+        if (leaveAdopted(this.state.existing, `Environment Config ${this.state.config_name}`, "update")) return;
+        if (this.state.create_sent != null) {
             // Resolved first: found, it is the current config (whatever
             // happened to the one it replaces); absent, it is sent again.
             this.create();
@@ -223,10 +238,6 @@ export class EnvironmentConfig extends MonkEntity<EnvironmentConfigDefinition, E
             return;
         }
         this.record(current);
-        if (this.state.existing) {
-            cli.output(`Environment Config ${this.state.config_name} existed before; it is not changed`);
-            return;
-        }
         const { content } = this.body(this.definition.name);
         if (content === this.state.manifest_digest && this.ours(current.name || "")) {
             cli.output(`Environment Config ${this.state.config_name} is up to date`);
@@ -339,22 +350,23 @@ export class EnvironmentConfig extends MonkEntity<EnvironmentConfigDefinition, E
     }
 
     override delete(): void {
-        if (this.state.existing) {
-            cli.output(`Leaving Environment Config ${this.state.config_name} in place: it existed before`);
-        } else {
-            const name = this.state.pending_name;
-            // Every config a create whose answer was lost made, looked for a
-            // while: what isn't found now is left behind.
-            if (name) for (const lost of findPending(this.state, this.lookup(name), { looks: 9, delayMs: 10000 })) this.retire(lost.id);
-            const ids = [...this.retired(), ...(this.state.config_id ? [this.state.config_id] : [])];
-            if (ids.length === 0) cli.output("No Environment Config to delete");
-            for (const id of ids) {
-                this.deleteConfig(id);
-                if (id === this.state.config_id) this.state.config_id = undefined;
-                this.setRetired(this.retired().filter((x) => x !== id));
-            }
-            if (ids.length > 0) cli.output(`Deleted Environment Config ${this.state.config_name || name}`);
+        if (leaveAdopted(this.state.existing, `Environment Config ${this.state.config_name}`, "delete")) {
+            this.clear();
+            forgetDigestKey(this.state);
+            return;
         }
+        const name = this.state.pending_name;
+        // Every config a create whose answer was lost made, looked for a
+        // while: what isn't found now is left behind.
+        if (name) for (const lost of findPending(this.state, this.lookup(name), { looks: 9, delayMs: 10000 })) this.retire(lost.id);
+        const ids = [...this.retired(), ...(this.state.config_id ? [this.state.config_id] : [])];
+        if (ids.length === 0) cli.output("No Environment Config to delete");
+        for (const id of ids) {
+            this.deleteConfig(id);
+            if (id === this.state.config_id) this.state.config_id = undefined;
+            this.setRetired(this.retired().filter((x) => x !== id));
+        }
+        if (ids.length > 0) cli.output(`Deleted Environment Config ${this.state.config_name || name}`);
         this.clear();
         forgetDigestKey(this.state);
     }

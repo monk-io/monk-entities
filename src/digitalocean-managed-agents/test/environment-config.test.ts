@@ -58,17 +58,18 @@ test("an update that changes nothing makes no config", (t) => {
     expect(c.output.join("\n")).toContain("up to date");
 }, { explore: false }); // makes the lifecycle test's requests, explored there
 
-test("an Environment Config that existed before is used, not changed, and left in place", (t) => {
+test("an Environment Config someone else made is refused, and with adopt: true used, not changed, and left in place", (t) => {
     const api = fake(t);
     const other = addConfig(api.state, "support-agent", "runtime: {adapter: opencode}\n", "2026-01-01T00:00:00Z");
-    const c = config(t);
+    expect(() => config(t).create()).toThrow(/Environment Config support-agent exists already and was not created by this entity; set adopt: true/);
+    const c = config(t, { adopt: true });
     c.create();
     expect(c.state.config_id).toBe(other.id);
     expect(c.state.existing).toBe(true);
     c.redefine({ ...c.definition, manifest_yaml: MANIFEST.replace("opencode", "codex") });
     c.update();
     expect(posts(api.state, "POST /harness-runtime/configs").length).toBe(0);
-    expect(c.output.join("\n")).toContain("it is not changed");
+    expect(c.output.join("\n")).toContain("was adopted (adopt: true); Monk doesn't update it");
     c.waitDeleted();
     expect(active(api.state).map((x) => x.id)).toEqual([other.id]);
     expectUnset(c.state.existing);
@@ -143,7 +144,7 @@ test("a config is found by name across pages", (t) => {
     const api = fake(t);
     for (let i = 0; i < 130; i++) addConfig(api.state, `support-agent-${i}`, "x: 1\n");
     const other = addConfig(api.state, "Support-Agent", "x: 1\n", "2026-01-01T00:00:00Z");
-    const c = config(t);
+    const c = config(t, { adopt: true });
     c.create();
     expect(c.state.config_id).toBe(other.id);
     expect(c.state.existing).toBe(true);
@@ -420,21 +421,19 @@ test("a 403 that stays fails the create, after the retries", (t) => {
     expect(t.http.requests().filter((r) => /^POST \S*\/harness-runtime\/configs /.test(r))).toHaveLength(6);
 }, { explore: false }); // expects the create to fail
 
-test("an adopted config deleted outside Monk, its re-create's answer lost, is the entity's own and deleted", (t) => {
+test("an adopted config deleted outside Monk isn't made again: it was never the entity's", (t) => {
     const api = fake(t);
     const other = addConfig(api.state, "support-agent", "runtime: {adapter: opencode}\n", "2026-01-01T00:00:00Z");
-    const c = config(t);
+    const c = config(t, { adopt: true });
     c.create();
     expect(c.state.existing).toBe(true);
     api.state.configs.get(other.id).deleted = true;
-    api.fault("POST /harness-runtime/configs", "lost", { times: 1 });
-    api.fault("GET /harness-runtime/configs", 400, { times: 3, after: 1 });
     c.update();
-    expect(c.state.create_sent ?? undefined).toBeDefined();
-    expectUnset(c.state.existing);
-    c.waitDeleted();
-    expect(active(api.state)).toHaveLength(0);
-}, { explore: false }); // injects its own faults
+    expect(posts(api.state, "POST /harness-runtime/configs")).toHaveLength(0);
+    expect(c.state.existing).toBe(true);
+    c.delete();
+    expect(t.http.requests().filter((r) => /^(POST|PUT|PATCH|DELETE) /.test(r))).toHaveLength(0);
+}, { explore: false }); // only reads
 
 test("digest_key_secret_ref keeps the digest key out of state for configs and MCP servers, and changes are still found", (t) => {
     const api = fake(t);

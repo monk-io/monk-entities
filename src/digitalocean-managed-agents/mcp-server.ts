@@ -1,8 +1,8 @@
 import cli from "cli";
 import { action, Args, MonkEntity } from "monkec/base";
-import { deleteIfExists } from "monkec/resilience";
-import { request, field, getOrNone, malformed, createOnce, findPending, clearPending, secretValue, FindCreated } from "monkec/digitalocean";
-import { byName, compareOnEveryUpdate, digest, forgetDigestKey, patchOnce, requireId } from "./common.ts";
+import { deleteIfExists, leaveAdopted } from "monkec/resilience";
+import { request, field, getOrNone, malformed, findPending, clearPending, secretValue, FindCreated } from "monkec/digitalocean";
+import { byName, compareOnEveryUpdate, digest, forgetDigestKey, ownedOnce, patchOnce, requireId } from "./common.ts";
 
 export interface McpServerDefinition {
     /** @description Server identifier, unique in the team: a-z, 0-9 and -, starting with a letter, at most 64; its tools are <server_ref>_<name>. Can't change */
@@ -40,7 +40,16 @@ export interface McpServerDefinition {
      * key is kept in state
      */
     digest_key_secret_ref?: string;
+    /** @description Use a server registered under this server_ref by someone else, as it is: Monk never changes or deletes it. Without it, such a server is refused */
+    adopt?: boolean;
 }
+
+// ownership: state-only. A server carries no tags; its description could
+// hold a marker, but it is the definition's server_description, shown on
+// the catalog card, so a server with the definition's server_ref found
+// before the registration is someone else's (refused unless adopt: true),
+// and only one this entity's state records, or one a registration whose
+// answer was lost made since it was sent, is its own.
 
 export interface McpServerState {
     /** @description Server identifier */
@@ -92,7 +101,8 @@ const REF = /^[a-z][a-z0-9-]{0,63}$/;
  * through the team's OAuth credential; a changed API key can't be applied
  * (DigitalOcean keeps a registered key), which every update says until
  * the server is registered again. A server with the same `server_ref`
- * that existed before is used, never changed, and left in place on
+ * that someone else registered is refused unless the definition sets
+ * adopt: true; then it is used, never changed, and left in place on
  * delete.
  *
  * ## Secrets
@@ -195,9 +205,12 @@ export class McpServer extends MonkEntity<McpServerDefinition, McpServerState> {
         const d = this.definition;
         const { body, secrets } = this.registration();
         if (d.server_description != null) body.description = d.server_description;
-        const made = createOnce(this.state, {
+        const made = ownedOnce(this.state, {
             what: `MCP server ${d.server_ref}`,
             ...this.lookup(),
+            owner: this.path,
+            adopt: d.adopt,
+            ownedBefore: !!this.state.server_ref && !this.state.existing,
             post: () => field(request("POST", BASE, body, { hide: Object.values(secrets) }), "mcpServer", "POST", BASE),
             digest: `${this.registrationDigest(body)}|${this.credentialDigest(secrets)}`,
         });
@@ -205,7 +218,7 @@ export class McpServer extends MonkEntity<McpServerDefinition, McpServerState> {
         this.record(made.resource);
         this.state.existing = made.adopted ? true : undefined;
         if (made.adopted) {
-            cli.output(`MCP server ${d.server_ref} existed already; it is used as it is, and left in place on delete`);
+            cli.output(`MCP server ${d.server_ref} existed already; it is used as it is (adopt: true), and left in place on delete`);
             return;
         }
         // What was sent: a secret rotated since a lost registration was
@@ -337,6 +350,7 @@ export class McpServer extends MonkEntity<McpServerDefinition, McpServerState> {
     }
 
     override update(): void {
+        if (leaveAdopted(this.state.existing, `MCP server ${this.state.server_ref}`, "update")) return;
         if (this.state.create_sent != null && !this.state.server_ref) {
             this.create();
             if (this.state.create_sent != null || !this.state.server_ref) return;
@@ -357,10 +371,6 @@ export class McpServer extends MonkEntity<McpServerDefinition, McpServerState> {
             return;
         }
         this.record(current);
-        if (this.state.existing) {
-            cli.output(`MCP server ${d.server_ref} existed before; it is not changed`);
-            return;
-        }
         const { body, secrets } = this.registration();
         if (current.endpoint !== d.endpoint || current.credentialRefSource !== body.credentialRefSource ||
             (this.state.registration_digest && this.registrationDigest(body) !== this.state.registration_digest)) {
@@ -424,6 +434,11 @@ export class McpServer extends MonkEntity<McpServerDefinition, McpServerState> {
     }
 
     override delete(): void {
+        if (leaveAdopted(this.state.existing, `MCP server ${this.state.server_ref}`, "delete")) {
+            this.clear();
+            forgetDigestKey(this.state);
+            return;
+        }
         if (!this.state.server_ref) {
             // A registration whose answer was lost, looked for a while (a
             // server_ref is unique: there is at most one).
@@ -432,8 +447,6 @@ export class McpServer extends MonkEntity<McpServerDefinition, McpServerState> {
         }
         if (!this.state.server_ref) {
             cli.output("No MCP server to delete");
-        } else if (this.state.existing) {
-            cli.output(`Leaving MCP server ${this.state.server_ref} in place: it existed before`);
         } else {
             const gone = !deleteIfExists(() => request("DELETE", `${BASE}/${this.state.server_ref}`));
             cli.output(gone ? `MCP server ${this.state.server_ref} not found (already deleted)` : `Deleted MCP server ${this.state.server_ref}`);

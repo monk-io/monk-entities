@@ -6,8 +6,10 @@
 import cli from "cli";
 import secret from "secret";
 import crypto from "crypto";
-import { isAmbiguous } from "monkec/resilience";
-import { request, field, getOrNone, madeSince, secretValue, storedSecret, removeSecret, FindCreated } from "monkec/digitalocean";
+import { isAmbiguous, ensureOwned } from "monkec/resilience";
+import {
+    request, field, getOrNone, madeSince, secretValue, storedSecret, removeSecret, createOnce, FindCreated, CreateOnce, Created, PendingCreate,
+} from "monkec/digitalocean";
 
 /**
  * Why every entity here overrides isIdempotentUpdateEnabled to return
@@ -34,6 +36,48 @@ export function requireId(id: string | undefined, what: string): string {
  */
 export function byName<T>(find: () => T | T[] | undefined | null, createdAt: (r: T) => string | undefined): FindCreated<T> {
     return { find, owned: (r, sentAt) => madeSince(createdAt(r), sentAt) };
+}
+
+/** What ownedOnce needs: createOnce's spec, and the adoption rule's settings. */
+export interface OwnedOnce<T> extends CreateOnce<T> {
+    /** The entity's path, for messages and the rule (none of these resources carries it). */
+    owner: string;
+    /** The definition's adopt: use a resource someone else made, as it is. */
+    adopt?: boolean;
+    /** State records the resource as the entity's own: made by an earlier version, before this rule. */
+    ownedBefore?: boolean;
+}
+
+/**
+ * createOnce under the adoption rule (doc/resilience.md, "Resources that
+ * exist already"). None of these resources can carry an owner marker, so
+ * ownership is state-only: a resource find finds before a create is sent
+ * is someone else's, refused (ForeignResourceError, which says adopt:
+ * true) unless the definition sets adopt, and then adopted (Created.adopted:
+ * never changed, left in place on delete); unless ownedBefore says it is
+ * the entity's. A create pending in state (state.create_sent) is left to
+ * createOnce, which takes as the entity's only one made since that create
+ * was sent; a create whose answer is lost is looked for the same way.
+ */
+export function ownedOnce<T>(state: PendingCreate, spec: OwnedOnce<T>): Created<T> {
+    let made: Created<T> | undefined;
+    const { resource, existing } = ensureOwned<any>({
+        what: spec.what,
+        owner: spec.owner,
+        adopt: spec.adopt,
+        ownedBefore: spec.ownedBefore,
+        find: () => {
+            if (state.create_sent != null) return undefined;
+            const r = spec.find();
+            return Array.isArray(r) ? r[0] : r;
+        },
+        create: () => {
+            made = createOnce(state, { ...spec, adopt: false });
+            return made.resource ?? null;
+        },
+    });
+    if (made) return made;
+    return { resource, adopted: existing, pending: false };
 }
 
 /** Whether a value sent shows in what the API answers: each field of an object, the whole of anything else. */

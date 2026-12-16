@@ -64,10 +64,11 @@ test("an OAuth client credential refuses changes the API can't make", (t) => {
     expectNoSecrets(c.output);
 }, { explore: false }); // makes the lifecycle test's requests, explored there
 
-test("a provider credential that existed before is used, not changed, and left in place", (t) => {
+test("a provider credential someone else made is refused, and with adopt: true used, not changed, and left in place", (t) => {
     const api = fake(t);
     const other = addCredential(api.state, "exa", "PRODUCTION KEY", "2026-01-01T00:00:00Z");
-    const c = credential(t);
+    expect(() => credential(t).create()).toThrow(/exists already and was not created by this entity; set adopt: true/);
+    const c = credential(t, { adopt: true });
     c.create();
     expect(c.state.id).toBe(other.id);
     expect(c.state.existing).toBe(true);

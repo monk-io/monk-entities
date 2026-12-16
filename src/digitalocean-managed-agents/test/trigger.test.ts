@@ -136,12 +136,13 @@ test("a trigger PATCH that failed midway is sent again unless the trigger shows 
     expect(made.prompt_template).toBe("Third.");
 }, { explore: false }); // injects its own faults
 
-test("a trigger that existed before is used, not changed, and left in place", (t) => {
+test("a trigger someone else made is refused, and with adopt: true used, not changed, and left in place", (t) => {
     const api = fake(t);
     const first = webhook(t, { webhook_secret_ref: "my-hook-secret" });
     first.create();
     first.waitReady();
-    const w = webhook(t);
+    expect(() => webhook(t).create()).toThrow(/trigger repo-hook exists already and was not created by this entity; set adopt: true/);
+    const w = webhook(t, { adopt: true });
     w.create();
     expect(w.state.existing).toBe(true);
     expect(w.state.trigger_id).toBe(first.state.trigger_id);

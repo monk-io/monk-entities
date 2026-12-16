@@ -1,8 +1,8 @@
 import cli from "cli";
 import { action, Args, MonkEntity } from "monkec/base";
-import { deleteIfExists } from "monkec/resilience";
-import { request, field, getOrNone, malformed, createOnce, findPending, clearPending, secretValue, FindCreated } from "monkec/digitalocean";
-import { byName, compareOnEveryUpdate, digest, forgetDigestKey, patchOnce, requireId } from "./common.ts";
+import { deleteIfExists, leaveAdopted } from "monkec/resilience";
+import { request, field, getOrNone, malformed, findPending, clearPending, secretValue, FindCreated } from "monkec/digitalocean";
+import { byName, compareOnEveryUpdate, digest, forgetDigestKey, ownedOnce, patchOnce, requireId } from "./common.ts";
 
 export interface ProviderCredentialDefinition {
     /** @description Provider slug from the tool catalog; can't change */
@@ -32,7 +32,16 @@ export interface ProviderCredentialDefinition {
      * key is kept in state
      */
     digest_key_secret_ref?: string;
+    /** @description Use a credential with this provider and display name that someone else made, as it is: Monk never changes or deletes it. Without it, such a credential is refused */
+    adopt?: boolean;
 }
+
+// ownership: state-only. A credential carries no tags or free-text field
+// (its display name is the definition's, and the key it is looked up by),
+// so one with the definition's provider and display name found before the
+// create is someone else's (refused unless adopt: true), and only one this
+// entity's state records, or one a create whose answer was lost made since
+// it was sent, is its own.
 
 export interface ProviderCredentialState {
     /** @description Credential ID, for a connection's credential.team_credential.credential_id */
@@ -83,8 +92,9 @@ const KINDS: Record<string, string> = {
  * never puts it in state or output. A changed secret value is sent as a
  * rotation (the credential keeps its ID and connections).
  *
- * A credential with the same provider and display name that existed
- * before is used, never changed, and left in place on delete.
+ * A credential with the same provider and display name that someone else
+ * made is refused unless the definition sets adopt: true; then it is used,
+ * never changed, and left in place on delete.
  *
  * ## Secrets
  * - Reads: `api_key_secret_ref` or `client_secret_ref`, `digest_key_secret_ref`
@@ -207,9 +217,12 @@ export class ProviderCredential extends MonkEntity<ProviderCredentialDefinition,
         if (this.params()) body.credential_parameters = this.params();
         if (d.reusable_by_team != null) body.reusable_by_team = d.reusable_by_team;
         if (d.redirect_url != null) body.redirect_url = d.redirect_url;
-        const made = createOnce(this.state, {
+        const made = ownedOnce(this.state, {
             what: `${d.provider} credential ${d.display_name}`,
             ...this.lookup(),
+            owner: this.path,
+            adopt: d.adopt,
+            ownedBefore: !!this.state.id && !this.state.existing,
             post: () => field(request("POST", BASE, body, { hide: this.secretsOf(material) }), "credential", "POST", BASE),
             digest: this.sentOf(material, body),
         });
@@ -217,7 +230,7 @@ export class ProviderCredential extends MonkEntity<ProviderCredentialDefinition,
         this.record(made.resource);
         this.state.existing = made.adopted ? true : undefined;
         if (made.adopted) {
-            cli.output(`The ${d.provider} credential ${d.display_name} existed already; it is used as it is, and left in place on delete`);
+            cli.output(`The ${d.provider} credential ${d.display_name} existed already; it is used as it is (adopt: true), and left in place on delete`);
             return;
         }
         // What was sent: a key rotated since a lost create was sent is sent
@@ -231,6 +244,7 @@ export class ProviderCredential extends MonkEntity<ProviderCredentialDefinition,
     }
 
     override update(): void {
+        if (leaveAdopted(this.state.existing, `the ${this.state.provider} credential ${this.state.display_name}`, "update")) return;
         if (this.state.create_sent != null && !this.state.id) {
             this.create();
             if (this.state.create_sent != null || !this.state.id) return;
@@ -248,10 +262,6 @@ export class ProviderCredential extends MonkEntity<ProviderCredentialDefinition,
             return;
         }
         this.record(current);
-        if (this.state.existing) {
-            cli.output(`The ${current.provider} credential ${current.display_name} existed before; it is not changed`);
-            return;
-        }
         const d = this.definition;
         if ((current.provider || "").toLowerCase() !== d.provider.toLowerCase()) {
             throw new Error(`A credential's provider can't change (it is ${current.provider}); delete it and create it again`);
@@ -319,6 +329,11 @@ export class ProviderCredential extends MonkEntity<ProviderCredentialDefinition,
     }
 
     override delete(): void {
+        if (leaveAdopted(this.state.existing, `the ${this.state.provider} credential ${this.state.display_name}`, "delete")) {
+            this.clear();
+            forgetDigestKey(this.state);
+            return;
+        }
         // Every credential a create whose answer was lost made, looked for a
         // while: what isn't found now is left behind.
         let lostDeleted = 0;
@@ -331,8 +346,6 @@ export class ProviderCredential extends MonkEntity<ProviderCredentialDefinition,
         clearPending(this.state);
         if (!this.state.id) {
             if (lostDeleted === 0) cli.output("No credential to delete");
-        } else if (this.state.existing) {
-            cli.output(`Leaving the ${this.state.provider} credential ${this.state.display_name} in place: it existed before`);
         } else {
             const gone = !deleteIfExists(() => request("DELETE", `${BASE}/${this.state.id}`));
             cli.output(gone

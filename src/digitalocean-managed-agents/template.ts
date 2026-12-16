@@ -1,8 +1,8 @@
 import cli from "cli";
 import { action, Args, MonkEntity } from "monkec/base";
-import { deleteIfExists, httpFailure } from "monkec/resilience";
-import { request, field, getOrNone, listPages, createOnce, findPending, clearPending, FindCreated } from "monkec/digitalocean";
-import { byName, compareOnEveryUpdate, requireId } from "./common.ts";
+import { deleteIfExists, httpFailure, leaveAdopted } from "monkec/resilience";
+import { request, field, getOrNone, listPages, findPending, clearPending, FindCreated } from "monkec/digitalocean";
+import { byName, compareOnEveryUpdate, ownedOnce, requireId } from "./common.ts";
 
 /**
  * How many times, and how far apart, a delete looks for running builds to
@@ -18,7 +18,15 @@ export interface TemplateDefinition {
     base_template: string;
     /** @description OCI image the template is built from, rebased onto the base template, e.g. registry.digitalocean.com/my-team/agent-base:1.2 */
     source_oci_ref: string;
+    /** @description Use a template of this name that someone else made, as it is: Monk never rebuilds or deletes it. Without it, such a template is refused */
+    adopt?: boolean;
 }
+
+// ownership: state-only. A template carries no tags or free-text field
+// (a name, a base template and an image are all it has), so a template with
+// the definition's name found before the create is someone else's (refused
+// unless adopt: true), and only one this entity's state records, or one a
+// create whose answer was lost made since it was sent, is its own.
 
 export interface TemplateState {
     /** @description Template ID */
@@ -48,8 +56,9 @@ const BASES = ["coding-base", "coding-claude-code", "coding-codex", "coding-herm
  * the readiness check waits until the template is ready, and fails with
  * the build's error if the build fails.
  *
- * A template with the same name that existed before is used, never
- * changed, and left in place on delete.
+ * A template with the same name that someone else made is refused unless
+ * the definition sets adopt: true; then it is used, never changed, and
+ * left in place on delete.
  *
  * ## Secrets
  * - Reads: none (authenticated via DigitalOcean provider)
@@ -103,9 +112,12 @@ export class Template extends MonkEntity<TemplateDefinition, TemplateState> {
         this.check();
         const d = this.definition;
         const body = { name: d.name, base_template: d.base_template, source_oci_ref: d.source_oci_ref };
-        const made = createOnce(this.state, {
+        const made = ownedOnce(this.state, {
             what: `template ${d.name}`,
             ...this.lookup(),
+            owner: this.path,
+            adopt: d.adopt,
+            ownedBefore: !!this.state.template_id && !this.state.existing,
             post: () => field(request("POST", BASE, body), "template", "POST", BASE),
             digest: JSON.stringify([d.base_template, d.source_oci_ref]),
         });
@@ -113,7 +125,7 @@ export class Template extends MonkEntity<TemplateDefinition, TemplateState> {
         this.record(made.resource);
         this.state.existing = made.adopted ? true : undefined;
         if (made.adopted) {
-            cli.output(`Template ${d.name} existed already; it is used as it is, and left in place on delete`);
+            cli.output(`Template ${d.name} existed already; it is used as it is (adopt: true), and left in place on delete`);
             return;
         }
         // What was sent: an image changed since a lost create was sent is
@@ -123,6 +135,7 @@ export class Template extends MonkEntity<TemplateDefinition, TemplateState> {
     }
 
     override update(): void {
+        if (leaveAdopted(this.state.existing, `template ${this.state.name}`, "update")) return;
         if (this.state.create_sent != null && !this.state.template_id) {
             this.create();
             if (this.state.create_sent != null || !this.state.template_id) return;
@@ -140,10 +153,6 @@ export class Template extends MonkEntity<TemplateDefinition, TemplateState> {
             return;
         }
         this.record(current);
-        if (this.state.existing) {
-            cli.output(`Template ${this.state.name} existed before; it is not changed`);
-            return;
-        }
         this.check();
         const d = this.definition;
         if (current.name !== d.name) throw new Error(`A template's name can't change (it is ${current.name}); delete it and create it again`);
@@ -202,6 +211,10 @@ export class Template extends MonkEntity<TemplateDefinition, TemplateState> {
     }
 
     override delete(): void {
+        if (leaveAdopted(this.state.existing, `template ${this.state.name}`, "delete")) {
+            this.clear();
+            return;
+        }
         // Every template a create whose answer was lost made, looked for a
         // while: what isn't found now is left behind.
         let lostDeleted = 0;
@@ -215,8 +228,6 @@ export class Template extends MonkEntity<TemplateDefinition, TemplateState> {
         clearPending(this.state);
         if (!this.state.template_id) {
             if (lostDeleted === 0) cli.output("No template to delete");
-        } else if (this.state.existing) {
-            cli.output(`Leaving template ${this.state.name} in place: it existed before`);
         } else {
             const gone = this.deleteTemplate(this.state.template_id, this.state.name, wait);
             cli.output(gone ? `Template ${this.state.name} not found (already deleted)` : `Deleted template ${this.state.name}`);
