@@ -185,8 +185,8 @@ export class Database extends MonkEntity<NeonDatabaseDefinition, NeonDatabaseSta
         }
     }
 
-    private waitForOperation(): void {
-        if (!this.state.operation_id) return;
+    private waitForOperation(operationId: string | undefined = this.state.operation_id): void {
+        if (!operationId) return;
 
         let attempts = 0;
         const maxAttempts = 40;
@@ -194,11 +194,11 @@ export class Database extends MonkEntity<NeonDatabaseDefinition, NeonDatabaseSta
 
         while (attempts < maxAttempts) {
             try {
-                const operationData = this.request("GET", `/projects/${this.definition.project_id}/operations/${this.state.operation_id}`);
+                const operationData = this.request("GET", `/projects/${this.definition.project_id}/operations/${operationId}`);
                 
                 if (operationData.operation) {
                     if (operationData.operation.status === "finished" || operationData.operation.status === "completed") {
-                        this.state.operation_id = undefined;
+                        if (operationId === this.state.operation_id) this.state.operation_id = undefined;
                         return;
                     }
                     
@@ -247,8 +247,9 @@ export class Database extends MonkEntity<NeonDatabaseDefinition, NeonDatabaseSta
             return;
         }
 
+        let response: any;
         try {
-            this.request(
+            response = this.request(
                 "DELETE",
                 `/projects/${this.definition.project_id}/branches/${this.definition.branch_id}/databases/${this.state.name}`
             );
@@ -258,6 +259,12 @@ export class Database extends MonkEntity<NeonDatabaseDefinition, NeonDatabaseSta
                 return;
             }
             throw error;
+        }
+        // The database is gone only once the operation the delete started
+        // finishes: until then Neon refuses to delete its owner role
+        // (ROLE_OWNS_OBJECTS), which a stack deletes right after it.
+        for (const op of response?.operations ?? []) {
+            if (op?.id) this.waitForOperation(op.id);
         }
     }
 
