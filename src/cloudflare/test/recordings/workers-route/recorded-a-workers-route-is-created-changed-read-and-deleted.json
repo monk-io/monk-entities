@@ -1,0 +1,530 @@
+{
+  "interactions": [
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [],
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-workers-script-1 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/workers/scripts?per_page=50&page=1"
+    },
+    {
+      "body": "------monk-worker-stub\r\nContent-Disposition: form-data; name=\"metadata\"\r\nContent-Type: application/json\r\n\r\n{\"main_module\":\"script.js\",\"compatibility_date\":\"2025-04-01\",\"tags\":[\"monk.io/owner=templates/local/enttest/cloudflare-workers-script-1\"]}\r\n------monk-worker-stub\r\nContent-Disposition: form-data; name=\"script.js\"; filename=\"script.js\"\r\nContent-Type: application/javascript+module\r\n\r\nexport default {\n  async fetch() { return new Response(\"monk: pending wrangler-deploy\", { status: 503 }); },\n  async queue() { /* monk stub: drops messages until wrangler deploys real handler */ },\n  async scheduled() { /* monk stub: no-op cron handler */ }\n};\n\r\n------monk-worker-stub--\r\n",
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "PUT",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "compatibility_date": "2025-04-01",
+          "created_on": "2026-12-16T01:23:57.51308Z",
+          "deployment_id": "0bdba347d1064a9a8843411ec8a100d8",
+          "entry_point": "script.js",
+          "etag": "fdd2a39140ed1a97c973798374f1fa1d72ca1d07f41938d2edb2d4439aa372f4",
+          "handlers": [
+            "fetch",
+            "queue",
+            "scheduled"
+          ],
+          "has_assets": false,
+          "has_modules": true,
+          "id": "monk-test-workers-route",
+          "last_deployed_from": "api",
+          "logpush": false,
+          "modified_on": "2026-12-16T01:23:57.51308Z",
+          "startup_time_ms": 0,
+          "tag": "71a9f66122a5481f8e144d59ea7458e7",
+          "tags": [
+            "monk.io/owner=templates/local/enttest/cloudflare-workers-script-1"
+          ],
+          "tail_consumers": null,
+          "usage_model": "standard"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-workers-script-1 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/workers/scripts/monk-test-workers-route"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "subdomain": "monk-io"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-workers-script-1 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/workers/subdomain"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [
+          {
+            "account": {
+              "id": "0123456789abcdef0123456789abcdef",
+              "name": "Test Account"
+            },
+            "activated_on": "2024-11-22T10:54:18.177829Z",
+            "created_on": "2024-11-22T10:17:03.396815Z",
+            "development_mode": 0,
+            "id": "ef1ff36440e565b8675c5afe8bfa29e4",
+            "meta": {
+              "custom_certificate_quota": 0,
+              "page_rule_quota": 3,
+              "phishing_detected": false,
+              "step": 2
+            },
+            "modified_on": "2024-11-22T10:54:18.177829Z",
+            "name": "sonaric.xyz",
+            "name_servers": [
+              "donna.ns.cloudflare.com",
+              "hank.ns.cloudflare.com"
+            ],
+            "original_dnshost": null,
+            "original_name_servers": [
+              "ns37.domaincontrol.com",
+              "ns38.domaincontrol.com"
+            ],
+            "original_registrar": null,
+            "owner": {
+              "email": null,
+              "id": null,
+              "type": "redacted-2"
+            },
+            "paused": false,
+            "permissions": [
+              "#zone:read",
+              "#zone_settings:read",
+              "#zone_settings:edit",
+              "#worker:edit",
+              "#worker:read",
+              "#ssl:edit",
+              "#ssl:read",
+              "#dns_records:edit",
+              "#dns_records:read"
+            ],
+            "plan": {
+              "can_subscribe": false,
+              "currency": "USD",
+              "externally_managed": false,
+              "frequency": "",
+              "id": "0feeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+              "is_subscribed": false,
+              "legacy_discount": false,
+              "legacy_id": "free",
+              "name": "Free Website",
+              "price": 0
+            },
+            "status": "active",
+            "tenant": {
+              "id": null,
+              "name": null
+            },
+            "tenant_unit": {
+              "id": null
+            },
+            "type": "full",
+            "vanity_name_servers": [],
+            "vanity_name_servers_ips": null
+          }
+        ],
+        "result_info": {
+          "count": 1,
+          "page": 1,
+          "per_page": 50,
+          "total_count": 1,
+          "total_pages": 1
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-workers-route-2 create",
+      "url": "https://api.cloudflare.com/client/v4/zones?name=sonaric.xyz&per_page=50&page=1"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [],
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-workers-route-2 create",
+      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/workers/routes?per_page=50&page=1"
+    },
+    {
+      "body": {
+        "pattern": "monk-test-workers-route.sonaric.xyz/*",
+        "script": "monk-test-workers-route"
+      },
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "POST",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "id": "9997457d8cda404880e37e7ca365fd9f",
+          "pattern": "monk-test-workers-route.sonaric.xyz/*",
+          "request_limit_fail_open": false,
+          "script": "monk-test-workers-route"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-workers-route-2 create",
+      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/workers/routes"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "id": "9997457d8cda404880e37e7ca365fd9f",
+          "pattern": "monk-test-workers-route.sonaric.xyz/*",
+          "request_limit_fail_open": false,
+          "script": "monk-test-workers-route"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-workers-route-2 check-readiness",
+      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/workers/routes/9997457d8cda404880e37e7ca365fd9f"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [
+          {
+            "account": {
+              "id": "0123456789abcdef0123456789abcdef",
+              "name": "Test Account"
+            },
+            "activated_on": "2024-11-22T10:54:18.177829Z",
+            "created_on": "2024-11-22T10:17:03.396815Z",
+            "development_mode": 0,
+            "id": "ef1ff36440e565b8675c5afe8bfa29e4",
+            "meta": {
+              "custom_certificate_quota": 0,
+              "page_rule_quota": 3,
+              "phishing_detected": false,
+              "step": 2
+            },
+            "modified_on": "2024-11-22T10:54:18.177829Z",
+            "name": "sonaric.xyz",
+            "name_servers": [
+              "donna.ns.cloudflare.com",
+              "hank.ns.cloudflare.com"
+            ],
+            "original_dnshost": null,
+            "original_name_servers": [
+              "ns37.domaincontrol.com",
+              "ns38.domaincontrol.com"
+            ],
+            "original_registrar": null,
+            "owner": {
+              "email": null,
+              "id": null,
+              "type": "redacted-2"
+            },
+            "paused": false,
+            "permissions": [
+              "#zone:read",
+              "#zone_settings:read",
+              "#zone_settings:edit",
+              "#worker:edit",
+              "#worker:read",
+              "#ssl:edit",
+              "#ssl:read",
+              "#dns_records:edit",
+              "#dns_records:read"
+            ],
+            "plan": {
+              "can_subscribe": false,
+              "currency": "USD",
+              "externally_managed": false,
+              "frequency": "",
+              "id": "0feeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+              "is_subscribed": false,
+              "legacy_discount": false,
+              "legacy_id": "free",
+              "name": "Free Website",
+              "price": 0
+            },
+            "status": "active",
+            "tenant": {
+              "id": null,
+              "name": null
+            },
+            "tenant_unit": {
+              "id": null
+            },
+            "type": "full",
+            "vanity_name_servers": [],
+            "vanity_name_servers_ips": null
+          }
+        ],
+        "result_info": {
+          "count": 1,
+          "page": 1,
+          "per_page": 50,
+          "total_count": 1,
+          "total_pages": 1
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-workers-route-2 update",
+      "url": "https://api.cloudflare.com/client/v4/zones?name=sonaric.xyz&per_page=50&page=1"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "id": "9997457d8cda404880e37e7ca365fd9f",
+          "pattern": "monk-test-workers-route.sonaric.xyz/*",
+          "request_limit_fail_open": false,
+          "script": "monk-test-workers-route"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-workers-route-2 update",
+      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/workers/routes/9997457d8cda404880e37e7ca365fd9f"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [
+          {
+            "account": {
+              "id": "0123456789abcdef0123456789abcdef",
+              "name": "Test Account"
+            },
+            "activated_on": "2024-11-22T10:54:18.177829Z",
+            "created_on": "2024-11-22T10:17:03.396815Z",
+            "development_mode": 0,
+            "id": "ef1ff36440e565b8675c5afe8bfa29e4",
+            "meta": {
+              "custom_certificate_quota": 0,
+              "page_rule_quota": 3,
+              "phishing_detected": false,
+              "step": 2
+            },
+            "modified_on": "2024-11-22T10:54:18.177829Z",
+            "name": "sonaric.xyz",
+            "name_servers": [
+              "donna.ns.cloudflare.com",
+              "hank.ns.cloudflare.com"
+            ],
+            "original_dnshost": null,
+            "original_name_servers": [
+              "ns37.domaincontrol.com",
+              "ns38.domaincontrol.com"
+            ],
+            "original_registrar": null,
+            "owner": {
+              "email": null,
+              "id": null,
+              "type": "redacted-2"
+            },
+            "paused": false,
+            "permissions": [
+              "#zone:read",
+              "#zone_settings:read",
+              "#zone_settings:edit",
+              "#worker:edit",
+              "#worker:read",
+              "#ssl:edit",
+              "#ssl:read",
+              "#dns_records:edit",
+              "#dns_records:read"
+            ],
+            "plan": {
+              "can_subscribe": false,
+              "currency": "USD",
+              "externally_managed": false,
+              "frequency": "",
+              "id": "0feeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+              "is_subscribed": false,
+              "legacy_discount": false,
+              "legacy_id": "free",
+              "name": "Free Website",
+              "price": 0
+            },
+            "status": "active",
+            "tenant": {
+              "id": null,
+              "name": null
+            },
+            "tenant_unit": {
+              "id": null
+            },
+            "type": "full",
+            "vanity_name_servers": [],
+            "vanity_name_servers_ips": null
+          }
+        ],
+        "result_info": {
+          "count": 1,
+          "page": 1,
+          "per_page": 50,
+          "total_count": 1,
+          "total_pages": 1
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-workers-route-2 update",
+      "url": "https://api.cloudflare.com/client/v4/zones?name=sonaric.xyz&per_page=50&page=1"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "id": "9997457d8cda404880e37e7ca365fd9f",
+          "pattern": "monk-test-workers-route.sonaric.xyz/*",
+          "request_limit_fail_open": false,
+          "script": "monk-test-workers-route"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-workers-route-2 update",
+      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/workers/routes/9997457d8cda404880e37e7ca365fd9f"
+    },
+    {
+      "body": {
+        "pattern": "monk-test-workers-route.sonaric.xyz/api/*",
+        "script": "monk-test-workers-route"
+      },
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "PUT",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "id": "9997457d8cda404880e37e7ca365fd9f",
+          "pattern": "monk-test-workers-route.sonaric.xyz/api/*",
+          "request_limit_fail_open": false,
+          "script": "monk-test-workers-route"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-workers-route-2 update",
+      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/workers/routes/9997457d8cda404880e37e7ca365fd9f"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "id": "9997457d8cda404880e37e7ca365fd9f",
+          "pattern": "monk-test-workers-route.sonaric.xyz/api/*",
+          "request_limit_fail_open": false,
+          "script": "monk-test-workers-route"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-workers-route-2 get-info",
+      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/workers/routes/9997457d8cda404880e37e7ca365fd9f"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "DELETE",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "id": "9997457d8cda404880e37e7ca365fd9f"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-workers-route-2 purge",
+      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4/workers/routes/9997457d8cda404880e37e7ca365fd9f"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "DELETE",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "id": "71a9f66122a5481f8e144d59ea7458e7"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-workers-script-1 purge",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/workers/scripts/monk-test-workers-route"
+    }
+  ],
+  "recorded": "2026-12-16T01:23:56Z",
+  "vars": {
+    "CLOUDFLARE_TEST_ZONE": "sonaric.xyz"
+  }
+}
