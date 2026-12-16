@@ -5,8 +5,9 @@
 // the same way everywhere.
 import { MonkEntity } from "monkec/base";
 import { HttpClient } from "monkec/http-client";
-import { retry, isRetryable, httpFailure, deleteIfExists } from "monkec-ts/resilience";
+import { retry, isRetryable, httpFailure, deleteIfExists, OWNER_TAG } from "monkec-ts/resilience";
 import secret from "secret";
+import cli from "cli";
 
 export const API = "https://api.cloudflare.com/client/v4";
 
@@ -79,8 +80,56 @@ export function isNotFound(err: unknown): boolean {
 
 // 7003: could not route to the given path (unknown zone/account ID);
 // 10007: Workers script not found; 10006: R2 bucket not found;
-// 81044: DNS record not found; 1551: custom hostname not found.
-const NOT_FOUND_CODES = new Set([7003, 10006, 10007, 81044, 1551]);
+// 81044: DNS record not found; 1551: custom hostname not found;
+// 1609: container application not found.
+const NOT_FOUND_CODES = new Set([7003, 10006, 10007, 81044, 1551, 1609]);
+
+/** The owner marker a Worker script Monk makes carries, as a script tag: "monk.io/owner=<path>". */
+export const SCRIPT_MARKER_PREFIX = `${OWNER_TAG}=`;
+
+/** A Worker script as the account's script list shows it (it carries tags and dates). */
+export interface WorkerScript {
+  id: string;
+  tags?: string[] | null;
+  created_on?: string;
+  modified_on?: string;
+  etag?: string;
+  handlers?: string[];
+  /** Exported classes and their handlers: a Durable Object class has the handler "class". */
+  named_handlers?: Array<{ name?: string; handlers?: string[] }> | null;
+}
+
+/** The owner a script's marker tag names, or undefined. */
+export function scriptOwner(s: WorkerScript): string | undefined {
+  const tag = (s.tags ?? []).find((t) => t.startsWith(SCRIPT_MARKER_PREFIX));
+  return tag ? tag.slice(SCRIPT_MARKER_PREFIX.length) : undefined;
+}
+
+/** Workers Paid list prices (https://developers.cloudflare.com/workers/platform/pricing/, Standard usage model). */
+export const PRICE_PER_MILLION_REQUESTS = 0.3;
+export const PRICE_PER_MILLION_CPU_MS = 0.02;
+
+/** What a Worker's usage costs at Workers Paid rates beyond the plan's allowance. */
+export function workerUsageCost(u: { requests: number; cpuMs: number }): number {
+  return (u.requests / 1e6) * PRICE_PER_MILLION_REQUESTS + (u.cpuMs / 1e6) * PRICE_PER_MILLION_CPU_MS;
+}
+
+/** Fixed, so a stub upload is the same request every time. */
+const STUB_BOUNDARY = "----monk-worker-stub";
+
+interface DurableObjectNamespace {
+  id: string;
+  name?: string;
+  script?: string;
+  class?: string;
+  use_containers?: boolean;
+}
+
+interface ContainerApp {
+  id: string;
+  name: string;
+  durable_objects?: { namespace_id?: string };
+}
 
 /** The Cloudflare error codes a failed request's body carries. */
 export function errorCodes(body: unknown): number[] {
@@ -282,6 +331,135 @@ export abstract class CloudflareEntity<
     if (raw === "@" && zoneName) return zoneName;
     if (zoneName && !raw.endsWith(zoneName) && !raw.endsWith(".")) return `${raw}.${zoneName}`;
     return raw.replace(/\.$/, "");
+  }
+
+  /** The Worker script of this name, from the account's script list; undefined when there is none. */
+  protected findScript(accountId: string, name: string): WorkerScript | undefined {
+    return this.list<WorkerScript>(`/accounts/${accountId}/workers/scripts`).find((s) => s.id === name);
+  }
+
+  /** Adds this entity's owner marker to a script of its own that lacks it, keeping its other tags. */
+  protected markScript(accountId: string, s: WorkerScript): void {
+    if (scriptOwner(s) === this.path) return;
+    const tags = (s.tags ?? []).filter((t) => !t.startsWith(SCRIPT_MARKER_PREFIX));
+    tags.push(SCRIPT_MARKER_PREFIX + this.path);
+    s.tags = this.call<string[]>("PUT", `/accounts/${accountId}/workers/scripts/${s.id}/tags`, tags);
+  }
+
+  /**
+   * Uploads a minimal stub Worker carrying this entity's owner marker, so
+   * the script exists as a resource (routes, queue consumers, cron triggers
+   * and secrets can attach to it) before code is deployed. A later wrangler
+   * deploy replaces the code and keeps the tags.
+   *
+   * Module syntax with fetch, queue and scheduled handlers: the API refuses
+   * a queue consumer or cron trigger on a script without the handler. The
+   * literal `export default` is split so esbuild doesn't strip it from the
+   * string.
+   */
+  protected uploadScriptStub(accountId: string, name: string, compatibilityDate?: string): WorkerScript {
+    const exp = "export" + " " + "default";
+    const stub =
+      `${exp} {\n` +
+      `  async fetch() { return new Response("monk: pending wrangler-deploy", { status: 503 }); },\n` +
+      `  async queue() { /* monk stub: drops messages until wrangler deploys real handler */ },\n` +
+      `  async scheduled() { /* monk stub: no-op cron handler */ }\n` +
+      `};\n`;
+    const metadata = {
+      main_module: "script.js",
+      compatibility_date: compatibilityDate || "2025-04-01",
+      tags: [SCRIPT_MARKER_PREFIX + this.path],
+    };
+    const body =
+      `--${STUB_BOUNDARY}\r\n` +
+      `Content-Disposition: form-data; name="metadata"\r\n` +
+      `Content-Type: application/json\r\n\r\n` +
+      `${JSON.stringify(metadata)}\r\n` +
+      `--${STUB_BOUNDARY}\r\n` +
+      `Content-Disposition: form-data; name="script.js"; filename="script.js"\r\n` +
+      `Content-Type: application/javascript+module\r\n\r\n` +
+      `${stub}\r\n` +
+      `--${STUB_BOUNDARY}--\r\n`;
+    // A PUT: sending it again uploads the same stub, so it may be retried.
+    return this.call<WorkerScript>("PUT", `/accounts/${accountId}/workers/scripts/${name}`, body, {
+      headers: { "Content-Type": `multipart/form-data; boundary=${STUB_BOUNDARY}` },
+    });
+  }
+
+  /**
+   * Deletes the container applications of a Worker script. Cloudflare keeps
+   * them (running and billing) when the Worker is deleted, so a delete of a
+   * script Monk owns removes them first. An application belongs to the
+   * script when its durable_objects.namespace_id is one of the script's
+   * Durable Object namespaces (both scheduling policies). script is the
+   * script as the account's list shows it: one without Durable Object
+   * classes has no containers, and nothing is looked up. Without it (the
+   * script was deleted already, and its namespaces with it), nothing is
+   * done unless leftovers: then applications named <script>-... whose
+   * namespace no longer exists are taken as the script's, and a token
+   * without Containers access is only reported. Returns how many were
+   * deleted.
+   */
+  protected deleteScriptContainers(accountId: string, name: string, script: WorkerScript | undefined, leftovers = false): number {
+    const scriptGone = !script;
+    if (scriptGone && !leftovers) return 0;
+    if (script && !(script.named_handlers ?? []).some((h) => (h.handlers ?? []).includes("class"))) return 0;
+    const namespaces = this.list<DurableObjectNamespace>(`/accounts/${accountId}/workers/durable_objects/namespaces`);
+    const own = new Set(namespaces.filter((n) => n.script === name).map((n) => n.id));
+    if (!scriptGone && !namespaces.some((n) => n.script === name && n.use_containers)) return 0;
+    let apps: ContainerApp[];
+    try {
+      const res = this.call<ContainerApp[]>("GET", `/accounts/${accountId}/containers/applications`);
+      apps = Array.isArray(res) ? res : [];
+    } catch (e) {
+      const status = httpFailure(e)?.status;
+      if (scriptGone && (status === 401 || status === 403)) {
+        cli.output(`Could not look for container applications Worker ${name} left (the token has no Containers access); list them with npx wrangler containers list`);
+        return 0;
+      }
+      throw e;
+    }
+    const known = new Set(namespaces.map((n) => n.id));
+    const prefix = `${name.toLowerCase()}-`;
+    const doomed = apps.filter((a) => {
+      const ns = a.durable_objects?.namespace_id;
+      if (ns && own.has(ns)) return true;
+      return scriptGone && !!ns && !known.has(ns) && a.name.startsWith(prefix);
+    });
+    let n = 0;
+    for (const a of doomed) {
+      if (this.remove(`/accounts/${accountId}/containers/applications/${a.id}`)) {
+        cli.output(`Deleted container application ${a.name} (${a.id}) of Worker ${name}`);
+        n++;
+      }
+    }
+    return n;
+  }
+
+  /** Requests and CPU time over the last 30 days, from the Workers analytics (GraphQL) API. */
+  protected workerUsage(script: string): { requests: number; cpuMs: number } {
+    const to = new Date();
+    const from = new Date(to.getTime() - 30 * 24 * 3600 * 1000);
+    const day = (d: Date) => d.toISOString().slice(0, 10);
+    const query =
+      "query($a:String!,$s:String!,$from:Date!,$to:Date!){viewer{accounts(filter:{accountTag:$a})" +
+      "{workersInvocationsAdaptive(limit:1000,filter:{scriptName:$s,date_geq:$from,date_leq:$to}){sum{requests cpuTimeUs}}}}}";
+    const body: any = this.envelope("POST", "/graphql", {
+      query,
+      variables: { a: this.accountId(), s: script, from: day(from), to: day(to) },
+    });
+    if (Array.isArray(body?.errors) && body.errors.length) {
+      throw new Error(`Workers analytics: ${body.errors.map((e: any) => e?.message).join("; ")}`);
+    }
+    let requests = 0;
+    let cpuUs = 0;
+    for (const acc of body?.data?.viewer?.accounts ?? []) {
+      for (const row of acc?.workersInvocationsAdaptive ?? []) {
+        requests += Number(row?.sum?.requests ?? 0);
+        cpuUs += Number(row?.sum?.cpuTimeUs ?? 0);
+      }
+    }
+    return { requests, cpuMs: cpuUs / 1000 };
   }
 }
 

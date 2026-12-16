@@ -18,6 +18,56 @@ export interface FakeScript {
   crons: string[];
   /** Secret bindings: name -> value. */
   secrets: Map<string, string>;
+  /** Durable Object classes the script exports (named_handlers with "class"). */
+  classes?: string[];
+  /** Deployments, oldest first (the API lists them newest first). */
+  deployments?: FakeDeployment[];
+}
+
+export interface FakeDeployment {
+  id: string;
+  source: string;
+  annotations: Record<string, string>;
+  versions: Array<{ version_id: string; percentage: number }>;
+}
+
+/** Records a deployment of a new version of the script, as an upload, a secret change or a wrangler deploy makes one. */
+export function addDeployment(st: CFState, s: FakeScript, triggeredBy: string, versionId?: string): FakeDeployment {
+  const d: FakeDeployment = {
+    id: newId(st),
+    source: triggeredBy === "secret" ? "api" : "wrangler",
+    annotations: { "workers/triggered_by": triggeredBy },
+    versions: [{ version_id: versionId ?? newId(st), percentage: 100 }],
+  };
+  s.deployments = [...(s.deployments ?? []), d];
+  return d;
+}
+
+/** A Durable Object namespace, as GET /workers/durable_objects/namespaces lists it. */
+export interface FakeNamespace {
+  id: string;
+  name: string;
+  script: string;
+  class: string;
+  use_sqlite: boolean;
+  use_containers?: boolean;
+}
+
+export function namespaces(st: CFState): Map<string, FakeNamespace> {
+  return store<FakeNamespace>(st, "do_namespaces");
+}
+
+/**
+ * Adds a Durable Object class to a script with its namespace, as a deploy
+ * that exports the class makes it; withContainers marks the namespace as one
+ * a container application runs behind.
+ */
+export function addNamespace(st: CFState, script: string, cls: string, withContainers = false): FakeNamespace {
+  const s = scripts(st).get(script);
+  if (s) s.classes = [...(s.classes ?? []), cls];
+  const ns: FakeNamespace = { id: newId(st), name: `${script}_${cls}`, script, class: cls, use_sqlite: true, ...(withContainers ? { use_containers: true } : {}) };
+  namespaces(st).set(ns.id, ns);
+  return ns;
 }
 
 export interface FakeWorkersRoute {
@@ -90,7 +140,16 @@ function routeView(r: FakeWorkersRoute) {
 const noScript = () => fail(404, 10007, "This Worker does not exist on your account.");
 
 function scriptView(s: FakeScript) {
-  return { id: s.id, tags: s.tags, created_on: s.created_on, modified_on: s.modified_on, etag: s.etag, handlers: s.handlers, usage_model: "standard" };
+  return {
+    id: s.id,
+    tags: s.tags,
+    created_on: s.created_on,
+    modified_on: s.modified_on,
+    etag: s.etag,
+    handlers: s.handlers,
+    named_handlers: (s.classes ?? []).map((name) => ({ name, handlers: ["class"] })),
+    usage_model: "standard",
+  };
 }
 
 /** The metadata part and the module of a multipart script upload. */
@@ -132,6 +191,7 @@ export function routes(st: CFState): Record<string, Route> {
       s.modified_on = now;
       s.etag = newId(st);
       s.compatibility_date = up.metadata.compatibility_date;
+      addDeployment(st, s, "upload");
       st.changes.push(`PUT script ${s.id}`);
       return ok({ ...scriptView(s), entry_point: up.metadata.main_module });
     },
@@ -143,6 +203,8 @@ export function routes(st: CFState): Record<string, Route> {
       const s = scripts(st).get(req.params.name);
       if (!s) return noScript();
       scripts(st).delete(s.id);
+      // Its Durable Object namespaces go with it; container applications don't (see containers.ts).
+      for (const ns of [...namespaces(st).values()]) if (ns.script === s.id) namespaces(st).delete(ns.id);
       st.changes.push(`DELETE script ${s.id}`);
       return ok({ id: s.etag });
     },
@@ -181,6 +243,7 @@ export function routes(st: CFState): Record<string, Route> {
       if (!s) return noScript();
       const b = req.json() as { name: string; text: string; type: string };
       s.secrets.set(b.name, b.text);
+      addDeployment(st, s, "secret");
       st.changes.push(`PUT secret ${s.id} ${b.name}`);
       return ok({ name: b.name, type: "secret_text" });
     },
@@ -200,6 +263,12 @@ export function routes(st: CFState): Record<string, Route> {
       return ok(null);
     },
     "GET /accounts/:account/workers/subdomain": () => ok({ subdomain: "test-account" }),
+    "GET /accounts/:account/workers/durable_objects/namespaces": (req) => paged(req, [...namespaces(st).values()]),
+    [`GET ${S}/:name/deployments`]: (req) => {
+      const s = scripts(st).get(req.params.name);
+      if (!s) return noScript();
+      return ok({ deployments: (s.deployments ?? []).slice().reverse() });
+    },
 
     "GET /zones/:zone/workers/routes": (req) => {
       if (!zoneOf(st, req.params.zone)) return fail(404, 7003, "Could not route to /zones");

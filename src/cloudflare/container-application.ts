@@ -172,9 +172,11 @@ const ROLLING = new Set(["pending", "progressing"]);
  *
  * It never creates, changes or deletes the application: `wrangler deploy`
  * makes and updates it together with the Worker's Durable Object namespace.
- * Deleting the Worker does not delete it (it keeps running and billing):
- * remove it with `npx wrangler containers delete <id>` (`state.id`), as
- * `get-info` shows. Find it by `name`, or by `worker_name`
+ * Cloudflare does not delete it with the Worker (it keeps running and
+ * billing), but deleting a Worker Monk owns does: `cloudflare-workers-deployment`
+ * and `cloudflare-workers-script` delete the script's container applications
+ * with it. For a Worker deployed some other way, remove it with
+ * `npx wrangler containers delete <id>` (`state.id`). Find it by `name`, or by `worker_name`
  * and `class_name` (Cloudflare's default name is
  * `<worker>-<class>[-<environment>]`, lower case). Ready once the
  * application exists, no rollout is in progress and no instance is starting
@@ -192,6 +194,7 @@ const ROLLING = new Set(["pending", "progressing"]);
  *
  * ## Composing with Other Entities
  * Works with:
+ * - `cloudflare/cloudflare-workers-deployment` - Deploys the Worker and its containers, and deletes them with it
  * - `cloudflare/wrangler-deploy` - Deploys the Worker and its containers
  */
 export class CloudflareContainerApplication extends CloudflareEntity<
@@ -212,8 +215,9 @@ export class CloudflareContainerApplication extends CloudflareEntity<
     // The application belongs to the Worker deploy; nothing to delete.
     const name = this.state.name ?? this.appName();
     cli.output(
-      `Container application ${name} is left as it is. Deleting the Worker does not remove it; ` +
-        `if it is no longer wanted, run: npx wrangler containers delete ${this.state.id ?? "<id from npx wrangler containers list>"}`
+      `Container application ${name} is left as it is. Deleting its Worker through cloudflare-workers-deployment or ` +
+        `cloudflare-workers-script removes it; for a Worker deployed some other way, run: ` +
+        `npx wrangler containers delete ${this.state.id ?? "<id from npx wrangler containers list>"}`
     );
     this.state.id = undefined;
   }

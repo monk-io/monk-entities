@@ -1,9 +1,14 @@
 import { action } from "monkec/base";
-import { ensureOwned, leaveAdopted, httpFailure, OWNER_TAG } from "monkec-ts/resilience";
+import { ensureOwned, leaveAdopted, httpFailure } from "monkec-ts/resilience";
 import cli from "cli";
 import {
   CloudflareEntity,
   errorCodes,
+  scriptOwner,
+  workerUsageCost as usageCost,
+  PRICE_PER_MILLION_REQUESTS,
+  PRICE_PER_MILLION_CPU_MS,
+  type WorkerScript,
   type CloudflareEntityDefinition,
   type CloudflareEntityState,
 } from "./cloudflare-base.ts";
@@ -46,23 +51,6 @@ export interface CloudflareWorkersScriptState extends CloudflareEntityState {
   etag?: string;
 }
 
-interface Script {
-  id: string;
-  tags?: string[] | null;
-  created_on?: string;
-  modified_on?: string;
-  etag?: string;
-  handlers?: string[];
-}
-
-/** Workers Paid list prices (https://developers.cloudflare.com/workers/platform/pricing/, Standard usage model). */
-const PRICE_PER_MILLION_REQUESTS = 0.3;
-const PRICE_PER_MILLION_CPU_MS = 0.02;
-
-/** Fixed, so a stub upload is the same request every time. */
-const BOUNDARY = "----monk-worker-stub";
-
-const MARKER_PREFIX = `${OWNER_TAG}=`;
 
 /**
  * @description Cloudflare Worker Script entity.
@@ -89,6 +77,12 @@ const MARKER_PREFIX = `${OWNER_TAG}=`;
  * to make delete refuse, and use the `force-delete` action for an explicit
  * one-shot removal. Adopted scripts are never deleted.
  *
+ * Cloudflare keeps a Worker's container applications (running and billing)
+ * when the Worker is deleted, so deleting a script Monk owns deletes its
+ * container applications first: those whose Durable Object namespace is one
+ * of the script's. That needs `Containers: Edit` on the token when the
+ * script has containers.
+ *
  * ## Actions
  * - `get-info` — script metadata from Cloudflare
  * - `force-delete` — explicit destructive delete; refuses adopted scripts
@@ -103,10 +97,10 @@ export class CloudflareWorkersScript extends CloudflareEntity<
   override create(): void {
     const accountId = this.accountId();
     const name = this.definition.name;
-    const { resource, existing, created } = ensureOwned<Script>({
+    const { resource, existing, created } = ensureOwned<WorkerScript>({
       find: () => this.findScript(accountId, name),
-      create: () => this.uploadStub(accountId, name),
-      ownerOf: (s) => ownerOf(s),
+      create: () => this.uploadScriptStub(accountId, name, this.definition.compatibility_date),
+      ownerOf: (s) => scriptOwner(s),
       owner: this.path,
       adopt: this.definition.adopt,
       ownedBefore: !!this.state.id && !this.state.existing,
@@ -116,7 +110,7 @@ export class CloudflareWorkersScript extends CloudflareEntity<
     this.record(accountId, resource);
     if (created) cli.output(`Created Worker script ${name} (a stub; deploy code with cloudflare/wrangler-deploy)`);
     // One of ours found again (made before scripts carried a marker): mark it.
-    if (!existing && !created) this.mark(accountId, resource);
+    if (!existing && !created) this.markScript(accountId, resource);
   }
 
   override update(): void {
@@ -139,7 +133,7 @@ export class CloudflareWorkersScript extends CloudflareEntity<
       return;
     }
     // Content belongs to wrangler-deploy: keep the marker and refresh metadata.
-    this.mark(accountId, current);
+    this.markScript(accountId, current);
     this.record(accountId, current);
   }
 
@@ -194,7 +188,7 @@ export class CloudflareWorkersScript extends CloudflareEntity<
     if (this.state.id && !this.state.existing) {
       // The analytics query is a POST: it isn't sent again here, and a failure is reported, not retried.
       try {
-        usage = this.usage();
+        usage = this.workerUsage(this.state.id!);
       } catch (err) {
         cli.output(`  Usage:    unavailable (${err instanceof Error ? err.message : String(err)}); counted as 0`);
       }
@@ -216,7 +210,7 @@ export class CloudflareWorkersScript extends CloudflareEntity<
     let error: string | undefined;
     if (this.state.id && !this.state.existing) {
       try {
-        amount = usageCost(this.usage());
+        amount = usageCost(this.workerUsage(this.state.id!));
       } catch (err) {
         error = err instanceof Error ? err.message : String(err);
       }
@@ -226,20 +220,9 @@ export class CloudflareWorkersScript extends CloudflareEntity<
     cli.output(JSON.stringify({ type: "cloudflare-workers-script", costs: { month } }));
   }
 
-  /** The script of this name, from the account's script list (it carries tags and dates). */
-  private findScript(accountId: string, name: string): Script | undefined {
-    return this.list<Script>(`/accounts/${accountId}/workers/scripts`).find((s) => s.id === name);
-  }
-
-  /** Adds the owner marker to one of our scripts that lacks it. */
-  private mark(accountId: string, s: Script): void {
-    if (ownerOf(s) === this.path) return;
-    const tags = (s.tags ?? []).filter((t) => !t.startsWith(MARKER_PREFIX));
-    tags.push(MARKER_PREFIX + this.path);
-    s.tags = this.call<string[]>("PUT", `/accounts/${accountId}/workers/scripts/${s.id}/tags`, tags);
-  }
-
+  /** Deletes the script, and first the container applications Cloudflare would leave running. */
   private destroy(accountId: string, name: string): void {
+    this.deleteScriptContainers(accountId, name, this.findScript(accountId, name));
     try {
       if (this.remove(`/accounts/${accountId}/workers/scripts/${name}`)) {
         cli.output(`Deleted Worker script ${name}`);
@@ -255,7 +238,7 @@ export class CloudflareWorkersScript extends CloudflareEntity<
     }
   }
 
-  private record(accountId: string, s: Script): void {
+  private record(accountId: string, s: WorkerScript): void {
     this.state.id = s.id;
     this.state.created_on = s.created_on ?? this.state.created_on;
     this.state.modified_on = s.modified_on ?? this.state.modified_on;
@@ -269,79 +252,4 @@ export class CloudflareWorkersScript extends CloudflareEntity<
     return sub?.subdomain ? `https://${name}.${sub.subdomain}.workers.dev` : undefined;
   }
 
-  /** Requests and CPU time over the last 30 days, from the Workers analytics (GraphQL) API. */
-  private usage(): { requests: number; cpuMs: number } {
-    const to = new Date();
-    const from = new Date(to.getTime() - 30 * 24 * 3600 * 1000);
-    const day = (d: Date) => d.toISOString().slice(0, 10);
-    const query =
-      "query($a:String!,$s:String!,$from:Date!,$to:Date!){viewer{accounts(filter:{accountTag:$a})" +
-      "{workersInvocationsAdaptive(limit:1000,filter:{scriptName:$s,date_geq:$from,date_leq:$to}){sum{requests cpuTimeUs}}}}}";
-    const body: any = this.envelope("POST", "/graphql", {
-      query,
-      variables: { a: this.accountId(), s: this.state.id, from: day(from), to: day(to) },
-    });
-    if (Array.isArray(body?.errors) && body.errors.length) {
-      throw new Error(`Workers analytics: ${body.errors.map((e: any) => e?.message).join("; ")}`);
-    }
-    let requests = 0;
-    let cpuUs = 0;
-    for (const acc of body?.data?.viewer?.accounts ?? []) {
-      for (const row of acc?.workersInvocationsAdaptive ?? []) {
-        requests += Number(row?.sum?.requests ?? 0);
-        cpuUs += Number(row?.sum?.cpuTimeUs ?? 0);
-      }
-    }
-    return { requests, cpuMs: cpuUs / 1000 };
-  }
-
-  /**
-   * Uploads a minimal stub Worker via the multipart script-upload endpoint.
-   * This reserves the script name as a real Cloudflare resource so dependent
-   * entities (routes, queue consumers, cron triggers) can wire to it.
-   * The body is overwritten on the first `wrangler deploy`; the tags stay.
-   *
-   * Module syntax with `fetch`, `queue`, and `scheduled` handlers — the
-   * Cloudflare API refuses to attach a queue consumer or cron trigger to
-   * a script that doesn't export the corresponding handler. The literal
-   * `export default` is split below to bypass esbuild's tree-shaker,
-   * which strips it from compiled string literals.
-   */
-  private uploadStub(accountId: string, name: string): Script {
-    const exp = "export" + " " + "default";
-    const stub =
-      `${exp} {\n` +
-      `  async fetch() { return new Response("monk: pending wrangler-deploy", { status: 503 }); },\n` +
-      `  async queue() { /* monk stub: drops messages until wrangler deploys real handler */ },\n` +
-      `  async scheduled() { /* monk stub: no-op cron handler */ }\n` +
-      `};\n`;
-    const metadata = {
-      main_module: "script.js",
-      compatibility_date: this.definition.compatibility_date || "2025-04-01",
-      tags: [MARKER_PREFIX + this.path],
-    };
-    const body =
-      `--${BOUNDARY}\r\n` +
-      `Content-Disposition: form-data; name="metadata"\r\n` +
-      `Content-Type: application/json\r\n\r\n` +
-      `${JSON.stringify(metadata)}\r\n` +
-      `--${BOUNDARY}\r\n` +
-      `Content-Disposition: form-data; name="script.js"; filename="script.js"\r\n` +
-      `Content-Type: application/javascript+module\r\n\r\n` +
-      `${stub}\r\n` +
-      `--${BOUNDARY}--\r\n`;
-    // A PUT: sending it again uploads the same stub, so it may be retried.
-    return this.call<Script>("PUT", `/accounts/${accountId}/workers/scripts/${name}`, body, {
-      headers: { "Content-Type": `multipart/form-data; boundary=${BOUNDARY}` },
-    });
-  }
-}
-
-function ownerOf(s: Script): string | undefined {
-  const tag = (s.tags ?? []).find((t) => t.startsWith(MARKER_PREFIX));
-  return tag ? tag.slice(MARKER_PREFIX.length) : undefined;
-}
-
-function usageCost(u: { requests: number; cpuMs: number }): number {
-  return (u.requests / 1e6) * PRICE_PER_MILLION_REQUESTS + (u.cpuMs / 1e6) * PRICE_PER_MILLION_CPU_MS;
 }
