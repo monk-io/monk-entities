@@ -1,11 +1,25 @@
 namespace: cloudflare-examples
+
+# A zone you already have in Cloudflare: adopt: true makes Monk use it as it
+# is (it never changes or deletes it). For a zone Monk should create, and
+# delete with the entity, set create: true instead (needs Zone:Edit).
+zone:
+  defines: cloudflare/cloudflare-dns-zone
+  name: thisbetterbe.online
+  adopt: true
+  permitted-secrets:
+    cloudflare-api-token: true
+  services:
+    data:
+      protocol: custom
+
 nginx:
   defines: runnable
   inherits: nginx/node-proxy
 
 example-record:
   defines: cloudflare/cloudflare-dns-record
-  zone_name: thisbetterbe.online
+  zone_id: <- connection-target("zone") entity-state get-member("id")
   name: www
   record_type: CNAME
   content: <- connection-domain-name("nginx")
@@ -17,17 +31,22 @@ example-record:
     data:
       protocol: custom
   connections:
+    zone:
+      runnable: cloudflare-examples/zone
+      service: data
     nginx:
       runnable: cloudflare-examples/nginx
       service: nginx
   depends:
     wait-for:
       runnables:
+        - cloudflare-examples/zone
         - cloudflare-examples/nginx
       timeout: 60
 
 stack:
   defines: group
   members:
+    - cloudflare-examples/zone
     - cloudflare-examples/nginx
     - cloudflare-examples/example-record

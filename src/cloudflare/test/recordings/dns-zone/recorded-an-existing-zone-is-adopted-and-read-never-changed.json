@@ -1,0 +1,263 @@
+{
+  "interactions": [
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [
+          {
+            "account": {
+              "id": "0123456789abcdef0123456789abcdef",
+              "name": "Test Account"
+            },
+            "activated_on": "2024-11-22T10:54:18.177829Z",
+            "created_on": "2024-11-22T10:17:03.396815Z",
+            "development_mode": 0,
+            "id": "ef1ff36440e565b8675c5afe8bfa29e4",
+            "meta": {
+              "custom_certificate_quota": 0,
+              "page_rule_quota": 3,
+              "phishing_detected": false,
+              "step": 2
+            },
+            "modified_on": "2024-11-22T10:54:18.177829Z",
+            "name": "sonaric.xyz",
+            "name_servers": [
+              "donna.ns.cloudflare.com",
+              "hank.ns.cloudflare.com"
+            ],
+            "original_dnshost": null,
+            "original_name_servers": [
+              "ns37.domaincontrol.com",
+              "ns38.domaincontrol.com"
+            ],
+            "original_registrar": null,
+            "owner": {
+              "email": null,
+              "id": null,
+              "type": "redacted-1"
+            },
+            "paused": false,
+            "permissions": [
+              "#zone:read",
+              "#zone_settings:read",
+              "#zone_settings:edit",
+              "#worker:edit",
+              "#worker:read",
+              "#ssl:edit",
+              "#ssl:read",
+              "#dns_records:edit",
+              "#dns_records:read"
+            ],
+            "plan": {
+              "can_subscribe": false,
+              "currency": "USD",
+              "externally_managed": false,
+              "frequency": "",
+              "id": "0feeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+              "is_subscribed": false,
+              "legacy_discount": false,
+              "legacy_id": "free",
+              "name": "Free Website",
+              "price": 0
+            },
+            "status": "active",
+            "tenant": {
+              "id": null,
+              "name": null
+            },
+            "tenant_unit": {
+              "id": null
+            },
+            "type": "full",
+            "vanity_name_servers": [],
+            "vanity_name_servers_ips": null
+          }
+        ],
+        "result_info": {
+          "count": 1,
+          "page": 1,
+          "per_page": 50,
+          "total_count": 1,
+          "total_pages": 1
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-dns-zone-1 create",
+      "url": "https://api.cloudflare.com/client/v4/zones?name=sonaric.xyz\u0026per_page=50\u0026page=1"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "account": {
+            "id": "0123456789abcdef0123456789abcdef",
+            "name": "Test Account"
+          },
+          "activated_on": "2024-11-22T10:54:18.177829Z",
+          "created_on": "2024-11-22T10:17:03.396815Z",
+          "development_mode": 0,
+          "id": "ef1ff36440e565b8675c5afe8bfa29e4",
+          "meta": {
+            "custom_certificate_quota": 0,
+            "page_rule_quota": 3,
+            "phishing_detected": false,
+            "step": 2
+          },
+          "modified_on": "2024-11-22T10:54:18.177829Z",
+          "name": "sonaric.xyz",
+          "name_servers": [
+            "donna.ns.cloudflare.com",
+            "hank.ns.cloudflare.com"
+          ],
+          "original_dnshost": null,
+          "original_name_servers": [
+            "ns37.domaincontrol.com",
+            "ns38.domaincontrol.com"
+          ],
+          "original_registrar": null,
+          "owner": {
+            "email": null,
+            "id": null,
+            "type": "redacted-1"
+          },
+          "paused": false,
+          "permissions": [
+            "#zone:read",
+            "#zone_settings:read",
+            "#zone_settings:edit",
+            "#worker:edit",
+            "#worker:read",
+            "#ssl:edit",
+            "#ssl:read",
+            "#dns_records:edit",
+            "#dns_records:read"
+          ],
+          "plan": {
+            "can_subscribe": false,
+            "currency": "USD",
+            "externally_managed": false,
+            "frequency": "",
+            "id": "0feeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "is_subscribed": false,
+            "legacy_discount": false,
+            "legacy_id": "free",
+            "name": "Free Website",
+            "price": 0
+          },
+          "status": "active",
+          "tenant": {
+            "id": null,
+            "name": null
+          },
+          "tenant_unit": {
+            "id": null
+          },
+          "type": "full",
+          "vanity_name_servers": [],
+          "vanity_name_servers_ips": null
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-dns-zone-1 check-readiness",
+      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "account": {
+            "id": "0123456789abcdef0123456789abcdef",
+            "name": "Test Account"
+          },
+          "activated_on": "2024-11-22T10:54:18.177829Z",
+          "created_on": "2024-11-22T10:17:03.396815Z",
+          "development_mode": 0,
+          "id": "ef1ff36440e565b8675c5afe8bfa29e4",
+          "meta": {
+            "custom_certificate_quota": 0,
+            "page_rule_quota": 3,
+            "phishing_detected": false,
+            "step": 2
+          },
+          "modified_on": "2024-11-22T10:54:18.177829Z",
+          "name": "sonaric.xyz",
+          "name_servers": [
+            "donna.ns.cloudflare.com",
+            "hank.ns.cloudflare.com"
+          ],
+          "original_dnshost": null,
+          "original_name_servers": [
+            "ns37.domaincontrol.com",
+            "ns38.domaincontrol.com"
+          ],
+          "original_registrar": null,
+          "owner": {
+            "email": null,
+            "id": null,
+            "type": "redacted-1"
+          },
+          "paused": false,
+          "permissions": [
+            "#zone:read",
+            "#zone_settings:read",
+            "#zone_settings:edit",
+            "#worker:edit",
+            "#worker:read",
+            "#ssl:edit",
+            "#ssl:read",
+            "#dns_records:edit",
+            "#dns_records:read"
+          ],
+          "plan": {
+            "can_subscribe": false,
+            "currency": "USD",
+            "externally_managed": false,
+            "frequency": "",
+            "id": "0feeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "is_subscribed": false,
+            "legacy_discount": false,
+            "legacy_id": "free",
+            "name": "Free Website",
+            "price": 0
+          },
+          "status": "active",
+          "tenant": {
+            "id": null,
+            "name": null
+          },
+          "tenant_unit": {
+            "id": null
+          },
+          "type": "full",
+          "vanity_name_servers": [],
+          "vanity_name_servers_ips": null
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-dns-zone-1 get-info",
+      "url": "https://api.cloudflare.com/client/v4/zones/ef1ff36440e565b8675c5afe8bfa29e4"
+    }
+  ],
+  "recorded": "2026-12-16T01:18:47Z",
+  "vars": {
+    "CLOUDFLARE_TEST_ZONE": "sonaric.xyz"
+  }
+}
