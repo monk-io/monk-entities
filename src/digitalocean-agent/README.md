@@ -338,7 +338,8 @@ support-eval:
 | `success_threshold` | no | Pass threshold of the star metric, for a number metric |
 | `rows` | one of | The dataset: each row a `query` and an optional `expected_response` (the ground truth, which metrics such as Ground truth faithfulness need) |
 | `dataset_uuid` | one of | An existing evaluation dataset to use instead of `rows`; never deleted |
-| `test_case_description` | no | Description |
+| `test_case_description` | no | Description; DigitalOcean gets it with the owner marker `monk.io/owner=<instance path>` on its last line |
+| `adopt` | no | Use a test case someone else made (same name), as it is (default `false`) |
 
 The entity writes `rows` as a CSV file (`query`, `expected_response`
 columns), uploads it through a presigned URL DigitalOcean hands out, and
@@ -370,17 +371,20 @@ remove such a test case; it holds no data and costs nothing. So delete the
 workspace only after the test cases in it are no longer wanted, and expect
 them to stay.
 
-A test case left this way has no dataset, so it can't run. A later create
-with the same name in the same workspace (running the same definition again,
-say) finds it, takes it over and gives it a new dataset: a test case that
-can't run is of no use to anyone, so nothing is lost. One whose dataset is
-gone in another workspace is someone else's: create fails and asks for a new
-name, and it is not changed.
+A test case left this way has no dataset, so it can't run. Test cases carry
+no tags, so the entity puts its owner marker (`monk.io/owner=<instance path>`)
+on the last line of the test case's description. A later create from the
+same instance (running the same stack again, say) finds the test case by
+name, sees its marker, takes it over and gives it a new dataset; one in
+another workspace fails the create, since a test case's workspace can't
+change.
 
-A test case with the same name that existed before (and whose dataset is
-there) is used as it is: never changed, left in place on delete, and
-`existing` is true in state. A create whose response is lost (the dataset's
-or the test case's) finds what it made, by name, made since the create. The
+A test case with the same name and no marker of this instance is someone
+else's: create fails and says to set `adopt: true` or choose another name.
+With `adopt: true` it is used as it is: never changed, left in place on
+delete, and `existing` is true in state. A create whose response is lost (the
+dataset's or the test case's) finds what it made, by name, made since the
+create, which is the entity's own. The
 dataset's name is kept with the pending create, so when the rows change before
 it is found, it is still found by that name, and deleted (it holds the old
 rows) before the new dataset is made.

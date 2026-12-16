@@ -4,6 +4,7 @@
 import { test, expect, Test } from "monk/test";
 import { EvaluationTestCase, EvaluationTestCaseDefinition } from "../evaluation-test-case.ts";
 import { evaluations, uploads, addCase, METRICS, EvalState } from "./fake-do-evaluations.ts";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
 
 function fake(t: Test) {
     t.provider("digitalocean", { token: "test-token" });
@@ -85,7 +86,7 @@ test("a test case goes through its lifecycle: dataset uploaded, run, results, ch
     // A new description and metrics: sent in place.
     c.redefine({ ...c.definition, test_case_description: "three questions", metrics: ["Toxicity"], success_threshold_pct: 80 });
     c.update();
-    expect(made.description).toBe("three questions");
+    expect(made.description.startsWith("three questions\n\nmonk.io/owner=")).toBe(true);
     expect(made.metrics.map((m: any) => m.metric_name)).toEqual(["Toxicity", "Ground truth faithfulness"]);
     expect(made._star.success_threshold_pct).toBe(80);
     expect(made.test_case_uuid).toBe(c.state.id);
@@ -98,10 +99,30 @@ test("a test case goes through its lifecycle: dataset uploaded, run, results, ch
     expect(c.state.id ?? undefined).toBe(undefined);
 });
 
-test("a test case with the same name that existed before is used, never changed, and left in place", (t) => {
+const CASE: EvaluationTestCaseDefinition = {
+    name: "qa-basics",
+    workspace_uuid: "ws-1",
+    metrics: ["Correctness (general hallucinations)"],
+    star_metric: "Ground truth faithfulness",
+    rows: ROWS,
+};
+
+let contractApi: { state: EvalState };
+
+adoptionContract("an evaluation test case", {
+    entity: EvaluationTestCase,
+    definition: CASE,
+    setup: (t) => { contractApi = fake(t); },
+    foreign: (_t) => { addCase(contractApi.state, "qa-basics", "ws-1"); },
+    exists: (_t) => cases(contractApi.state).some((c) => c.name === "qa-basics"),
+    writes: (t) => t.http.requests().filter((r) => !r.startsWith("GET ")).length,
+    loseCreate: (_t) => (contractApi as any).fault("POST /gen-ai/evaluation_test_cases", "lost", { times: 1 }),
+});
+
+test("an adopted test case is used, never changed, and left in place", (t) => {
     const api = fake(t);
     const theirs = addCase(api.state, "qa-basics");
-    const c = testCase(t);
+    const c = testCase(t, { adopt: true });
     c.create();
     expect(c.state.existing).toBe(true);
     expect(c.state.id).toBe(theirs.test_case_uuid);
@@ -110,9 +131,9 @@ test("a test case with the same name that existed before is used, never changed,
     c.redefine({ ...c.definition, test_case_description: "changed" });
     c.update();
     expect(theirs.description).toBe("theirs");
-    expect(c.output.join("\n")).toContain("existed before");
+    expect(c.output.join("\n")).toContain("was adopted");
     c.delete();
-    expect(c.output.join("\n")).toContain("Leaving evaluation test case qa-basics in place: it existed before");
+    expect(c.output.join("\n")).toContain("evaluation test case qa-basics was adopted");
     expect(api.state.cases.has(theirs.test_case_uuid)).toBe(true);
 });
 
@@ -194,8 +215,9 @@ test("a test case an earlier delete left behind is taken over and given a new da
     // The test case is left, its dataset is gone.
     expect(cases(api.state)).toHaveLength(1);
     expect(datasets(api.state)).toHaveLength(0);
-    // Running the same definition again (the example, say) works.
-    const again = testCase(t);
+    // Running the same instance again (the example, say) works: the test
+    // case carries its marker.
+    const again = first;
     again.create();
     expect(again.output.join("\n")).toContain("taken over and given a new dataset");
     expect(again.state.id).toBe(id);
@@ -209,10 +231,20 @@ test("a test case an earlier delete left behind is taken over and given a new da
     expect(datasets(api.state)).toHaveLength(0);
 });
 
+test("a test case an earlier delete left in another workspace is not taken over", (t) => {
+    const api = fake(t);
+    const c = testCase(t);
+    c.create();
+    c.delete();
+    c.redefine({ ...c.definition, workspace_uuid: "ws-2" });
+    expect(() => c.create()).toThrow(/is in workspace ws-1, and a test case's workspace can't change/);
+    expect(cases(api.state)[0].workspace_uuid).toBe("ws-1");
+}, { explore: false }); // checks an error message, which faults change
+
 test("someone else's test case without a dataset is refused and not changed", (t) => {
     const api = fake(t);
-    const theirs = addCase(api.state, "qa-basics", "ws-other", false);
-    expect(() => testCase(t).create()).toThrow(/its dataset is gone/);
+    const theirs = addCase(api.state, "qa-basics", "ws-1", false);
+    expect(() => testCase(t).create()).toThrow(/adopt: true/);
     expect(theirs.dataset_uuid).toBe("ds-theirs");
     expect(theirs.version).toBe(1);
 }, { explore: false }); // checks an error message, which faults change

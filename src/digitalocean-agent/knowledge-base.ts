@@ -252,7 +252,7 @@ export class KnowledgeBase extends MonkEntity<KnowledgeBaseDefinition, Knowledge
         if (pending) return;
         this.remember(resource);
         if (existing) {
-            this.state.existing = true;
+            this.state.existing = existing;
             this.state.marker = undefined; // its tags are its owner's
             this.state.database_created = undefined;
             cli.output(`Adopted knowledge base ${d.name} (${this.state.id}); Monk won't change or delete it, nor its database`);

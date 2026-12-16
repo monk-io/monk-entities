@@ -404,7 +404,7 @@ export class Agent extends MonkEntity<DOAgentDefinition, DOAgentState> {
         // agent: the readiness check looks for it.
         if (pending) return;
         if (existing) {
-            this.state.existing = true;
+            this.state.existing = existing;
             this.state.marker = undefined; // its tags are its owner's
             this.remember(resource);
             cli.output(`Adopted agent ${this.definition.name} (${this.state.id}); Monk won't change or delete it`);

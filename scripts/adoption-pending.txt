@@ -15,7 +15,7 @@ azure-postgresql
 azure-servicebus
 azure-storage-account
 clerk
-digitalocean-agent
+digitalocean-container-registry
 digitalocean-database
 digitalocean-inference
 digitalocean-managed-agents
