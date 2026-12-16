@@ -13,6 +13,7 @@ fake account, which the scrubbed recordings then hold.
 import json
 import os
 import pathlib
+import re
 import sys
 
 FAKE_ACCOUNT = "0123456789abcdef0123456789abcdef"
@@ -28,6 +29,9 @@ changed = 0
 for path in sorted(root.rglob("*.json")):
     text = path.read_text()
     new = text.replace(account, FAKE_ACCOUNT)
+    # The recorder puts a placeholder where a secret t.env value was (the
+    # account, read with { secret: true }); in account URLs it is the account.
+    new = re.sub(r"/accounts/redacted-\d+", "/accounts/" + FAKE_ACCOUNT, new)
     for n in names:
         new = new.replace(json.dumps(n), json.dumps(FAKE_ACCOUNT_NAME))
     if new != text:
