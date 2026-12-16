@@ -2,13 +2,41 @@ namespace: cloudflare-r2-example
 
 bucket:
   defines: cloudflare/cloudflare-r2-bucket
-  account_id: <- secret("cloudflare-account-id")
   name: my-app-assets
   location_hint: weur
   storage_class: Standard
-  # delete() is a no-op by default. Set to true to allow stack-delete to
-  # destroy the bucket (the bucket must be empty for the API to accept it).
-  allow_destructive_delete: false
+  # Browsers on the app's origin may read objects.
+  cors_rules:
+    - allowed:
+        origins:
+          - https://app.example.com
+        methods:
+          - GET
+          - HEAD
+      maxAgeSeconds: 3600
+  # Replaces the bucket's lifecycle rules: uploads under tmp/ are deleted
+  # after a day, unfinished multipart uploads aborted after a week.
+  lifecycle_rules:
+    - id: expire-tmp
+      enabled: true
+      conditions:
+        prefix: tmp/
+      deleteObjectsTransition:
+        condition:
+          type: Age
+          maxAge: 86400
+    - id: abort-multipart
+      enabled: true
+      abortMultipartUploadsTransition:
+        condition:
+          type: Age
+          maxAge: 604800
+  # Public r2.dev URL off; serve publicly through a custom domain instead
+  # (example-r2-custom-domain.yaml).
+  r2_dev_access: false
+  # Cloudflare deletes only empty buckets. Set false to make deleting the
+  # entity fail on purpose (the force-delete action still deletes).
+  allow_destructive_delete: true
   permitted-secrets:
     cloudflare-api-token: true
     cloudflare-account-id: true
