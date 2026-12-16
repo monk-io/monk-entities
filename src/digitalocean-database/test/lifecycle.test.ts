@@ -10,7 +10,8 @@
 //   DIGITALOCEAN_TOKEN=... DO_TEST_NAME=monk-qa-<something> \
 //     monk entity test --record --run 'on DigitalOcean' src/digitalocean-database
 //
-// The token is never written to the recording; the password in the
+// Recorded again 2026-12-16 with the owner tag on create. The token is
+// never written to the recording; the password in the
 // connection URIs and the account's ids are replaced in it by hand (the
 // recorder masks the password field, not a password inside a URI), and
 // a long run of readiness checks is cut down to its first and last two.

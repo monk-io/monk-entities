@@ -2,21 +2,31 @@
   "interactions": [
     {
       "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {},
+      "status": 200,
+      "step": "vector-database-1 create",
+      "url": "https://api.digitalocean.com/v2/vector-databases?page=1\u0026per_page=100"
+    },
+    {
+      "headers": {
         "Content-Type": "application/json; charset=utf-8"
       },
       "method": "GET",
       "response": {
         "project": {
-          "created_at": "2021-03-03T15:33:16Z",
-          "description": "All things Monk",
-          "environment": "Development",
-          "id": "bafd35f2-a63f-4a8b-8de0-64e441b55f78",
+          "created_at": "2026-12-03T18:27:51Z",
+          "description": "Update your project information under Settings",
+          "environment": "",
+          "id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
           "is_default": true,
-          "name": "Monk",
+          "name": "first-project",
           "owner_id": 0,
-          "owner_uuid": "0000000000000000000000000000000000000000",
-          "purpose": "Operational / Developer tooling",
-          "updated_at": "2025-09-14T14:16:16Z"
+          "owner_uuid": "00000000-0000-0000-0000-000000000000",
+          "purpose": "",
+          "updated_at": "2026-12-03T18:27:51Z"
         }
       },
       "status": 200,
@@ -24,23 +34,14 @@
       "url": "https://api.digitalocean.com/v2/projects/default"
     },
     {
-      "headers": {
-        "Content-Type": "application/json"
-      },
-      "method": "GET",
-      "response": {},
-      "status": 200,
-      "step": "vector-database-1 create",
-      "url": "https://api.digitalocean.com/v2/vector-databases?page=1&per_page=100"
-    },
-    {
       "body": {
-        "name": "monk-qa-vdb-1796325651",
-        "project_id": "bafd35f2-a63f-4a8b-8de0-64e441b55f78",
+        "name": "monk-qa-vdb-1797451052",
+        "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
         "region": "tor1",
         "size": "small",
         "tags": [
-          "monk-qa"
+          "monk-qa",
+          "monk-owner:acf170a10ba0b3c82ac968f853ca5103c388d053"
         ]
       },
       "headers": {
@@ -54,19 +55,20 @@
             "enable_auto_schema": true,
             "weaviate_version": "1.39.2"
           },
-          "created_at": "2026-12-03T19:20:52.706522Z",
+          "created_at": "2026-12-16T19:57:34.224930Z",
           "endpoints": {},
-          "id": "472672c5-fe58-4a09-9776-db8f8a98db4b",
-          "name": "monk-qa-vdb-1796325651",
-          "owner_uuid": "0000000000000000000000000000000000000000",
-          "project_id": "bafd35f2-a63f-4a8b-8de0-64e441b55f78",
+          "id": "186e7f5d-75fb-48ac-bc5a-185f3e050c35",
+          "name": "monk-qa-vdb-1797451052",
+          "owner_uuid": "00000000-0000-0000-0000-000000000000",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
           "region": "tor1",
           "size": "small",
           "status": "pending",
           "tags": [
-            "monk-qa"
+            "monk-qa",
+            "monk-owner:acf170a10ba0b3c82ac968f853ca5103c388d053"
           ],
-          "updated_at": "2026-12-03T19:20:52.706522Z"
+          "updated_at": "2026-12-16T19:57:34.224930Z"
         }
       },
       "status": 200,
@@ -85,24 +87,25 @@
             "enable_auto_schema": true,
             "weaviate_version": "1.39.2"
           },
-          "created_at": "2026-12-03T19:20:52.706522Z",
+          "created_at": "2026-12-16T19:57:34.224930Z",
           "endpoints": {},
-          "id": "472672c5-fe58-4a09-9776-db8f8a98db4b",
-          "name": "monk-qa-vdb-1796325651",
-          "owner_uuid": "0000000000000000000000000000000000000000",
-          "project_id": "bafd35f2-a63f-4a8b-8de0-64e441b55f78",
+          "id": "186e7f5d-75fb-48ac-bc5a-185f3e050c35",
+          "name": "monk-qa-vdb-1797451052",
+          "owner_uuid": "00000000-0000-0000-0000-000000000000",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
           "region": "tor1",
           "size": "small",
           "status": "creating",
           "tags": [
-            "monk-qa"
+            "monk-qa",
+            "monk-owner:acf170a10ba0b3c82ac968f853ca5103c388d053"
           ],
-          "updated_at": "2026-12-03T19:20:52.794908Z"
+          "updated_at": "2026-12-16T19:57:34.332013Z"
         }
       },
       "status": 200,
       "step": "vector-database-1 check-readiness",
-      "url": "https://api.digitalocean.com/v2/vector-databases/472672c5-fe58-4a09-9776-db8f8a98db4b"
+      "url": "https://api.digitalocean.com/v2/vector-databases/186e7f5d-75fb-48ac-bc5a-185f3e050c35"
     },
     {
       "headers": {
@@ -116,24 +119,25 @@
             "enable_auto_schema": true,
             "weaviate_version": "1.39.2"
           },
-          "created_at": "2026-12-03T19:20:52.706522Z",
+          "created_at": "2026-12-16T19:57:34.224930Z",
           "endpoints": {},
-          "id": "472672c5-fe58-4a09-9776-db8f8a98db4b",
-          "name": "monk-qa-vdb-1796325651",
-          "owner_uuid": "0000000000000000000000000000000000000000",
-          "project_id": "bafd35f2-a63f-4a8b-8de0-64e441b55f78",
+          "id": "186e7f5d-75fb-48ac-bc5a-185f3e050c35",
+          "name": "monk-qa-vdb-1797451052",
+          "owner_uuid": "00000000-0000-0000-0000-000000000000",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
           "region": "tor1",
           "size": "small",
           "status": "creating",
           "tags": [
-            "monk-qa"
+            "monk-qa",
+            "monk-owner:acf170a10ba0b3c82ac968f853ca5103c388d053"
           ],
-          "updated_at": "2026-12-03T19:20:53.126855Z"
+          "updated_at": "2026-12-16T19:57:34.666852Z"
         }
       },
       "status": 200,
       "step": "vector-database-1 check-readiness",
-      "url": "https://api.digitalocean.com/v2/vector-databases/472672c5-fe58-4a09-9776-db8f8a98db4b"
+      "url": "https://api.digitalocean.com/v2/vector-databases/186e7f5d-75fb-48ac-bc5a-185f3e050c35"
     },
     {
       "headers": {
@@ -147,27 +151,25 @@
             "enable_auto_schema": true,
             "weaviate_version": "1.39.2"
           },
-          "created_at": "2026-12-03T19:20:52.706522Z",
-          "endpoints": {
-            "grpc": "monk-qa-vdb-1796325651-tor1-1ab4fa10-grpc.weaviate.ondigitalocean.com:443",
-            "http": "https://monk-qa-vdb-1796325651-tor1-1ab4fa10.weaviate.ondigitalocean.com"
-          },
-          "id": "472672c5-fe58-4a09-9776-db8f8a98db4b",
-          "name": "monk-qa-vdb-1796325651",
-          "owner_uuid": "0000000000000000000000000000000000000000",
-          "project_id": "bafd35f2-a63f-4a8b-8de0-64e441b55f78",
+          "created_at": "2026-12-16T19:57:34.224930Z",
+          "endpoints": {},
+          "id": "186e7f5d-75fb-48ac-bc5a-185f3e050c35",
+          "name": "monk-qa-vdb-1797451052",
+          "owner_uuid": "00000000-0000-0000-0000-000000000000",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
           "region": "tor1",
           "size": "small",
           "status": "creating",
           "tags": [
-            "monk-qa"
+            "monk-qa",
+            "monk-owner:acf170a10ba0b3c82ac968f853ca5103c388d053"
           ],
-          "updated_at": "2026-12-03T19:21:27.690632Z"
+          "updated_at": "2026-12-16T19:57:34.666852Z"
         }
       },
       "status": 200,
       "step": "vector-database-1 check-readiness",
-      "url": "https://api.digitalocean.com/v2/vector-databases/472672c5-fe58-4a09-9776-db8f8a98db4b"
+      "url": "https://api.digitalocean.com/v2/vector-databases/186e7f5d-75fb-48ac-bc5a-185f3e050c35"
     },
     {
       "headers": {
@@ -181,27 +183,316 @@
             "enable_auto_schema": true,
             "weaviate_version": "1.39.2"
           },
-          "created_at": "2026-12-03T19:20:52.706522Z",
-          "endpoints": {
-            "grpc": "monk-qa-vdb-1796325651-tor1-1ab4fa10-grpc.weaviate.ondigitalocean.com:443",
-            "http": "https://monk-qa-vdb-1796325651-tor1-1ab4fa10.weaviate.ondigitalocean.com"
+          "created_at": "2026-12-16T19:57:34.224930Z",
+          "endpoints": {},
+          "id": "186e7f5d-75fb-48ac-bc5a-185f3e050c35",
+          "name": "monk-qa-vdb-1797451052",
+          "owner_uuid": "00000000-0000-0000-0000-000000000000",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "region": "tor1",
+          "size": "small",
+          "status": "creating",
+          "tags": [
+            "monk-qa",
+            "monk-owner:acf170a10ba0b3c82ac968f853ca5103c388d053"
+          ],
+          "updated_at": "2026-12-16T19:57:34.666852Z"
+        }
+      },
+      "status": 200,
+      "step": "vector-database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/vector-databases/186e7f5d-75fb-48ac-bc5a-185f3e050c35"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "vector_db": {
+          "config": {
+            "default_quantization": "rq",
+            "enable_auto_schema": true,
+            "weaviate_version": "1.39.2"
           },
-          "id": "472672c5-fe58-4a09-9776-db8f8a98db4b",
-          "name": "monk-qa-vdb-1796325651",
-          "owner_uuid": "0000000000000000000000000000000000000000",
-          "project_id": "bafd35f2-a63f-4a8b-8de0-64e441b55f78",
+          "created_at": "2026-12-16T19:57:34.224930Z",
+          "endpoints": {},
+          "id": "186e7f5d-75fb-48ac-bc5a-185f3e050c35",
+          "name": "monk-qa-vdb-1797451052",
+          "owner_uuid": "00000000-0000-0000-0000-000000000000",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "region": "tor1",
+          "size": "small",
+          "status": "creating",
+          "tags": [
+            "monk-qa",
+            "monk-owner:acf170a10ba0b3c82ac968f853ca5103c388d053"
+          ],
+          "updated_at": "2026-12-16T19:57:34.666852Z"
+        }
+      },
+      "status": 200,
+      "step": "vector-database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/vector-databases/186e7f5d-75fb-48ac-bc5a-185f3e050c35"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "vector_db": {
+          "config": {
+            "default_quantization": "rq",
+            "enable_auto_schema": true,
+            "weaviate_version": "1.39.2"
+          },
+          "created_at": "2026-12-16T19:57:34.224930Z",
+          "endpoints": {},
+          "id": "186e7f5d-75fb-48ac-bc5a-185f3e050c35",
+          "name": "monk-qa-vdb-1797451052",
+          "owner_uuid": "00000000-0000-0000-0000-000000000000",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "region": "tor1",
+          "size": "small",
+          "status": "creating",
+          "tags": [
+            "monk-qa",
+            "monk-owner:acf170a10ba0b3c82ac968f853ca5103c388d053"
+          ],
+          "updated_at": "2026-12-16T19:57:34.666852Z"
+        }
+      },
+      "status": 200,
+      "step": "vector-database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/vector-databases/186e7f5d-75fb-48ac-bc5a-185f3e050c35"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "vector_db": {
+          "config": {
+            "default_quantization": "rq",
+            "enable_auto_schema": true,
+            "weaviate_version": "1.39.2"
+          },
+          "created_at": "2026-12-16T19:57:34.224930Z",
+          "endpoints": {},
+          "id": "186e7f5d-75fb-48ac-bc5a-185f3e050c35",
+          "name": "monk-qa-vdb-1797451052",
+          "owner_uuid": "00000000-0000-0000-0000-000000000000",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "region": "tor1",
+          "size": "small",
+          "status": "creating",
+          "tags": [
+            "monk-qa",
+            "monk-owner:acf170a10ba0b3c82ac968f853ca5103c388d053"
+          ],
+          "updated_at": "2026-12-16T19:57:34.666852Z"
+        }
+      },
+      "status": 200,
+      "step": "vector-database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/vector-databases/186e7f5d-75fb-48ac-bc5a-185f3e050c35"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "vector_db": {
+          "config": {
+            "default_quantization": "rq",
+            "enable_auto_schema": true,
+            "weaviate_version": "1.39.2"
+          },
+          "created_at": "2026-12-16T19:57:34.224930Z",
+          "endpoints": {},
+          "id": "186e7f5d-75fb-48ac-bc5a-185f3e050c35",
+          "name": "monk-qa-vdb-1797451052",
+          "owner_uuid": "00000000-0000-0000-0000-000000000000",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "region": "tor1",
+          "size": "small",
+          "status": "creating",
+          "tags": [
+            "monk-qa",
+            "monk-owner:acf170a10ba0b3c82ac968f853ca5103c388d053"
+          ],
+          "updated_at": "2026-12-16T19:57:34.666852Z"
+        }
+      },
+      "status": 200,
+      "step": "vector-database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/vector-databases/186e7f5d-75fb-48ac-bc5a-185f3e050c35"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "vector_db": {
+          "config": {
+            "default_quantization": "rq",
+            "enable_auto_schema": true,
+            "weaviate_version": "1.39.2"
+          },
+          "created_at": "2026-12-16T19:57:34.224930Z",
+          "endpoints": {},
+          "id": "186e7f5d-75fb-48ac-bc5a-185f3e050c35",
+          "name": "monk-qa-vdb-1797451052",
+          "owner_uuid": "00000000-0000-0000-0000-000000000000",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "region": "tor1",
+          "size": "small",
+          "status": "creating",
+          "tags": [
+            "monk-qa",
+            "monk-owner:acf170a10ba0b3c82ac968f853ca5103c388d053"
+          ],
+          "updated_at": "2026-12-16T19:57:34.666852Z"
+        }
+      },
+      "status": 200,
+      "step": "vector-database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/vector-databases/186e7f5d-75fb-48ac-bc5a-185f3e050c35"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "vector_db": {
+          "config": {
+            "default_quantization": "rq",
+            "enable_auto_schema": true,
+            "weaviate_version": "1.39.2"
+          },
+          "created_at": "2026-12-16T19:57:34.224930Z",
+          "endpoints": {},
+          "id": "186e7f5d-75fb-48ac-bc5a-185f3e050c35",
+          "name": "monk-qa-vdb-1797451052",
+          "owner_uuid": "00000000-0000-0000-0000-000000000000",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "region": "tor1",
+          "size": "small",
+          "status": "creating",
+          "tags": [
+            "monk-qa",
+            "monk-owner:acf170a10ba0b3c82ac968f853ca5103c388d053"
+          ],
+          "updated_at": "2026-12-16T19:57:34.666852Z"
+        }
+      },
+      "status": 200,
+      "step": "vector-database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/vector-databases/186e7f5d-75fb-48ac-bc5a-185f3e050c35"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "vector_db": {
+          "config": {
+            "default_quantization": "rq",
+            "enable_auto_schema": true,
+            "weaviate_version": "1.39.2"
+          },
+          "created_at": "2026-12-16T19:57:34.224930Z",
+          "endpoints": {},
+          "id": "186e7f5d-75fb-48ac-bc5a-185f3e050c35",
+          "name": "monk-qa-vdb-1797451052",
+          "owner_uuid": "00000000-0000-0000-0000-000000000000",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "region": "tor1",
+          "size": "small",
+          "status": "creating",
+          "tags": [
+            "monk-qa",
+            "monk-owner:acf170a10ba0b3c82ac968f853ca5103c388d053"
+          ],
+          "updated_at": "2026-12-16T19:57:34.666852Z"
+        }
+      },
+      "status": 200,
+      "step": "vector-database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/vector-databases/186e7f5d-75fb-48ac-bc5a-185f3e050c35"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "vector_db": {
+          "config": {
+            "default_quantization": "rq",
+            "enable_auto_schema": true,
+            "weaviate_version": "1.39.2"
+          },
+          "created_at": "2026-12-16T19:57:34.224930Z",
+          "endpoints": {},
+          "id": "186e7f5d-75fb-48ac-bc5a-185f3e050c35",
+          "name": "monk-qa-vdb-1797451052",
+          "owner_uuid": "00000000-0000-0000-0000-000000000000",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
+          "region": "tor1",
+          "size": "small",
+          "status": "creating",
+          "tags": [
+            "monk-qa",
+            "monk-owner:acf170a10ba0b3c82ac968f853ca5103c388d053"
+          ],
+          "updated_at": "2026-12-16T19:57:34.666852Z"
+        }
+      },
+      "status": 200,
+      "step": "vector-database-1 check-readiness",
+      "url": "https://api.digitalocean.com/v2/vector-databases/186e7f5d-75fb-48ac-bc5a-185f3e050c35"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "GET",
+      "response": {
+        "vector_db": {
+          "config": {
+            "default_quantization": "rq",
+            "enable_auto_schema": true,
+            "weaviate_version": "1.39.2"
+          },
+          "created_at": "2026-12-16T19:57:34.224930Z",
+          "endpoints": {
+            "grpc": "monk-qa-vdb-1797451052-tor1-689bbdbf-grpc.weaviate.ondigitalocean.com:443",
+            "http": "https://monk-qa-vdb-1797451052-tor1-689bbdbf.weaviate.ondigitalocean.com"
+          },
+          "id": "186e7f5d-75fb-48ac-bc5a-185f3e050c35",
+          "name": "monk-qa-vdb-1797451052",
+          "owner_uuid": "00000000-0000-0000-0000-000000000000",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
           "region": "tor1",
           "size": "small",
           "status": "active",
           "tags": [
-            "monk-qa"
+            "monk-qa",
+            "monk-owner:acf170a10ba0b3c82ac968f853ca5103c388d053"
           ],
-          "updated_at": "2026-12-03T19:21:27.769922Z"
+          "updated_at": "2026-12-16T19:58:37.997858Z"
         }
       },
       "status": 200,
       "step": "vector-database-1 check-readiness",
-      "url": "https://api.digitalocean.com/v2/vector-databases/472672c5-fe58-4a09-9776-db8f8a98db4b"
+      "url": "https://api.digitalocean.com/v2/vector-databases/186e7f5d-75fb-48ac-bc5a-185f3e050c35"
     },
     {
       "headers": {
@@ -214,7 +505,7 @@
       },
       "status": 200,
       "step": "vector-database-1 check-readiness",
-      "url": "https://api.digitalocean.com/v2/vector-databases/472672c5-fe58-4a09-9776-db8f8a98db4b/credentials"
+      "url": "https://api.digitalocean.com/v2/vector-databases/186e7f5d-75fb-48ac-bc5a-185f3e050c35/credentials"
     },
     {
       "headers": {
@@ -228,34 +519,36 @@
             "enable_auto_schema": true,
             "weaviate_version": "1.39.2"
           },
-          "created_at": "2026-12-03T19:20:52.706522Z",
+          "created_at": "2026-12-16T19:57:34.224930Z",
           "endpoints": {
-            "grpc": "monk-qa-vdb-1796325651-tor1-1ab4fa10-grpc.weaviate.ondigitalocean.com:443",
-            "http": "https://monk-qa-vdb-1796325651-tor1-1ab4fa10.weaviate.ondigitalocean.com"
+            "grpc": "monk-qa-vdb-1797451052-tor1-689bbdbf-grpc.weaviate.ondigitalocean.com:443",
+            "http": "https://monk-qa-vdb-1797451052-tor1-689bbdbf.weaviate.ondigitalocean.com"
           },
-          "id": "472672c5-fe58-4a09-9776-db8f8a98db4b",
-          "name": "monk-qa-vdb-1796325651",
-          "owner_uuid": "0000000000000000000000000000000000000000",
-          "project_id": "bafd35f2-a63f-4a8b-8de0-64e441b55f78",
+          "id": "186e7f5d-75fb-48ac-bc5a-185f3e050c35",
+          "name": "monk-qa-vdb-1797451052",
+          "owner_uuid": "00000000-0000-0000-0000-000000000000",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
           "region": "tor1",
           "size": "small",
           "status": "active",
           "tags": [
-            "monk-qa"
+            "monk-qa",
+            "monk-owner:acf170a10ba0b3c82ac968f853ca5103c388d053"
           ],
-          "updated_at": "2026-12-03T19:21:27.769922Z"
+          "updated_at": "2026-12-16T19:58:37.997858Z"
         }
       },
       "status": 200,
       "step": "vector-database-1 update",
-      "url": "https://api.digitalocean.com/v2/vector-databases/472672c5-fe58-4a09-9776-db8f8a98db4b"
+      "url": "https://api.digitalocean.com/v2/vector-databases/186e7f5d-75fb-48ac-bc5a-185f3e050c35"
     },
     {
       "body": {
-        "id": "472672c5-fe58-4a09-9776-db8f8a98db4b",
+        "id": "186e7f5d-75fb-48ac-bc5a-185f3e050c35",
         "tags": [
           "monk-qa",
-          "monk-qa-changed"
+          "monk-qa-changed",
+          "monk-owner:acf170a10ba0b3c82ac968f853ca5103c388d053"
         ]
       },
       "headers": {
@@ -269,28 +562,29 @@
             "enable_auto_schema": true,
             "weaviate_version": "1.39.2"
           },
-          "created_at": "2026-12-03T19:20:52.706522Z",
+          "created_at": "2026-12-16T19:57:34.224930Z",
           "endpoints": {
-            "grpc": "monk-qa-vdb-1796325651-tor1-1ab4fa10-grpc.weaviate.ondigitalocean.com:443",
-            "http": "https://monk-qa-vdb-1796325651-tor1-1ab4fa10.weaviate.ondigitalocean.com"
+            "grpc": "monk-qa-vdb-1797451052-tor1-689bbdbf-grpc.weaviate.ondigitalocean.com:443",
+            "http": "https://monk-qa-vdb-1797451052-tor1-689bbdbf.weaviate.ondigitalocean.com"
           },
-          "id": "472672c5-fe58-4a09-9776-db8f8a98db4b",
-          "name": "monk-qa-vdb-1796325651",
-          "owner_uuid": "0000000000000000000000000000000000000000",
-          "project_id": "bafd35f2-a63f-4a8b-8de0-64e441b55f78",
+          "id": "186e7f5d-75fb-48ac-bc5a-185f3e050c35",
+          "name": "monk-qa-vdb-1797451052",
+          "owner_uuid": "00000000-0000-0000-0000-000000000000",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
           "region": "tor1",
           "size": "small",
           "status": "active",
           "tags": [
             "monk-qa",
-            "monk-qa-changed"
+            "monk-qa-changed",
+            "monk-owner:acf170a10ba0b3c82ac968f853ca5103c388d053"
           ],
-          "updated_at": "2026-12-03T19:21:28.737737Z"
+          "updated_at": "2026-12-16T19:58:39.871902Z"
         }
       },
       "status": 200,
       "step": "vector-database-1 update",
-      "url": "https://api.digitalocean.com/v2/vector-databases/472672c5-fe58-4a09-9776-db8f8a98db4b/tags"
+      "url": "https://api.digitalocean.com/v2/vector-databases/186e7f5d-75fb-48ac-bc5a-185f3e050c35/tags"
     },
     {
       "headers": {
@@ -304,28 +598,29 @@
             "enable_auto_schema": true,
             "weaviate_version": "1.39.2"
           },
-          "created_at": "2026-12-03T19:20:52.706522Z",
+          "created_at": "2026-12-16T19:57:34.224930Z",
           "endpoints": {
-            "grpc": "monk-qa-vdb-1796325651-tor1-1ab4fa10-grpc.weaviate.ondigitalocean.com:443",
-            "http": "https://monk-qa-vdb-1796325651-tor1-1ab4fa10.weaviate.ondigitalocean.com"
+            "grpc": "monk-qa-vdb-1797451052-tor1-689bbdbf-grpc.weaviate.ondigitalocean.com:443",
+            "http": "https://monk-qa-vdb-1797451052-tor1-689bbdbf.weaviate.ondigitalocean.com"
           },
-          "id": "472672c5-fe58-4a09-9776-db8f8a98db4b",
-          "name": "monk-qa-vdb-1796325651",
-          "owner_uuid": "0000000000000000000000000000000000000000",
-          "project_id": "bafd35f2-a63f-4a8b-8de0-64e441b55f78",
+          "id": "186e7f5d-75fb-48ac-bc5a-185f3e050c35",
+          "name": "monk-qa-vdb-1797451052",
+          "owner_uuid": "00000000-0000-0000-0000-000000000000",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
           "region": "tor1",
           "size": "small",
           "status": "active",
           "tags": [
             "monk-qa",
-            "monk-qa-changed"
+            "monk-qa-changed",
+            "monk-owner:acf170a10ba0b3c82ac968f853ca5103c388d053"
           ],
-          "updated_at": "2026-12-03T19:21:28.737737Z"
+          "updated_at": "2026-12-16T19:58:39.871902Z"
         }
       },
       "status": 200,
       "step": "vector-database-1 get",
-      "url": "https://api.digitalocean.com/v2/vector-databases/472672c5-fe58-4a09-9776-db8f8a98db4b"
+      "url": "https://api.digitalocean.com/v2/vector-databases/186e7f5d-75fb-48ac-bc5a-185f3e050c35"
     },
     {
       "headers": {
@@ -338,7 +633,7 @@
       },
       "status": 200,
       "step": "vector-database-1 credentials",
-      "url": "https://api.digitalocean.com/v2/vector-databases/472672c5-fe58-4a09-9776-db8f8a98db4b/credentials"
+      "url": "https://api.digitalocean.com/v2/vector-databases/186e7f5d-75fb-48ac-bc5a-185f3e050c35/credentials"
     },
     {
       "headers": {
@@ -348,7 +643,7 @@
       "response": {},
       "status": 200,
       "step": "vector-database-1 backups",
-      "url": "https://api.digitalocean.com/v2/vector-databases/472672c5-fe58-4a09-9776-db8f8a98db4b/backups"
+      "url": "https://api.digitalocean.com/v2/vector-databases/186e7f5d-75fb-48ac-bc5a-185f3e050c35/backups"
     },
     {
       "headers": {
@@ -413,7 +708,7 @@
       "response": {},
       "status": 200,
       "step": "vector-database-1 purge",
-      "url": "https://api.digitalocean.com/v2/vector-databases/472672c5-fe58-4a09-9776-db8f8a98db4b"
+      "url": "https://api.digitalocean.com/v2/vector-databases/186e7f5d-75fb-48ac-bc5a-185f3e050c35"
     },
     {
       "headers": {
@@ -427,343 +722,29 @@
             "enable_auto_schema": true,
             "weaviate_version": "1.39.2"
           },
-          "created_at": "2026-12-03T19:20:52.706522Z",
+          "created_at": "2026-12-16T19:57:34.224930Z",
           "endpoints": {
-            "grpc": "monk-qa-vdb-1796325651-tor1-1ab4fa10-grpc.weaviate.ondigitalocean.com:443",
-            "http": "https://monk-qa-vdb-1796325651-tor1-1ab4fa10.weaviate.ondigitalocean.com"
+            "grpc": "monk-qa-vdb-1797451052-tor1-689bbdbf-grpc.weaviate.ondigitalocean.com:443",
+            "http": "https://monk-qa-vdb-1797451052-tor1-689bbdbf.weaviate.ondigitalocean.com"
           },
-          "id": "472672c5-fe58-4a09-9776-db8f8a98db4b",
-          "name": "monk-qa-vdb-1796325651",
-          "owner_uuid": "0000000000000000000000000000000000000000",
-          "project_id": "bafd35f2-a63f-4a8b-8de0-64e441b55f78",
+          "id": "186e7f5d-75fb-48ac-bc5a-185f3e050c35",
+          "name": "monk-qa-vdb-1797451052",
+          "owner_uuid": "00000000-0000-0000-0000-000000000000",
+          "project_id": "f628a41b-8923-4c3a-919b-c780d4574f4c",
           "region": "tor1",
           "size": "small",
           "status": "deleting",
           "tags": [
             "monk-qa",
-            "monk-qa-changed"
+            "monk-qa-changed",
+            "monk-owner:acf170a10ba0b3c82ac968f853ca5103c388d053"
           ],
-          "updated_at": "2026-12-03T19:21:31.123530Z"
+          "updated_at": "2026-12-16T19:58:42.006322Z"
         }
       },
       "status": 200,
       "step": "vector-database-1 check-deleted",
-      "url": "https://api.digitalocean.com/v2/vector-databases/472672c5-fe58-4a09-9776-db8f8a98db4b"
-    },
-    {
-      "headers": {
-        "Content-Type": "application/json"
-      },
-      "method": "GET",
-      "response": {
-        "vector_db": {
-          "config": {
-            "default_quantization": "rq",
-            "enable_auto_schema": true,
-            "weaviate_version": "1.39.2"
-          },
-          "created_at": "2026-12-03T19:20:52.706522Z",
-          "endpoints": {
-            "grpc": "monk-qa-vdb-1796325651-tor1-1ab4fa10-grpc.weaviate.ondigitalocean.com:443",
-            "http": "https://monk-qa-vdb-1796325651-tor1-1ab4fa10.weaviate.ondigitalocean.com"
-          },
-          "id": "472672c5-fe58-4a09-9776-db8f8a98db4b",
-          "name": "monk-qa-vdb-1796325651",
-          "owner_uuid": "0000000000000000000000000000000000000000",
-          "project_id": "bafd35f2-a63f-4a8b-8de0-64e441b55f78",
-          "region": "tor1",
-          "size": "small",
-          "status": "deleting",
-          "tags": [
-            "monk-qa",
-            "monk-qa-changed"
-          ],
-          "updated_at": "2026-12-03T19:21:31.123530Z"
-        }
-      },
-      "status": 200,
-      "step": "vector-database-1 check-deleted",
-      "url": "https://api.digitalocean.com/v2/vector-databases/472672c5-fe58-4a09-9776-db8f8a98db4b"
-    },
-    {
-      "headers": {
-        "Content-Type": "application/json"
-      },
-      "method": "GET",
-      "response": {
-        "vector_db": {
-          "config": {
-            "default_quantization": "rq",
-            "enable_auto_schema": true,
-            "weaviate_version": "1.39.2"
-          },
-          "created_at": "2026-12-03T19:20:52.706522Z",
-          "endpoints": {
-            "grpc": "monk-qa-vdb-1796325651-tor1-1ab4fa10-grpc.weaviate.ondigitalocean.com:443",
-            "http": "https://monk-qa-vdb-1796325651-tor1-1ab4fa10.weaviate.ondigitalocean.com"
-          },
-          "id": "472672c5-fe58-4a09-9776-db8f8a98db4b",
-          "name": "monk-qa-vdb-1796325651",
-          "owner_uuid": "0000000000000000000000000000000000000000",
-          "project_id": "bafd35f2-a63f-4a8b-8de0-64e441b55f78",
-          "region": "tor1",
-          "size": "small",
-          "status": "deleting",
-          "tags": [
-            "monk-qa",
-            "monk-qa-changed"
-          ],
-          "updated_at": "2026-12-03T19:21:31.123530Z"
-        }
-      },
-      "status": 200,
-      "step": "vector-database-1 check-deleted",
-      "url": "https://api.digitalocean.com/v2/vector-databases/472672c5-fe58-4a09-9776-db8f8a98db4b"
-    },
-    {
-      "headers": {
-        "Content-Type": "application/json"
-      },
-      "method": "GET",
-      "response": {
-        "vector_db": {
-          "config": {
-            "default_quantization": "rq",
-            "enable_auto_schema": true,
-            "weaviate_version": "1.39.2"
-          },
-          "created_at": "2026-12-03T19:20:52.706522Z",
-          "endpoints": {
-            "grpc": "monk-qa-vdb-1796325651-tor1-1ab4fa10-grpc.weaviate.ondigitalocean.com:443",
-            "http": "https://monk-qa-vdb-1796325651-tor1-1ab4fa10.weaviate.ondigitalocean.com"
-          },
-          "id": "472672c5-fe58-4a09-9776-db8f8a98db4b",
-          "name": "monk-qa-vdb-1796325651",
-          "owner_uuid": "0000000000000000000000000000000000000000",
-          "project_id": "bafd35f2-a63f-4a8b-8de0-64e441b55f78",
-          "region": "tor1",
-          "size": "small",
-          "status": "deleting",
-          "tags": [
-            "monk-qa",
-            "monk-qa-changed"
-          ],
-          "updated_at": "2026-12-03T19:21:31.123530Z"
-        }
-      },
-      "status": 200,
-      "step": "vector-database-1 check-deleted",
-      "url": "https://api.digitalocean.com/v2/vector-databases/472672c5-fe58-4a09-9776-db8f8a98db4b"
-    },
-    {
-      "headers": {
-        "Content-Type": "application/json"
-      },
-      "method": "GET",
-      "response": {
-        "vector_db": {
-          "config": {
-            "default_quantization": "rq",
-            "enable_auto_schema": true,
-            "weaviate_version": "1.39.2"
-          },
-          "created_at": "2026-12-03T19:20:52.706522Z",
-          "endpoints": {
-            "grpc": "monk-qa-vdb-1796325651-tor1-1ab4fa10-grpc.weaviate.ondigitalocean.com:443",
-            "http": "https://monk-qa-vdb-1796325651-tor1-1ab4fa10.weaviate.ondigitalocean.com"
-          },
-          "id": "472672c5-fe58-4a09-9776-db8f8a98db4b",
-          "name": "monk-qa-vdb-1796325651",
-          "owner_uuid": "0000000000000000000000000000000000000000",
-          "project_id": "bafd35f2-a63f-4a8b-8de0-64e441b55f78",
-          "region": "tor1",
-          "size": "small",
-          "status": "deleting",
-          "tags": [
-            "monk-qa",
-            "monk-qa-changed"
-          ],
-          "updated_at": "2026-12-03T19:21:31.123530Z"
-        }
-      },
-      "status": 200,
-      "step": "vector-database-1 check-deleted",
-      "url": "https://api.digitalocean.com/v2/vector-databases/472672c5-fe58-4a09-9776-db8f8a98db4b"
-    },
-    {
-      "headers": {
-        "Content-Type": "application/json"
-      },
-      "method": "GET",
-      "response": {
-        "vector_db": {
-          "config": {
-            "default_quantization": "rq",
-            "enable_auto_schema": true,
-            "weaviate_version": "1.39.2"
-          },
-          "created_at": "2026-12-03T19:20:52.706522Z",
-          "endpoints": {
-            "grpc": "monk-qa-vdb-1796325651-tor1-1ab4fa10-grpc.weaviate.ondigitalocean.com:443",
-            "http": "https://monk-qa-vdb-1796325651-tor1-1ab4fa10.weaviate.ondigitalocean.com"
-          },
-          "id": "472672c5-fe58-4a09-9776-db8f8a98db4b",
-          "name": "monk-qa-vdb-1796325651",
-          "owner_uuid": "0000000000000000000000000000000000000000",
-          "project_id": "bafd35f2-a63f-4a8b-8de0-64e441b55f78",
-          "region": "tor1",
-          "size": "small",
-          "status": "deleting",
-          "tags": [
-            "monk-qa",
-            "monk-qa-changed"
-          ],
-          "updated_at": "2026-12-03T19:21:31.123530Z"
-        }
-      },
-      "status": 200,
-      "step": "vector-database-1 check-deleted",
-      "url": "https://api.digitalocean.com/v2/vector-databases/472672c5-fe58-4a09-9776-db8f8a98db4b"
-    },
-    {
-      "headers": {
-        "Content-Type": "application/json"
-      },
-      "method": "GET",
-      "response": {
-        "vector_db": {
-          "config": {
-            "default_quantization": "rq",
-            "enable_auto_schema": true,
-            "weaviate_version": "1.39.2"
-          },
-          "created_at": "2026-12-03T19:20:52.706522Z",
-          "endpoints": {
-            "grpc": "monk-qa-vdb-1796325651-tor1-1ab4fa10-grpc.weaviate.ondigitalocean.com:443",
-            "http": "https://monk-qa-vdb-1796325651-tor1-1ab4fa10.weaviate.ondigitalocean.com"
-          },
-          "id": "472672c5-fe58-4a09-9776-db8f8a98db4b",
-          "name": "monk-qa-vdb-1796325651",
-          "owner_uuid": "0000000000000000000000000000000000000000",
-          "project_id": "bafd35f2-a63f-4a8b-8de0-64e441b55f78",
-          "region": "tor1",
-          "size": "small",
-          "status": "deleting",
-          "tags": [
-            "monk-qa",
-            "monk-qa-changed"
-          ],
-          "updated_at": "2026-12-03T19:21:31.123530Z"
-        }
-      },
-      "status": 200,
-      "step": "vector-database-1 check-deleted",
-      "url": "https://api.digitalocean.com/v2/vector-databases/472672c5-fe58-4a09-9776-db8f8a98db4b"
-    },
-    {
-      "headers": {
-        "Content-Type": "application/json"
-      },
-      "method": "GET",
-      "response": {
-        "vector_db": {
-          "config": {
-            "default_quantization": "rq",
-            "enable_auto_schema": true,
-            "weaviate_version": "1.39.2"
-          },
-          "created_at": "2026-12-03T19:20:52.706522Z",
-          "endpoints": {
-            "grpc": "monk-qa-vdb-1796325651-tor1-1ab4fa10-grpc.weaviate.ondigitalocean.com:443",
-            "http": "https://monk-qa-vdb-1796325651-tor1-1ab4fa10.weaviate.ondigitalocean.com"
-          },
-          "id": "472672c5-fe58-4a09-9776-db8f8a98db4b",
-          "name": "monk-qa-vdb-1796325651",
-          "owner_uuid": "0000000000000000000000000000000000000000",
-          "project_id": "bafd35f2-a63f-4a8b-8de0-64e441b55f78",
-          "region": "tor1",
-          "size": "small",
-          "status": "deleting",
-          "tags": [
-            "monk-qa",
-            "monk-qa-changed"
-          ],
-          "updated_at": "2026-12-03T19:21:31.123530Z"
-        }
-      },
-      "status": 200,
-      "step": "vector-database-1 check-deleted",
-      "url": "https://api.digitalocean.com/v2/vector-databases/472672c5-fe58-4a09-9776-db8f8a98db4b"
-    },
-    {
-      "headers": {
-        "Content-Type": "application/json"
-      },
-      "method": "GET",
-      "response": {
-        "vector_db": {
-          "config": {
-            "default_quantization": "rq",
-            "enable_auto_schema": true,
-            "weaviate_version": "1.39.2"
-          },
-          "created_at": "2026-12-03T19:20:52.706522Z",
-          "endpoints": {
-            "grpc": "monk-qa-vdb-1796325651-tor1-1ab4fa10-grpc.weaviate.ondigitalocean.com:443",
-            "http": "https://monk-qa-vdb-1796325651-tor1-1ab4fa10.weaviate.ondigitalocean.com"
-          },
-          "id": "472672c5-fe58-4a09-9776-db8f8a98db4b",
-          "name": "monk-qa-vdb-1796325651",
-          "owner_uuid": "0000000000000000000000000000000000000000",
-          "project_id": "bafd35f2-a63f-4a8b-8de0-64e441b55f78",
-          "region": "tor1",
-          "size": "small",
-          "status": "deleting",
-          "tags": [
-            "monk-qa",
-            "monk-qa-changed"
-          ],
-          "updated_at": "2026-12-03T19:21:31.123530Z"
-        }
-      },
-      "status": 200,
-      "step": "vector-database-1 check-deleted",
-      "url": "https://api.digitalocean.com/v2/vector-databases/472672c5-fe58-4a09-9776-db8f8a98db4b"
-    },
-    {
-      "headers": {
-        "Content-Type": "application/json"
-      },
-      "method": "GET",
-      "response": {
-        "vector_db": {
-          "config": {
-            "default_quantization": "rq",
-            "enable_auto_schema": true,
-            "weaviate_version": "1.39.2"
-          },
-          "created_at": "2026-12-03T19:20:52.706522Z",
-          "endpoints": {
-            "grpc": "monk-qa-vdb-1796325651-tor1-1ab4fa10-grpc.weaviate.ondigitalocean.com:443",
-            "http": "https://monk-qa-vdb-1796325651-tor1-1ab4fa10.weaviate.ondigitalocean.com"
-          },
-          "id": "472672c5-fe58-4a09-9776-db8f8a98db4b",
-          "name": "monk-qa-vdb-1796325651",
-          "owner_uuid": "0000000000000000000000000000000000000000",
-          "project_id": "bafd35f2-a63f-4a8b-8de0-64e441b55f78",
-          "region": "tor1",
-          "size": "small",
-          "status": "deleting",
-          "tags": [
-            "monk-qa",
-            "monk-qa-changed"
-          ],
-          "updated_at": "2026-12-03T19:21:31.123530Z"
-        }
-      },
-      "status": 200,
-      "step": "vector-database-1 check-deleted",
-      "url": "https://api.digitalocean.com/v2/vector-databases/472672c5-fe58-4a09-9776-db8f8a98db4b"
+      "url": "https://api.digitalocean.com/v2/vector-databases/186e7f5d-75fb-48ac-bc5a-185f3e050c35"
     },
     {
       "headers": {
@@ -777,11 +758,11 @@
       },
       "status": 404,
       "step": "vector-database-1 check-deleted",
-      "url": "https://api.digitalocean.com/v2/vector-databases/472672c5-fe58-4a09-9776-db8f8a98db4b"
+      "url": "https://api.digitalocean.com/v2/vector-databases/186e7f5d-75fb-48ac-bc5a-185f3e050c35"
     }
   ],
-  "recorded": "2026-12-03T19:20:51Z",
+  "recorded": "2026-12-16T19:57:32Z",
   "vars": {
-    "DO_TEST_NAME": "monk-qa-vdb-1796325651"
+    "DO_TEST_NAME": "monk-qa-vdb-1797451052"
   }
 }

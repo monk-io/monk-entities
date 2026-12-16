@@ -10,7 +10,7 @@
 //   DIGITALOCEAN_TOKEN=... DO_TEST_NAME=monk-qa-vdb-<unixtime> \
 //     monk entity test --record --run 'on DigitalOcean' src/digitalocean-vector-database
 //
-// Recorded 2026-12-03 (the database was active 35 seconds after the create
+// Recorded 2026-12-16 with the owner tag on create (first recorded 2026-12-03: the database was active 35 seconds after the create
 // and gone about 10 seconds after the delete). Replaced by hand: the team
 // UUID (owner_uuid) with zeros and the account's owner_id with 0; the
 // recorder put "redacted-1" for the admin API token itself. Neither the
