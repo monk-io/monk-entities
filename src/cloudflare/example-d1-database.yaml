@@ -18,9 +18,8 @@ db:
   # Placement and jurisdiction are fixed when the database is made.
   primary_location_hint: weur
   read_replication: disabled
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   services:
     data:
       protocol: custom

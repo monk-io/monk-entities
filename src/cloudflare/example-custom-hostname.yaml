@@ -16,8 +16,8 @@ zone:
   defines: cloudflare/cloudflare-dns-zone
   name: saas.example.com
   adopt: true
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
   services:
     data:
       protocol: custom
@@ -25,13 +25,13 @@ zone:
 # The fallback origin must be a proxied A, AAAA or CNAME record in the zone.
 origin-record:
   defines: cloudflare/cloudflare-dns-record
-  zone_id: <- connection-target("zone") entity-state get-member("id")
+  zone_id: <- @zone.state.id
   name: proxy
   record_type: A
   content: 192.0.2.10
   proxied: true
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
   connections:
     zone:
       runnable: cloudflare-saas-example/zone
@@ -46,10 +46,10 @@ origin-record:
 # A fallback origin already set by someone else is refused unless adopt: true.
 fallback-origin:
   defines: cloudflare/cloudflare-custom-hostname-fallback-origin
-  zone_id: <- connection-target("zone") entity-state get-member("id")
+  zone_id: <- @zone.state.id
   origin: proxy.saas.example.com
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
   connections:
     zone:
       runnable: cloudflare-saas-example/zone
@@ -66,15 +66,15 @@ fallback-origin:
 # changes DNS.
 tenant-hostname:
   defines: cloudflare/cloudflare-custom-hostname
-  zone_id: <- connection-target("zone") entity-state get-member("id")
+  zone_id: <- @zone.state.id
   hostname: shop.customer.com
   ssl_method: http
   ssl_type: dv
   ssl_settings:
     min_tls_version: "1.2"
     http2: "on"
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
   connections:
     zone:
       runnable: cloudflare-saas-example/zone

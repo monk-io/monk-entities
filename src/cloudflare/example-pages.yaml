@@ -24,9 +24,8 @@ project:
     PUBLIC_API_BASE: https://api.example.com
   # Deleting the entity deletes the project (the default); false keeps it.
   allow_destructive_delete: true
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
 
 # The DNS record the custom domain needs: app.example.com -> my-site.pages.dev.
 app-record:
@@ -34,10 +33,10 @@ app-record:
   zone_name: example.com
   record_type: CNAME
   name: app
-  content: <- connection-target("project") entity-state get-member("subdomain")
+  content: <- @project.state.subdomain
   proxied: true
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
   connections:
     project:
       runnable: cloudflare-pages-example/project
@@ -50,11 +49,10 @@ app-record:
 # Custom domain bound to the project; ready once Cloudflare validates it.
 app-domain:
   defines: cloudflare/cloudflare-pages-domain
-  project_name: <- connection-target("project") entity-state get-member("id")
+  project_name: <- @project.state.id
   domain: app.example.com
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   connections:
     project:
       runnable: cloudflare-pages-example/project
@@ -74,7 +72,7 @@ deploy:
     source-path: my-site-blob   # replace with your Monk blob name
     output-dir: dist            # where your build output lives in the blob
     branch: main
-    project-name: <- connection-target("project") entity-state get-member("id")
+    project-name: <- @project.state.id
     # Bump node/wrangler if needed:
     # node-version: "22-slim"
     # wrangler-version: "latest"

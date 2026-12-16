@@ -174,7 +174,7 @@ let contractApi: any;
 adoptionContract("a DNS record", {
   entity: CloudflareDNSRecord,
   // The contract makes its own instances; they read the token as a global secret.
-  definition: { ...DEF, "permitted-secrets": { "cloudflare-api-token": true } } as CloudflareDNSRecordDefinition,
+  definition: { ...DEF, permissions: { secrets: ["cloudflare-api-token"] } } as CloudflareDNSRecordDefinition,
   setup: (t) => {
     contractApi = t.use(cloudflare);
     addZone(contractApi.state, "example.com");

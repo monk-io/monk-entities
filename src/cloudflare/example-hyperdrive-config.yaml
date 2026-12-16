@@ -23,10 +23,8 @@ db-pool:
   origin_scheme: postgres
   password_secret: my-app-db-password
   caching_max_age: 60
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
-    my-app-db-password: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id, my-app-db-password]
   services:
     data:
       protocol: custom

@@ -11,9 +11,8 @@ my-bucket:
   defines: cloudflare/cloudflare-r2-bucket
   account_id: <- secret("cloudflare-account-id")
   name: my-app-assets
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   services:
     data:
       protocol: custom
@@ -28,9 +27,8 @@ worker:
   defines: cloudflare/cloudflare-workers-script
   name: my-app-worker
   compatibility_date: "2025-04-01"
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   services:
     data:
       protocol: custom
@@ -40,18 +38,16 @@ worker:
 deploy:
   defines: runnable
   inherits: cloudflare/wrangler-deploy
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
-    my-app-database-url: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id, my-app-database-url]
   variables:
     source-path: worker
-    script-name: <- connection-target("worker") entity-state get-member("id")
+    script-name: <- @worker.state.id
     worker-main: src/index.js
     compatibility-date: "2025-04-01"
     compatibility-flags: nodejs_compat
     routes-json: '[{"pattern":"api.example.com/*","zone_name":"example.com"}]'
-    bindings-json: <- `{"r2":[{"name":"ASSETS","bucket_name":"${connection-target("bucket") entity-state get-member("id")}"}],"vars":{"APP_ENV":"production"}}`
+    bindings-json: <- `{"r2":[{"name":"ASSETS","bucket_name":"${@bucket.state.id}"}],"vars":{"APP_ENV":"production"}}`
     secrets-json: <- `{"DATABASE_URL":"${secret("my-app-database-url")}"}`
     pre-deploy: |
       echo "📦 Installing deps and bundling..."
@@ -78,10 +74,9 @@ extra-route:
   defines: cloudflare/cloudflare-workers-route
   zone_name: example.com
   route_pattern: "admin.example.com/*"
-  script_name: <- connection-target("worker") entity-state get-member("id")
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  script_name: <- @worker.state.id
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   connections:
     worker:
       runnable: cloudflare-workers-example/worker
@@ -98,10 +93,9 @@ custom-domain:
   defines: cloudflare/cloudflare-workers-custom-domain
   hostname: app.example.com
   zone_name: example.com
-  service: <- connection-target("worker") entity-state get-member("id")
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  service: <- @worker.state.id
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   connections:
     worker:
       runnable: cloudflare-workers-example/worker
@@ -118,13 +112,11 @@ custom-domain:
 # next update. Use this or the runnable's secrets-json for a name, not both.
 stripe-key:
   defines: cloudflare/cloudflare-workers-secret
-  script_name: <- connection-target("worker") entity-state get-member("id")
+  script_name: <- @worker.state.id
   name: STRIPE_KEY
   value_secret: my-app-stripe-key
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
-    my-app-stripe-key: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id, my-app-stripe-key]
   connections:
     worker:
       runnable: cloudflare-workers-example/worker
@@ -139,12 +131,11 @@ stripe-key:
 # that already has crons it didn't set is refused unless adopt: true.
 nightly:
   defines: cloudflare/cloudflare-workers-cron-trigger
-  script_name: <- connection-target("worker") entity-state get-member("id")
+  script_name: <- @worker.state.id
   crons:
     - "0 3 * * *"
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   connections:
     worker:
       runnable: cloudflare-workers-example/worker

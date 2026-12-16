@@ -218,7 +218,7 @@ let contractApi: any;
 let contractQueue = "";
 adoptionContract("a worker queue consumer", {
   entity: CloudflareQueueConsumer,
-  definition: { ...workerDef("QUEUE"), "permitted-secrets": { "cloudflare-api-token": true } } as CloudflareQueueConsumerDefinition,
+  definition: { ...workerDef("QUEUE"), permissions: { secrets: ["cloudflare-api-token"] } } as CloudflareQueueConsumerDefinition,
   setup: (t) => {
     contractApi = t.use(cloudflare);
     // The contract's definition names queue QUEUE: plant it under that ID.

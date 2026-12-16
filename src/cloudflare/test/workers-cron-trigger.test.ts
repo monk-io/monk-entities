@@ -143,7 +143,7 @@ test("a schedule listing that fails is not taken for no schedule", (t) => {
 let contractApi: any;
 adoptionContract("a Worker's cron schedule", {
   entity: CloudflareWorkersCronTrigger,
-  definition: { ...DEF, "permitted-secrets": { "cloudflare-api-token": true } } as CloudflareWorkersCronTriggerDefinition,
+  definition: { ...DEF, permissions: { secrets: ["cloudflare-api-token"] } } as CloudflareWorkersCronTriggerDefinition,
   setup: (t) => {
     contractApi = t.use(cloudflare);
     addScript(contractApi.state, "my-worker", { handlers: ["fetch", "scheduled"] });

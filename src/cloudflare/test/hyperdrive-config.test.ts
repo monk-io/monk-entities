@@ -172,7 +172,7 @@ adoptionContract("a Hyperdrive config", {
   // The contract makes its own instances; they read the secrets as global ones.
   definition: {
     ...DEF,
-    "permitted-secrets": { "cloudflare-api-token": true, "app-db-password": true },
+    permissions: { secrets: ["cloudflare-api-token", "app-db-password"] },
   } as CloudflareHyperdriveConfigDefinition,
   setup: (t) => {
     contractApi = t.use(cloudflare);

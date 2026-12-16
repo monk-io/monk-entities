@@ -27,9 +27,8 @@ namespace: cloudflare-workers-deployment-example
 my-bucket:
   defines: cloudflare/cloudflare-r2-bucket
   name: my-app-assets
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   services:
     data:
       protocol: custom
@@ -47,7 +46,7 @@ app:
     APP_ENV: production
   r2:
     - name: ASSETS
-      bucket_name: <- connection-target("bucket") entity-state get-member("id")
+      bucket_name: <- @bucket.state.id
   # Without routes the Worker is served on workers.dev (state.url). With
   # routes, workers.dev is off unless workers_dev: true.
   # routes:
@@ -74,10 +73,7 @@ app:
   permissions:
     tasks: {max: 1}
     blobs: [worker]
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
-    my-app-database-url: true
+    secrets: [cloudflare-api-token, cloudflare-account-id, my-app-database-url]
   services:
     data:
       protocol: custom
@@ -95,11 +91,10 @@ app:
 # and its cost estimate.
 web-container:
   defines: cloudflare/cloudflare-container-application
-  worker_name: <- connection-target("app") entity-state get-member("id")
+  worker_name: <- @app.state.id
   class_name: WebContainer
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   connections:
     app:
       runnable: cloudflare-workers-deployment-example/app

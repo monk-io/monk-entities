@@ -336,7 +336,7 @@ test("an adopted bucket costs nothing", (t) => {
 let contractApi: any;
 adoptionContract("an R2 bucket", {
   entity: CloudflareR2Bucket,
-  definition: { ...DEF, "permitted-secrets": { "cloudflare-api-token": true } } as CloudflareR2BucketDefinition,
+  definition: { ...DEF, permissions: { secrets: ["cloudflare-api-token"] } } as CloudflareR2BucketDefinition,
   setup: (t) => {
     contractApi = t.use(cloudflare);
     t.secret("cloudflare-api-token", "t");

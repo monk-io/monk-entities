@@ -450,7 +450,7 @@ test("a deployment's costs are its Worker's usage at Workers Paid rates", (t) =>
 let contractApi: any;
 adoptionContract("a Worker deployment's script", {
   entity: CloudflareWorkersDeployment,
-  definition: { ...DEF, "permitted-secrets": { "cloudflare-api-token": true } } as CloudflareWorkersDeploymentDefinition,
+  definition: { ...DEF, permissions: { secrets: ["cloudflare-api-token"] } } as CloudflareWorkersDeploymentDefinition,
   setup: (t) => {
     contractApi = t.use(cloudflare);
     t.secret("cloudflare-api-token", "t");

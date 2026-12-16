@@ -7,8 +7,8 @@ zone:
   defines: cloudflare/cloudflare-dns-zone
   name: example.com
   adopt: true
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
   services:
     data:
       protocol: custom
@@ -19,14 +19,14 @@ nginx:
 
 example-record:
   defines: cloudflare/cloudflare-dns-record
-  zone_id: <- connection-target("zone") entity-state get-member("id")
+  zone_id: <- @zone.state.id
   name: www
   record_type: CNAME
-  content: <- connection-domain-name("nginx")
+  content: <- @nginx.domain
   ttl: 1
   proxied: true
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
   services:
     data:
       protocol: custom

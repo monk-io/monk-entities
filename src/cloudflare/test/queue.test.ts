@@ -221,7 +221,7 @@ test("a queue cost the analytics API refuses is reported as an error", (t) => {
 let contractApi: any;
 adoptionContract("a queue", {
   entity: CloudflareQueue,
-  definition: { ...DEF, allow_destructive_delete: true, "permitted-secrets": { "cloudflare-api-token": true } } as CloudflareQueueDefinition,
+  definition: { ...DEF, allow_destructive_delete: true, permissions: { secrets: ["cloudflare-api-token"] } } as CloudflareQueueDefinition,
   setup: (t) => {
     contractApi = t.use(cloudflare);
     t.secret("cloudflare-api-token", "t");

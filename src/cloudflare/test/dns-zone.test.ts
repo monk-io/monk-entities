@@ -186,7 +186,7 @@ test("list-zones lists the zones the token sees", (t) => {
 let contractApi: any;
 adoptionContract("a Cloudflare zone", {
   entity: CloudflareDNSZone,
-  definition: { ...DEF, "permitted-secrets": { "cloudflare-api-token": true } } as CloudflareDNSZoneDefinition,
+  definition: { ...DEF, permissions: { secrets: ["cloudflare-api-token"] } } as CloudflareDNSZoneDefinition,
   setup: (t) => {
     contractApi = t.use(cloudflare);
     t.secret("cloudflare-api-token", "t");

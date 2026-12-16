@@ -232,7 +232,7 @@ let contractApi: any;
 adoptionContract("a Pages domain", {
   entity: CloudflarePagesDomain,
   // The contract makes its own instances; they read the token as a global secret.
-  definition: { ...DEF, "permitted-secrets": { "cloudflare-api-token": true } } as CloudflarePagesDomainDefinition,
+  definition: { ...DEF, permissions: { secrets: ["cloudflare-api-token"] } } as CloudflarePagesDomainDefinition,
   setup: (t) => {
     contractApi = t.use(cloudflare);
     addProject(contractApi.state, "site");

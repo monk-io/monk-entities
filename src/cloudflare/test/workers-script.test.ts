@@ -242,7 +242,7 @@ test("an adopted Worker script costs nothing", (t) => {
 let contractApi: any;
 adoptionContract("a Worker script", {
   entity: CloudflareWorkersScript,
-  definition: { ...DEF, "permitted-secrets": { "cloudflare-api-token": true } } as CloudflareWorkersScriptDefinition,
+  definition: { ...DEF, permissions: { secrets: ["cloudflare-api-token"] } } as CloudflareWorkersScriptDefinition,
   setup: (t) => {
     contractApi = t.use(cloudflare);
     t.secret("cloudflare-api-token", "t");

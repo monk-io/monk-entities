@@ -203,7 +203,7 @@ export interface CloudflareWorkersDeploymentDefinition extends CloudflareEntityD
    * @default v1
    */
   durable_object_migration_tag?: string;
-  /** @description Worker secrets: binding name -> Monk secret holding the value (each in permitted-secrets). Set through the API, never stored in state */
+  /** @description Worker secrets: binding name -> Monk secret holding the value (each in permissions.secrets). Set through the API, never stored in state */
   secrets?: Record<string, string>;
   /** @description Shell command run in deploy_dir before wrangler deploy (e.g. npm ci && npm run build) */
   build_command?: string;
@@ -652,7 +652,7 @@ export class CloudflareWorkersDeployment extends CloudflareEntity<
       v = undefined;
     }
     if (v === undefined || v === null || v === "") {
-      throw new Error(`secrets.${binding}: Monk secret ${name} is not set, or the instance doesn't have it in permitted-secrets`);
+      throw new Error(`secrets.${binding}: Monk secret ${name} is not set, or the instance doesn't have it in permissions.secrets`);
     }
     return v;
   }

@@ -155,7 +155,7 @@ test("a Worker secret whose script is gone counts as deleted", (t) => {
 let contractApi: any;
 adoptionContract("a Worker secret", {
   entity: CloudflareWorkersSecret,
-  definition: { ...DEF, "permitted-secrets": { "cloudflare-api-token": true, "my-api-key": true } } as CloudflareWorkersSecretDefinition,
+  definition: { ...DEF, permissions: { secrets: ["cloudflare-api-token", "my-api-key"] } } as CloudflareWorkersSecretDefinition,
   setup: (t) => {
     contractApi = t.use(cloudflare);
     addScript(contractApi.state, "my-worker");

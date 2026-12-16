@@ -8,9 +8,8 @@ worker:
   account_id: <- secret("cloudflare-account-id")
   name: my-app-queue-worker
   compatibility_date: "2025-04-01"
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   services:
     data:
       protocol: custom
@@ -22,9 +21,8 @@ main-queue:
     message_retention_period: 86400
   # Deleting the entity keeps the queue (and its messages) unless this is true.
   allow_destructive_delete: true
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   services:
     data:
       protocol: custom
@@ -32,20 +30,19 @@ main-queue:
 dlq:
   defines: cloudflare/cloudflare-queue
   name: my-app-main-queue-dlq
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   services:
     data:
       protocol: custom
 
 # Bind the worker as the consumer for main-queue, with dlq as the
-# dead-letter target. Use connection-target so it works wherever the
+# dead-letter target. Read it from the connection so it works wherever the
 # queue id lives.
 consumer:
   defines: cloudflare/cloudflare-queue-consumer
-  queue_id: <- connection-target("queue") entity-state get-member("id")
-  script_name: <- connection-target("worker") entity-state get-member("id")
+  queue_id: <- @queue.state.id
+  script_name: <- @worker.state.id
   dead_letter_queue: my-app-main-queue-dlq
   settings:
     batch_size: 10
@@ -53,9 +50,8 @@ consumer:
     max_retries: 3
     max_wait_time_ms: 5000
     retry_delay: 5
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   connections:
     queue:
       runnable: cloudflare-queue-example/main-queue
@@ -75,14 +71,13 @@ consumer:
 # pull-messages and drain-messages actions need this http_pull consumer.
 dlq-puller:
   defines: cloudflare/cloudflare-queue-consumer
-  queue_id: <- connection-target("queue") entity-state get-member("id")
+  queue_id: <- @queue.state.id
   consumer_type: http_pull
   settings:
     batch_size: 25
     visibility_timeout_ms: 30000
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   connections:
     queue:
       runnable: cloudflare-queue-example/dlq
@@ -98,13 +93,12 @@ dlq-puller:
 crons:
   defines: cloudflare/cloudflare-workers-cron-trigger
   account_id: <- secret("cloudflare-account-id")
-  script_name: <- connection-target("worker") entity-state get-member("id")
+  script_name: <- @worker.state.id
   crons:
     - "0 3 * * *"   # nightly factor sync
     - "*/30 * * * *" # half-hourly reconciliation
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   connections:
     worker:
       runnable: cloudflare-queue-example/worker

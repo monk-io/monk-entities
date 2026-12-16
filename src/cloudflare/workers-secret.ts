@@ -18,7 +18,7 @@ export interface CloudflareWorkersSecretDefinition extends CloudflareEntityDefin
   script_name: string;
   /** @description Binding name the Worker reads the secret as (e.g. DATABASE_URL) */
   name: string;
-  /** @description Monk secret holding the value; the instance needs it in permitted-secrets */
+  /** @description Monk secret holding the value; the instance needs it in permissions.secrets */
   value_secret: string;
 }
 
@@ -171,7 +171,7 @@ export class CloudflareWorkersSecret extends CloudflareEntity<
       v = undefined;
     }
     if (v === undefined || v === null || v === "") {
-      throw new Error(`Monk secret ${key} is not set, or the instance doesn't have it in permitted-secrets`);
+      throw new Error(`Monk secret ${key} is not set, or the instance doesn't have it in permissions.secrets`);
     }
     return v;
   }
