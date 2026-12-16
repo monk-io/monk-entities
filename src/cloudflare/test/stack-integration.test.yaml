@@ -1,11 +1,12 @@
 name: Cloudflare Integration Test
-description: Run the cloudflare-test stack (adopted test zone, records, SaaS hostnames, R2, KV, D1, Workers, queues, Pages) and its actions
-timeout: 300000
+description: Run the cloudflare-test stack (adopted test zone, records, SaaS hostnames, R2 and its custom domain, KV, D1, Workers with a custom domain and a secret, queues, Pages, a tunnel, and a Worker with a container deployed by wrangler in a Monk task) and its actions
+timeout: 1800000
 
 secrets:
   global:
     cloudflare-api-token: "$CLOUDFLARE_API_TOKEN"
     cloudflare-account-id: "$CLOUDFLARE_ACCOUNT_ID"
+    cloudflare-test-worker-secret: "monk-test-secret-value"
 
 setup:
   # The package builds with monk entity build, not monkec: build and load it
@@ -17,9 +18,11 @@ setup:
       exitCode: 0
     continueOnError: true
 
-  - name: Load stack template
+  # Loads stack-template.yaml and uploads test/worker as the
+  # monk-test-worker blob the workers-deployment entity deploys.
+  - name: Load stack template and Worker source
     action: load
-    target: stack-template.yaml
+    target: MANIFEST
     expect:
       exitCode: 0
 
@@ -359,6 +362,135 @@ tests:
       exitCode: 0
       output:
         - "monk-test-pages.sonaric.xyz"
+
+  - name: Describe Workers custom domain
+    action: describe
+    target: cloudflare-test/worker-domain
+    expect:
+      exitCode: 0
+      output:
+        - "monk-test-api.sonaric.xyz"
+
+  - name: Get Workers custom domain info
+    action: action
+    target: cloudflare-test/worker-domain
+    actionName: get-info
+    expect:
+      exitCode: 0
+      output:
+        - "monk-test-api.sonaric.xyz"
+        - "monk-test-worker"
+
+  - name: Get Workers secret info
+    action: action
+    target: cloudflare-test/worker-secret
+    actionName: get-info
+    expect:
+      exitCode: 0
+      output:
+        - "MONK_TEST_SECRET"
+
+  - name: Describe R2 custom domain
+    action: describe
+    target: cloudflare-test/bucket-domain
+    expect:
+      exitCode: 0
+      output:
+        - "monk-test-files.sonaric.xyz"
+
+  - name: Get R2 custom domain info
+    action: action
+    target: cloudflare-test/bucket-domain
+    actionName: get-info
+    expect:
+      exitCode: 0
+      output:
+        - "monk-test-files.sonaric.xyz"
+
+  - name: Describe tunnel
+    action: describe
+    target: cloudflare-test/tunnel
+    expect:
+      exitCode: 0
+      output:
+        - "monk-test-tunnel"
+
+  - name: Get tunnel info
+    action: action
+    target: cloudflare-test/tunnel
+    actionName: get-info
+    expect:
+      exitCode: 0
+      output:
+        - "monk-test-tunnel"
+
+  - name: Get tunnel application info
+    action: action
+    target: cloudflare-test/tunnel-app
+    actionName: get-info
+    expect:
+      exitCode: 0
+      output:
+        - "monk-test-tunnel.sonaric.xyz"
+        - "http://localhost:8080"
+
+
+
+
+  - name: Describe Workers deployment
+    action: describe
+    target: cloudflare-test/deployment
+    expect:
+      exitCode: 0
+      output:
+        - "monk-test-deploy"
+
+  - name: Get Workers deployment info
+    action: action
+    target: cloudflare-test/deployment
+    actionName: get-info
+    expect:
+      exitCode: 0
+      output:
+        - "monk-test-deploy"
+
+  - name: Workers deployment cost estimate
+    action: action
+    target: cloudflare-test/deployment
+    actionName: get-cost-estimate
+    expect:
+      exitCode: 0
+
+  - name: Describe container application
+    action: describe
+    target: cloudflare-test/container
+    expect:
+      exitCode: 0
+      output:
+        - "monk-test-deploy-monktestbox"
+
+  - name: Get container application info
+    action: action
+    target: cloudflare-test/container
+    actionName: get-info
+    expect:
+      exitCode: 0
+      output:
+        - "monk-test-deploy-monktestbox"
+
+  - name: List container instances
+    action: action
+    target: cloudflare-test/container
+    actionName: list-instances
+    expect:
+      exitCode: 0
+
+  - name: Container cost estimate
+    action: action
+    target: cloudflare-test/container
+    actionName: get-cost-estimate
+    expect:
+      exitCode: 0
 
 cleanup:
   - name: Delete stack

@@ -310,6 +310,160 @@ pages-domain:
         - cloudflare-test/pages-record
       timeout: 60
 
+# --- Entities with a hostname or a secret of their own ---
+
+# The Worker served on a hostname of the zone (Cloudflare makes its DNS
+# record and certificate).
+worker-domain:
+  defines: cloudflare/cloudflare-workers-custom-domain
+  hostname: monk-test-api.sonaric.xyz
+  zone_name: <- connection-target("zone") entity-state get-member("name")
+  service: <- connection-target("worker") entity-state get-member("id")
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+  connections:
+    zone:
+      runnable: cloudflare-test/zone
+      service: data
+    worker:
+      runnable: cloudflare-test/worker
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - cloudflare-test/zone
+        - cloudflare-test/worker
+      timeout: 60
+
+# A Worker secret whose value comes from a Monk secret.
+worker-secret:
+  defines: cloudflare/cloudflare-workers-secret
+  script_name: <- connection-target("worker") entity-state get-member("id")
+  name: MONK_TEST_SECRET
+  value_secret: cloudflare-test-worker-secret
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+    cloudflare-test-worker-secret: true
+  connections:
+    worker:
+      runnable: cloudflare-test/worker
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - cloudflare-test/worker
+      timeout: 60
+
+# The bucket served on a hostname of the zone. zone_id with a bare label:
+# the entity reads the zone's name to make it full.
+bucket-domain:
+  defines: cloudflare/cloudflare-r2-custom-domain
+  bucket: <- connection-target("bucket") entity-state get-member("id")
+  zone_id: <- connection-target("zone") entity-state get-member("id")
+  domain: monk-test-files
+  min_tls: "1.2"
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+  connections:
+    zone:
+      runnable: cloudflare-test/zone
+      service: data
+    bucket:
+      runnable: cloudflare-test/bucket
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - cloudflare-test/zone
+        - cloudflare-test/bucket
+      timeout: 60
+
+# A tunnel and one public hostname on it. No connector runs, so the
+# hostname answers 530; the test checks the configuration, not traffic.
+tunnel:
+  defines: cloudflare/cloudflare-tunnel
+  name: monk-test-tunnel
+  token_secret_ref: cloudflare-test-tunnel-token
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+    cloudflare-test-tunnel-token: true
+  services:
+    data:
+      protocol: custom
+
+tunnel-app:
+  defines: cloudflare/cloudflare-tunnel-application
+  tunnel_id: <- connection-target("tunnel") entity-state get-member("id")
+  zone_name: <- connection-target("zone") entity-state get-member("name")
+  hostname: monk-test-tunnel
+  service: http://localhost:8080
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+  connections:
+    zone:
+      runnable: cloudflare-test/zone
+      service: data
+    tunnel:
+      runnable: cloudflare-test/tunnel
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - cloudflare-test/zone
+        - cloudflare-test/tunnel
+      timeout: 60
+
+# --- A Worker deployed with wrangler in a Monk task, with a container ---
+
+# Source: test/worker, uploaded as the monk-test-worker blob by test/MANIFEST
+# (monk load src/cloudflare/test/MANIFEST). Needs the Workers Paid plan.
+deployment:
+  defines: cloudflare/cloudflare-workers-deployment
+  script_name: monk-test-deploy
+  source_blob: blobs://monk-test-worker
+  main: index.js
+  compatibility_date: "2026-12-01"
+  vars:
+    MONK_TEST: deployed
+  containers:
+    - class_name: MonkTestBox
+      image: docker.io/library/nginx:alpine
+      instance_type: lite
+      max_instances: 1
+      binding: BOX
+  permissions:
+    tasks: {max: 1}
+    blobs: [monk-test-worker]
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+  services:
+    data:
+      protocol: custom
+
+# Watches the container application the deploy made.
+container:
+  defines: cloudflare/cloudflare-container-application
+  worker_name: <- connection-target("deployment") entity-state get-member("id")
+  class_name: MonkTestBox
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+  connections:
+    deployment:
+      runnable: cloudflare-test/deployment
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - cloudflare-test/deployment
+      timeout: 1200
+
 stack:
   defines: group
   members:
@@ -331,3 +485,41 @@ stack:
     - cloudflare-test/pages-project
     - cloudflare-test/pages-record
     - cloudflare-test/pages-domain
+    - cloudflare-test/worker-domain
+    - cloudflare-test/worker-secret
+    - cloudflare-test/bucket-domain
+    - cloudflare-test/tunnel
+    - cloudflare-test/tunnel-app
+    - cloudflare-test/deployment
+    - cloudflare-test/container
+
+# Hyperdrive, opt-in: Cloudflare connects to the database when the config is
+# made and requires TLS, so it needs a Postgres reachable from the internet
+# with TLS (Neon, Supabase, RDS...). Its address and login come from secrets:
+#   monk secrets add -g cloudflare-test-db-host=... cloudflare-test-db-name=... \
+#     cloudflare-test-db-user=... cloudflare-test-db-password=...
+# then: monk run -l cloudflare-test/hyperdrive-stack
+hyperdrive:
+  defines: cloudflare/cloudflare-hyperdrive-config
+  name: monk-test-hyperdrive
+  origin_host: <- secret("cloudflare-test-db-host")
+  origin_port: 5432
+  origin_database: <- secret("cloudflare-test-db-name")
+  origin_user: <- secret("cloudflare-test-db-user")
+  password_secret: cloudflare-test-db-password
+  caching_max_age: 60
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+    cloudflare-test-db-host: true
+    cloudflare-test-db-name: true
+    cloudflare-test-db-user: true
+    cloudflare-test-db-password: true
+  services:
+    data:
+      protocol: custom
+
+hyperdrive-stack:
+  defines: group
+  members:
+    - cloudflare-test/hyperdrive
