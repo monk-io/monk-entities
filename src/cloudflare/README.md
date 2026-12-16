@@ -354,6 +354,12 @@ An application is the Worker's when its Durable Object namespace is one of
 the script's. This needs Containers: Edit when the Worker has containers.
 Adopted scripts are left as they are, containers included.
 
+If the script was deleted outside Monk after a deploy gave it Durable Object
+classes (the entity notes that in `state.has_durable_objects` on each update),
+the container applications it left are removed too: on delete, or on the
+update that reserves the name again. They are found by name
+(`<script>-<class>`) among applications whose namespace no longer exists.
+
 ```yaml
 worker:
   defines: cloudflare/cloudflare-workers-script
@@ -979,8 +985,9 @@ Ownership: state only. A domain this entity didn't attach is refused unless
 a DNS record pointing the hostname at `<project>.pages.dev` (make it with
 `cloudflare-dns-record`). Changing `domain` or `project_name` detaches the old
 domain and attaches the new one. Delete detaches the domain. With
-`allow_destructive_delete: false`, delete fails and the entity keeps the
-domain in its state, until the setting is removed or `force-delete` is run.
+`allow_destructive_delete: false`, both delete and such a change fail and the
+entity keeps the domain in its state, until the setting is removed or
+`force-delete` is run.
 
 ```yaml
 site-domain:
@@ -1256,7 +1263,12 @@ With the `durable_object` policy, give `images` instead, a map of names to
 images, each pinned by digest in the account's managed registry
 (`registry.cloudflare.com/<account-id>/<repository>@sha256:<64 hex>`; push
 with `npx wrangler containers push`), and none of `image`, `instance_type` or
-`max_instances`:
+`max_instances`. Use the digest the registry reports for the pushed tag: the
+local one Docker or Podman shows can differ (the push re-encodes the manifest),
+and wrangler refuses it as "invalid or does not exist in this account". One
+way to read it is a `HEAD` request for the tag's manifest, with credentials
+from `npx wrangler containers registries credentials registry.cloudflare.com
+--pull`; its `Docker-Content-Digest` header is the digest:
 
 ```json
 [{"class_name": "Sandbox", "scheduling_policy": "durable_object",
@@ -1388,14 +1400,17 @@ Monk's, ones it recorded as existing stay adopted.
   `allow_destructive_delete: true`. To keep them, set
   `allow_destructive_delete: false` before deleting: delete then fails and
   the entity keeps its state until the setting is removed or `force-delete`
-  is run. Adopted projects and domains are still never touched.
+  is run. With that setting, moving a domain to another name or project also
+  fails, since it would detach the old one. Adopted projects and domains are
+  still never touched.
 - `cloudflare-r2-bucket`: deleting a bucket that still holds objects fails with
   a message saying so.
 - `cloudflare-workers-script`: deleting a script that is still a queue consumer
   fails and is retried until the consumer is gone. Deleting a script Monk owns
   also deletes its container applications, which Cloudflare would leave
   running and billing (needs Containers: Edit when the Worker has
-  containers).
+  containers), including ones left by a script that was deleted outside Monk
+  after a deploy gave it containers.
 - `cloudflare-tunnel`: delete removes the tunnel's connections first.
 - `cloudflare-tunnel-application`: adding and removing its ingress rule keeps
   the rest of the tunnel's configuration (the previous version wrote back only
