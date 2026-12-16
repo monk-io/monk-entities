@@ -1,0 +1,78 @@
+name: Cloudflare Hyperdrive Integration Test
+description: Run cloudflare-test/hyperdrive-stack, a Hyperdrive config in front of a Postgres with TLS (Neon, Supabase, RDS...), and its actions
+timeout: 300000
+
+# Cloudflare connects to the database when the config is made and requires
+# TLS. Give a database reachable from the internet in CLOUDFLARE_TEST_DB_*
+# (see env.example); a throwaway Neon project works.
+secrets:
+  global:
+    cloudflare-api-token: "$CLOUDFLARE_API_TOKEN"
+    cloudflare-account-id: "$CLOUDFLARE_ACCOUNT_ID"
+    cloudflare-test-db-host: "$CLOUDFLARE_TEST_DB_HOST"
+    cloudflare-test-db-name: "$CLOUDFLARE_TEST_DB_NAME"
+    cloudflare-test-db-user: "$CLOUDFLARE_TEST_DB_USER"
+    cloudflare-test-db-password: "$CLOUDFLARE_TEST_DB_PASSWORD"
+
+setup:
+  - name: Load built package (skipped if not built or no Monk permissions)
+    action: load
+    target: dist/cloudflare/MANIFEST
+    expect:
+      exitCode: 0
+    continueOnError: true
+
+  - name: Load stack template
+    action: load
+    target: MANIFEST
+    expect:
+      exitCode: 0
+
+tests:
+  - name: Start Hyperdrive stack
+    action: run
+    target: cloudflare-test/hyperdrive-stack
+    expect:
+      exitCode: 0
+
+  - name: Describe Hyperdrive config
+    action: describe
+    target: cloudflare-test/hyperdrive
+    expect:
+      exitCode: 0
+      output:
+        - "monk-test-hyperdrive"
+
+  - name: Get Hyperdrive config info
+    action: action
+    target: cloudflare-test/hyperdrive
+    actionName: get-info
+    expect:
+      exitCode: 0
+      output:
+        - "monk-test-hyperdrive"
+
+  - name: Send the password again
+    action: action
+    target: cloudflare-test/hyperdrive
+    actionName: update-password
+    expect:
+      exitCode: 0
+      output:
+        - "Sent the password"
+
+  - name: Hyperdrive cost estimate
+    action: action
+    target: cloudflare-test/hyperdrive
+    actionName: get-cost-estimate
+    expect:
+      exitCode: 0
+      output:
+        - "monk-test-hyperdrive"
+
+cleanup:
+  - name: Delete Hyperdrive stack
+    action: delete
+    target: cloudflare-test/hyperdrive-stack
+    expect:
+      exitCode: 0
