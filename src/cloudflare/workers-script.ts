@@ -49,6 +49,8 @@ export interface CloudflareWorkersScriptState extends CloudflareEntityState {
   modified_on?: string;
   /** @description Worker's etag from the most recent read */
   etag?: string;
+  /** @description Whether the script exports Durable Object classes (a deploy may have given it containers), as last read */
+  has_durable_objects?: boolean;
 }
 
 
@@ -127,7 +129,9 @@ export class CloudflareWorkersScript extends CloudflareEntity<
     }
     const current = this.findScript(accountId, name);
     if (!current) {
-      // Gone (deleted outside Monk): reserve it again.
+      // Gone (deleted outside Monk): reserve it again, after removing the
+      // container applications a deploy with containers would have left.
+      if (this.state.has_durable_objects) this.deleteScriptContainers(accountId, name, undefined, true);
       this.state.id = undefined;
       this.create();
       return;
@@ -222,7 +226,10 @@ export class CloudflareWorkersScript extends CloudflareEntity<
 
   /** Deletes the script, and first the container applications Cloudflare would leave running. */
   private destroy(accountId: string, name: string): void {
-    this.deleteScriptContainers(accountId, name, this.findScript(accountId, name));
+    // A script deleted outside Monk after a deploy gave it containers leaves
+    // their applications running: look for those only then, so a plain
+    // script's delete sends nothing extra.
+    this.deleteScriptContainers(accountId, name, this.findScript(accountId, name), !!this.state.has_durable_objects);
     try {
       if (this.remove(`/accounts/${accountId}/workers/scripts/${name}`)) {
         cli.output(`Deleted Worker script ${name}`);
@@ -243,6 +250,7 @@ export class CloudflareWorkersScript extends CloudflareEntity<
     this.state.created_on = s.created_on ?? this.state.created_on;
     this.state.modified_on = s.modified_on ?? this.state.modified_on;
     this.state.etag = s.etag ?? this.state.etag;
+    this.state.has_durable_objects = (s.named_handlers ?? []).some((h) => (h.handlers ?? []).includes("class"));
     if (!this.state.url) this.state.url = this.workersDevUrl(accountId, s.id);
   }
 

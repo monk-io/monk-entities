@@ -4,7 +4,7 @@ import { test, expect, Test } from "monk/test";
 import { adoptionContract } from "../../monkec/test/adoption.ts";
 import { CloudflareWorkersScript, CloudflareWorkersScriptDefinition } from "../workers-script.ts";
 import { cloudflare } from "./fake-cloudflare.ts";
-import { scripts, addScript, addNamespace, usage } from "./fake/workers.ts";
+import { scripts, addScript, addNamespace, namespaces, usage } from "./fake/workers.ts";
 import { addApplication, applications } from "./fake/containers.ts";
 import { API, live, testAccount, token, rememberCreated } from "./recorded.ts";
 
@@ -179,6 +179,32 @@ test("deleting an owned Worker script deletes its container applications first",
   if (!t.exploring) {
     expect(api.state.changes.filter((c) => c.startsWith("DELETE"))).toEqual(["DELETE container application my-worker-api", "DELETE script my-worker"]);
   }
+});
+
+/** A deploy gave the script a container; then the script was deleted outside Monk, leaving the application. */
+function orphaned(t: Test) {
+  const { api, w } = setup(t);
+  w.create();
+  const ns = addNamespace(api.state, "my-worker", "Api", true);
+  addApplication(api.state, "my-worker-api", { durable_objects: { namespace_id: ns.id } });
+  addApplication(api.state, "unrelated-app", { durable_objects: { namespace_id: "f".repeat(32) } });
+  w.update(); // reads the script with its Durable Object class
+  scripts(api.state).delete("my-worker");
+  namespaces(api.state).delete(ns.id);
+  return { api, w };
+}
+
+test("deleting a Worker script deleted outside Monk removes the container applications it left", (t) => {
+  const { api, w } = orphaned(t);
+  w.delete();
+  expect([...applications(api.state).values()].map((a) => a.name)).toEqual(["unrelated-app"]);
+});
+
+test("a Worker script deleted outside Monk is reserved again after the container applications it left are removed", (t) => {
+  const { api, w } = orphaned(t);
+  w.update();
+  expect(scripts(api.state).has("my-worker")).toBe(true);
+  expect([...applications(api.state).values()].map((a) => a.name)).toEqual(["unrelated-app"]);
 });
 
 test("deleting a Worker script without Durable Object classes looks for no containers", (t) => {
