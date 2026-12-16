@@ -1,9 +1,13 @@
 import cli from "cli";
 import { action, Args, MonkEntity } from "monkec/base";
-import { deleteIfExists, httpFailure } from "monkec/resilience";
+import { deleteIfExists, httpFailure, ensureOwned, leaveAdopted } from "monkec/resilience";
 import {
-    request, field, listAll, createOnce, findPending, clearPending, madeSince, FindCreated, PendingCreate,
+    request, field, listAll, createOnce, findPending, clearPending, madeSince, Created, FindCreated, PendingCreate,
 } from "monkec/digitalocean";
+
+// ownership: state-only, a router has a name, its configuration and the
+// definition's router_description, and no tags or metadata; one found by
+// name before the create is someone else's.
 
 /** A task the router sends to its own models, named by you instead of a task preset. */
 export interface RouterCustomTask {
@@ -39,6 +43,12 @@ export interface ModelRouterDefinition {
     fallback_models?: string[];
     /** @description Task routing policies (from the preset when not set) */
     policies?: RouterPolicy[];
+    /**
+     * @description Use a router of this name that someone else made (or that
+     * DigitalOcean manages, like inference-router), as it is: Monk never
+     * changes or deletes it. Without it, such a router is refused
+     */
+    adopt?: boolean;
 }
 
 export interface ModelRouterState extends PendingCreate {
@@ -46,7 +56,7 @@ export interface ModelRouterState extends PendingCreate {
     id?: string;
     /** @description Router name, the model name clients call it by */
     name?: string;
-    /** @description Whether it existed before the entity; then it is not changed, and left in place on delete */
+    /** @description Whether it is adopted (someone else's, adopt: true); then it is not changed, and left in place on delete */
     existing?: boolean;
     /** @description When a create whose answer was lost was sent (ms), until the router is found */
     create_sent?: number;
@@ -69,9 +79,10 @@ const PREFER = ["none", "cheapest", "fastest"];
  * models, or from a preset with some of them replaced. An update sends the
  * whole configuration again (PUT).
  *
- * A router with the same name that existed before, such as the
- * `inference-router` DigitalOcean manages itself, is used as it is: never
- * changed, and left in place on delete.
+ * A router with the same name that this entity didn't make, such as the
+ * `inference-router` DigitalOcean manages itself, is refused unless
+ * `adopt: true`: then it is used as it is, never changed, and left in place
+ * on delete.
  *
  * ## Secrets
  * - Reads: none (authenticated via DigitalOcean provider)
@@ -147,17 +158,41 @@ export class ModelRouter extends MonkEntity<ModelRouterDefinition, ModelRouterSt
     override create(): void {
         const d = this.definition;
         const body = this.body();
-        const { resource, adopted, pending } = createOnce(this.state, {
-            what: `model router ${d.name}`,
-            ...this.lookup(),
-            post: () => field(request("POST", ROUTERS, body), "model_router", "POST", ROUTERS),
-        });
+        const what = `model router ${d.name}`;
+        // One by this name that isn't this entity's is refused, or used as it
+        // is with adopt: true. A create whose answer is lost is looked for
+        // (createOnce), and left pending for the readiness check while it
+        // can't be told.
+        const sent: { made?: Created<any> } = {};
+        const send = (): any => {
+            sent.made = createOnce(this.state, {
+                what,
+                ...this.lookup(),
+                post: () => field(request("POST", ROUTERS, body), "model_router", "POST", ROUTERS),
+                adopt: false,
+            });
+            return sent.made.resource ?? {};
+        };
+        let found: any;
+        let existing = false;
+        if (this.state.create_sent != null) {
+            send();
+        } else {
+            ({ resource: found, existing } = ensureOwned<any>({
+                find: () => this.lookup().find()?.[0],
+                create: send,
+                owner: this.path,
+                adopt: d.adopt,
+                ownedBefore: !!this.state.id && !this.state.existing,
+                what,
+            }));
+        }
         // Unknown yet whether a create whose answer was lost made it: the
         // readiness check looks for it.
-        if (pending) return;
-        this.record(resource, adopted);
-        cli.output(adopted
-            ? `Model router ${d.name} existed already; it is used as it is, and left in place on delete`
+        if (sent.made?.pending) return;
+        this.record(sent.made?.resource ?? found, existing);
+        cli.output(existing
+            ? `Model router ${d.name} is adopted: used as it is, never changed, and left in place on delete`
             : `Created model router ${d.name} (${this.state.id})`);
     }
 
@@ -167,12 +202,9 @@ export class ModelRouter extends MonkEntity<ModelRouterDefinition, ModelRouterSt
             return;
         }
         const d = this.definition;
-        if (this.state.existing) {
-            // It is its owner's (or DigitalOcean's): its configuration is theirs.
-            if (!this.read(this.state.id)) throw this.adoptedGone();
-            cli.output(`Model router ${this.state.name} existed before; it is not changed`);
-            return;
-        }
+        // Adopted: it is its owner's (or DigitalOcean's), and so is its configuration.
+        if (this.state.existing && !this.read(this.state.id)) throw this.adoptedGone();
+        if (leaveAdopted(this.state.existing, `model router ${this.state.name}`, "update")) return;
         const body = { uuid: this.state.id, ...this.body() };
         const path = `${ROUTERS}/${this.state.id}`;
         let r: any;
@@ -219,9 +251,7 @@ export class ModelRouter extends MonkEntity<ModelRouterDefinition, ModelRouterSt
             this.state.existing = undefined;
             return;
         }
-        if (this.state.existing) {
-            cli.output(`Leaving model router ${this.state.name} in place: it existed before`);
-        } else {
+        if (!leaveAdopted(this.state.existing, `model router ${this.state.name}`, "delete")) {
             const gone = !deleteIfExists(() => request("DELETE", `${ROUTERS}/${this.state.id}`));
             cli.output(gone
                 ? `Model router ${this.state.name} not found (already deleted)`

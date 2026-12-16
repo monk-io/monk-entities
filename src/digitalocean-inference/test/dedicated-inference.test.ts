@@ -2,6 +2,7 @@
 // `monk entity test src/digitalocean-inference`, against the fake
 // Dedicated Inference API in fake-do-inference.ts.
 import { test, expect, Test } from "monk/test";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
 import { DedicatedInference, DedicatedInferenceDefinition } from "../dedicated-inference.ts";
 import { inference, addInstance, InferenceState } from "./fake-do-inference.ts";
 
@@ -136,13 +137,26 @@ test("a lost create makes the instance once, and a token for it", (t) => {
     expect(d.state.token_id).toBe(tokens[1].id);
 });
 
-test("one that existed before is used, never changed (no token is made on it), and left in place on delete", (t) => {
+test("one someone else made is refused without adopt: true, and nothing is made", (t) => {
     const api = fake(t);
     const other = addInstance(api.state, {
         version: 1, name: "chat-models", region: "atl1", vpc: { uuid: "vpc-atl1-default" },
         enable_public_endpoint: true, model_deployments: [MODEL],
     });
     const d = di(t);
+    expect(() => d.create()).toThrow(/adopt: true/);
+    expect(d.state.id ?? undefined).toBe(undefined);
+    expect(live(api.state).map((x) => x.id)).toEqual([other.id]);
+    expect(t.http.requests().some((r) => !r.startsWith("GET"))).toBe(false);
+}, { explore: false }); // makes no writes; the lookup is explored in the adopt: true test
+
+test("one that existed before is used with adopt: true, never changed (no token is made on it), and left in place on delete", (t) => {
+    const api = fake(t);
+    const other = addInstance(api.state, {
+        version: 1, name: "chat-models", region: "atl1", vpc: { uuid: "vpc-atl1-default" },
+        enable_public_endpoint: true, model_deployments: [MODEL],
+    });
+    const d = di(t, { adopt: true });
     d.create();
     expect(d.state.id).toBe(other.id);
     expect(d.state.existing).toBe(true);
@@ -153,14 +167,16 @@ test("one that existed before is used, never changed (no token is made on it), a
     expect(d.state.token_id ?? undefined).toBe(undefined);
     expect(d.state.token_secret ?? undefined).toBe(undefined);
     expect(() => d.do("rotate-token")).toThrow(/keeps no token/);
-    expect(() => d.do("create-token", { name: "extra", secret: "extra-token" })).toThrow(/existed before this entity.*create-token is refused/);
-    expect(() => d.do("revoke-token", { token_id: "any" })).toThrow(/existed before this entity.*revoke-token is refused/);
+    expect(() => d.do("create-token", { name: "extra", secret: "extra-token" })).toThrow(/is adopted.*create-token is refused/);
+    expect(() => d.do("revoke-token", { token_id: "any" })).toThrow(/is adopted.*revoke-token is refused/);
     expect(t.http.requests().some((r) => !r.startsWith("GET"))).toBe(false);
+    d.redefine({ ...d.definition, model_deployments: [{ ...MODEL, model_slug: "meta/llama-3.1-8b-instruct" }] });
+    d.update();
     d.delete();
+    // Neither redeployed nor deleted: nothing was sent that changes it.
+    expect(t.http.requests().some((r) => !r.startsWith("GET"))).toBe(false);
     expect(live(api.state).map((x) => x.id)).toEqual([other.id]);
-    // Only the entity's own token is revoked.
-    expect(api.state.tokens.get(other.id)).toHaveLength(0);
-    expect(d.output.join("\n")).toContain("existed before");
+    expect(d.output.join("\n")).toContain("Monk doesn't delete it");
 });
 
 test("not ready until active; an error fails the check clearly", (t) => {
@@ -324,12 +340,15 @@ test("an instance using another's Dedicated Inference changes nothing, and leave
     const a = di(t);
     a.create();
     const b = di(t);
+    // Without adopt: true the other instance's is refused.
+    expect(() => b.create()).toThrow(/adopt: true/);
+    b.redefine({ ...b.definition, adopt: true });
     b.create();
     expect(b.state.existing).toBe(true);
     b.redefine({ ...b.definition, model_deployments: [{ ...MODEL, model_slug: "meta/llama-3.1-8b-instruct" }] });
     b.update();
     expect(api.state.bodies.some((x: any) => x.route === "PATCH /dedicated-inferences/:id")).toBe(false);
-    expect(b.output.join("\n")).toContain("it is not changed");
+    expect(b.output.join("\n")).toContain("Monk doesn't update it");
     const tokens = api.state.tokens.get(a.state.id!)!;
     // Only the owner's token (the one its create answered with): the adopter made none.
     expect(tokens.map((x) => x.id)).toEqual([a.state.token_id]);
@@ -419,4 +438,22 @@ test("an update that changes nothing sends no PATCH, as DigitalOcean answers the
     d.redefine({ ...d.definition, enable_public_endpoint: true });
     d.update();
     expect(api.state.bodies.filter((b) => b.route === "PATCH /dedicated-inferences/:id")).toHaveLength(0);
+});
+
+let contractApi: any;
+adoptionContract("a Dedicated Inference", {
+    entity: DedicatedInference,
+    definition: { name: "chat-models", region: "atl1", model_deployments: [MODEL] } as DedicatedInferenceDefinition,
+    setup: (t) => {
+        contractApi = fake(t);
+    },
+    foreign: (_t) => {
+        addInstance(contractApi.state, {
+            version: 1, name: "chat-models", region: "atl1", vpc: { uuid: "vpc-atl1-default" },
+            enable_public_endpoint: true, model_deployments: [MODEL],
+        });
+    },
+    exists: (_t) => live(contractApi.state).some((i) => (i.name ?? i.spec?.name) === "chat-models"),
+    writes: (t) => t.http.requests().filter((r) => !r.startsWith("GET")).length,
+    loseCreate: (_t) => contractApi.fault("POST /dedicated-inferences", "lost", { times: 1 }),
 });

@@ -43,6 +43,7 @@ chat-models:
 | `hugging_face_token_secret_ref` | no | Secret with a Hugging Face token, for gated models |
 | `create_token` | no | Keep an endpoint access token in a secret (default `true`) |
 | `token_secret_ref` | no | Secret for the token (default `<name>-dedicated-inference-token`) |
+| `adopt` | no | Use a Dedicated Inference of this name that someone else made, as it is (below) |
 
 List every secret the entity reads or writes in `permitted-secrets`.
 
@@ -62,13 +63,17 @@ Deleting waits until DigitalOcean no longer has it. A delete tried again while
 one is being deleted (DigitalOcean refuses it with `403` "operation in
 progress") counts as done; the same holds for instances a lost create made.
 
-A Dedicated Inference with the same name that existed before is used as it
-is: never changed, and left in place on delete. No access token is made for
-it (making one would change it), so the entity keeps no token and writes no
-secret; on delete it revokes only tokens it made itself (as earlier versions
-did). A create
-whose response is lost finds the one it made (by name, made since the create)
-instead of making a second, and never takes it for one that existed before.
+A Dedicated Inference with the same name that this entity didn't make is
+refused, with an error saying to set `adopt: true` or choose another name: it
+bills by the hour for its GPUs, so it is never taken over by accident. A
+Dedicated Inference can't carry a marker (no tags or description), so the
+entity tells its own by its state: one found by name before its create is
+someone else's. With `adopt: true` it is used as it is (`existing` is true):
+never redeployed, changed or deleted. No access token is made for it (making
+one would change it), so the entity keeps no token and writes no secret. A
+create whose response is lost finds the one it made (by name, made since the
+create) instead of making a second; it is never sent again while one with
+the name is there, as DigitalOcean refuses a second of a name.
 When the lookups can't answer, create doesn't fail: the readiness check looks
 for it (it never sends a create), and delete deletes what it finds.
 DigitalOcean's list doesn't always show names, so instances listed without
@@ -110,8 +115,8 @@ monk do my-app/chat-models/revoke-token --token_id=<id>
 monk do my-app/chat-models/rotate-token   # new token in the entity's secret
 ```
 
-On a Dedicated Inference that existed before the entity, `create-token`,
-`revoke-token` and `rotate-token` are refused: the entity doesn't change it.
+On an adopted Dedicated Inference, `create-token`, `revoke-token` and
+`rotate-token` are refused: the entity doesn't change it.
 
 ## Model router
 
@@ -156,6 +161,7 @@ support-router:
 | `preset` | no | Router preset slug (`general`, `writing`, `software-engineering`, `knowledge-base-document`); its policies and fallback models are used where `policies` or `fallback_models` are not set |
 | `fallback_models` | no* | Models to fall back on, in order; at least one, from here or from the preset |
 | `policies` | no | Task routing: each has `task_slug` (a task preset) or `custom_task` (`name`, `description`), `models`, and `prefer` (`none`, `cheapest` or `fastest`; default `none`) |
+| `adopt` | no | Use a router of this name that someone else (or DigitalOcean) made, as it is (below) |
 
 `monk do <router>/presets` lists the router presets and the task presets.
 
@@ -168,11 +174,16 @@ made that was deleted outside Monk is created again by the next update. A preset
 again on each update, so a router follows DigitalOcean's changes to it. The deprecated
 `regions` field is never sent: routers serve every region.
 
-A router with the same name that existed before is used as it is: never
-changed, and left in place on delete. When it is gone, update and the
-readiness check fail and say so; it isn't made again, since it wasn't the
-entity's. DigitalOcean puts a router it manages,
-`inference-router`, in the team; an entity named so only reads it. A create whose
+A router with the same name that this entity didn't make is refused, with
+an error saying to set `adopt: true` or choose another name. A router can't
+carry a marker (no tags; its description is the definition's), so the
+entity tells its own by its state: one found by name before its create is
+someone else's. With `adopt: true` it is used as it is (`existing` is true):
+never changed, and left in place on delete. When an adopted router is gone,
+update and the readiness check fail and say so; it isn't made again, since
+it wasn't the entity's. DigitalOcean puts a router it manages,
+`inference-router`, in the team; an entity named so needs `adopt: true`, and
+only reads it. A create whose
 response is lost finds the router it made (by name, made since the create)
 instead of making a second; DigitalOcean's list may show routers without their
 creation time, so each one with the name is read for it.

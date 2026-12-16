@@ -2,6 +2,7 @@
 // `monk entity test src/digitalocean-inference`, against the fake model
 // router API in fake-do-routers.ts.
 import { test, expect, Test } from "monk/test";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
 import { ModelRouter, ModelRouterDefinition } from "../model-router.ts";
 import { routers, addRouter, PRESETS, RoutersState } from "./fake-do-routers.ts";
 
@@ -89,27 +90,37 @@ test("a definition DigitalOcean would refuse fails before any create", (t) => {
     expect(api.state.bodies).toHaveLength(0);
 }, { explore: false }); // fails before any create
 
-test("the router DigitalOcean manages is used as it is, never changed, and left in place", (t) => {
+test("the router DigitalOcean manages is refused without adopt: true", (t) => {
     const api = fake(t);
     const managed = named(api.state, MANAGED)[0];
     const r = router(t, { name: MANAGED });
+    expect(() => r.create()).toThrow(/adopt: true/);
+    expect(r.state.id ?? undefined).toBe(undefined);
+    expect(api.state.bodies).toHaveLength(0);
+    expect(api.state.routers.get(managed.uuid)).toEqual(managed);
+}, { explore: false }); // makes no writes; the lookup is explored in the adopt: true test
+
+test("the router DigitalOcean manages is used as it is with adopt: true, never changed, and left in place", (t) => {
+    const api = fake(t);
+    const managed = named(api.state, MANAGED)[0];
+    const r = router(t, { name: MANAGED, adopt: true });
     r.create();
     expect(r.state.id).toBe(managed.uuid);
     expect(r.state.existing).toBe(true);
     r.waitReady();
     r.redefine({ ...r.definition, fallback_models: ["kimi-k2.6"] });
     r.update();
-    expect(r.output.join("\n")).toContain("existed before; it is not changed");
+    expect(r.output.join("\n")).toContain("was adopted (adopt: true); Monk doesn't update it");
     r.delete();
-    expect(r.output.join("\n")).toContain("Leaving model router inference-router in place");
+    expect(r.output.join("\n")).toContain("model router inference-router was adopted (adopt: true); Monk doesn't delete it");
     expect(api.state.bodies).toHaveLength(0);
     expect(api.state.routers.get(managed.uuid)).toEqual(managed);
 });
 
-test("one that existed before is used, and left in place on delete", (t) => {
+test("one that existed before is used with adopt: true, and left in place on delete", (t) => {
     const api = fake(t);
     const other = addRouter(api.state, { name: "chat-router", description: "someone's" });
-    const r = router(t);
+    const r = router(t, { adopt: true });
     r.create();
     expect(r.state.id).toBe(other.uuid);
     expect(r.state.existing).toBe(true);
@@ -194,7 +205,7 @@ test("a router of the entity's deleted outside is made again by an update", (t) 
 test("a router that existed before and is gone fails update clearly, and isn't made again", (t) => {
     const api = fake(t);
     const other = addRouter(api.state, { name: "chat-router", description: "someone's" });
-    const r = router(t);
+    const r = router(t, { adopt: true });
     r.create();
     expect(r.state.existing).toBe(true);
     api.state.routers.delete(other.uuid);
@@ -205,3 +216,18 @@ test("a router that existed before and is gone fails update clearly, and isn't m
     r.delete();
     expect(r.state.id ?? undefined).toBe(undefined);
 }, { explore: false }); // deletes the router behind the entity's back
+
+let contractApi: any;
+adoptionContract("a model router", {
+    entity: ModelRouter,
+    definition: { name: "chat-router", preset: "general" } as ModelRouterDefinition,
+    setup: (t) => {
+        contractApi = fake(t);
+    },
+    foreign: (_t) => {
+        addRouter(contractApi.state, { name: "chat-router", description: "someone's" });
+    },
+    exists: (_t) => named(contractApi.state, "chat-router").length > 0,
+    writes: (t) => t.http.requests().filter((r) => !r.startsWith("GET")).length,
+    loseCreate: (_t) => contractApi.fault("POST /gen-ai/models/routers", "lost", { times: 1 }),
+});

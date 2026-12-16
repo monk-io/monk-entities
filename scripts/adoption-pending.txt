@@ -17,7 +17,6 @@ azure-storage-account
 clerk
 digitalocean-container-registry
 digitalocean-domains
-digitalocean-inference
 digitalocean-managed-agents
 digitalocean-spaces
 gcp

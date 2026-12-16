@@ -1,11 +1,15 @@
 import cli from "cli";
 import secret from "secret";
 import { action, Args, MonkEntity } from "monkec/base";
-import { deleteIfExists, httpFailure } from "monkec/resilience";
+import { deleteIfExists, httpFailure, ensureOwned, leaveAdopted } from "monkec/resilience";
 import {
     request, field, listAll, getOrNone, createOnce, findPending, clearPending, madeSince, secretValue, storedSecret, removeSecret,
-    FindCreated, PendingCreate,
+    Created, FindCreated, PendingCreate,
 } from "monkec/digitalocean";
+
+// ownership: state-only, a Dedicated Inference has no tags, labels or
+// free-text field to carry a marker (its spec is a name, a region, a VPC and
+// the models); one found by name before the create is someone else's.
 
 /** One GPU pool serving a model. */
 export interface Accelerator {
@@ -44,6 +48,12 @@ export interface DedicatedInferenceDefinition {
     create_token?: boolean;
     /** @description Secret the endpoint access token is written to (default <name>-dedicated-inference-token); list it in permitted-secrets */
     token_secret_ref?: string;
+    /**
+     * @description Use a Dedicated Inference of this name that someone else
+     * made, as it is: Monk never redeploys, changes or deletes it, nor makes
+     * a token on it. Without it, such a Dedicated Inference is refused
+     */
+    adopt?: boolean;
 }
 
 export interface DedicatedInferenceState extends PendingCreate {
@@ -67,7 +77,7 @@ export interface DedicatedInferenceState extends PendingCreate {
     token_secret?: string;
     /** @description Whether keeping the access token is left for the readiness check */
     token_pending?: boolean;
-    /** @description Whether it existed before the entity; then it is not changed, and left in place on delete */
+    /** @description Whether it is adopted (someone else's, adopt: true); then it is not changed, and left in place on delete */
     existing?: boolean;
     /** @description Random part of the access token's name, so instances don't take each other's tokens */
     token_marker?: string;
@@ -127,8 +137,9 @@ function endpointUrl(v: unknown): string | undefined {
  *
  * Creating one returns at once; the readiness check waits until it is
  * active, which takes a while for GPUs. A Dedicated Inference with the
- * same name that existed before is used as it is (no token is made for
- * it), and left in place on delete.
+ * same name that this entity didn't make is refused, unless `adopt: true`:
+ * then it is used as it is (never redeployed, no token is made on it), and
+ * left in place on delete.
  *
  * ## Secrets
  * - Reads: `hugging_face_token_secret_ref`, if set
@@ -300,9 +311,19 @@ export class DedicatedInference extends MonkEntity<DedicatedInferenceDefinition,
         // The token's name is the instance's from the start.
         this.tokenName();
         let made: any;
-        const ensured = createOnce(this.state, {
-            what: `Dedicated Inference ${this.definition.name}`,
+        const what = `Dedicated Inference ${this.definition.name}`;
+        // One by this name that isn't this entity's is refused, or used as it
+        // is with adopt: true. A create whose answer is lost is looked for
+        // (createOnce), and left pending for the readiness check while it
+        // can't be told; it is never sent again while one with this name is
+        // there (DigitalOcean refuses a second name), so no second fleet of
+        // GPUs is made.
+        const sent: { ensured?: Created<any> } = {};
+        const send = (): any => {
+            sent.ensured = createOnce(this.state, {
+            what,
             ...this.lookup(),
+            adopt: false,
             post: () => {
                 const body: any = { spec };
                 if (accessTokens) body.access_tokens = accessTokens;
@@ -317,19 +338,35 @@ export class DedicatedInference extends MonkEntity<DedicatedInferenceDefinition,
                 made = resp.token;
                 return di;
             },
-        });
-        if (ensured.pending) {
+            });
+            return sent.ensured.resource ?? {};
+        };
+        let found: any;
+        let existing = false;
+        if (this.state.create_sent != null) {
+            send();
+        } else {
+            ({ resource: found, existing } = ensureOwned<any>({
+                find: () => this.findByName()[0],
+                create: send,
+                owner: this.path,
+                adopt: this.definition.adopt,
+                ownedBefore: !!this.state.id && !this.state.existing,
+                what,
+            }));
+        }
+        if (sent.ensured?.pending) {
             // Unknown yet whether a create whose answer was lost made it (and
             // the token that create answers with is lost): the readiness
             // check looks for it, and keeps a token once it is active.
             this.state.token_pending = this.wantsToken() || undefined;
             return;
         }
-        this.record(ensured.resource);
-        this.state.existing = ensured.adopted ? true : undefined;
-        if (ensured.adopted) {
+        this.record(sent.ensured?.resource ?? found);
+        this.state.existing = existing || undefined;
+        if (existing) {
             // It is someone else's: making a token on it would change it.
-            cli.output(`Dedicated Inference ${this.definition.name} existed already; it is not changed (no access token is made for it), ` +
+            cli.output(`Dedicated Inference ${this.definition.name} is adopted: it is not changed (no access token is made for it), ` +
                 "and it will be left in place on delete");
             return;
         }
@@ -355,14 +392,10 @@ export class DedicatedInference extends MonkEntity<DedicatedInferenceDefinition,
             this.create();
             return;
         }
+        // Someone else's: an update would redeploy their models, and a token
+        // made on it would change it too.
+        if (leaveAdopted(this.state.existing, `Dedicated Inference ${this.state.name ?? this.definition.name}`, "update")) return;
         const current = this.fetch();
-        if (this.state.existing) {
-            // It is someone else's: an update would redeploy their models,
-            // and a token made on it would change it too.
-            this.record(current);
-            cli.output(`Dedicated Inference ${this.definition.name} existed before; it is not changed`);
-            return;
-        }
         if (current.region && current.region !== this.definition.region) {
             throw new Error(`region can't change (it is ${current.region}); delete and create the Dedicated Inference again`);
         }
@@ -427,31 +460,17 @@ export class DedicatedInference extends MonkEntity<DedicatedInferenceDefinition,
         return listAll(`${BASE}/${this.state.id}/tokens`, "tokens");
     }
 
-    /**
-     * Revokes the entity's tokens on a Dedicated Inference it leaves in
-     * place: the one it keeps, and any made under its token name whose
-     * answer was lost.
-     */
-    private revokeOwnTokens(): void {
-        const own = new Set<string>();
-        if (this.state.token_id) own.add(this.state.token_id);
-        if (this.state.token_marker) {
-            let tokens: any[] = [];
-            try {
-                tokens = this.tokens();
-            } catch (e) {
-                if (httpFailure(e)?.status !== 404) throw e;
-            }
-            for (const t of tokens) if (t.name === this.tokenName()) own.add(t.id);
-        }
-        for (const id of own) this.revoke(id);
-    }
-
     private revoke(tokenId: string): void {
         deleteIfExists(() => request("DELETE", `${BASE}/${this.state.id}/tokens/${tokenId}`));
     }
 
     override delete(): void {
+        // Adopted: no token was made on it (create, update and the token
+        // actions make none), so nothing of the entity's is on it.
+        if (leaveAdopted(this.state.existing, `Dedicated Inference ${this.state.name ?? this.definition.name}`, "delete")) {
+            this.clear();
+            return;
+        }
         const name = this.state.token_secret;
         // Every Dedicated Inference a create whose answer was lost made,
         // looked for a while: what isn't found now is left behind (and bills).
@@ -470,16 +489,10 @@ export class DedicatedInference extends MonkEntity<DedicatedInferenceDefinition,
             this.clear();
             return;
         }
-        if (this.state.existing) {
-            this.revokeOwnTokens();
-            cli.output(`Leaving Dedicated Inference ${this.state.name} in place: it existed before`);
-            this.clear();
-        } else {
-            const gone = !deleteIfExists(() => this.sendDelete(this.state.id!, this.state.name));
-            cli.output(gone
-                ? `Dedicated Inference ${this.state.name} not found (already deleted)`
-                : `Deleting Dedicated Inference ${this.state.name}`);
-        }
+        const gone = !deleteIfExists(() => this.sendDelete(this.state.id!, this.state.name));
+        cli.output(gone
+            ? `Dedicated Inference ${this.state.name} not found (already deleted)`
+            : `Deleting Dedicated Inference ${this.state.name}`);
         removeSecret(name);
         this.state.token_id = undefined;
         this.state.token_secret = undefined;
@@ -635,7 +648,7 @@ export class DedicatedInference extends MonkEntity<DedicatedInferenceDefinition,
     /** Refuses an action that changes the endpoint when it existed before the entity. */
     private refuseIfAdopted(what: string): void {
         if (this.state.existing) {
-            throw new Error(`Dedicated Inference ${this.state.id} existed before this entity; it is not changed, so ${what} is refused`);
+            throw new Error(`Dedicated Inference ${this.state.id} is adopted (someone else's); it is not changed, so ${what} is refused`);
         }
     }
 
