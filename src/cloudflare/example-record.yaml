@@ -5,7 +5,7 @@ namespace: cloudflare-examples
 # delete with the entity, set create: true instead (needs Zone:Edit).
 zone:
   defines: cloudflare/cloudflare-dns-zone
-  name: thisbetterbe.online
+  name: example.com
   adopt: true
   permitted-secrets:
     cloudflare-api-token: true

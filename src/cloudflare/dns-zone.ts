@@ -61,7 +61,7 @@ interface Zone {
  *
  * ## Secrets
  * - Reads: `secret_ref` (default `cloudflare-api-token`) — Zone:Read; Zone:Edit to create or delete zones
- * - Reads: `cloudflare-account-id` when `account_id` is left out and the token sees several accounts (create only)
+ * - Reads: `cloudflare-account-id`, if set, when `account_id` is left out (create only); without either, the token's only account is used
  *
  * ## State Fields for Composition
  * - `state.id` - Zone ID for DNS record operations
