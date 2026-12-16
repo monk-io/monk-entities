@@ -559,3 +559,13 @@ test("adoption: an agent whose create answer was lost is the entity's, not adopt
     a.waitDeleted();
     expect(api.state.agents.size).toBe(0);
 }, { explore: false }); // the test makes its own fault
+
+test("publish and public_endpoint leave an agent private", (t) => {
+    fake(t);
+    const a = agent(t, { publish: true, public_endpoint: true });
+    a.create();
+    a.waitReady();
+    a.update();
+    expect(t.http.requests().some((r) => r.includes("/deployment_visibility"))).toBe(false);
+    expect(a.state.visibility).not.toBe("public");
+});

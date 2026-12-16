@@ -53,7 +53,10 @@ agent:
 | `api_key_secret_ref` | no | Secret the API key is written to (default `<name>-agent-api-key`); list it in `permitted-secrets` |
 | `adopt` | no | Use an agent someone else made, as it is: the one agent with this `name` (default `false`) |
 
-`public_endpoint` and `publish` still work and mean `visibility: public`.
+`public_endpoint` and `publish` are ignored: only `visibility: public` makes
+an endpoint public. Older versions sent them to an endpoint DigitalOcean
+doesn't have, so agents made with them stayed private, and they stay private
+after an upgrade.
 `wait_ready`, `wait_timeout_sec` and `wait_interval_sec` are ignored: the
 readiness check waits for the deployment.
 

@@ -47,9 +47,9 @@ export interface DOAgentDefinition {
     max_tokens?: number;
     /** @description Endpoint visibility: public or private (default: as DigitalOcean deploys it) */
     visibility?: "public" | "private";
-    /** @description Deprecated: use visibility: public */
+    /** @description Ignored, kept so older definitions load; set visibility: public to make the endpoint public */
     public_endpoint?: boolean;
-    /** @description Deprecated: use visibility: public */
+    /** @description Ignored, kept so older definitions load; set visibility: public to make the endpoint public */
     publish?: boolean;
     /** @description Whether to make an API key for the endpoint (default: true) */
     create_api_key?: boolean;
@@ -250,8 +250,10 @@ export class Agent extends MonkEntity<DOAgentDefinition, DOAgentState> {
     }
 
     private desiredVisibility(): string | undefined {
-        const v = this.definition.visibility
-            ?? (this.definition.public_endpoint || this.definition.publish ? "public" : undefined);
+        // publish and public_endpoint don't make an agent public: in older
+        // versions they called an endpoint DigitalOcean doesn't have, so the
+        // agents made with them are private, and an upgrade mustn't open them.
+        const v = this.definition.visibility;
         if (!v) return undefined;
         const s = String(v).toLowerCase();
         if (s !== "public" && s !== "private") {
