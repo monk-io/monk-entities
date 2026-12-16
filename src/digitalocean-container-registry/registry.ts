@@ -1,8 +1,13 @@
 import cli from "cli";
 import secret from "secret";
 import { action, Args, MonkEntity } from "monkec/base";
-import { deleteIfExists, httpFailure } from "monkec/resilience";
-import { request, field, listAll, createOnce, findPending, clearPending, madeSince, FindCreated, PendingCreate } from "monkec/digitalocean";
+import { deleteIfExists, ensureOwned, httpFailure, leaveAdopted } from "monkec/resilience";
+import { request, field, listAll, createOnce, findPending, clearPending, madeSince, CreateOnce, Created, FindCreated, PendingCreate } from "monkec/digitalocean";
+
+// ownership: state-only, a DigitalOcean container registry has no tags,
+// labels or description to carry an owner marker; a registry found before
+// the create is someone else's (a create whose answer was lost is told by
+// its created_at).
 
 export interface RegistryDefinition {
     /** @description Registry name, unique across DigitalOcean: lowercase letters, digits and -, up to 63 */
@@ -17,6 +22,12 @@ export interface RegistryDefinition {
     subscription_tier?: string;
     /** @description Ignored: DigitalOcean no longer takes a storage quota */
     storage_quota_bytes?: number;
+    /**
+     * @description Use a registry someone else made, as it is: it is left in
+     * place on delete, and costs nothing. Without it, a registry with this
+     * name in the account that this entity didn't make is refused
+     */
+    adopt?: boolean;
 }
 
 export interface RegistryState extends PendingCreate {
@@ -32,7 +43,11 @@ export interface RegistryState extends PendingCreate {
     server_url?: string;
     /** @description When it was made */
     created_at?: string;
-    /** @description Whether it existed before the entity; then it is left in place on delete */
+    /**
+     * @description Whether it is someone else's, adopted (adopt: true), or
+     * recorded so by an older version (which set it on every update); then
+     * it is left in place on delete
+     */
     existing?: boolean;
     /** @description When a create whose answer was lost was sent (ms), until the registry is found */
     create_sent?: number;
@@ -49,6 +64,34 @@ export interface RegistryState extends PendingCreate {
 }
 
 const REGISTRIES = "/v2/registries";
+
+/**
+ * createOnce under the adoption rule (ensureOwned): a registry found before
+ * any create is sent is someone else's, refused unless rule.adopt (or
+ * rule.ownedBefore); a create whose answer was lost is the entity's own,
+ * found by createOnce (also across steps, while state.create_sent is set).
+ */
+function createOwned<T>(
+    state: PendingCreate,
+    spec: CreateOnce<T>,
+    rule: { owner: string; adopt?: boolean; ownedBefore?: boolean },
+): { made: Created<T>; existing: boolean } {
+    const create = () => createOnce(state, { ...spec, adopt: false });
+    if (state.create_sent != null) return { made: create(), existing: false };
+    const { resource, existing } = ensureOwned<Created<T>>({
+        find: (): Created<T> | undefined => {
+            const r = spec.find();
+            const first: T | undefined | null = Array.isArray(r) ? r[0] : r;
+            return first === undefined || first === null ? undefined : { resource: first as T, adopted: false, pending: false };
+        },
+        create,
+        owner: rule.owner,
+        adopt: rule.adopt,
+        ownedBefore: rule.ownedBefore,
+        what: spec.what,
+    });
+    return { made: resource, existing };
+}
 
 /** DigitalOcean's garbage collection types, by the names this entity took before. */
 const GC_TYPES: Record<string, string> = {
@@ -70,8 +113,12 @@ const PRICES: Record<string, { month: number; storage: string }> = {
  * A private container registry (`/v2/registries`); an account can have
  * several, sharing one subscription tier.
  *
- * A registry with the same name that existed before is used, and left in
- * place on delete.
+ * A registry with the same name that this entity didn't make is refused,
+ * unless the definition sets `adopt: true`: then it is used as it is, left
+ * in place on delete, and costs nothing. A registry can't carry an owner
+ * marker, so only state tells this entity's registry from someone else's.
+ * State from an older version that recorded `existing` (it set it on every
+ * update, made or found) counts as adopted.
  *
  * ## Secrets
  * - Reads: none (authenticated via DigitalOcean provider)
@@ -151,7 +198,7 @@ export class Registry extends MonkEntity<RegistryDefinition, RegistryState> {
         // account's (its tier isn't changed); without one, the definition's.
         const slug = tier ?? d.subscription_tier;
         if (slug) body.subscription_tier_slug = slug;
-        const { resource, adopted, pending } = createOnce(this.state, {
+        const { made, existing } = createOwned(this.state, {
             what: `registry ${d.name}`,
             ...this.lookup(),
             post: () => {
@@ -174,19 +221,25 @@ export class Registry extends MonkEntity<RegistryDefinition, RegistryState> {
                     throw e;
                 }
             },
+        }, {
+            owner: this.path,
+            adopt: d.adopt,
+            ownedBefore: !!this.state.name && !this.state.existing,
         });
         // Unknown yet whether a create whose answer was lost made it: the
         // readiness check looks for it.
-        if (pending) return;
+        if (made.pending) return;
+        const resource = made.resource;
         this.remember(resource);
-        this.state.existing = adopted ? true : undefined;
+        this.state.existing = existing || undefined;
         this.checkTier(tier ?? d.subscription_tier);
-        cli.output(adopted
-            ? `Registry ${d.name} existed already; it will be left in place on delete`
+        cli.output(existing
+            ? `Registry ${d.name} is adopted; it will be left in place on delete`
             : `Created registry ${d.name} in ${resource.region}`);
     }
 
     override update(): void {
+        if (leaveAdopted(this.state.existing, `registry ${this.state.name}`, "update")) return;
         // Nothing made yet (or a create whose answer was lost): a registry
         // found by name now is someone else's unless create finds it its own.
         if (!this.state.name) {
@@ -212,6 +265,10 @@ export class Registry extends MonkEntity<RegistryDefinition, RegistryState> {
     }
 
     override delete(): void {
+        if (leaveAdopted(this.state.existing, `registry ${this.state.name}`, "delete")) {
+            this.forget();
+            return;
+        }
         // The registry a create whose answer was lost made, looked for a
         // while: what isn't found now is left behind.
         const lost = findPending(this.state, this.lookup(), { looks: 9, delayMs: 10000 });
@@ -225,12 +282,12 @@ export class Registry extends MonkEntity<RegistryDefinition, RegistryState> {
             this.state.existing = undefined;
             return;
         }
-        if (this.state.existing) {
-            cli.output(`Leaving registry ${this.state.name} in place: it existed before`);
-        } else {
-            const gone = !deleteIfExists(() => request("DELETE", `${REGISTRIES}/${encodeURIComponent(this.state.name!)}`));
-            cli.output(gone ? `Registry ${this.state.name} not found (already deleted)` : `Deleted registry ${this.state.name}`);
-        }
+        const gone = !deleteIfExists(() => request("DELETE", `${REGISTRIES}/${encodeURIComponent(this.state.name!)}`));
+        cli.output(gone ? `Registry ${this.state.name} not found (already deleted)` : `Deleted registry ${this.state.name}`);
+        this.forget();
+    }
+
+    private forget(): void {
         this.state.name = undefined;
         this.state.server_url = undefined;
         this.state.region = undefined;
@@ -366,6 +423,10 @@ export class Registry extends MonkEntity<RegistryDefinition, RegistryState> {
     /** Prints the monthly price of the tier, which covers all of the account's registries. */
     @action()
     getCostEstimate(_args?: Args): void {
+        if (this.state.existing) {
+            cli.output(`Registry ${this.definition.name} was adopted (adopt: true): it is someone else's, and costs this entity nothing`);
+            return;
+        }
         const tier = this.billedTier();
         const p = PRICES[tier] ?? PRICES.basic;
         cli.output(`Registry ${this.definition.name}: tier ${tier}, $${p.month.toFixed(2)}/month, ${p.storage} storage included.`);
@@ -380,6 +441,13 @@ export class Registry extends MonkEntity<RegistryDefinition, RegistryState> {
      */
     @action()
     costs(_args?: Args): void {
+        if (this.state.existing) {
+            cli.output(JSON.stringify({
+                type: "digitalocean-container-registry",
+                costs: { month: { amount: "0.00", currency: "USD", account_base_monthly: "0.00", note: "Adopted registry: not this entity's" } },
+            }));
+            return;
+        }
         const tier = this.billedTier();
         const p = PRICES[tier] ?? PRICES.basic;
         cli.output(JSON.stringify({

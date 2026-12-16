@@ -27,6 +27,7 @@ images:
 | `region` | yes | Where its data is stored: `nyc3`, `sfo3`, `sfo2`, `ams3`, `sgp1`, `fra1`, `blr1` or `syd1` |
 | `subscription_tier` | no | `starter`, `basic` or `professional`; see below |
 | `storage_quota_bytes` | no | Ignored: DigitalOcean no longer takes a quota |
+| `adopt` | no | Use a registry someone else made, as it is (`false`) |
 
 The tier is the account's, shared by all its registries. It is set when a
 registry is made in an account that has no subscription yet (then it is
@@ -42,14 +43,27 @@ State: `name`, `region`, `subscription_tier`, `storage_usage_bytes`,
 used: they are cleared when the registry is read, and kept so state written by
 older versions still loads.
 
-A registry with the same name that existed before is used, and left in place
-on delete. The older version set `existing` on every update, also for a
-registry it created, so an instance it made leaves its registry in place on
-delete too; delete it by hand if it is no longer wanted. A name taken by another account fails the create with a clear
-error. The region can't change. A create whose response is lost finds the
-registry it made (made since the create), and never takes it for one that
-existed before; when the lookups can't answer, the readiness check looks for
-it. An update before anything was made creates (or adopts) as create does.
+A registry in the account with the same name that the entity didn't make is
+refused: the create fails, saying to set `adopt: true` or choose another
+name. With `adopt: true` it is used as it is (`existing` true): update
+changes nothing, delete leaves it in place, and `costs` are 0. A registry
+can't carry an owner marker (DigitalOcean gives registries no tags or
+description), so only the entity's state tells its own registry from
+someone else's.
+
+The older version set `existing` on every update, also for a registry it
+created, so its state can't tell them apart; such state counts as adopted,
+as the adoption rule has it for anything recorded as `existing`. An instance
+it made and then updated leaves its registry in place on delete; delete it by
+hand if it is no longer wanted. (One it made and never updated has no
+`existing`, and is deleted with the entity.)
+
+A name taken by another account fails the create with a clear error. The
+region can't change. A create whose response is lost finds the registry it
+made (made since the create), and never takes it for someone else's; when
+the lookups can't answer, the readiness check looks for it. An update before
+anything was made creates as create does, and refuses someone else's
+registry the same way.
 
 ## Changes from the earlier version
 
@@ -60,8 +74,11 @@ it. An update before anything was made creates (or adopts) as create does.
 - `state.username` is gone: it was the user part of the registry's
   credentials, which is a token.
 - `create-registry` and `delete-registry` are gone: the lifecycle does that.
-- `get-docker-credentials` is now `docker-credentials`, which writes the
-  Docker config to a secret instead of printing anything.
+- `docker-credentials` is new: it writes the Docker config to a secret
+  instead of printing anything. (The earlier README listed a
+  `get-docker-credentials` action, but the earlier entity never had one.)
+- A registry it didn't make is refused unless `adopt: true` is set; the
+  earlier version used it silently.
 
 ## Actions
 

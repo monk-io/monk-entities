@@ -4,7 +4,7 @@
 // Recordings of live runs against an account that already has a registry
 // (DO_TEST_EXISTING_REGISTRY) under a tier:
 // - "an account's registry is adopted, read, and left in place on
-//   DigitalOcean" adopts that registry, reads it, gets read-only Docker
+//   DigitalOcean" adopts that registry (adopt: true), reads it, gets read-only Docker
 //   credentials that expire in a minute, and leaves it, sending nothing
 //   that changes it;
 // - "a registry past the account's tier fails clearly on DigitalOcean"
@@ -40,7 +40,7 @@ function changes(t: Test): string[] {
 test(ADOPTED, (t) => {
     digitalocean(t);
     const name = t.env("DO_TEST_EXISTING_REGISTRY", "monk");
-    const r = t.entity(Registry, { name, region: "nyc3", "permitted-secrets": { "monk-qa-docker-config": true } } as any);
+    const r = t.entity(Registry, { name, region: "nyc3", adopt: true, "permitted-secrets": { "monk-qa-docker-config": true } } as any);
     r.create();
     expect(r.state.existing).toBe(true);
     r.waitReady();

@@ -4,6 +4,7 @@
 import { test, expect, Test } from "monk/test";
 import { Registry, RegistryDefinition } from "../registry.ts";
 import { registries, addRegistry } from "./fake-do-registry.ts";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
 
 function fake(t: Test) {
     t.provider("digitalocean", { token: "test-token" });
@@ -47,16 +48,30 @@ test("a registry is added next to the account's others, under its tier", (t) => 
     expect([...api.state.registries.keys()]).toEqual(["other-team"]);
 });
 
-test("a registry with the same name that existed before is used, and left in place", (t) => {
+test("a registry with the same name that existed before is refused without adopt: true", (t) => {
     const api = fake(t);
     api.state.tier = "basic";
     addRegistry(api.state, "shop-images");
     const r = registry(t);
-    r.create();
-    expect(r.state.existing).toBe(true);
+    expect(() => r.create()).toThrow(/adopt: true/);
+    expect(r.state.name ?? undefined).toBe(undefined);
     r.delete();
     expect(api.state.registries.has("shop-images")).toBe(true);
-    expect(r.output.join("\n")).toContain("existed before");
+});
+
+test("a registry with the same name that existed before is used with adopt: true, left in place, and costs nothing", (t) => {
+    const api = fake(t);
+    api.state.tier = "basic";
+    addRegistry(api.state, "shop-images");
+    const r = registry(t, { adopt: true });
+    r.create();
+    expect(r.state.existing).toBe(true);
+    r.do("costs");
+    const month = JSON.parse(r.output[r.output.length - 1]).costs.month;
+    expect([month.amount, month.account_base_monthly]).toEqual(["0.00", "0.00"]);
+    r.delete();
+    expect(api.state.registries.has("shop-images")).toBe(true);
+    expect(r.output.join("\n")).toContain("was adopted");
 });
 
 test("a name taken by another account fails clearly", (t) => {
@@ -108,8 +123,8 @@ test("an update before anything was made doesn't take someone else's registry", 
     api.state.tier = "basic";
     addRegistry(api.state, "shop-images");
     const r = registry(t);
-    r.update();
-    expect(r.state.existing).toBe(true);
+    expect(() => r.update()).toThrow(/adopt: true/);
+    expect(r.state.existing ?? undefined).toBe(undefined);
     r.waitDeleted();
     expect(api.state.registries.has("shop-images")).toBe(true);
     expect(t.http.requests().some((x) => x.startsWith("DELETE"))).toBe(false);
@@ -236,7 +251,6 @@ test("a registry in an account without a subscription needs subscription_tier", 
 test("the costs are the account's tier, not the definition's", (t) => {
     const api = fake(t);
     api.state.tier = "starter";
-    addRegistry(api.state, "shop-images");
     const r = registry(t, { subscription_tier: "basic" });
     r.create();
     expect(r.state.subscription_tier).toBe("starter");
@@ -245,3 +259,14 @@ test("the costs are the account's tier, not the definition's", (t) => {
     r.do("get-cost-estimate");
     expect(r.output.join("\n")).toContain("tier starter, $0.00/month");
 }, { explore: false }); // reads only; the reads' faults are covered by the lifecycle test
+
+let contractApi: any;
+adoptionContract("a registry", {
+    entity: Registry,
+    definition: { name: "shop-images", region: "fra1", subscription_tier: "basic" } as RegistryDefinition,
+    setup: (t) => { contractApi = fake(t); contractApi.state.tier = "professional"; },
+    foreign: (_t) => { addRegistry(contractApi.state, "shop-images"); },
+    exists: (_t) => contractApi.state.registries.has("shop-images"),
+    writes: (t) => t.http.requests().filter((x) => /^(POST|PUT|PATCH|DELETE) /.test(x)).length,
+    loseCreate: (_t) => contractApi.fault("POST /registries", "lost", { times: 1 }),
+});
