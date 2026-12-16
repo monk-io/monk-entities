@@ -38,6 +38,8 @@ export interface CloudflareDNSRecordDefinition extends CloudflareEntityDefinitio
 export interface CloudflareDNSRecordState extends CloudflareEntityState {
   /** @description Record ID */
   id?: string;
+  /** @description Record ID as entities before Monk 4 recorded it (read once, then id) */
+  record_id?: string;
   /** @description Zone the record is in */
   zone_id?: string;
   /** @description Full record name as Cloudflare stores it */
@@ -92,6 +94,7 @@ export class CloudflareDNSRecord extends CloudflareEntity<CloudflareDNSRecordDef
   static readonly readiness = { period: 5, initialDelay: 1, attempts: 20 };
 
   override create(): void {
+    if (!this.state.id && this.state.record_id) this.state.id = this.state.record_id;
     const zoneId = this.resolveZone(this.definition.zone_id, this.definition.zone_name);
     const name = this.fullName(this.definition.name, this.definition.zone_name);
     const what = `DNS record ${this.definition.record_type} ${name}`;
