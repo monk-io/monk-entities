@@ -2,6 +2,7 @@
 // `monk entity test src/digitalocean-vector-database`, against the fake
 // Vector Databases API in fake-do-vector-database.ts.
 import { test, expect, Test } from "monk/test";
+import { adoptionContract } from "../../monkec/test/adoption.ts";
 import { VectorDatabase, VectorDatabaseDefinition } from "../vector-database.ts";
 import { vectorDbs, addDb, VectorState, PROJECT } from "./fake-do-vector-database.ts";
 
@@ -38,7 +39,9 @@ test("a vector database goes through its lifecycle", (t) => {
     const made = live(api.state)[0];
     expect(made.size).toBe("small");
     expect(made.project_id).toBe(PROJECT);
-    expect(made.tags).toEqual(["search"]);
+    expect(made.tags).toHaveLength(2);
+    expect(made.tags[0]).toBe("search");
+    expect(made.tags[1]).toMatch(/^monk-owner:[0-9a-f]{40}$/);
     expect(v.state.existing ?? undefined).toBe(undefined);
 
     v.waitReady();
@@ -52,7 +55,8 @@ test("a vector database goes through its lifecycle", (t) => {
     // Tags, settings and size change in place.
     v.redefine({ ...v.definition, tags: ["search", "prod"], enable_auto_schema: true, size: "medium" });
     v.update();
-    expect(made.tags).toEqual(["search", "prod"]);
+    expect(made.tags.slice(0, 2)).toEqual(["search", "prod"]);
+    expect(made.tags[2]).toMatch(/^monk-owner:/);
     expect(made.config.enable_auto_schema).toBe(true);
     expect(made.size).toBe("medium");
     v.waitReady();
@@ -123,22 +127,32 @@ test("name and region can't change", (t) => {
     expect(live(api.state)).toHaveLength(1);
 }, { explore: false }); // fails before any change, on the lifecycle test's requests
 
-test("one that existed before is used, never changed, and left in place on delete", (t) => {
+test("one someone else made is refused without adopt: true", (t) => {
     const api = fake(t);
     const other = addDb(api.state, { name: "docs-search", region: "tor1", size: "small", tags: ["theirs"] });
-    const v = vdb(t, { tags: ["mine"], size: "medium" });
+    const v = vdb(t, { tags: ["mine"] });
+    expect(() => v.create()).toThrow(/adopt: true/);
+    expect(v.state.id ?? undefined).toBe(undefined);
+    expect(live(api.state).map((x) => x.id)).toEqual([other.id]);
+    expect(api.state.bodies).toHaveLength(0);
+}, { explore: false }); // makes no writes; the lookup's faults are explored in the lifecycle test
+
+test("one someone else made is used with adopt: true, never changed, and left in place on delete", (t) => {
+    const api = fake(t);
+    const other = addDb(api.state, { name: "docs-search", region: "tor1", size: "small", tags: ["theirs"] });
+    const v = vdb(t, { tags: ["mine"], size: "medium", adopt: true });
     v.create();
     expect(v.state.id).toBe(other.id);
     expect(v.state.existing).toBe(true);
     v.waitReady();
     v.redefine({ ...v.definition, tags: ["mine", "more"] });
     v.update();
-    expect(v.output.join("\n")).toContain("it is not changed");
+    expect(v.output.join("\n")).toContain("was adopted (adopt: true); Monk doesn't update it");
     expect(other.tags).toEqual(["theirs"]);
     expect(other.size).toBe("small");
     expect(() => v.do("restore", { backup_id: api.state.backups.get(other.id)![0].backup_id })).toThrow(/existed before/);
     v.delete();
-    expect(v.output.join("\n")).toContain("existed before");
+    expect(v.output.join("\n")).toContain("Monk doesn't delete it");
     v.waitDeleted();
     expect(live(api.state).map((x) => x.id)).toEqual([other.id]);
 });
@@ -231,3 +245,35 @@ test("a create DigitalOcean refuses fails clearly", (t) => {
     expect(() => v.create()).toThrow(/422 .*size huge is not supported/);
     expect(live(api.state)).toHaveLength(0);
 }, { explore: false }); // a refused create; nothing to explore
+
+test("tags set by an update keep the owner tag", (t) => {
+    const api = fake(t);
+    const v = vdb(t, { tags: ["a"] });
+    v.create();
+    v.waitReady();
+    v.redefine({ ...v.definition, tags: ["b"] });
+    v.update();
+    const made = live(api.state)[0];
+    expect(made.tags).toHaveLength(2);
+    expect(made.tags[0]).toBe("b");
+    expect(made.tags[1]).toMatch(/^monk-owner:/);
+    // The same tags again change nothing.
+    const sent = api.state.bodies.length;
+    v.update();
+    expect(api.state.bodies.length).toBe(sent);
+}, { explore: false }); // the tag requests are explored in the lifecycle test
+
+let contractApi: any;
+adoptionContract("a vector database", {
+    entity: VectorDatabase,
+    definition: { name: "docs-search", region: "tor1" } as VectorDatabaseDefinition,
+    setup: (t) => {
+        contractApi = fake(t);
+    },
+    foreign: (_t) => {
+        addDb(contractApi.state, { name: "docs-search", region: "tor1", size: "small" });
+    },
+    exists: (_t) => live(contractApi.state).some((v) => v.name === "docs-search"),
+    writes: (t) => t.http.requests().filter((r) => !r.startsWith("GET")).length,
+    loseCreate: (_t) => contractApi.fault("POST /vector-databases", "lost", { times: 1 }),
+});

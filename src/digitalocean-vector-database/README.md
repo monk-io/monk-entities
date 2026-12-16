@@ -32,11 +32,12 @@ vectors:
 | `region` | yes | Region: `tor1`, `ams3`, `atl1` or `ric1` on 2026-12-03 (`plans` lists them). Can't change |
 | `size` | no | `small` (default, 1 vCPU, 2 GiB, $0.027/hour), `medium` or `large`. A change resizes the database |
 | `project_id` | no | Project UUID (default: the team's default project). A change moves the database |
-| `tags` | no | Tags. A change replaces all the database's tags |
+| `tags` | no | Tags. A change replaces the database's tags; the entity's owner tag (below) stays |
 | `default_quantization` | no | Default vector compression for new collections: `rq`, `pq`, `bq` or `sq` (DigitalOcean's default: `rq`) |
 | `enable_auto_schema` | no | Whether Weaviate makes a collection's schema on the first import (DigitalOcean's default: `true`) |
 | `weaviate_version` | no | Weaviate version to run (DigitalOcean's default; `1.39.2` on 2026-12-03) |
 | `api_token_secret_ref` | no | Secret for the admin API token (default `<name>-vector-db-api-token`) |
+| `adopt` | no | Use a database of this name that someone else made, as it is (below) |
 
 List the token's secret in `permitted-secrets`.
 
@@ -67,11 +68,15 @@ again.
 
 Deleting waits until DigitalOcean answers 404 for it, and removes the secret.
 
-A database with the same name that existed before is used, never changed
+The databases the entity makes carry the tag `monk-owner:<40 hex
+characters>`, a hash of the instance's path (DigitalOcean tags can't hold the
+path itself). A database with the same name without this entity's tag is
+refused, with an error saying to set `adopt: true` or choose another name.
+With `adopt: true` it is used as it is (`existing` is true): never changed
 (no tags, resize, settings or restore), and left in place on delete; its
 admin token is still written to the secret. A create whose response is lost
-finds the one it made (by name, made since the create) instead of making a
-second, and never takes it for one that existed before. When the lookups
+finds the one it made (by name, carrying its owner tag) instead of making a
+second, and never takes someone else's for it. When the lookups
 can't answer, create doesn't fail: the readiness check looks for it (it never
 sends a create), and delete deletes what it finds.
 

@@ -1,11 +1,30 @@
 import cli from "cli";
 import secret from "secret";
 import { action, Args, MonkEntity } from "monkec/base";
-import { deleteIfExists, httpFailure } from "monkec/resilience";
+import { deleteIfExists, httpFailure, ensureOwned, leaveAdopted, ownerLabel, OWNER_LABEL } from "monkec/resilience";
 import {
-    request, field, malformed, createOnce, findPending, clearPending, madeSince, storedSecret, removeSecret,
-    FindCreated, PendingCreate,
+    request, field, malformed, createOnce, findPending, clearPending, storedSecret, removeSecret,
+    Created, FindCreated, PendingCreate,
 } from "monkec/digitalocean";
+
+// ownership: the database carries the tag monk-owner:<ownerLabel(path)>, as
+// DigitalOcean tags take only letters, digits, ":", "-" and "_" (not
+// OWNER_TAG=path); an update that sets the tags keeps it.
+
+/** The prefix of the owner tag: OWNER_LABEL and a colon. */
+const OWNER_TAG_PREFIX = `${OWNER_LABEL}:`;
+
+/** The owner a database's tags name, if one does. */
+function ownerOf(tags: unknown): string | undefined {
+    if (!Array.isArray(tags)) return undefined;
+    const t = tags.find((x) => typeof x === "string" && x.startsWith(OWNER_TAG_PREFIX));
+    return t ? t.slice(OWNER_TAG_PREFIX.length) : undefined;
+}
+
+/** Tags without the owner tag, as a definition names them. */
+function userTags(tags: unknown): string[] {
+    return Array.isArray(tags) ? tags.filter((x) => !(typeof x === "string" && x.startsWith(OWNER_TAG_PREFIX))) : [];
+}
 
 export interface VectorDatabaseDefinition {
     /** @description Name of the database, unique in the team */
@@ -16,7 +35,7 @@ export interface VectorDatabaseDefinition {
     size?: string;
     /** @description Project UUID (default: the team's default project); a change moves the database */
     project_id?: string;
-    /** @description Tags; a change replaces all the database's tags */
+    /** @description Tags; a change replaces the database's tags (the entity's owner tag stays) */
     tags?: string[];
     /** @description Default vector compression for new collections: rq, pq, bq or sq (default: DigitalOcean's, rq) */
     default_quantization?: string;
@@ -26,6 +45,12 @@ export interface VectorDatabaseDefinition {
     weaviate_version?: string;
     /** @description Secret the admin API token is written to (default <name>-vector-db-api-token); list it in permitted-secrets */
     api_token_secret_ref?: string;
+    /**
+     * @description Use a vector database of this name that someone else made,
+     * as it is: Monk never changes or deletes it. Without it, such a database
+     * is refused
+     */
+    adopt?: boolean;
 }
 
 export interface VectorDatabaseState extends PendingCreate {
@@ -53,7 +78,7 @@ export interface VectorDatabaseState extends PendingCreate {
     api_token_secret?: string;
     /** @description Backup ID of the last restore started on the database */
     last_restore_id?: string;
-    /** @description Whether it existed before the entity; then it is not changed, and left in place on delete */
+    /** @description Whether it is adopted (someone else's, adopt: true); then it is not changed, and left in place on delete */
     existing?: boolean;
     /** @description The size a resize the entity sent goes to; the readiness check waits for it */
     resizing_to?: string;
@@ -117,8 +142,9 @@ function listDatabases(): any[] {
  * Creating one returns at once; the readiness check waits until it is
  * active, then applies the Weaviate settings (which a create can't carry)
  * and writes the admin API token to the secret. A database with the same
- * name that existed before is used as it is, never changed, and left in
- * place on delete.
+ * name that this entity didn't make is refused, unless `adopt: true`: then
+ * it is used as it is, never changed, and left in place on delete. The
+ * databases it makes carry the tag `monk-owner:<hash of the instance path>`.
  *
  * ## Secrets
  * - Reads: none (authenticated via DigitalOcean provider)
@@ -157,16 +183,30 @@ export class VectorDatabase extends MonkEntity<VectorDatabaseDefinition, VectorD
         return this.definition.size || "small";
     }
 
+    /** This entity's owner marker, the value of its owner tag. */
+    private owner(): string {
+        return ownerLabel(this.path);
+    }
+
+    /** The owner tag the entity's databases carry. */
+    private ownerTag(): string {
+        return `${OWNER_TAG_PREFIX}${this.owner()}`;
+    }
+
+    /** The databases with the definition's name (not being deleted). */
+    private findByName(): any[] {
+        const name = this.definition.name;
+        return listDatabases().filter((v: any) => v.name === name && statusOf(v) !== "deleting");
+    }
+
     /**
      * How createOnce and findPending find the database a create made: by
-     * its name, made since the create was sent (it carries no marker of the
-     * instance).
+     * its name, carrying this entity's owner tag (the create sends it).
      */
     private lookup(): FindCreated<any> {
-        const name = this.definition.name;
         return {
-            find: () => listDatabases().filter((v: any) => v.name === name && statusOf(v) !== "deleting"),
-            owned: (v, sentAt) => madeSince(v.created_at, sentAt),
+            find: () => this.findByName(),
+            owned: (v) => ownerOf(v.tags) === this.owner(),
         };
     }
 
@@ -202,23 +242,48 @@ export class VectorDatabase extends MonkEntity<VectorDatabaseDefinition, VectorD
             region: d.region,
             size: this.size(),
         };
-        if (d.tags?.length) body.tags = d.tags;
-        const { resource, adopted, pending } = createOnce(this.state, {
-            what: `vector database ${d.name}`,
-            ...this.lookup(),
-            post: () => {
-                // Asked only when it is made, not for one that existed before.
-                if (!body.project_id) body.project_id = d.project_id || this.defaultProject();
-                return field(request("POST", BASE, body), "vector_db", "POST", BASE);
-            },
-        });
+        body.tags = [...userTags(d.tags), this.ownerTag()];
+        const what = `vector database ${d.name}`;
+        // A database by this name that isn't this entity's is refused, or
+        // used as it is with adopt: true. A create whose answer is lost is
+        // looked for by its owner tag, and left pending for the readiness
+        // check while it can't be told.
+        const sent: { made?: Created<any> } = {};
+        const send = (): any => {
+            sent.made = createOnce(this.state, {
+                what,
+                ...this.lookup(),
+                post: () => {
+                    // Asked only when it is made, not for one that existed before.
+                    if (!body.project_id) body.project_id = d.project_id || this.defaultProject();
+                    return field(request("POST", BASE, body), "vector_db", "POST", BASE);
+                },
+                adopt: false,
+            });
+            return sent.made.resource ?? {};
+        };
+        let found: any;
+        let existing = false;
+        if (this.state.create_sent != null) {
+            send();
+        } else {
+            ({ resource: found, existing } = ensureOwned<any>({
+                find: () => this.findByName()[0],
+                create: send,
+                ownerOf: (v) => ownerOf(v.tags),
+                owner: this.owner(),
+                adopt: d.adopt,
+                ownedBefore: !!this.state.id && !this.state.existing,
+                what,
+            }));
+        }
         // Unknown yet whether a create whose answer was lost made it: the
         // readiness check looks for it.
-        if (pending) return;
-        this.record(resource);
-        this.state.existing = adopted ? true : undefined;
-        cli.output(adopted
-            ? `Vector database ${d.name} existed already; it is used as it is, and left in place on delete`
+        if (sent.made?.pending) return;
+        this.record(sent.made?.resource ?? found);
+        this.state.existing = existing || undefined;
+        cli.output(existing
+            ? `Vector database ${d.name} is adopted: used as it is, never changed, and left in place on delete`
             : `Creating vector database ${d.name} (${this.state.id}, ${body.size} in ${d.region})`);
     }
 
@@ -228,12 +293,9 @@ export class VectorDatabase extends MonkEntity<VectorDatabaseDefinition, VectorD
             return;
         }
         const d = this.definition;
+        if (leaveAdopted(this.state.existing, `vector database ${this.state.name ?? d.name}`, "update")) return;
         const current = this.fetch();
         this.record(current);
-        if (this.state.existing) {
-            cli.output(`Vector database ${d.name} existed before; it is not changed`);
-            return;
-        }
         if (current.name && current.name !== d.name) {
             throw new Error(`name can't change (it is ${current.name}); delete and create the vector database again`);
         }
@@ -241,10 +303,12 @@ export class VectorDatabase extends MonkEntity<VectorDatabaseDefinition, VectorD
             throw new Error(`region can't change (it is ${current.region}); delete and create the vector database again`);
         }
         let changed = false;
-        if (d.tags !== undefined && tagKey(current.tags) !== tagKey(d.tags)) {
+        // The owner tag is kept with the definition's tags.
+        const tags = d.tags === undefined ? undefined : [...userTags(d.tags), this.ownerTag()];
+        if (tags !== undefined && tagKey(current.tags) !== tagKey(tags)) {
             const path = `${BASE}/${this.state.id}/tags`;
-            this.record(field(request("PUT", path, { id: this.state.id, tags: d.tags }), "vector_db", "PUT", path));
-            cli.output(`Set the tags of vector database ${d.name} to ${d.tags.join(", ") || "(none)"}`);
+            this.record(field(request("PUT", path, { id: this.state.id, tags }), "vector_db", "PUT", path));
+            cli.output(`Set the tags of vector database ${d.name} to ${userTags(tags).join(", ") || "(none)"}`);
             changed = true;
         }
         const project = d.project_id && current.project_id !== d.project_id ? d.project_id : undefined;
@@ -392,8 +456,7 @@ export class VectorDatabase extends MonkEntity<VectorDatabaseDefinition, VectorD
             this.clear();
             return;
         }
-        if (this.state.existing) {
-            cli.output(`Leaving vector database ${this.state.name} in place: it existed before`);
+        if (leaveAdopted(this.state.existing, `vector database ${this.state.name}`, "delete")) {
             this.clear();
             return;
         }
