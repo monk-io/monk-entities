@@ -1,9 +1,9 @@
 # Cloudflare
 
 Monk entities for Cloudflare: DNS zones and records, Cloudflare for SaaS
-custom hostnames, Workers (scripts, routes, cron triggers, custom domains,
-secrets), Workers KV, D1, Hyperdrive, R2, Queues, Pages, Tunnels, and a
-watcher for Cloudflare Containers.
+custom hostnames, Workers (scripts, deployments with wrangler, routes, cron
+triggers, custom domains, secrets), Workers KV, D1, Hyperdrive, R2, Queues,
+Pages, Tunnels, and a watcher for Cloudflare Containers.
 
 The package is a Monk 4 package: it is built with `monk entity build` (it is in
 `monk4_modules` in `build.sh`), and all entities share one layer,
@@ -13,6 +13,9 @@ after its source file in this directory.
 The deploy runnables (`cloudflare/wrangler-deploy`,
 `cloudflare/wrangler-pages-deploy`, `cloudflare/cloudflared`) live in the
 top-level `cloudflare/` directory of this repository (repo `monk-cloudflare`).
+A Worker can also be deployed by an entity,
+[`cloudflare-workers-deployment`](#cloudflarecloudflare-workers-deployment),
+which runs `wrangler deploy` in a Monk task.
 
 ```bash
 monk entity check src/cloudflare                    # type-check
@@ -28,14 +31,14 @@ monk load dist/cloudflare/MANIFEST
 - [Entities](#entities)
   - DNS: [dns-zone](#cloudflarecloudflare-dns-zone), [dns-record](#cloudflarecloudflare-dns-record)
   - Cloudflare for SaaS: [custom-hostname](#cloudflarecloudflare-custom-hostname), [custom-hostname-fallback-origin](#cloudflarecloudflare-custom-hostname-fallback-origin)
-  - Workers: [workers-script](#cloudflarecloudflare-workers-script), [workers-route](#cloudflarecloudflare-workers-route), [workers-cron-trigger](#cloudflarecloudflare-workers-cron-trigger), [workers-custom-domain](#cloudflarecloudflare-workers-custom-domain), [workers-secret](#cloudflarecloudflare-workers-secret)
+  - Workers: [workers-script](#cloudflarecloudflare-workers-script), [workers-deployment](#cloudflarecloudflare-workers-deployment), [workers-route](#cloudflarecloudflare-workers-route), [workers-cron-trigger](#cloudflarecloudflare-workers-cron-trigger), [workers-custom-domain](#cloudflarecloudflare-workers-custom-domain), [workers-secret](#cloudflarecloudflare-workers-secret)
   - Storage: [kv-namespace](#cloudflarecloudflare-kv-namespace), [d1-database](#cloudflarecloudflare-d1-database), [hyperdrive-config](#cloudflarecloudflare-hyperdrive-config), [r2-bucket](#cloudflarecloudflare-r2-bucket), [r2-custom-domain](#cloudflarecloudflare-r2-custom-domain)
   - Queues: [queue](#cloudflarecloudflare-queue), [queue-consumer](#cloudflarecloudflare-queue-consumer)
   - Pages: [pages-project](#cloudflarecloudflare-pages-project), [pages-domain](#cloudflarecloudflare-pages-domain)
   - Tunnels: [tunnel](#cloudflarecloudflare-tunnel), [tunnel-application](#cloudflarecloudflare-tunnel-application)
   - Containers: [container-application](#cloudflarecloudflare-container-application)
 - [Runnables](#runnables)
-- [Worker bindings (bindings-json)](#worker-bindings-bindings-json)
+- [Worker bindings](#worker-bindings)
 - [Containers](#containers)
 - [Examples](#examples)
 - [Testing](#testing)
@@ -71,6 +74,7 @@ permit:
 |---|---|---|
 | `cloudflare-tunnel` | `token_secret_ref` (default `cloudflare-tunnel-token`) | writes the tunnel's connector token |
 | `cloudflare-workers-secret` | `value_secret` | reads the value to send to the Worker |
+| `cloudflare-workers-deployment` | each secret named in `secrets` | reads the values to set on the Worker |
 | `cloudflare-hyperdrive-config` | `password_secret` | reads the database password |
 
 Secret values are never written to state or printed.
@@ -104,7 +108,7 @@ How an entity knows a resource is its own:
 | Entity | Owner marker |
 |---|---|
 | `cloudflare-dns-record`, CNAME of `cloudflare-tunnel-application` | `monk.io/owner=<entity path>` in the record's comment |
-| `cloudflare-workers-script` | script tag `monk.io/owner=<entity path>` (kept by later `wrangler deploy`s) |
+| `cloudflare-workers-script`, `cloudflare-workers-deployment` | script tag `monk.io/owner=<entity path>` (kept by later `wrangler deploy`s) |
 | `cloudflare-tunnel` | `{"monk.io/owner": "<entity path>"}` in the tunnel's metadata |
 | all others | the ID recorded in the entity's state (the resource type has no place for a marker) |
 
@@ -135,7 +139,7 @@ kind) is not subtracted, unless an entity says otherwise. Adopted resources
 count as 0.
 
 Entities with cost actions: `dns-zone`, `custom-hostname`, `workers-script`,
-`queue`, `r2-bucket`, `kv-namespace`, `d1-database`, `hyperdrive-config`
+`workers-deployment`, `queue`, `r2-bucket`, `kv-namespace`, `d1-database`, `hyperdrive-config`
 (always 0), `container-application`.
 
 ## API token scopes
@@ -148,9 +152,9 @@ entities you use:
 | Zone: Read | zone | every zone-scoped entity, zone lookups by name |
 | Zone: Edit | zone | `dns-zone` with `create: true` |
 | DNS: Edit | zone | `dns-record`, `tunnel-application`, `workers-custom-domain` |
-| Workers Routes: Edit | zone | `workers-route`, `workers-custom-domain` |
+| Workers Routes: Edit | zone | `workers-route`, `workers-custom-domain`, `workers-deployment` with `routes` |
 | SSL and Certificates: Edit | zone | `custom-hostname`, `custom-hostname-fallback-origin` |
-| Workers Scripts: Edit | account | `workers-script`, `workers-cron-trigger`, `workers-custom-domain`, `workers-secret`, `wrangler-deploy` |
+| Workers Scripts: Edit | account | `workers-script`, `workers-deployment`, `workers-cron-trigger`, `workers-custom-domain`, `workers-secret`, `wrangler-deploy` |
 | Workers KV Storage: Edit | account | `kv-namespace` |
 | Workers R2 Storage: Edit | account | `r2-bucket`, `r2-custom-domain` |
 | D1: Edit | account | `d1-database` |
@@ -158,7 +162,7 @@ entities you use:
 | Queues: Edit | account | `queue`, `queue-consumer` |
 | Cloudflare Pages: Edit | account | `pages-project`, `pages-domain`, `wrangler-pages-deploy` |
 | Cloudflare Tunnel: Edit | account | `tunnel`, `tunnel-application` |
-| Containers: Edit | account | `wrangler-deploy` with `containers-json` (Read is enough for `container-application`) |
+| Containers: Edit | account | `wrangler-deploy` with `containers-json`, `workers-deployment` with `containers`, and deleting a `workers-script` or `workers-deployment` whose Worker has containers (Read is enough for `container-application`) |
 | Account Settings: Read | account | resolving the account when `account_id` is left out |
 | Account Analytics: Read | account | usage in cost estimates |
 
@@ -344,6 +348,12 @@ makes a stub under the new name and removes the old script. Deleting a script
 that is still a queue consumer fails, and is retried, until the consumer is
 gone.
 
+Delete also removes the Worker's container applications, before the script:
+Cloudflare keeps them, running and billing, when only the Worker is deleted.
+An application is the Worker's when its Durable Object namespace is one of
+the script's. This needs Containers: Edit when the Worker has containers.
+Adopted scripts are left as they are, containers included.
+
 ```yaml
 worker:
   defines: cloudflare/cloudflare-workers-script
@@ -354,6 +364,129 @@ worker:
   services:
     data:
       protocol: custom
+```
+
+### `cloudflare/cloudflare-workers-deployment`
+
+Deploys a Worker by running `wrangler deploy` in a Monk 4 task (a container
+Monk runs to completion). The source comes from a Monk blob; `wrangler.toml`
+is generated from the definition and replaces any wrangler.toml,
+wrangler.json or wrangler.jsonc in the deploy directory. It does what
+`cloudflare/wrangler-deploy` does, as one entity: bindings are typed fields
+instead of a JSON string, it deploys only when its inputs change, and Worker
+secrets are set through the API.
+
+Not yet verified on a real cluster: the offline test harness has no task
+runner, so the deploy task itself is tested only through the plain functions
+in `workers-deploy.ts` (the wrangler.toml, the task spec and reading
+wrangler's output); the entity is tested against the fake API for everything
+around the deploy.
+
+| Field | Required | Meaning |
+|---|---|---|
+| `script_name` | yes | Worker name |
+| `source_blob` | yes | Blob with the source or built bundle, e.g. `blobs://worker` (as a MANIFEST `BLOBS` line loads it) |
+| `deploy_dir` | | Directory inside the blob to deploy from, default `.` |
+| `main` | yes | Entry module, relative to `deploy_dir` |
+| `compatibility_date` | yes | e.g. `2025-04-01` |
+| `compatibility_flags` | | e.g. `[nodejs_compat]` |
+| `workers_dev` | | Serve on workers.dev; default `true` without routes, `false` with them |
+| `vars` | | Plain-text variables, `{NAME: value}` |
+| `r2` | | `[{name, bucket_name}]` |
+| `kv` | | `[{name, namespace_id}]` |
+| `d1` | | `[{name, database_name, database_id}]` |
+| `hyperdrive` | | `[{name, id}]` |
+| `queues` | | `[{name, queue_name}]` (producer bindings) |
+| `durable_objects` | | `[{name, class_name, script_name?}]` |
+| `routes` | | `[{pattern, zone_name? or zone_id?, custom_domain?}]`; a route needs a zone unless `custom_domain: true` |
+| `containers` | | Containers, see [Containers](#containers) |
+| `durable_object_classes` | | Durable Object classes (SQLite) to declare; default every container's class |
+| `durable_object_declaration` | | `exports` (default), `migrations` or `none` |
+| `durable_object_migration_tag` | | Tag for `migrations`, default `v1` |
+| `secrets` | | `{BINDING: <Monk secret>}`; each Monk secret must be in `permitted-secrets` |
+| `build_command` | | Shell run in `deploy_dir` before the deploy, e.g. `npm ci && npm run build` |
+| `wrangler_version` | | Default `4.173.1` |
+| `image` | | Image the task runs in (needs node and npx), default `node:22-slim` |
+
+The instance needs a tasks grant and read access to the source blob:
+
+```yaml
+permissions:
+  tasks: {max: 1}
+  blobs: [worker]
+```
+
+State: `id` (the script name, for `workers-route`, `workers-cron-trigger`,
+`workers-custom-domain`, `queue-consumer` and `container-application`), `url`
+(the first route or the workers.dev address), `targets` (where wrangler
+deployed it), `version_id`, `deployed_at`, `inputs` (hash of the last
+deploy's inputs), `secret_hashes` (a keyed hash of each secret value last
+sent, never the value).
+
+Actions: `get-info` (the script, its latest deployments and the deploy
+tasks), `get-cost-estimate`, `costs` (requests and CPU time over the last 30
+days at Workers Paid rates, as for `workers-script`; containers are billed
+separately, see `container-application`).
+
+How it deploys:
+
+- The definition is checked before anything is deployed; every mistake is
+  reported in one error.
+- A deploy starts on create, or on an update that changes the inputs: the
+  generated config, the blob (by content hash when the cluster reports one),
+  `deploy_dir`, `build_command`, `image`, `wrangler_version` and the account.
+  Secrets are not inputs. The readiness check (up to 20 minutes) waits for the
+  task; a failed deploy fails readiness with the end of wrangler's output, and
+  the next update tries again. A deploy of older inputs still running is
+  stopped first.
+- On every update it puts back a script deleted outside Monk, deploys again
+  when a version other than its own went live (a deploy or rollback outside
+  Monk; deployments made by changing a secret don't count), and keeps the
+  secrets in step: a changed or missing secret is set again, and a secret the
+  definition no longer names is removed.
+
+Ownership: before the first deploy the script is reserved with a stub
+carrying the tag `monk.io/owner=<entity path>`, which wrangler deploys keep.
+A script of that name without it is refused unless `adopt: true`; an adopted
+script is only watched (ready while it exists) and never deployed to, changed
+or deleted. Renaming deploys under the new name, then deletes the old script.
+Don't manage the same secret name with `cloudflare-workers-secret` as well.
+
+Delete removes the deploy tasks, the Worker's container applications and then
+the script. If the script is already gone, container applications named
+`<script>-...` whose Durable Object namespace no longer exists are deleted as
+its leftovers. A script that now carries another owner's marker is left as it
+is. Deleting a script that is still a queue consumer fails until the consumer
+is gone.
+
+```yaml
+app:
+  defines: cloudflare/cloudflare-workers-deployment
+  script_name: my-app
+  source_blob: blobs://worker
+  main: index.js
+  compatibility_date: "2026-12-01"
+  build_command: npm ci
+  vars:
+    APP_ENV: production
+  r2:
+    - name: ASSETS
+      bucket_name: <- connection-target("bucket") entity-state get-member("id")
+  secrets:
+    DATABASE_URL: my-app-database-url
+  permissions:
+    tasks: {max: 1}
+    blobs: [worker]
+  permitted-secrets:
+    cloudflare-api-token: true
+    my-app-database-url: true
+  services:
+    data:
+      protocol: custom
+  connections:
+    bucket:
+      runnable: my-ns/assets
+      service: data
 ```
 
 ### `cloudflare/cloudflare-workers-route`
@@ -619,16 +752,20 @@ An R2 bucket with its CORS rules, lifecycle rules and public r2.dev access.
 | `storage_class` | | `Standard` (default) or `InfrequentAccess`; kept as set |
 | `jurisdiction` | | `default`, `eu` or `fedramp`, fixed at creation |
 | `cors_rules` | | List of `{id?, allowed: {origins, methods, headers?}, exposeHeaders?, maxAgeSeconds?}`; replaces the bucket's rules |
+| `clear_cors_rules` | | Remove every CORS rule and keep the bucket without any; not together with `cors_rules` |
 | `lifecycle_rules` | | List of `{id, enabled, conditions?: {prefix}, deleteObjectsTransition?, abortMultipartUploadsTransition?, storageClassTransitions?}`; replaces the bucket's rules, including the default multipart-abort rule |
+| `clear_lifecycle_rules` | | Remove every lifecycle rule, the default multipart-abort rule included, and keep the bucket without any; not together with `lifecycle_rules` |
 | `r2_dev_access` | | Serve the bucket at its r2.dev URL; left out, kept as it is |
 | `allow_destructive_delete` | | Default `true`. `false` makes delete fail; `force-delete` still deletes |
 
 Bucket names are scoped per jurisdiction: `jurisdiction` must be the one the
 bucket lives in, also when adopting, or the entity won't see the bucket.
 
-Left out, `cors_rules` and `lifecycle_rules` keep what the bucket has. An empty
-list can't clear them: Monk passes `[]` to the entity as no value. Remove the
-rules in Cloudflare instead.
+Left out, `cors_rules` and `lifecycle_rules` keep what the bucket has. Monk
+passes an empty list to the entity as no value, so `[]` keeps the rules too;
+to remove them all, leave the list out and set `clear_cors_rules: true` or
+`clear_lifecycle_rules: true`. Setting a list and its clear flag together is
+an error.
 
 State: `id` (bucket name), `endpoint` (S3 endpoint, jurisdiction-specific for
 `eu` and `fedramp`), `created_on`, `location`, `storage_class`,
@@ -792,7 +929,7 @@ A direct-upload Pages project. Site content is uploaded by
 | `production_branch` | | Default `main` |
 | `production_env_vars` | | Plain (non-secret) variables of production deployments |
 | `preview_env_vars` | | Plain variables of preview deployments |
-| `allow_destructive_delete` | | Default `false`: deleting the entity leaves the project in place |
+| `allow_destructive_delete` | | Default `true`. `false` makes delete fail; `force-delete` still deletes |
 
 The production branch and the variables the definition names are put back
 when changed outside Monk; variables it doesn't name are left alone.
@@ -805,9 +942,11 @@ Actions: `get-info`, `list-deployments`, `force-delete` (not on adopted
 projects).
 
 Ownership: state only. A project with the same name is refused unless
-`adopt: true`. A project left in place by a delete without
-`allow_destructive_delete` is no longer Monk's: an entity of the same name
-needs `adopt: true` to use it again.
+`adopt: true`. Pages can't rename a project, so changing `name` is refused
+(delete the entity and create it again with the new name). Delete removes the
+project and its deployments. With `allow_destructive_delete: false`, delete
+fails and the entity keeps the project in its state, until the setting is
+removed or `force-delete` is run.
 
 ```yaml
 site:
@@ -827,7 +966,7 @@ A custom domain on a Pages project.
 |---|---|---|
 | `project_name` | yes | Project (a `cloudflare-pages-project`'s `state.id`) |
 | `domain` | yes | Hostname, e.g. `app.example.com` |
-| `allow_destructive_delete` | | Default `false`: deleting the entity leaves the domain attached |
+| `allow_destructive_delete` | | Default `true`. `false` makes delete fail; `force-delete` still detaches |
 
 State: `id` (the domain), `project_name`, `status`, `verification_data`,
 `validation_data`, `created_on`.
@@ -838,8 +977,10 @@ domains).
 Ownership: state only. A domain this entity didn't attach is refused unless
 `adopt: true`. Ready when Cloudflare reports the domain `active`, which needs
 a DNS record pointing the hostname at `<project>.pages.dev` (make it with
-`cloudflare-dns-record`). A domain left attached by a delete is no longer
-Monk's, as with the project.
+`cloudflare-dns-record`). Changing `domain` or `project_name` detaches the old
+domain and attaches the new one. Delete detaches the domain. With
+`allow_destructive_delete: false`, delete fails and the entity keeps the
+domain in its state, until the setting is removed or `force-delete` is run.
 
 ```yaml
 site-domain:
@@ -915,6 +1056,21 @@ other settings. A rule for the hostname that it didn't add, or a CNAME of the
 hostname without Monk's comment marker, is refused unless `adopt: true`.
 Delete removes its rule and the CNAME it made.
 
+Several writers of one tunnel's ingress list: Cloudflare stores the list as
+one document, replaced by a PUT of all of it, with no precondition, so two
+writers that read it at the same time lose one change. The entity reads the
+list right before each write, then reads it back a few seconds later; if its
+own rule is gone, it merges it into the list as it is now and writes again
+(up to five times). Readiness checks put a missing rule of its own back too.
+So several tunnel applications on one tunnel all keep their rules, as long as
+an overwriting write lands within the few seconds the other one waits. What
+remains: when the entity's write overwrote someone else's change, it can only
+tell from the configuration version jumping by more than one; it reports
+this and leaves the lost rule to its owner (another tunnel application puts
+its own back on its next readiness check or update). Rules of other hostnames
+that disappear are reported, never put back, and rules written by hand or by
+other tools are not watched.
+
 ```yaml
 app-route:
   defines: cloudflare/cloudflare-tunnel-application
@@ -957,8 +1113,10 @@ usage from the cost fields above; the included usage, 25 GiB-hours memory,
 account; egress and the $5 plan fee are not included).
 
 Ready once the application exists, no rollout is in progress and no instance
-is starting or failed. Deleting the entity does not delete the application;
-its delete prints how to remove it.
+is starting or failed. Deleting the watcher does not delete the application.
+Deleting its Worker through `cloudflare-workers-deployment` or
+`cloudflare-workers-script` does; for a Worker deployed some other way, the
+watcher's delete prints the `npx wrangler containers delete <id>` command.
 
 ```yaml
 containers:
@@ -990,9 +1148,9 @@ the account from `cloudflare-account-id`; permit both.
 | `worker-main` | Entry module, default `src/index.js` |
 | `compatibility-date`, `compatibility-flags` | As in wrangler.toml |
 | `routes-json` | `[{"pattern": "...", "zone_name": "..."}]`; when not empty, `workers_dev = false` |
-| `bindings-json` | Bindings, see [below](#worker-bindings-bindings-json) |
+| `bindings-json` | Bindings, see [Worker bindings](#worker-bindings) |
 | `secrets-json` | `{"NAME": "value"}`, pushed with `wrangler secret` |
-| `containers-json` | Containers, see [Containers](#containers) |
+| `containers-json` | Containers in either scheduling policy, see [Containers](#containers) |
 | `durable-object-classes` | JSON list of Durable Object classes (SQLite) to declare; empty means every class in `containers-json` |
 | `durable-object-declaration` | `exports` (default), `migrations` or `none` |
 | `durable-object-migration-tag` | Tag for `migrations`, default `v1` |
@@ -1014,10 +1172,16 @@ Runs the tunnel connector with the token from the secret named in
 `cloudflare-tunnel` writes. Permit that secret. `command_options` and
 `subcommand_options` add options before and after `run`.
 
-## Worker bindings (bindings-json)
+## Worker bindings
 
-`wrangler-deploy`'s `bindings-json` is a JSON object; each key becomes
-wrangler.toml bindings:
+With [`cloudflare-workers-deployment`](#cloudflarecloudflare-workers-deployment),
+the preferred way, bindings are typed fields of the definition (`vars`, `r2`,
+`kv`, `d1`, `hyperdrive`, `queues`, `durable_objects`), each value wired from
+entity state with a plain `connection-target(...)` expression; see its section
+and `example-workers-deployment.yaml`.
+
+With the `wrangler-deploy` runnable, `bindings-json` is a JSON object; each
+key becomes wrangler.toml bindings:
 
 | Key | Entries | Source of the values |
 |---|---|---|
@@ -1060,7 +1224,8 @@ deploy:
 [Cloudflare Containers](https://developers.cloudflare.com/containers/) run
 behind a Worker's Durable Object class. They need the Workers Paid plan.
 
-Deploy them with `wrangler-deploy`'s `containers-json`, a JSON list:
+Deploy them with `cloudflare-workers-deployment`'s `containers` field, or with
+`wrangler-deploy`'s `containers-json`, a JSON list of the same entries:
 
 ```json
 [{"class_name": "WebContainer", "image": "docker.io/library/nginx:alpine",
@@ -1069,28 +1234,56 @@ Deploy them with `wrangler-deploy`'s `containers-json`, a JSON list:
 
 - `class_name` (required): the Durable Object class; the Worker's main module
   must export it.
+- `scheduling_policy`: `default` (Cloudflare schedules the instances) or
+  `durable_object` (the Durable Object manages its container).
+- `name` (default `<script>-<class_name>`, lower case), `binding` (adds a
+  Durable Object binding for the class).
+
+With the `default` policy:
+
 - `image` (required): a registry reference: `docker.io/...`, ECR
   (`<account>.dkr.ecr.<region>.amazonaws.com/...`), Artifact Registry
   (`<region>-docker.pkg.dev/...`) or `registry.cloudflare.com/...`. A
-  Dockerfile is refused: the runnable has no Docker daemon to build one.
-- `instance_type`: `lite`, `basic`, `standard-1` to `standard-4`, or
-  `{"vcpu", "memory_mib", "disk_mb"}`.
-- `max_instances`, `name` (default `<script>-<class_name>`, lower case),
-  `binding` (adds a Durable Object binding for the class).
+  Dockerfile is refused: neither the runnable nor the deploy task has a Docker
+  daemon to build one.
+- `instance_type`: `lite`, `basic`, `standard-1` to `standard-4`, or a custom
+  size (`{"vcpu", "memory_mib", "disk_mb"}` in `containers-json`; the
+  `vcpu`, `memory_mib` and `disk_mb` fields in the entity, not together with
+  `instance_type`).
+- `max_instances`.
+
+With the `durable_object` policy, give `images` instead, a map of names to
+images, each pinned by digest in the account's managed registry
+(`registry.cloudflare.com/<account-id>/<repository>@sha256:<64 hex>`; push
+with `npx wrangler containers push`), and none of `image`, `instance_type` or
+`max_instances`:
+
+```json
+[{"class_name": "Sandbox", "scheduling_policy": "durable_object",
+  "images": {"web": "registry.cloudflare.com/<account-id>/sandbox@sha256:<64 hex>"},
+  "binding": "SANDBOX"}]
+```
 
 The classes are declared as SQLite Durable Objects (`durable-object-declaration`,
-`durable-object-classes`). For a private image, set `registry-domain`,
-`registry-username` and `registry-secret` (from a Monk secret, which the
-runnable must permit).
+`durable-object-classes` in the runnable; `durable_object_declaration`,
+`durable_object_classes` in the entity). For a private image with the
+runnable, set `registry-domain`, `registry-username` and `registry-secret`
+(from a Monk secret, which the runnable must permit). The entity does not
+configure registry credentials: run
+`npx wrangler containers registries configure`, or use the runnable.
 
 Watch the application with `cloudflare-container-application`: it reports
 size, image, rollout status, instances and costs, and is ready when the
 rollout has finished and instances are healthy.
 
-**Deleting the Worker does not delete its container application**, which
-keeps running and billing. Remove it with
-`npx wrangler containers delete <id>`, the ID being the watcher's `state.id`
-(`get-info` and the watcher's delete print it). See `example-container.yaml`.
+Cloudflare does not delete a Worker's container applications when the Worker
+is deleted; they keep running and billing. Deleting a Worker Monk owns does:
+`cloudflare-workers-deployment` and `cloudflare-workers-script` delete the
+script's container applications with it (the token needs Containers: Edit).
+Deleting the `wrangler-deploy` runnable alone deletes nothing. For a Worker
+deployed some other way, run `npx wrangler containers delete <id>`, the ID
+being the watcher's `state.id` (`get-info` and the watcher's delete print
+it). See `example-workers-deployment.yaml` and `example-container.yaml`.
 
 ## Examples
 
@@ -1099,6 +1292,7 @@ keeps running and billing. Remove it with
 | `example-record.yaml` | adopted zone + CNAME record |
 | `example-custom-hostname.yaml` | Cloudflare for SaaS: origin record, fallback origin, tenant hostname |
 | `example-workers.yaml` | Worker script, wrangler-deploy with R2 binding, route, custom domain, secret, cron |
+| `example-workers-deployment.yaml` | Worker deployed by `cloudflare-workers-deployment`: R2 binding, vars, secret, a container, and the container-application watcher |
 | `example-queue.yaml` | queues, Worker consumer, dead-letter queue with http_pull consumer, crons |
 | `example-kv-namespace.yaml` | KV namespace bound to a Worker |
 | `example-d1-database.yaml` | D1 database and the `query` action |
@@ -1107,7 +1301,7 @@ keeps running and billing. Remove it with
 | `example-r2-custom-domain.yaml` | R2 bucket on a custom hostname |
 | `example-pages.yaml` | Pages project, DNS record, custom domain, deploy runnable |
 | `example-tunnel.yaml` | tunnel, tunnel application, cloudflared |
-| `example-container.yaml` | Worker with a container and the container-application watcher |
+| `example-container.yaml` | Worker script, wrangler-deploy with a container, and the container-application watcher |
 
 ## Testing
 
@@ -1167,9 +1361,14 @@ Monk's, ones it recorded as existing stay adopted.
 - `cloudflare-dns-record`: the record ID is now `state.id` (was
   `state.record_id`; old state is read once). Templates that read
   `get-member("record_id")` must read `id`. New field `comment`.
-- `cloudflare-r2-bucket`: new `cors_rules`, `lifecycle_rules`, `r2_dev_access`
-  (state `r2_dev_domain`); `location_hint` accepts `oc`; `storage_class` is now
-  kept as set.
+- `cloudflare-r2-bucket`: new `cors_rules`, `lifecycle_rules`,
+  `clear_cors_rules`, `clear_lifecycle_rules`, `r2_dev_access` (state
+  `r2_dev_domain`); `location_hint` accepts `oc`; `storage_class` is now kept
+  as set.
+- `cloudflare-pages-project`, `cloudflare-pages-domain`:
+  `allow_destructive_delete` now defaults to `true` (see below). Renaming a
+  Pages project is refused (it used to make a new project and leave the old
+  one).
 - `cloudflare-queue`: `settings` are kept as set; renaming is refused.
 - `cloudflare-queue-consumer`: `settings.visibility_timeout_ms` for http_pull
   consumers; changing the queue, kind or script replaces the consumer.
@@ -1183,14 +1382,20 @@ Monk's, ones it recorded as existing stay adopted.
 - `cloudflare-dns-zone`: deleting never touched the zone before. Now an
   adopted zone is still left alone, and a zone created with `create: true` is
   deleted with the entity.
-- `cloudflare-pages-project`, `cloudflare-pages-domain`: without
-  `allow_destructive_delete: true`, delete still leaves the project or domain
-  in place, but Monk now forgets it: an entity using it again needs
-  `adopt: true`.
+- `cloudflare-pages-project`, `cloudflare-pages-domain`: deleting the entity
+  now deletes the project (with its deployments) or detaches the domain by
+  default; previously both were left in place unless
+  `allow_destructive_delete: true`. To keep them, set
+  `allow_destructive_delete: false` before deleting: delete then fails and
+  the entity keeps its state until the setting is removed or `force-delete`
+  is run. Adopted projects and domains are still never touched.
 - `cloudflare-r2-bucket`: deleting a bucket that still holds objects fails with
   a message saying so.
 - `cloudflare-workers-script`: deleting a script that is still a queue consumer
-  fails and is retried until the consumer is gone.
+  fails and is retried until the consumer is gone. Deleting a script Monk owns
+  also deletes its container applications, which Cloudflare would leave
+  running and billing (needs Containers: Edit when the Worker has
+  containers).
 - `cloudflare-tunnel`: delete removes the tunnel's connections first.
 - `cloudflare-tunnel-application`: adding and removing its ingress rule keeps
   the rest of the tunnel's configuration (the previous version wrote back only
@@ -1208,9 +1413,11 @@ Monk's, ones it recorded as existing stay adopted.
 `cloudflare-workers-custom-domain`, `cloudflare-workers-secret`,
 `cloudflare-kv-namespace`, `cloudflare-d1-database`,
 `cloudflare-hyperdrive-config`, `cloudflare-r2-custom-domain`,
-`cloudflare-container-application`. `wrangler-deploy` gained `d1` and
-`hyperdrive` bindings, `containers-json` and the Durable Object and registry
-variables.
+`cloudflare-container-application`, and `cloudflare-workers-deployment`
+(deploys a Worker with wrangler in a Monk task; not yet verified on a real
+cluster). `wrangler-deploy` gained `d1` and `hyperdrive` bindings,
+`containers-json` (both scheduling policies) and the Durable Object and
+registry variables.
 
 ### Token scopes
 
