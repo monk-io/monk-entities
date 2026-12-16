@@ -1,0 +1,670 @@
+{
+  "interactions": [
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [
+          {
+            "code": 10006,
+            "message": "The specified bucket does not exist."
+          }
+        ],
+        "messages": [],
+        "result": null,
+        "success": false
+      },
+      "status": 404,
+      "step": "cloudflare-r2-bucket-1 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/r2/buckets/monk-test-r2-bucket"
+    },
+    {
+      "body": {
+        "locationHint": "weur",
+        "name": "monk-test-r2-bucket"
+      },
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "POST",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "creation_date": "2026-12-16T01:26:56.818Z",
+          "jurisdiction": "default",
+          "location": "WEUR",
+          "name": "monk-test-r2-bucket",
+          "storage_class": "Standard"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-r2-bucket-1 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/r2/buckets"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [
+          {
+            "code": 10059,
+            "message": "The CORS configuration does not exist."
+          }
+        ],
+        "messages": [],
+        "result": null,
+        "success": false
+      },
+      "status": 404,
+      "step": "cloudflare-r2-bucket-1 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/r2/buckets/monk-test-r2-bucket/cors"
+    },
+    {
+      "body": {
+        "rules": [
+          {
+            "allowed": {
+              "methods": [
+                "GET",
+                "HEAD"
+              ],
+              "origins": [
+                "https://example.com"
+              ]
+            },
+            "maxAgeSeconds": 3600
+          }
+        ]
+      },
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "PUT",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {},
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-r2-bucket-1 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/r2/buckets/monk-test-r2-bucket/cors"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "rules": [
+            {
+              "abortMultipartUploadsTransition": {
+                "condition": {
+                  "maxAge": 604800,
+                  "type": "Age"
+                }
+              },
+              "conditions": {},
+              "enabled": true,
+              "id": "Default Multipart Abort Rule"
+            }
+          ]
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-r2-bucket-1 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/r2/buckets/monk-test-r2-bucket/lifecycle"
+    },
+    {
+      "body": {
+        "rules": [
+          {
+            "conditions": {
+              "prefix": "tmp/"
+            },
+            "deleteObjectsTransition": {
+              "condition": {
+                "maxAge": 86400,
+                "type": "Age"
+              }
+            },
+            "enabled": true,
+            "id": "expire-tmp"
+          }
+        ]
+      },
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "PUT",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {},
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-r2-bucket-1 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/r2/buckets/monk-test-r2-bucket/lifecycle"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "bucketId": "90229a9ce21846629b1f60bc4338b09f",
+          "domain": "pub-90229a9ce21846629b1f60bc4338b09f.r2.dev",
+          "enabled": false
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-r2-bucket-1 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/r2/buckets/monk-test-r2-bucket/domains/managed"
+    },
+    {
+      "body": {
+        "enabled": true
+      },
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "PUT",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "bucketId": "90229a9ce21846629b1f60bc4338b09f",
+          "domain": "pub-90229a9ce21846629b1f60bc4338b09f.r2.dev",
+          "enabled": true
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-r2-bucket-1 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/r2/buckets/monk-test-r2-bucket/domains/managed"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "creation_date": "2026-12-16T01:26:56.818Z",
+          "jurisdiction": "default",
+          "location": "WEUR",
+          "name": "monk-test-r2-bucket",
+          "storage_class": "Standard"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-r2-bucket-1 check-readiness",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/r2/buckets/monk-test-r2-bucket"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "creation_date": "2026-12-16T01:26:56.818Z",
+          "jurisdiction": "default",
+          "location": "WEUR",
+          "name": "monk-test-r2-bucket",
+          "storage_class": "Standard"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-r2-bucket-1 update",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/r2/buckets/monk-test-r2-bucket"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "rules": [
+            {
+              "allowed": {
+                "methods": [
+                  "GET",
+                  "HEAD"
+                ],
+                "origins": [
+                  "https://example.com"
+                ]
+              },
+              "maxAgeSeconds": 3600
+            }
+          ]
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-r2-bucket-1 update",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/r2/buckets/monk-test-r2-bucket/cors"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "rules": [
+            {
+              "conditions": {
+                "prefix": "tmp/"
+              },
+              "deleteObjectsTransition": {
+                "condition": {
+                  "maxAge": 86400,
+                  "type": "Age"
+                }
+              },
+              "enabled": true,
+              "id": "expire-tmp"
+            }
+          ]
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-r2-bucket-1 update",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/r2/buckets/monk-test-r2-bucket/lifecycle"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "bucketId": "90229a9ce21846629b1f60bc4338b09f",
+          "domain": "pub-90229a9ce21846629b1f60bc4338b09f.r2.dev",
+          "enabled": true
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-r2-bucket-1 update",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/r2/buckets/monk-test-r2-bucket/domains/managed"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "creation_date": "2026-12-16T01:26:56.818Z",
+          "jurisdiction": "default",
+          "location": "WEUR",
+          "name": "monk-test-r2-bucket",
+          "storage_class": "Standard"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-r2-bucket-1 update",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/r2/buckets/monk-test-r2-bucket"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "PATCH",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "creation_date": "2026-12-16T01:26:56.818Z",
+          "jurisdiction": "default",
+          "location": "WEUR",
+          "name": "monk-test-r2-bucket",
+          "storage_class": "InfrequentAccess"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-r2-bucket-1 update",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/r2/buckets/monk-test-r2-bucket"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "rules": [
+            {
+              "allowed": {
+                "methods": [
+                  "GET",
+                  "HEAD"
+                ],
+                "origins": [
+                  "https://example.com"
+                ]
+              },
+              "maxAgeSeconds": 3600
+            }
+          ]
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-r2-bucket-1 update",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/r2/buckets/monk-test-r2-bucket/cors"
+    },
+    {
+      "body": {
+        "rules": [
+          {
+            "allowed": {
+              "methods": [
+                "GET"
+              ],
+              "origins": [
+                "*"
+              ]
+            }
+          }
+        ]
+      },
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "PUT",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {},
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-r2-bucket-1 update",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/r2/buckets/monk-test-r2-bucket/cors"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "rules": [
+            {
+              "conditions": {
+                "prefix": "tmp/"
+              },
+              "deleteObjectsTransition": {
+                "condition": {
+                  "maxAge": 86400,
+                  "type": "Age"
+                }
+              },
+              "enabled": true,
+              "id": "expire-tmp"
+            }
+          ]
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-r2-bucket-1 update",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/r2/buckets/monk-test-r2-bucket/lifecycle"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "bucketId": "90229a9ce21846629b1f60bc4338b09f",
+          "domain": "pub-90229a9ce21846629b1f60bc4338b09f.r2.dev",
+          "enabled": true
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-r2-bucket-1 update",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/r2/buckets/monk-test-r2-bucket/domains/managed"
+    },
+    {
+      "body": {
+        "enabled": false
+      },
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "PUT",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "bucketId": "90229a9ce21846629b1f60bc4338b09f",
+          "domain": "pub-90229a9ce21846629b1f60bc4338b09f.r2.dev",
+          "enabled": false
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-r2-bucket-1 update",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/r2/buckets/monk-test-r2-bucket/domains/managed"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "creation_date": "2026-12-16T01:26:56.818Z",
+          "jurisdiction": "default",
+          "location": "WEUR",
+          "name": "monk-test-r2-bucket",
+          "storage_class": "InfrequentAccess"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-r2-bucket-1 get-info",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/r2/buckets/monk-test-r2-bucket"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "rules": [
+            {
+              "allowed": {
+                "methods": [
+                  "GET"
+                ],
+                "origins": [
+                  "*"
+                ]
+              }
+            }
+          ]
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-r2-bucket-1 get-info",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/r2/buckets/monk-test-r2-bucket/cors"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "rules": [
+            {
+              "conditions": {
+                "prefix": "tmp/"
+              },
+              "deleteObjectsTransition": {
+                "condition": {
+                  "maxAge": 86400,
+                  "type": "Age"
+                }
+              },
+              "enabled": true,
+              "id": "expire-tmp"
+            }
+          ]
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-r2-bucket-1 get-info",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/r2/buckets/monk-test-r2-bucket/lifecycle"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "bucketId": "90229a9ce21846629b1f60bc4338b09f",
+          "domain": "pub-90229a9ce21846629b1f60bc4338b09f.r2.dev",
+          "enabled": false
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-r2-bucket-1 get-info",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/r2/buckets/monk-test-r2-bucket/domains/managed"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "end": "2026-12-16T01:26:56.818Z",
+          "infrequentAccessMetadataSize": "0",
+          "infrequentAccessObjectCount": "0",
+          "infrequentAccessPayloadSize": "0",
+          "infrequentAccessUploadCount": "0",
+          "metadataSize": "0",
+          "objectCount": "0",
+          "payloadSize": "0",
+          "uploadCount": "0"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-r2-bucket-1 costs",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/r2/buckets/monk-test-r2-bucket/usage"
+    },
+    {
+      "body": {
+        "query": "query($a:String!,$b:String!,$s:Time!,$e:Time!){viewer{accounts(filter:{accountTag:$a}){r2OperationsAdaptiveGroups(limit:1000,filter:{bucketName:$b,datetime_geq:$s,datetime_leq:$e}){sum{requests} dimensions{actionType}}}}}",
+        "variables": {
+          "a": "0123456789abcdef0123456789abcdef",
+          "b": "monk-test-r2-bucket",
+          "e": "2026-12-16T01:27:08.336Z",
+          "s": "2026-11-16T01:27:08.336Z"
+        }
+      },
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "POST",
+      "response": {
+        "data": {
+          "viewer": {
+            "accounts": [
+              {
+                "r2OperationsAdaptiveGroups": []
+              }
+            ]
+          }
+        },
+        "errors": null
+      },
+      "status": 200,
+      "step": "cloudflare-r2-bucket-1 costs",
+      "url": "https://api.cloudflare.com/client/v4/graphql"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "DELETE",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {},
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-r2-bucket-1 purge",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/r2/buckets/monk-test-r2-bucket"
+    }
+  ],
+  "recorded": "2026-12-16T01:26:55Z",
+  "vars": {
+    "CLOUDFLARE_ACCOUNT_ID": "0123456789abcdef0123456789abcdef"
+  }
+}
