@@ -320,24 +320,24 @@ export class DedicatedInference extends MonkEntity<DedicatedInferenceDefinition,
         // GPUs is made.
         const sent: { ensured?: Created<any> } = {};
         const send = (): any => {
-            sent.ensured = createOnce(this.state, {
-            what,
-            ...this.lookup(),
-            adopt: false,
-            post: () => {
-                const body: any = { spec };
-                if (accessTokens) body.access_tokens = accessTokens;
-                let resp: any;
-                try {
-                    resp = request("POST", BASE, body, { hide: accessTokens ? [accessTokens.hugging_face_token] : [] });
-                } catch (e) {
-                    if (httpFailure(e)?.status === 422 && /model not supported/i.test(String((e as Error).message))) throw self.unsupported(e);
-                    throw e;
-                }
-                const di = field(resp, "dedicated_inference", "POST", BASE);
-                made = resp.token;
-                return di;
-            },
+            sent.ensured = createOnce(self.state, {
+                what,
+                ...self.lookup(),
+                adopt: false,
+                post: () => {
+                    const body: any = { spec };
+                    if (accessTokens) body.access_tokens = accessTokens;
+                    let resp: any;
+                    try {
+                        resp = request("POST", BASE, body, { hide: accessTokens ? [accessTokens.hugging_face_token] : [] });
+                    } catch (e) {
+                        if (httpFailure(e)?.status === 422 && /model not supported/i.test(String((e as Error).message))) throw self.unsupported(e);
+                        throw e;
+                    }
+                    const di = field(resp, "dedicated_inference", "POST", BASE);
+                    made = resp.token;
+                    return di;
+                },
             });
             return sent.ensured.resource ?? {};
         };
@@ -347,7 +347,7 @@ export class DedicatedInference extends MonkEntity<DedicatedInferenceDefinition,
             send();
         } else {
             ({ resource: found, existing } = ensureOwned<any>({
-                find: () => this.findByName()[0],
+                find: () => self.findByName()[0],
                 create: send,
                 owner: this.path,
                 adopt: this.definition.adopt,
