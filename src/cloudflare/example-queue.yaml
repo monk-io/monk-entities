@@ -17,10 +17,11 @@ worker:
 
 main-queue:
   defines: cloudflare/cloudflare-queue
-  account_id: <- secret("cloudflare-account-id")
   name: my-app-main-queue
   settings:
     message_retention_period: 86400
+  # Deleting the entity keeps the queue (and its messages) unless this is true.
+  allow_destructive_delete: true
   permitted-secrets:
     cloudflare-api-token: true
     cloudflare-account-id: true
@@ -30,7 +31,6 @@ main-queue:
 
 dlq:
   defines: cloudflare/cloudflare-queue
-  account_id: <- secret("cloudflare-account-id")
   name: my-app-main-queue-dlq
   permitted-secrets:
     cloudflare-api-token: true
@@ -44,7 +44,6 @@ dlq:
 # queue id lives.
 consumer:
   defines: cloudflare/cloudflare-queue-consumer
-  account_id: <- secret("cloudflare-account-id")
   queue_id: <- connection-target("queue") entity-state get-member("id")
   script_name: <- connection-target("worker") entity-state get-member("id")
   dead_letter_queue: my-app-main-queue-dlq
@@ -69,6 +68,28 @@ consumer:
       runnables:
         - cloudflare-queue-example/main-queue
         - cloudflare-queue-example/worker
+        - cloudflare-queue-example/dlq
+      timeout: 60
+
+# Read the dead-letter queue over the API (no Worker): the dlq's
+# pull-messages and drain-messages actions need this http_pull consumer.
+dlq-puller:
+  defines: cloudflare/cloudflare-queue-consumer
+  queue_id: <- connection-target("queue") entity-state get-member("id")
+  consumer_type: http_pull
+  settings:
+    batch_size: 25
+    visibility_timeout_ms: 30000
+  permitted-secrets:
+    cloudflare-api-token: true
+    cloudflare-account-id: true
+  connections:
+    queue:
+      runnable: cloudflare-queue-example/dlq
+      service: data
+  depends:
+    wait-for:
+      runnables:
         - cloudflare-queue-example/dlq
       timeout: 60
 
@@ -101,4 +122,5 @@ stack:
     - cloudflare-queue-example/main-queue
     - cloudflare-queue-example/dlq
     - cloudflare-queue-example/consumer
+    - cloudflare-queue-example/dlq-puller
     - cloudflare-queue-example/crons
