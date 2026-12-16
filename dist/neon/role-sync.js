@@ -55,6 +55,16 @@ const neonBase = require("neon/neon-base");
 const NeonEntity = neonBase.NeonEntity;
 const secret = require("secret");
 const cli = require("cli");
+const resilience = require("monkec/resilience");
+const retry = resilience.retry;
+const httpFailure = resilience.httpFailure;
+function ownsObjects(err) {
+  const f = httpFailure(err);
+  if (f === void 0 || f.status !== 422) return false;
+  const body = typeof f.body === "string" ? f.body : JSON.stringify(f.body ?? "");
+  return body.includes("ROLE_OWNS_OBJECTS");
+}
+__name(ownsObjects, "ownsObjects");
 var _resetPassword_dec, _a, _init;
 var _Role = class _Role extends (_a = NeonEntity, _resetPassword_dec = [action("Reset role password")], _a) {
   constructor() {
@@ -139,10 +149,15 @@ var _Role = class _Role extends (_a = NeonEntity, _resetPassword_dec = [action("
       cli.output("No role name available for deletion");
       return;
     }
-    this.deleteResource(
-      `/projects/${this.definition.project_id}/branches/${this.definition.branch_id}/roles/${this.state.name}`,
-      `Role ${this.state.name}`
-    );
+    const path = `/projects/${this.definition.project_id}/branches/${this.definition.branch_id}/roles/${this.state.name}`;
+    retry(() => this.deleteResource(path, `Role ${this.state.name}`), {
+      attempts: 8,
+      delayMs: 2e3,
+      maxDelayMs: 1e4,
+      budgetMs: 6e4,
+      when: ownsObjects,
+      what: `deleting Neon role ${this.state.name}, which still owns a database`
+    });
   }
   checkReadiness() {
     if (!this.state.name) {

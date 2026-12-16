@@ -3,5 +3,5 @@ VERSION_HASH a4fc139f277c
 DESCRIPTION Managed storage and rotation of secrets such as passwords and API keys.
 HOSTING managed
 TAGS aws,secrets,secrets-manager,security,credentials
-LOAD secret.yaml secrets-manager-base.yaml
-RESOURCES secrets-manager-base.js secret-sync.js
+LOAD secrets-manager-base.yaml secret.yaml
+RESOURCES secret-sync.js secrets-manager-base.js

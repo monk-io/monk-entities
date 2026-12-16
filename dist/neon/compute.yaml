@@ -21,7 +21,7 @@ compute:
       Works with:
       - `neon/project` - The project containing this endpoint
       - `neon/branch` - The branch this endpoint connects to
-    version-hash: 26cde8656b07
+    version-hash: 59960e553e1f
   schema:
     secret_ref:
       type: string

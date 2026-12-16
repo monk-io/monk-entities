@@ -3,5 +3,5 @@ namespace: neon
 neon-base:
   defines: module
   metadata:
-    version-hash: 26cde8656b07
+    version-hash: 59960e553e1f
   source: <<< neon-base.js

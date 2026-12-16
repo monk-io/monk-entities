@@ -120,17 +120,17 @@ var _Database = class _Database extends (_a = MonkEntity, _updateDatabase_dec = 
       this.waitForOperation();
     }
   }
-  waitForOperation() {
-    if (!this.state.operation_id) return;
+  waitForOperation(operationId = this.state.operation_id) {
+    if (!operationId) return;
     let attempts = 0;
     const maxAttempts = 40;
     const delayMs = 2e3;
     while (attempts < maxAttempts) {
       try {
-        const operationData = this.request("GET", `/projects/${this.definition.project_id}/operations/${this.state.operation_id}`);
+        const operationData = this.request("GET", `/projects/${this.definition.project_id}/operations/${operationId}`);
         if (operationData.operation) {
           if (operationData.operation.status === "finished" || operationData.operation.status === "completed") {
-            this.state.operation_id = void 0;
+            if (operationId === this.state.operation_id) this.state.operation_id = void 0;
             return;
           }
           if (operationData.operation.status === "failed") {
@@ -167,8 +167,9 @@ var _Database = class _Database extends (_a = MonkEntity, _updateDatabase_dec = 
     if (!this.state.name) {
       return;
     }
+    let response;
     try {
-      this.request(
+      response = this.request(
         "DELETE",
         `/projects/${this.definition.project_id}/branches/${this.definition.branch_id}/databases/${this.state.name}`
       );
@@ -177,6 +178,9 @@ var _Database = class _Database extends (_a = MonkEntity, _updateDatabase_dec = 
         return;
       }
       throw error;
+    }
+    for (const op of response?.operations ?? []) {
+      if (op?.id) this.waitForOperation(op.id);
     }
   }
   updateDatabase(args) {

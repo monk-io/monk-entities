@@ -4,4 +4,4 @@ DESCRIPTION Private container image repositories in Amazon Elastic Container Reg
 HOSTING managed
 TAGS aws,ecr,containers,docker,registry,images
 LOAD ecr-pricing.yaml repository.yaml ecr-base.yaml
-RESOURCES repository-sync.js ecr-pricing.js ecr-base.js
+RESOURCES ecr-pricing.js repository-sync.js ecr-base.js
