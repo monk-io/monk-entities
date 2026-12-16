@@ -105,4 +105,6 @@ connects to the database when the config is made and requires TLS, so it
 needs a Postgres reachable from the internet. Store its address and login in
 the `cloudflare-test-db-host`, `cloudflare-test-db-name`,
 `cloudflare-test-db-user` and `cloudflare-test-db-password` secrets, then
-`monk run -l cloudflare-test/hyperdrive-stack`.
+`monk run -l cloudflare-test/hyperdrive-stack`; its steps are in
+`hyperdrive-integration.test.yaml`, which reads the same values from
+`CLOUDFLARE_TEST_DB_*`. A throwaway Neon project works.
