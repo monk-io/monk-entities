@@ -155,6 +155,19 @@ test("a Pages domain moved to another project or name is detached from the old o
   expect([...domains(api.state).keys()]).toEqual(["site2/app.example.com"]);
 });
 
+test("with allow_destructive_delete: false a Pages domain is not detached to move it, until force-delete", (t) => {
+  const api = setup(t);
+  addProject(api.state, "site2");
+  const d = make(t, { ...DEF, allow_destructive_delete: false });
+  d.create();
+  d.redefine({ ...DEF, allow_destructive_delete: false, project_name: "site2" });
+  expect(() => d.update()).toThrow(/allow_destructive_delete/);
+  expect([...domains(api.state).keys()]).toEqual(["site/www.example.com"]);
+  d.do("force-delete");
+  d.update();
+  expect([...domains(api.state).keys()]).toEqual(["site2/www.example.com"]);
+});
+
 test("deleting a Pages domain detaches it by default", (t) => {
   const api = setup(t);
   const d = make(t);
