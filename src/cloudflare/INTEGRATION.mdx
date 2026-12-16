@@ -64,7 +64,7 @@ README, `src/cloudflare/README.md`.
 | `cloudflare-account-id` | Optional. Account ID, from the dashboard URL (`/accounts/<ACCOUNT_ID>`). Needed when the token sees more than one account and the entity sets no `account_id`. `wrangler-deploy` always reads it |
 | `cloudflare-tunnel-token` | Written by `cloudflare-tunnel` (the connector token), read by `cloudflared`. Not the API token |
 
-Add them, then grant them on each instance with `permitted-secrets`:
+Add them, then grant them on each instance under `permissions.secrets`:
 
 ```bash
 monk secrets add -g cloudflare-api-token='<token>'
@@ -72,9 +72,8 @@ monk secrets add -g cloudflare-account-id='<account id>'
 ```
 
 ```yaml
-permitted-secrets:
-  cloudflare-api-token: true
-  cloudflare-account-id: true
+permissions:
+  secrets: [cloudflare-api-token, cloudflare-account-id]
 ```
 
 ### Token scopes
@@ -122,8 +121,8 @@ zone:
   defines: cloudflare/cloudflare-dns-zone
   name: example.com
   adopt: true
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
   services:
     data:
       protocol: custom
@@ -134,14 +133,14 @@ nginx:
 
 example-record:
   defines: cloudflare/cloudflare-dns-record
-  zone_id: <- connection-target("zone") entity-state get-member("id")
+  zone_id: <- @zone.state.id
   name: www
   record_type: CNAME
-  content: <- connection-domain-name("nginx")
+  content: <- @nginx.domain
   ttl: 1
   proxied: true
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
   connections:
     zone:
       runnable: cloudflare-examples/zone
@@ -173,8 +172,8 @@ zone:
   defines: cloudflare/cloudflare-dns-zone
   name: myapp.com
   adopt: true
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
   services:
     data:
       protocol: custom
@@ -186,8 +185,8 @@ www-record:
   record_type: CNAME
   content: myapp.com
   proxied: true
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
 
 api-record:
   defines: cloudflare/cloudflare-dns-record
@@ -196,8 +195,8 @@ api-record:
   record_type: A
   content: 203.0.113.100
   proxied: false
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
 
 mx-record:
   defines: cloudflare/cloudflare-dns-record
@@ -206,8 +205,8 @@ mx-record:
   record_type: MX
   content: mail.myapp.com
   priority: 10
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
 
 stack:
   defines: group
@@ -232,9 +231,8 @@ namespace: cloudflare-workers-deployment-example
 my-bucket:
   defines: cloudflare/cloudflare-r2-bucket
   name: my-app-assets
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   services:
     data:
       protocol: custom
@@ -251,7 +249,7 @@ app:
     APP_ENV: production
   r2:
     - name: ASSETS
-      bucket_name: <- connection-target("bucket") entity-state get-member("id")
+      bucket_name: <- @bucket.state.id
   containers:
     - class_name: WebContainer
       image: docker.io/library/nginx:alpine
@@ -263,10 +261,7 @@ app:
   permissions:
     tasks: {max: 1}
     blobs: [worker]
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
-    my-app-database-url: true
+    secrets: [cloudflare-api-token, cloudflare-account-id, my-app-database-url]
   services:
     data:
       protocol: custom
@@ -293,9 +288,8 @@ namespace: cloudflare-worker-example
 worker:
   defines: cloudflare/cloudflare-workers-script
   name: my-app-worker
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   services:
     data:
       protocol: custom
@@ -303,9 +297,8 @@ worker:
 cache:
   defines: cloudflare/cloudflare-kv-namespace
   name: my-app-cache
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   services:
     data:
       protocol: custom
@@ -313,9 +306,8 @@ cache:
 db:
   defines: cloudflare/cloudflare-d1-database
   name: my-app-db
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   services:
     data:
       protocol: custom
@@ -323,16 +315,15 @@ db:
 deploy:
   defines: runnable
   inherits: cloudflare/wrangler-deploy
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   variables:
     source-path: worker
-    script-name: <- connection-target("worker") entity-state get-member("id")
+    script-name: <- @worker.state.id
     worker-main: src/index.js
     compatibility-date: "2025-04-01"
     routes-json: '[{"pattern":"api.example.com/*","zone_name":"example.com"}]'
-    bindings-json: <- `{"kv":[{"name":"CACHE","namespace_id":"${connection-target("cache") entity-state get-member("id")}"}],"d1":[{"name":"DB","database_name":"${connection-target("db") entity-state get-member("name")}","database_id":"${connection-target("db") entity-state get-member("id")}"}]}`
+    bindings-json: <- `{"kv":[{"name":"CACHE","namespace_id":"${@cache.state.id}"}],"d1":[{"name":"DB","database_name":"${@db.state.name}","database_id":"${@db.state.id}"}]}`
     pre-deploy: |
       npm ci
   connections:
@@ -404,23 +395,20 @@ tunnel:
   defines: cloudflare/cloudflare-tunnel
   name: "example-tunnel"
   token_secret_ref: cloudflare-tunnel-token
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-tunnel-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-tunnel-token, cloudflare-account-id]
   services:
     data:
       protocol: custom
 
 tunnel-app:
   defines: cloudflare/cloudflare-tunnel-application
-  tunnel_id: <- connection-target("tunnel") entity-state get-member("id")
+  tunnel_id: <- @tunnel.state.id
   zone_name: example.com
   hostname: app.example.com
-  service: <- "http://" connection-ip("app") ":" connection-port("app") concat-all
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  service: <- `http://${@app.ip}:${@app.port}`
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   connections:
     tunnel:
       runnable: cloudflare-tunnel-example/tunnel
@@ -437,8 +425,8 @@ tunnel-app:
 cloudflared:
   defines: runnable
   inherits: cloudflare/cloudflared
-  permitted-secrets:
-    cloudflare-tunnel-token: true
+  permissions:
+    secrets: [cloudflare-tunnel-token]
   variables:
     token_secret_ref:
       type: string
@@ -478,10 +466,8 @@ tunnel:
   defines: cloudflare/cloudflare-tunnel
   name: "multi-app-tunnel"
   token_secret_ref: cloudflare-tunnel-token
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-tunnel-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-tunnel-token, cloudflare-account-id]
   services:
     data:
       protocol: custom
@@ -499,13 +485,12 @@ frontend:
 
 frontend-tunnel:
   defines: cloudflare/cloudflare-tunnel-application
-  tunnel_id: <- connection-target("tunnel") entity-state get-member("id")
+  tunnel_id: <- @tunnel.state.id
   zone_name: example.com
   hostname: app.example.com
-  service: <- "http://" connection-ip("frontend") ":" connection-port("frontend") concat-all
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  service: <- `http://${@frontend.ip}:${@frontend.port}`
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   connections:
     tunnel:
       runnable: cloudflare-multi-app/tunnel
@@ -527,13 +512,12 @@ api:
 
 api-tunnel:
   defines: cloudflare/cloudflare-tunnel-application
-  tunnel_id: <- connection-target("tunnel") entity-state get-member("id")
+  tunnel_id: <- @tunnel.state.id
   zone_name: example.com
   hostname: api.example.com
-  service: <- "http://" connection-ip("api") ":" connection-port("api") concat-all
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  service: <- `http://${@api.ip}:${@api.port}`
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   connections:
     tunnel:
       runnable: cloudflare-multi-app/tunnel
@@ -545,8 +529,8 @@ api-tunnel:
 cloudflared:
   defines: runnable
   inherits: cloudflare/cloudflared
-  permitted-secrets:
-    cloudflare-tunnel-token: true
+  permissions:
+    secrets: [cloudflare-tunnel-token]
   connections:
     frontend:
       runnable: cloudflare-multi-app/frontend
@@ -628,15 +612,15 @@ cloudflare-tunnel:
       value: "" # options after "run" (e.g., --cred-file)
     app-host:
       type: string
-      value: <- connection-ip("app")
+      value: <- @app.ip
     app-port:
       type: int
-      value: <- connection-port("app")
+      value: <- @app.port
     app-url:
       type: string
-      value: <- "http://" $app-host ":" $app-port concat-all
-  permitted-secrets:
-    cloudflare-tunnel-token: true
+      value: <- `http://${app-host}:${app-port}`
+  permissions:
+    secrets: [cloudflare-tunnel-token]
 
 stack:
   defines: group
@@ -659,7 +643,7 @@ and that the token has Zone: Read on it. For a zone Monk should create, set
 `cloudflare-account-id` secret and permit it on the instance.
 
 **"Missing Cloudflare API token in secret ..."**: add the secret and list it
-under the instance's `permitted-secrets`.
+under the instance's `permissions.secrets`.
 
 **Permission errors (403)**: the token lacks a scope; see the token scopes
 table above.

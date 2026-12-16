@@ -24,23 +24,20 @@ tunnel:
   defines: cloudflare/cloudflare-tunnel
   name: "example-tunnel"
   token_secret_ref: cloudflare-tunnel-token
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-tunnel-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-tunnel-token, cloudflare-account-id]
   services:
     data:
       protocol: custom
 
 tunnel-app:
   defines: cloudflare/cloudflare-tunnel-application
-  tunnel_id: <- connection-target("tunnel") entity-state get-member("id")
+  tunnel_id: <- @tunnel.state.id
   zone_name: example.com
   hostname: app.example.com
-  service: <- "http://" connection-ip("app") ":" connection-port("app") concat-all
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  service: <- `http://${@app.ip}:${@app.port}`
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   connections:
     tunnel:
       runnable: cloudflare-tunnel-example/tunnel
@@ -57,8 +54,8 @@ tunnel-app:
 cloudflared:
   defines: runnable
   inherits: cloudflare/cloudflared
-  permitted-secrets:
-    cloudflare-tunnel-token: true
+  permissions:
+    secrets: [cloudflare-tunnel-token]
   variables:
     token_secret_ref:
       type: string

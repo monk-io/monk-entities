@@ -379,7 +379,7 @@ adoptionContract("a tunnel application (ingress rule and CNAME)", {
     zone_name: "example.com",
     hostname: "app",
     service: "http://app:8080",
-    "permitted-secrets": { "cloudflare-api-token": true },
+    permissions: { secrets: ["cloudflare-api-token"] },
   } as CloudflareTunnelApplicationDefinition,
   setup: (t) => {
     contractApi = t.use(cloudflare);

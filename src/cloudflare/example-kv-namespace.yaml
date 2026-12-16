@@ -16,9 +16,8 @@ cache:
   defines: cloudflare/cloudflare-kv-namespace
   name: my-app-cache
   # account_id is read from the cloudflare-account-id secret when left out
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   services:
     data:
       protocol: custom
@@ -26,16 +25,15 @@ cache:
 deploy:
   defines: runnable
   inherits: cloudflare/wrangler-deploy
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   variables:
     source-path: worker
     script-name: my-app-worker
     worker-main: src/index.js
     compatibility-date: "2025-04-01"
     # The Worker reads the namespace as env.CACHE.
-    bindings-json: <- `{"kv":[{"name":"CACHE","namespace_id":"${connection-target("cache") entity-state get-member("id")}"}]}`
+    bindings-json: <- `{"kv":[{"name":"CACHE","namespace_id":"${@cache.state.id}"}]}`
   connections:
     cache:
       runnable: cloudflare-kv-example/cache

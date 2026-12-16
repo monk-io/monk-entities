@@ -101,10 +101,20 @@ deletes it. A tunnel hostname is configured but no connector runs, so it
 answers 530.
 
 Hyperdrive is opt-in, in `cloudflare-test/hyperdrive-stack`: Cloudflare
-connects to the database when the config is made and requires TLS, so it
-needs a Postgres reachable from the internet. Store its address and login in
-the `cloudflare-test-db-host`, `cloudflare-test-db-name`,
-`cloudflare-test-db-user` and `cloudflare-test-db-password` secrets, then
-`monk run -l cloudflare-test/hyperdrive-stack`; its steps are in
-`hyperdrive-integration.test.yaml`, which reads the same values from
-`CLOUDFLARE_TEST_DB_*`. A throwaway Neon project works.
+connects to the database when the config is made and requires TLS, so the
+group makes a throwaway Neon project with the `neon` package (project,
+branch, role, database, compute, all `monk-test-*`) and puts the Hyperdrive
+config in front of it. The Neon role writes its password to the
+`cloudflare-test-db-password` secret, which Hyperdrive reads. Deleting the
+group deletes the Neon project too.
+
+```bash
+monk load dist/neon/MANIFEST
+printf %s "$NEON_API_KEY" | monk secrets add -g neon-api-key
+monk run -l cloudflare-test/hyperdrive-stack
+# ... the steps in hyperdrive-integration.test.yaml, then:
+monk delete --force cloudflare-test/hyperdrive-stack
+```
+
+These stack tests don't run in CI, which only runs the offline tests above.
+See `doc/monk4-templates.md` for porting templates and running stacks.

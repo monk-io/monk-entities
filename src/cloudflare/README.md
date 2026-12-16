@@ -57,14 +57,13 @@ monk load dist/cloudflare/MANIFEST
 State always has `existing` (true when the resource was adopted) and
 `account_id` (the account the entity worked in, where it needed one).
 
-### Secrets and permitted-secrets
+### Secrets and permissions
 
 Every instance must be allowed to read the token secret:
 
 ```yaml
-permitted-secrets:
-  cloudflare-api-token: true
-  cloudflare-account-id: true   # only if the account ID comes from this secret
+permissions:
+  secrets: [cloudflare-api-token, cloudflare-account-id]
 ```
 
 Some entities read or write further secrets, which the instance must also
@@ -205,8 +204,8 @@ zone:
   defines: cloudflare/cloudflare-dns-zone
   name: example.com
   adopt: true
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
   services:
     data:
       protocol: custom
@@ -241,13 +240,13 @@ and removed from the old one. Delete removes the record.
 ```yaml
 www:
   defines: cloudflare/cloudflare-dns-record
-  zone_id: <- connection-target("zone") entity-state get-member("id")
+  zone_id: <- @zone.state.id
   record_type: A
   name: www
   content: 203.0.113.10
   proxied: true
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
   connections:
     zone:
       runnable: my-ns/zone
@@ -288,8 +287,8 @@ tenant:
   hostname: shop.customer.com
   ssl_settings:
     min_tls_version: "1.2"
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
 ```
 
 ### `cloudflare/cloudflare-custom-hostname-fallback-origin`
@@ -315,8 +314,8 @@ fallback-origin:
   defines: cloudflare/cloudflare-custom-hostname-fallback-origin
   zone_name: saas.example.com
   origin: proxy.saas.example.com
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
 ```
 
 ### `cloudflare/cloudflare-workers-script`
@@ -365,8 +364,8 @@ worker:
   defines: cloudflare/cloudflare-workers-script
   name: my-app-worker
   compatibility_date: "2025-04-01"
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
   services:
     data:
       protocol: custom
@@ -409,7 +408,7 @@ around the deploy.
 | `durable_object_classes` | | Durable Object classes (SQLite) to declare; default every container's class |
 | `durable_object_declaration` | | `exports` (default), `migrations` or `none` |
 | `durable_object_migration_tag` | | Tag for `migrations`, default `v1` |
-| `secrets` | | `{BINDING: <Monk secret>}`; each Monk secret must be in `permitted-secrets` |
+| `secrets` | | `{BINDING: <Monk secret>}`; each Monk secret must be in the instance's `permissions.secrets` |
 | `build_command` | | Shell run in `deploy_dir` before the deploy, e.g. `npm ci && npm run build` |
 | `wrangler_version` | | Default `4.173.1` |
 | `image` | | Image the task runs in (needs node and npx), default `node:22-slim` |
@@ -477,15 +476,13 @@ app:
     APP_ENV: production
   r2:
     - name: ASSETS
-      bucket_name: <- connection-target("bucket") entity-state get-member("id")
+      bucket_name: <- @bucket.state.id
   secrets:
     DATABASE_URL: my-app-database-url
   permissions:
     tasks: {max: 1}
     blobs: [worker]
-  permitted-secrets:
-    cloudflare-api-token: true
-    my-app-database-url: true
+    secrets: [cloudflare-api-token, my-app-database-url]
   services:
     data:
       protocol: custom
@@ -518,9 +515,9 @@ route:
   defines: cloudflare/cloudflare-workers-route
   zone_name: example.com
   route_pattern: "example.com/api/*"
-  script_name: <- connection-target("worker") entity-state get-member("id")
-  permitted-secrets:
-    cloudflare-api-token: true
+  script_name: <- @worker.state.id
+  permissions:
+    secrets: [cloudflare-api-token]
   connections:
     worker:
       runnable: my-ns/worker
@@ -550,11 +547,11 @@ crons. A script with no crons is free to take. Delete clears the list.
 ```yaml
 crons:
   defines: cloudflare/cloudflare-workers-cron-trigger
-  script_name: <- connection-target("worker") entity-state get-member("id")
+  script_name: <- @worker.state.id
   crons:
     - "0 3 * * *"
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
   connections:
     worker:
       runnable: my-ns/worker
@@ -585,9 +582,9 @@ api-domain:
   defines: cloudflare/cloudflare-workers-custom-domain
   hostname: api.example.com
   zone_name: example.com
-  service: <- connection-target("worker") entity-state get-member("id")
-  permitted-secrets:
-    cloudflare-api-token: true
+  service: <- @worker.state.id
+  permissions:
+    secrets: [cloudflare-api-token]
   connections:
     worker:
       runnable: my-ns/worker
@@ -621,9 +618,8 @@ stripe-key:
   script_name: my-app-worker
   name: STRIPE_KEY
   value_secret: my-app-stripe-key
-  permitted-secrets:
-    cloudflare-api-token: true
-    my-app-stripe-key: true
+  permissions:
+    secrets: [cloudflare-api-token, my-app-stripe-key]
 ```
 
 ### `cloudflare/cloudflare-kv-namespace`
@@ -656,8 +652,8 @@ Ownership: state only. A namespace with the same title is refused unless
 cache:
   defines: cloudflare/cloudflare-kv-namespace
   name: my-app-cache
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
   services:
     data:
       protocol: custom
@@ -691,8 +687,8 @@ db:
   defines: cloudflare/cloudflare-d1-database
   name: my-app-db
   primary_location_hint: weur
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
   services:
     data:
       protocol: custom
@@ -742,9 +738,8 @@ db-pool:
   origin_database: app
   origin_user: app
   password_secret: my-app-db-password
-  permitted-secrets:
-    cloudflare-api-token: true
-    my-app-db-password: true
+  permissions:
+    secrets: [cloudflare-api-token, my-app-db-password]
 ```
 
 ### `cloudflare/cloudflare-r2-bucket`
@@ -796,8 +791,8 @@ assets:
         origins: [https://app.example.com]
         methods: [GET, HEAD]
       maxAgeSeconds: 3600
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
   services:
     data:
       protocol: custom
@@ -829,12 +824,12 @@ active (about 90 seconds). Delete removes the domain.
 ```yaml
 files:
   defines: cloudflare/cloudflare-r2-custom-domain
-  bucket: <- connection-target("bucket") entity-state get-member("id")
+  bucket: <- @bucket.state.id
   zone_name: example.com
   domain: files
   min_tls: "1.2"
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
   connections:
     bucket:
       runnable: my-ns/assets
@@ -875,8 +870,8 @@ jobs:
   name: my-app-jobs
   settings:
     message_retention_period: 86400
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
   services:
     data:
       protocol: custom
@@ -908,13 +903,13 @@ process messages.
 ```yaml
 consumer:
   defines: cloudflare/cloudflare-queue-consumer
-  queue_id: <- connection-target("queue") entity-state get-member("id")
-  script_name: <- connection-target("worker") entity-state get-member("id")
+  queue_id: <- @queue.state.id
+  script_name: <- @worker.state.id
   settings:
     batch_size: 10
     max_retries: 3
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
   connections:
     queue:
       runnable: my-ns/jobs
@@ -960,8 +955,8 @@ site:
   name: my-site
   production_env_vars:
     PUBLIC_API_BASE: https://api.example.com
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
 ```
 
 ### `cloudflare/cloudflare-pages-domain`
@@ -992,10 +987,10 @@ entity keeps the domain in its state, until the setting is removed or
 ```yaml
 site-domain:
   defines: cloudflare/cloudflare-pages-domain
-  project_name: <- connection-target("project") entity-state get-member("id")
+  project_name: <- @project.state.id
   domain: app.example.com
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
   connections:
     project:
       runnable: my-ns/site
@@ -1028,9 +1023,8 @@ tunnel's connections first, as Cloudflare requires, then the tunnel.
 tunnel:
   defines: cloudflare/cloudflare-tunnel
   name: my-tunnel
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-tunnel-token: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-tunnel-token]
   services:
     data:
       protocol: custom
@@ -1081,12 +1075,12 @@ other tools are not watched.
 ```yaml
 app-route:
   defines: cloudflare/cloudflare-tunnel-application
-  tunnel_id: <- connection-target("tunnel") entity-state get-member("id")
+  tunnel_id: <- @tunnel.state.id
   zone_name: example.com
   hostname: app.example.com
   service: http://app:80
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
   connections:
     tunnel:
       runnable: my-ns/tunnel
@@ -1131,8 +1125,8 @@ containers:
   worker_name: my-container-app
   class_name: WebContainer
   active_hours_per_month: 240
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
 ```
 
 ## Runnables
@@ -1184,7 +1178,7 @@ Runs the tunnel connector with the token from the secret named in
 With [`cloudflare-workers-deployment`](#cloudflarecloudflare-workers-deployment),
 the preferred way, bindings are typed fields of the definition (`vars`, `r2`,
 `kv`, `d1`, `hyperdrive`, `queues`, `durable_objects`), each value wired from
-entity state with a plain `connection-target(...)` expression; see its section
+entity state with a plain `@connection.state.field` expression; see its section
 and `example-workers-deployment.yaml`.
 
 With the `wrangler-deploy` runnable, `bindings-json` is a JSON object; each
@@ -1207,13 +1201,12 @@ connections:
 deploy:
   defines: runnable
   inherits: cloudflare/wrangler-deploy
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   variables:
     source-path: worker
-    script-name: <- connection-target("worker") entity-state get-member("id")
-    bindings-json: <- `{"kv":[{"name":"CACHE","namespace_id":"${connection-target("cache") entity-state get-member("id")}"}],"d1":[{"name":"DB","database_name":"${connection-target("db") entity-state get-member("name")}","database_id":"${connection-target("db") entity-state get-member("id")}"}]}`
+    script-name: <- @worker.state.id
+    bindings-json: <- `{"kv":[{"name":"CACHE","namespace_id":"${@cache.state.id}"}],"d1":[{"name":"DB","database_name":"${@db.state.name}","database_id":"${@db.state.id}"}]}`
   connections:
     worker:
       runnable: my-ns/worker

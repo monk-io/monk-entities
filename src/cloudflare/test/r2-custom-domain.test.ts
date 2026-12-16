@@ -150,7 +150,7 @@ test("a custom domain that is already gone counts as removed", (t) => {
 let contractApi: any;
 adoptionContract("an R2 custom domain", {
   entity: CloudflareR2CustomDomain,
-  definition: { ...DEF, "permitted-secrets": { "cloudflare-api-token": true } } as CloudflareR2CustomDomainDefinition,
+  definition: { ...DEF, permissions: { secrets: ["cloudflare-api-token"] } } as CloudflareR2CustomDomainDefinition,
   setup: (t) => {
     contractApi = t.use(cloudflare);
     addZone(contractApi.state, "example.com");

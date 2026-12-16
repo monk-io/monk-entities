@@ -1,23 +1,27 @@
 name: Cloudflare Hyperdrive Integration Test
-description: Run cloudflare-test/hyperdrive-stack, a Hyperdrive config in front of a Postgres with TLS (Neon, Supabase, RDS...), and its actions
+description: Run cloudflare-test/hyperdrive-stack, a Neon Postgres made with the neon package and a Hyperdrive config in front of it, and its actions
 timeout: 300000
 
 # Cloudflare connects to the database when the config is made and requires
-# TLS. Give a database reachable from the internet in CLOUDFLARE_TEST_DB_*
-# (see env.example); a throwaway Neon project works.
+# TLS; the stack makes a throwaway Neon project for it with the neon package,
+# so it needs NEON_API_KEY (see env.example) and dist/neon loaded.
 secrets:
   global:
     cloudflare-api-token: "$CLOUDFLARE_API_TOKEN"
     cloudflare-account-id: "$CLOUDFLARE_ACCOUNT_ID"
-    cloudflare-test-db-host: "$CLOUDFLARE_TEST_DB_HOST"
-    cloudflare-test-db-name: "$CLOUDFLARE_TEST_DB_NAME"
-    cloudflare-test-db-user: "$CLOUDFLARE_TEST_DB_USER"
-    cloudflare-test-db-password: "$CLOUDFLARE_TEST_DB_PASSWORD"
+    neon-api-key: "$NEON_API_KEY"
 
 setup:
   - name: Load built package (skipped if not built or no Monk permissions)
     action: load
     target: dist/cloudflare/MANIFEST
+    expect:
+      exitCode: 0
+    continueOnError: true
+
+  - name: Load the neon package (skipped if not built or no Monk permissions)
+    action: load
+    target: dist/neon/MANIFEST
     expect:
       exitCode: 0
     continueOnError: true

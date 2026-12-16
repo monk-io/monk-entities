@@ -40,9 +40,8 @@ bucket:
   # Cloudflare deletes only empty buckets. Set false to make deleting the
   # entity fail on purpose (the force-delete action still deletes).
   allow_destructive_delete: true
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   services:
     data:
       protocol: custom

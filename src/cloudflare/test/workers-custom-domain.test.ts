@@ -130,7 +130,7 @@ test("a Workers custom domain that is already gone counts as deleted", (t) => {
 let contractApi: any;
 adoptionContract("a Workers custom domain", {
   entity: CloudflareWorkersCustomDomain,
-  definition: { ...DEF, "permitted-secrets": { "cloudflare-api-token": true } } as CloudflareWorkersCustomDomainDefinition,
+  definition: { ...DEF, permissions: { secrets: ["cloudflare-api-token"] } } as CloudflareWorkersCustomDomainDefinition,
   setup: (t) => {
     contractApi = t.use(cloudflare);
     addZone(contractApi.state, "example.com");

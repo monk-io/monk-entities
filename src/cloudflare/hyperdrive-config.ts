@@ -26,7 +26,7 @@ export interface CloudflareHyperdriveConfigDefinition extends CloudflareEntityDe
    * @default postgres
    */
   origin_scheme?: string;
-  /** @description Monk secret holding the database password (the instance needs it in permitted-secrets) */
+  /** @description Monk secret holding the database password (the instance needs it in permissions.secrets) */
   password_secret: string;
   /** @description Most connections Hyperdrive opens to the database (Cloudflare's default when left out) */
   origin_connection_limit?: number;
@@ -228,7 +228,7 @@ export class CloudflareHyperdriveConfig extends CloudflareEntity<CloudflareHyper
     } catch {
       value = undefined;
     }
-    if (!value) throw new Error(`Missing database password in secret ${ref} (is it in the instance's permitted-secrets?)`);
+    if (!value) throw new Error(`Missing database password in secret ${ref} (is it in the instance's permissions.secrets?)`);
     return value;
   }
 

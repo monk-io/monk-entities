@@ -83,7 +83,7 @@ interface KVUsage {
  * `cloudflare/wrangler-deploy` takes KV bindings in `bindings-json`:
  * `{"kv": [{"name": "CACHE", "namespace_id": "<state.id>"}]}`, with the ID
  * read from this entity through a connection, e.g. one named `cache`:
- * `connection-target("cache") entity-state get-member("id")`. See
+ * `@cache.state.id`. See
  * example-kv-namespace.yaml.
  *
  * ## Composing with Other Entities

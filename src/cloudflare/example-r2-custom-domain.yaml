@@ -3,9 +3,8 @@ namespace: cloudflare-r2-domain-example
 bucket:
   defines: cloudflare/cloudflare-r2-bucket
   name: my-app-public-files
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   services:
     data:
       protocol: custom
@@ -15,13 +14,12 @@ bucket:
 # active.
 domain:
   defines: cloudflare/cloudflare-r2-custom-domain
-  bucket: <- connection-target("bucket") entity-state get-member("id")
+  bucket: <- @bucket.state.id
   zone_name: example.com
   domain: files
   min_tls: "1.2"
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   connections:
     bucket:
       runnable: cloudflare-r2-domain-example/bucket

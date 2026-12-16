@@ -190,7 +190,7 @@ let contractApi: any;
 adoptionContract("a Pages project", {
   entity: CloudflarePagesProject,
   // The contract makes its own instances; they read the token as a global secret.
-  definition: { ...DEF, "permitted-secrets": { "cloudflare-api-token": true } } as CloudflarePagesProjectDefinition,
+  definition: { ...DEF, permissions: { secrets: ["cloudflare-api-token"] } } as CloudflarePagesProjectDefinition,
   setup: (t) => {
     contractApi = t.use(cloudflare);
     t.secret("cloudflare-api-token", "t");

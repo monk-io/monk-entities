@@ -28,9 +28,8 @@ worker:
   defines: cloudflare/cloudflare-workers-script
   name: my-container-app
   compatibility_date: "2026-12-01"
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   services:
     data:
       protocol: custom
@@ -38,12 +37,11 @@ worker:
 deploy:
   defines: runnable
   inherits: cloudflare/wrangler-deploy
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   variables:
     source-path: container-worker
-    script-name: <- connection-target("worker") entity-state get-member("id")
+    script-name: <- @worker.state.id
     worker-main: src/index.js
     compatibility-date: "2026-12-01"
     # One lite instance at most; binding WEB gives the Worker the class.
@@ -67,14 +65,13 @@ deploy:
 # Watches the application: Cloudflare names it <worker>-<class>, lower case.
 containers:
   defines: cloudflare/cloudflare-container-application
-  worker_name: <- connection-target("worker") entity-state get-member("id")
+  worker_name: <- @worker.state.id
   class_name: WebContainer
   # Cost estimate assumptions: awake 8 h a day, half the vCPU busy.
   active_hours_per_month: 240
   cpu_utilization: 0.5
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   connections:
     worker:
       runnable: cloudflare-container-example/worker

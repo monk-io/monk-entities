@@ -298,7 +298,7 @@ test("a fallback origin on a zone the token can't see fails clearly", (t) => {
 let hostnameApi: any;
 adoptionContract("a custom hostname", {
   entity: CloudflareCustomHostname,
-  definition: { ...DEF, "permitted-secrets": { "cloudflare-api-token": true } } as CloudflareCustomHostnameDefinition,
+  definition: { ...DEF, permissions: { secrets: ["cloudflare-api-token"] } } as CloudflareCustomHostnameDefinition,
   setup: (t) => {
     hostnameApi = t.use(cloudflare);
     addZone(hostnameApi.state, "example.com");
@@ -316,7 +316,7 @@ adoptionContract("a custom hostname", {
 let fallbackApi: any;
 adoptionContract("a fallback origin", {
   entity: CloudflareCustomHostnameFallbackOrigin,
-  definition: { ...FALLBACK, "permitted-secrets": { "cloudflare-api-token": true } } as CloudflareCustomHostnameFallbackOriginDefinition,
+  definition: { ...FALLBACK, permissions: { secrets: ["cloudflare-api-token"] } } as CloudflareCustomHostnameFallbackOriginDefinition,
   setup: (t) => {
     fallbackApi = t.use(cloudflare);
     addZone(fallbackApi.state, "example.com");

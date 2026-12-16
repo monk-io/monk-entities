@@ -11,22 +11,22 @@ zone:
   defines: cloudflare/cloudflare-dns-zone
   name: sonaric.xyz
   adopt: true
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
   services:
     data:
       protocol: custom
 
 record:
   defines: cloudflare/cloudflare-dns-record
-  zone_name: <- connection-target("zone") entity-state get-member("name")
+  zone_name: <- @zone.state.name
   record_type: A
   name: monk-test-www
   content: 198.51.100.4
   ttl: 1 # automatic
   proxied: true
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
   connections:
     zone:
       runnable: cloudflare-test/zone
@@ -40,13 +40,13 @@ record:
 # The fallback origin must be a proxied record in the zone.
 origin-record:
   defines: cloudflare/cloudflare-dns-record
-  zone_id: <- connection-target("zone") entity-state get-member("id")
+  zone_id: <- @zone.state.id
   record_type: A
   name: monk-test-proxy
   content: 198.51.100.5
   proxied: true
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
   connections:
     zone:
       runnable: cloudflare-test/zone
@@ -59,10 +59,10 @@ origin-record:
 
 fallback-origin:
   defines: cloudflare/cloudflare-custom-hostname-fallback-origin
-  zone_id: <- connection-target("zone") entity-state get-member("id")
+  zone_id: <- @zone.state.id
   origin: monk-test-proxy.sonaric.xyz
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
   connections:
     zone:
       runnable: cloudflare-test/zone
@@ -75,12 +75,12 @@ fallback-origin:
 
 custom-hostname:
   defines: cloudflare/cloudflare-custom-hostname
-  zone_id: <- connection-target("zone") entity-state get-member("id")
+  zone_id: <- @zone.state.id
   hostname: monk-test-tenant.monktest.dev
   ssl_method: http
   ssl_type: dv
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
   services:
     data:
       protocol: custom
@@ -98,9 +98,8 @@ bucket:
   defines: cloudflare/cloudflare-r2-bucket
   name: monk-test-bucket
   storage_class: Standard
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   services:
     data:
       protocol: custom
@@ -108,9 +107,8 @@ bucket:
 kv:
   defines: cloudflare/cloudflare-kv-namespace
   name: monk-test-kv
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   services:
     data:
       protocol: custom
@@ -118,9 +116,8 @@ kv:
 d1:
   defines: cloudflare/cloudflare-d1-database
   name: monk-test-d1
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   services:
     data:
       protocol: custom
@@ -129,20 +126,19 @@ worker:
   defines: cloudflare/cloudflare-workers-script
   name: monk-test-worker
   compatibility_date: "2025-04-01"
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   services:
     data:
       protocol: custom
 
 route:
   defines: cloudflare/cloudflare-workers-route
-  zone_id: <- connection-target("zone") entity-state get-member("id")
+  zone_id: <- @zone.state.id
   route_pattern: "sonaric.xyz/monk-test-worker/*"
-  script_name: <- connection-target("worker") entity-state get-member("id")
-  permitted-secrets:
-    cloudflare-api-token: true
+  script_name: <- @worker.state.id
+  permissions:
+    secrets: [cloudflare-api-token]
   connections:
     zone:
       runnable: cloudflare-test/zone
@@ -164,9 +160,8 @@ main-queue:
     message_retention_period: 3600
   # Hermetic test: delete the queue on teardown.
   allow_destructive_delete: true
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   services:
     data:
       protocol: custom
@@ -175,25 +170,23 @@ dlq:
   defines: cloudflare/cloudflare-queue
   name: monk-test-queue-dlq
   allow_destructive_delete: true
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   services:
     data:
       protocol: custom
 
 dlq-puller:
   defines: cloudflare/cloudflare-queue-consumer
-  queue_id: <- connection-target("queue") entity-state get-member("id")
+  queue_id: <- @queue.state.id
   consumer_type: http_pull
   settings:
     batch_size: 10
     max_retries: 1
     retry_delay: 1
     visibility_timeout_ms: 5000
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   connections:
     queue:
       runnable: cloudflare-test/dlq
@@ -206,8 +199,8 @@ dlq-puller:
 
 consumer:
   defines: cloudflare/cloudflare-queue-consumer
-  queue_id: <- connection-target("queue") entity-state get-member("id")
-  script_name: <- connection-target("worker") entity-state get-member("id")
+  queue_id: <- @queue.state.id
+  script_name: <- @worker.state.id
   dead_letter_queue: monk-test-queue-dlq
   settings:
     batch_size: 10
@@ -215,9 +208,8 @@ consumer:
     max_retries: 3
     max_wait_time_ms: 5000
     retry_delay: 5
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   connections:
     queue:
       runnable: cloudflare-test/main-queue
@@ -235,13 +227,12 @@ consumer:
 
 crons:
   defines: cloudflare/cloudflare-workers-cron-trigger
-  script_name: <- connection-target("worker") entity-state get-member("id")
+  script_name: <- @worker.state.id
   crons:
     - "*/30 * * * *"
     - "0 3 * * *"
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   connections:
     worker:
       runnable: cloudflare-test/worker
@@ -260,9 +251,8 @@ pages-project:
     MONK_TEST: hello-from-monk
   # Hermetic test: delete the project on teardown.
   allow_destructive_delete: true
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   services:
     data:
       protocol: custom
@@ -270,13 +260,13 @@ pages-project:
 # The DNS record the Pages domain needs to become active.
 pages-record:
   defines: cloudflare/cloudflare-dns-record
-  zone_id: <- connection-target("zone") entity-state get-member("id")
+  zone_id: <- @zone.state.id
   record_type: CNAME
   name: monk-test-pages
-  content: <- connection-target("project") entity-state get-member("subdomain")
+  content: <- @project.state.subdomain
   proxied: true
-  permitted-secrets:
-    cloudflare-api-token: true
+  permissions:
+    secrets: [cloudflare-api-token]
   connections:
     zone:
       runnable: cloudflare-test/zone
@@ -293,12 +283,11 @@ pages-record:
 
 pages-domain:
   defines: cloudflare/cloudflare-pages-domain
-  project_name: <- connection-target("project") entity-state get-member("id")
+  project_name: <- @project.state.id
   domain: monk-test-pages.sonaric.xyz
   allow_destructive_delete: true
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   connections:
     project:
       runnable: cloudflare-test/pages-project
@@ -317,11 +306,10 @@ pages-domain:
 worker-domain:
   defines: cloudflare/cloudflare-workers-custom-domain
   hostname: monk-test-api.sonaric.xyz
-  zone_name: <- connection-target("zone") entity-state get-member("name")
-  service: <- connection-target("worker") entity-state get-member("id")
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  zone_name: <- @zone.state.name
+  service: <- @worker.state.id
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   connections:
     zone:
       runnable: cloudflare-test/zone
@@ -339,13 +327,11 @@ worker-domain:
 # A Worker secret whose value comes from a Monk secret.
 worker-secret:
   defines: cloudflare/cloudflare-workers-secret
-  script_name: <- connection-target("worker") entity-state get-member("id")
+  script_name: <- @worker.state.id
   name: MONK_TEST_SECRET
   value_secret: cloudflare-test-worker-secret
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
-    cloudflare-test-worker-secret: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id, cloudflare-test-worker-secret]
   connections:
     worker:
       runnable: cloudflare-test/worker
@@ -360,13 +346,12 @@ worker-secret:
 # the entity reads the zone's name to make it full.
 bucket-domain:
   defines: cloudflare/cloudflare-r2-custom-domain
-  bucket: <- connection-target("bucket") entity-state get-member("id")
-  zone_id: <- connection-target("zone") entity-state get-member("id")
+  bucket: <- @bucket.state.id
+  zone_id: <- @zone.state.id
   domain: monk-test-files
   min_tls: "1.2"
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   connections:
     zone:
       runnable: cloudflare-test/zone
@@ -387,23 +372,20 @@ tunnel:
   defines: cloudflare/cloudflare-tunnel
   name: monk-test-tunnel
   token_secret_ref: cloudflare-test-tunnel-token
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
-    cloudflare-test-tunnel-token: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id, cloudflare-test-tunnel-token]
   services:
     data:
       protocol: custom
 
 tunnel-app:
   defines: cloudflare/cloudflare-tunnel-application
-  tunnel_id: <- connection-target("tunnel") entity-state get-member("id")
-  zone_name: <- connection-target("zone") entity-state get-member("name")
+  tunnel_id: <- @tunnel.state.id
+  zone_name: <- @zone.state.name
   hostname: monk-test-tunnel
   service: http://localhost:8080
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   connections:
     zone:
       runnable: cloudflare-test/zone
@@ -439,9 +421,7 @@ deployment:
   permissions:
     tasks: {max: 1}
     blobs: [monk-test-worker]
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   services:
     data:
       protocol: custom
@@ -449,11 +429,10 @@ deployment:
 # Watches the container application the deploy made.
 container:
   defines: cloudflare/cloudflare-container-application
-  worker_name: <- connection-target("deployment") entity-state get-member("id")
+  worker_name: <- @deployment.state.id
   class_name: MonkTestBox
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id]
   connections:
     deployment:
       runnable: cloudflare-test/deployment
@@ -494,32 +473,162 @@ stack:
     - cloudflare-test/container
 
 # Hyperdrive, opt-in: Cloudflare connects to the database when the config is
-# made and requires TLS, so it needs a Postgres reachable from the internet
-# with TLS (Neon, Supabase, RDS...). Its address and login come from secrets:
-#   monk secrets add -g cloudflare-test-db-host=... cloudflare-test-db-name=... \
-#     cloudflare-test-db-user=... cloudflare-test-db-password=...
-# then: monk run -l cloudflare-test/hyperdrive-stack
-hyperdrive:
-  defines: cloudflare/cloudflare-hyperdrive-config
-  name: monk-test-hyperdrive
-  origin_host: <- secret("cloudflare-test-db-host")
-  origin_port: 5432
-  origin_database: <- secret("cloudflare-test-db-name")
-  origin_user: <- secret("cloudflare-test-db-user")
-  password_secret: cloudflare-test-db-password
-  caching_max_age: 60
-  permitted-secrets:
-    cloudflare-api-token: true
-    cloudflare-account-id: true
-    cloudflare-test-db-host: true
-    cloudflare-test-db-name: true
-    cloudflare-test-db-user: true
-    cloudflare-test-db-password: true
+# made and requires TLS, so it needs a Postgres reachable from the internet.
+# This group makes one with the neon package (load dist/neon/MANIFEST and
+# store the neon-api-key secret first): a Neon project, branch, role,
+# database and compute, all monk-test-*, deleted with the group. The role
+# writes its password to the cloudflare-test-db-password secret, which the
+# Hyperdrive config reads.
+#   monk run -l cloudflare-test/hyperdrive-stack
+
+neon-project:
+  defines: neon/project
+  secret_ref: neon-api-key
+  name: monk-test-cf-hyperdrive
+  region_id: aws-us-east-2
+  pg_version: 17
+  permissions:
+    secrets: [neon-api-key]
   services:
     data:
       protocol: custom
 
+neon-branch:
+  defines: neon/branch
+  secret_ref: neon-api-key
+  project_id: <- @project.state.id
+  name: monk-test
+  permissions:
+    secrets: [neon-api-key]
+  services:
+    data:
+      protocol: custom
+  connections:
+    project:
+      runnable: cloudflare-test/neon-project
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - cloudflare-test/neon-project
+      timeout: 120
+
+neon-role:
+  defines: neon/role
+  secret_ref: neon-api-key
+  project_id: <- @project.state.id
+  branch_id: <- @branch.state.id
+  name: monk_test
+  can_login: true
+  password_secret_name: cloudflare-test-db-password
+  permissions:
+    secrets: [neon-api-key, cloudflare-test-db-password]
+  services:
+    data:
+      protocol: custom
+  connections:
+    project:
+      runnable: cloudflare-test/neon-project
+      service: data
+    branch:
+      runnable: cloudflare-test/neon-branch
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - cloudflare-test/neon-branch
+      timeout: 120
+
+neon-database:
+  defines: neon/database
+  secret_ref: neon-api-key
+  project_id: <- @project.state.id
+  branch_id: <- @branch.state.id
+  name: monk_test
+  owner_name: <- @role.state.name
+  permissions:
+    secrets: [neon-api-key]
+  services:
+    data:
+      protocol: custom
+  connections:
+    project:
+      runnable: cloudflare-test/neon-project
+      service: data
+    branch:
+      runnable: cloudflare-test/neon-branch
+      service: data
+    role:
+      runnable: cloudflare-test/neon-role
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - cloudflare-test/neon-role
+      timeout: 120
+
+neon-compute:
+  defines: neon/compute
+  secret_ref: neon-api-key
+  project_id: <- @project.state.id
+  branch_id: <- @branch.state.id
+  compute_type: read_write
+  min_cu: 0.25
+  max_cu: 0.25
+  permissions:
+    secrets: [neon-api-key]
+  services:
+    data:
+      protocol: custom
+  connections:
+    project:
+      runnable: cloudflare-test/neon-project
+      service: data
+    branch:
+      runnable: cloudflare-test/neon-branch
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - cloudflare-test/neon-database
+      timeout: 120
+
+hyperdrive:
+  defines: cloudflare/cloudflare-hyperdrive-config
+  name: monk-test-hyperdrive
+  origin_host: <- @compute.state.host
+  origin_port: 5432
+  origin_database: <- @database.state.name
+  origin_user: <- @role.state.name
+  password_secret: cloudflare-test-db-password
+  caching_max_age: 60
+  permissions:
+    secrets: [cloudflare-api-token, cloudflare-account-id, cloudflare-test-db-password]
+  services:
+    data:
+      protocol: custom
+  connections:
+    compute:
+      runnable: cloudflare-test/neon-compute
+      service: data
+    database:
+      runnable: cloudflare-test/neon-database
+      service: data
+    role:
+      runnable: cloudflare-test/neon-role
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - cloudflare-test/neon-compute
+      timeout: 300
+
 hyperdrive-stack:
   defines: group
   members:
+    - cloudflare-test/neon-project
+    - cloudflare-test/neon-branch
+    - cloudflare-test/neon-role
+    - cloudflare-test/neon-database
+    - cloudflare-test/neon-compute
     - cloudflare-test/hyperdrive
