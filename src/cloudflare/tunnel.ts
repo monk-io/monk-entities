@@ -1,18 +1,22 @@
 import { action } from "monkec/base";
+import { ensureOwned, leaveAdopted, OWNER_TAG } from "monkec-ts/resilience";
 import cli from "cli";
 import secret from "secret";
 import { CloudflareEntity, type CloudflareEntityDefinition, type CloudflareEntityState } from "./cloudflare-base.ts";
 
+// ownership: the tunnel's metadata carries {"monk.io/owner": "<path>"} (Cloudflare stores and returns it)
+
+/** The secret the tunnel token goes to when the definition names none. */
+const DEFAULT_TOKEN_SECRET = "cloudflare-tunnel-token";
+
 /**
  * Definition interface for Cloudflare Tunnel entity.
  * Configures tunnel creation and token storage.
- * @see https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel-api/
+ * @see https://developers.cloudflare.com/api/resources/zero_trust/subresources/tunnels/subresources/cloudflared/
  * @interface CloudflareTunnelDefinition
  */
 export interface CloudflareTunnelDefinition extends CloudflareEntityDefinition {
-  /** @description Cloudflare account ID that owns the tunnel */
-  account_id: string;
-  /** @description Human-readable tunnel name */
+  /** @description Tunnel name, unique among the account's tunnels */
   name: string;
   /**
    * @description Config source for the tunnel ("cloudflare" or "local")
@@ -37,129 +41,128 @@ export interface CloudflareTunnelState extends CloudflareEntityState {
   id?: string;
   /** @description Tunnel name */
   name?: string;
-  /** @description Current tunnel status (inactive, healthy, etc.) */
+  /** @description Current tunnel status (inactive, healthy, degraded, down) */
   status?: string;
-  /** @description Account ID that owns the tunnel */
-  account_id?: string;
   /** @description Secret name where the tunnel token is stored */
   token_secret_ref?: string;
   /** @description Tunnel domain for CNAME records (<tunnel-id>.cfargotunnel.com) */
   tunnel_domain?: string;
 }
 
+interface Tunnel {
+  id: string;
+  name: string;
+  status?: string;
+  deleted_at?: string | null;
+  metadata?: Record<string, unknown> | null;
+  connections?: unknown[];
+  config_src?: string;
+}
+
 /**
  * @description Cloudflare Tunnel entity.
- * Creates and manages Cloudflare Tunnels for secure connectivity.
- * Stores the tunnel token in a Monk secret for use with cloudflared.
- * 
+ * Creates and manages a Cloudflare Tunnel (cfd_tunnel) and keeps its
+ * connector token in a Monk secret, which the `cloudflare/cloudflared`
+ * runnable reads.
+ *
+ * A tunnel of the same name that someone else made is refused unless
+ * `adopt: true`; an adopted tunnel is never changed or deleted (its token
+ * is still written to the secret, so cloudflared can run it). Tunnels Monk
+ * makes carry `{"monk.io/owner": "<entity path>"}` in their metadata.
+ *
+ * Deleting a tunnel first removes its connections (connectors still
+ * attached), which Cloudflare requires.
+ *
  * ## Secrets
- * - Reads: secret name from `secret_ref` property - Cloudflare API token (defaults to `cloudflare-api-token`)
- * - Writes: secret name from `token_secret_ref` property - Tunnel token (defaults to `cloudflare-tunnel-token`)
- * 
+ * - Reads: `secret_ref` (default `cloudflare-api-token`) - needs Cloudflare Tunnel:Edit on the account
+ * - Writes: `token_secret_ref` (default `cloudflare-tunnel-token`) - the tunnel's connector token
+ *
  * ## State Fields for Composition
  * - `state.id` - Tunnel ID for routing and config updates
  * - `state.tunnel_domain` - CNAME target (<tunnel-id>.cfargotunnel.com)
- * - `state.token_secret_ref` - Secret name where token is stored
- * 
+ * - `state.token_secret_ref` - Secret name where the token is stored
+ *
  * ## Composing with Other Entities
  * Works with:
  * - `cloudflare/cloudflare-tunnel-application` - Publish applications through the tunnel
+ * - `cloudflare/cloudflared` - Runs the connector with the token secret
  */
 export class CloudflareTunnel extends CloudflareEntity<CloudflareTunnelDefinition, CloudflareTunnelState> {
   static readonly readiness = { period: 10, initialDelay: 2, attempts: 30 };
 
   override create(): void {
-    const accountId = this.definition.account_id;
-    const existing = this.findTunnelByName(accountId, this.definition.name);
-    if (existing) {
-      this.state = {
-        id: existing.id,
-        name: existing.name,
-        status: existing.status,
-        account_id: accountId,
-        token_secret_ref: this.definition.token_secret_ref || "cloudflare-tunnel-token",
-        tunnel_domain: `${existing.id}.cfargotunnel.com`,
-        existing: true,
-      };
-      this.ensureTokenSecret(existing.id);
-      return;
-    }
-
-    const payload = {
-      name: this.definition.name,
-      config_src: this.definition.config_src || "cloudflare",
-    };
-    const created = this.request<any>("POST", `/accounts/${accountId}/cfd_tunnel`, payload);
-    const result = created?.result;
-    const tunnelId = result?.id;
-    const token = result?.token;
-    const tokenSecretRef = this.definition.token_secret_ref || "cloudflare-tunnel-token";
-
-    if (tunnelId) {
-      if (token) {
-        secret.set(tokenSecretRef, token);
-      } else {
-        this.ensureTokenSecret(tunnelId);
-      }
-    }
-
-    this.state = {
-      id: tunnelId,
-      name: result?.name || this.definition.name,
-      status: result?.status,
-      account_id: accountId,
-      token_secret_ref: tokenSecretRef,
-      tunnel_domain: tunnelId ? `${tunnelId}.cfargotunnel.com` : undefined,
-      existing: false,
-    };
-    cli.output(`✅ Created Cloudflare Tunnel ${this.definition.name}`);
+    const account = this.accountId();
+    const name = this.definition.name;
+    const { resource, existing } = ensureOwned<Tunnel>({
+      find: () => this.findTunnel(account, name),
+      create: () =>
+        this.call<Tunnel>(
+          "POST",
+          `/accounts/${account}/cfd_tunnel`,
+          { name, config_src: this.definition.config_src || "cloudflare", metadata: { [OWNER_TAG]: this.path } },
+          { once: true }
+        ),
+      ownerOf: (t) => ownerOf(t),
+      owner: this.path,
+      adopt: this.definition.adopt,
+      ownedBefore: !!this.state.id && !this.state.existing,
+      what: `Cloudflare tunnel ${name}`,
+    });
+    this.state.existing = existing;
+    this.record(resource);
+    if (!existing) this.converge(account, resource);
+    this.writeToken(account, resource.id);
   }
 
   override update(): void {
-    if (!this.state.id) {
+    const name = this.definition.name;
+    const account = this.accountId();
+    if (this.state.existing) {
+      // An adopted tunnel isn't changed, but cloudflared still needs its token.
+      leaveAdopted(this.state.existing, `Cloudflare tunnel ${name}`, "update");
+      if (this.state.id) this.writeToken(account, this.state.id);
+      return;
+    }
+    const current = this.state.id ? this.getTunnel(account, this.state.id) : undefined;
+    if (!current) {
+      // Gone (deleted outside Monk): make it again, with a new token.
+      this.state.id = undefined;
       this.create();
       return;
     }
-    const accountId = this.definition.account_id;
-    try {
-      const info = this.request<any>("GET", `/accounts/${accountId}/cfd_tunnel/${this.state.id}`);
-      const result = info?.result;
-      this.state = {
-        ...this.state,
-        name: result?.name || this.state.name,
-        status: result?.status || this.state.status,
-        tunnel_domain: this.state.id ? `${this.state.id}.cfargotunnel.com` : this.state.tunnel_domain,
-      };
-    } catch {
-      // no-op; keep previous state
-    }
-    if (this.state.id) {
-      this.ensureTokenSecret(this.state.id);
-    }
+    this.record(current);
+    this.converge(account, current);
+    this.writeToken(account, current.id);
   }
 
   override delete(): void {
-    if (!this.state.id) return;
-    if (this.state.existing) {
-      cli.output("Tunnel existed before this entity; skipping delete");
+    const name = this.state.name ?? this.definition.name;
+    if (leaveAdopted(this.state.existing, `Cloudflare tunnel ${name}`, "delete")) return;
+    if (!this.state.id) {
+      cli.output("Cloudflare tunnel was never created; nothing to delete");
       return;
     }
-    const accountId = this.state.account_id || this.definition.account_id;
-    this.request("DELETE", `/accounts/${accountId}/cfd_tunnel/${this.state.id}`);
-    cli.output(`🗑️ Deleted Cloudflare Tunnel ${this.state.id}`);
+    const account = this.accountId();
+    const current = this.getTunnel(account, this.state.id);
+    if (!current) {
+      cli.output(`Cloudflare tunnel ${name} was already gone`);
+      this.state.id = undefined;
+      return;
+    }
+    // Cloudflare refuses to delete a tunnel that still has connections.
+    this.call("DELETE", `/accounts/${account}/cfd_tunnel/${this.state.id}/connections`);
+    this.remove(`/accounts/${account}/cfd_tunnel/${this.state.id}`);
+    cli.output(`Deleted Cloudflare tunnel ${name}`);
+    this.state.id = undefined;
   }
 
   override checkReadiness(): boolean {
     if (!this.state.id) return false;
-    try {
-      const accountId = this.definition.account_id;
-      const info = this.request<any>("GET", `/accounts/${accountId}/cfd_tunnel/${this.state.id}`);
-      const status = info?.result?.status;
-      if (status) this.state.status = status;
-      return true;
-    } catch {
-      return false;
-    }
+    const t = this.getTunnel(this.accountId(), this.state.id);
+    if (!t) return false;
+    if (t.status) this.state.status = t.status;
+    // Ready once it exists: it connects when cloudflared runs with the token.
+    return true;
   }
 
   @action("get-info")
@@ -168,35 +171,59 @@ export class CloudflareTunnel extends CloudflareEntity<CloudflareTunnelDefinitio
       cli.output("No tunnel yet");
       return;
     }
-    const accountId = this.definition.account_id;
-    const res = this.request<any>("GET", `/accounts/${accountId}/cfd_tunnel/${this.state.id}`);
-    cli.output(JSON.stringify(res?.result || {}, null, 2));
+    const t = this.getTunnel(this.accountId(), this.state.id);
+    cli.output(JSON.stringify(t ?? { missing: true }, null, 2));
   }
 
-  private findTunnelByName(accountId: string, name: string): { id: string; name: string; status: string } | null {
-    try {
-      const res = this.request<any>("GET", `/accounts/${accountId}/cfd_tunnel?name=${encodeURIComponent(name)}`);
-      const first = res?.result?.[0];
-      if (first?.id) return { id: first.id, name: first.name, status: first.status };
-      return null;
-    } catch {
-      return null;
-    }
+  /** The live (not deleted) tunnel with this name, if any. */
+  private findTunnel(account: string, name: string): Tunnel | undefined {
+    const tunnels = this.list<Tunnel>(`/accounts/${account}/cfd_tunnel`, { name, is_deleted: false });
+    const same = tunnels.filter((t) => t.name === name && !t.deleted_at);
+    return same.find((t) => ownerOf(t) === this.path) ?? same[0];
   }
 
-  private ensureTokenSecret(tunnelId: string): void {
-    const tokenSecretRef = this.definition.token_secret_ref || "cloudflare-tunnel-token";
-    if (!tunnelId) return;
+  /** The tunnel by ID; undefined when it isn't there or was deleted (Cloudflare keeps deleted tunnels, with deleted_at). */
+  private getTunnel(account: string, id: string): Tunnel | undefined {
+    const t = this.getOrUndefined<Tunnel>(`/accounts/${account}/cfd_tunnel/${id}`);
+    return t && !t.deleted_at ? t : undefined;
+  }
+
+  /** Puts the definition's name and Monk's owner marker on one of our tunnels, if they differ. */
+  private converge(account: string, current: Tunnel): void {
+    const patch: Record<string, unknown> = {};
+    if (current.name !== this.definition.name) patch.name = this.definition.name;
+    if (ownerOf(current) !== this.path) patch.metadata = { ...(current.metadata ?? {}), [OWNER_TAG]: this.path };
+    if (Object.keys(patch).length === 0) return;
+    const updated = this.call<Tunnel>("PATCH", `/accounts/${account}/cfd_tunnel/${current.id}`, patch);
+    this.record(updated);
+    cli.output(`Updated Cloudflare tunnel ${this.definition.name}`);
+  }
+
+  /** Writes the tunnel's connector token to the token secret. The token is never kept in state. */
+  private writeToken(account: string, id: string): void {
+    const ref = this.definition.token_secret_ref || DEFAULT_TOKEN_SECRET;
+    const res = this.call<unknown>("GET", `/accounts/${account}/cfd_tunnel/${id}/token`);
+    const token = typeof res === "string" ? res : (res as any)?.token;
+    if (!token) throw new Error(`Cloudflare returned no token for tunnel ${id}`);
+    let current: string | undefined;
     try {
-      const res = this.request<any>("GET", `/accounts/${this.definition.account_id}/cfd_tunnel/${tunnelId}/token`);
-      const token = res?.result?.token || res?.result;
-      if (token) {
-        secret.set(tokenSecretRef, token);
-        this.state.token_secret_ref = tokenSecretRef;
-      }
+      current = secret.get(ref);
     } catch {
-      // ignore token sync errors
+      current = undefined; // not set yet
     }
+    if (current !== token) secret.set(ref, token);
+    this.state.token_secret_ref = ref;
+  }
+
+  private record(t: Tunnel): void {
+    this.state.id = t.id;
+    this.state.name = t.name;
+    this.state.status = t.status;
+    this.state.tunnel_domain = `${t.id}.cfargotunnel.com`;
   }
 }
 
+function ownerOf(t: Tunnel): string | undefined {
+  const v = t.metadata?.[OWNER_TAG];
+  return typeof v === "string" ? v : undefined;
+}

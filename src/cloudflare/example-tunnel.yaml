@@ -1,5 +1,11 @@
 namespace: cloudflare-tunnel-example
 
+# A Cloudflare Tunnel publishing an nginx app at app.example.com.
+# The tunnel entity writes its connector token to the cloudflare-tunnel-token
+# secret, which the cloudflared runnable reads. The account is read from the
+# cloudflare-account-id secret (or set account_id). A tunnel, ingress rule or
+# CNAME record someone else made is refused unless the entity sets adopt: true.
+
 app:
   defines: runnable
   containers:
@@ -13,7 +19,6 @@ app:
 
 tunnel:
   defines: cloudflare/cloudflare-tunnel
-  account_id: <- secret("cloudflare-account-id")
   name: "example-tunnel"
   token_secret_ref: cloudflare-tunnel-token
   permitted-secrets:
@@ -26,7 +31,6 @@ tunnel:
 
 tunnel-app:
   defines: cloudflare/cloudflare-tunnel-application
-  account_id: <- secret("cloudflare-account-id")
   tunnel_id: <- connection-target("tunnel") entity-state get-member("id")
   zone_name: example.com
   hostname: app.example.com
