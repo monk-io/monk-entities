@@ -69,7 +69,9 @@ interface PagesDomain {
  * - Make the DNS record with `cloudflare-dns-record`: a CNAME to `<project>.pages.dev`.
  *
  * ## Delete posture
- * Deleting the entity detaches the domain it attached.
+ * Deleting the entity detaches the domain it attached, and so does moving it
+ * to another domain or project; with `allow_destructive_delete: false` both
+ * are refused.
  * `allow_destructive_delete: false` makes delete fail on purpose, keeping the
  * domain and the entity's claim on it; `force-delete` detaches anyway.
  * Adopted domains are never detached.
@@ -106,7 +108,14 @@ export class CloudflarePagesDomain extends CloudflareEntity<CloudflarePagesDomai
     const account = this.accountId();
     const project0 = this.state.project_name ?? project;
     if (this.state.id && (this.state.id !== domain || project0 !== project)) {
-      // Another domain or project: detach ours, then attach the new one.
+      // Another domain or project: detach ours, then attach the new one,
+      // unless detaching is turned off, as for delete.
+      if (this.definition.allow_destructive_delete === false) {
+        throw new Error(
+          `Pages domain ${this.state.id} on ${project0} would be detached to move to ${domain} on ${project}, ` +
+            `but allow_destructive_delete is false. Run the force-delete action first, or remove allow_destructive_delete: false`,
+        );
+      }
       this.remove(`/accounts/${account}/pages/projects/${project0}/domains/${this.state.id}`);
       cli.output(`Detached Pages domain ${this.state.id} from ${project0}`);
       this.state.id = undefined;
