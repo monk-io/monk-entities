@@ -3,5 +3,5 @@ VERSION_HASH 989ef547a790
 DESCRIPTION Organizations, SSO connections, roles, and users.
 HOSTING managed
 TAGS workos,authentication,identity,sso,rbac
-LOAD redirect-uri.yaml credentials.yaml role.yaml user.yaml connection.yaml organization.yaml workos-base.yaml
-RESOURCES connection-sync.js role-sync.js user-sync.js workos-base.js redirect-uri-sync.js organization-sync.js credentials-sync.js
+LOAD redirect-uri.yaml credentials.yaml organization.yaml user.yaml workos-base.yaml role.yaml connection.yaml
+RESOURCES user-sync.js redirect-uri-sync.js organization-sync.js credentials-sync.js workos-base.js role-sync.js connection-sync.js

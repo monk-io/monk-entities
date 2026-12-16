@@ -1,0 +1,101 @@
+namespace: cloudflare
+cloudflare-d1-database:
+  defines: entity
+  metadata:
+    name: CloudflareD1Database
+    description: |-
+      Cloudflare D1 database.
+      Creates a D1 (serverless SQLite) database with the definition's name and
+      placement, keeps its read replication setting, and deletes it, with its
+      data, when the entity is deleted.
+
+      A database with the same name that this entity didn't make is refused
+      unless `adopt: true`; an adopted database is never changed or deleted.
+      D1 databases carry no tags, so Monk knows its own by the ID it recorded.
+      The `query` action runs the SQL it is given on adopted databases too: it
+      does only what the person running it asked.
+
+      ## Secrets
+      - Reads: `secret_ref` (default `cloudflare-api-token`) — needs D1:Edit,
+        and Account Analytics:Read for the cost actions
+      - Reads: `cloudflare-account-id` when `account_id` is left out (optional)
+
+      ## State Fields for Composition
+      - `state.id` - Database ID (UUID)
+      - `state.name` - Database name
+
+      ## Binding it to a Worker
+      A Worker binds D1 with `[[d1_databases]] binding, database_name,
+      database_id` in wrangler.toml; `cloudflare/wrangler-deploy` writes it from
+      `bindings-json`:
+      `{"d1": [{"name": "DB", "database_name": "<state.name>", "database_id": "<state.id>"}]}`.
+
+      ## Composing with Other Entities
+      Works with:
+      - `cloudflare/wrangler-deploy` - Workers that use the database
+    version-hash: 16da4b8ec22a
+  schema:
+    secret_ref:
+      type: string
+      description: Secret holding the Cloudflare API token (default cloudflare-api-token)
+    account_id:
+      type: string
+      description: Account ID; if left out, read from the cloudflare-account-id secret, or the token's only account
+    adopt:
+      type: boolean
+      description: 'Use a resource someone else made, as it is: Monk never changes or deletes it'
+    name:
+      type: string
+      description: 'Database name, unique in the account. D1 can''t rename a database: changing it is refused'
+    primary_location_hint:
+      type: string
+      description: 'Where to place the primary: wnam, enam, weur, eeur, apac or oc (set at creation only)'
+    jurisdiction:
+      type: string
+      description: 'Keep the data in a jurisdiction: eu or fedramp (set at creation only)'
+    read_replication:
+      type: string
+      description: 'Read replication: auto (replicas near readers) or disabled'
+    required:
+      - name
+  state-schema:
+    existing:
+      type: boolean
+      description: 'Someone else made it and the definition adopts it: Monk never changes or deletes it'
+    account_id:
+      type: string
+      description: Account the resource lives in
+    id:
+      type: string
+      description: Database ID (UUID; what a Worker's D1 binding takes as database_id)
+    name:
+      type: string
+      description: Database name
+    version:
+      type: string
+      description: D1 storage version (production for the current backend)
+    file_size:
+      type: number
+      description: Size of the database in bytes, when last read
+    num_tables:
+      type: number
+      description: Number of tables, when last read
+    running_in_region:
+      type: string
+      description: Region the primary runs in
+  lifecycle:
+    sync: <<< d1-database.ts
+    get-info: ""
+    query: ""
+    get-cost-estimate: ""
+    costs: ""
+  checks:
+    readiness:
+      period: 5
+      initialDelay: 1
+      attempts: 20
+  requires:
+    - monkec/base
+    - monkec-ts/resilience
+    - cli
+    - cloudflare/cloudflare-base

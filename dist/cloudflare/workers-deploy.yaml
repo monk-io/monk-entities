@@ -1,0 +1,6 @@
+namespace: cloudflare
+workers-deploy:
+  defines: module
+  metadata:
+    version-hash: 16da4b8ec22a
+  source: <<< workers-deploy.ts

@@ -1,0 +1,114 @@
+namespace: cloudflare
+cloudflare-r2-custom-domain:
+  defines: entity
+  metadata:
+    name: CloudflareR2CustomDomain
+    description: |-
+      Cloudflare R2 Custom Domain entity.
+      Serves an R2 bucket on a hostname of a Cloudflare zone; Cloudflare makes
+      the hostname's DNS record and certificate. A custom domain with the
+      definition's hostname on the bucket that this entity didn't create is
+      refused unless `adopt: true`; an adopted one is never changed or removed.
+      Ready once the hostname's ownership and certificate are active.
+
+      ## Secrets
+      - Reads: `secret_ref` (default `cloudflare-api-token`) — needs Workers R2 Storage:Edit on the account and Zone:Read on the zone
+      - Reads: `cloudflare-account-id` when `account_id` is left out (optional)
+
+      ## State Fields for Composition
+      - `state.id` - The hostname
+      - `state.url` - https URL the bucket is served at
+
+      ## Composing with Other Entities
+      Works with:
+      - `cloudflare/cloudflare-r2-bucket` - The bucket it serves
+      - `cloudflare/cloudflare-dns-zone` - The zone the hostname is in
+
+      ## Actions
+      - `get-info` - The custom domain as Cloudflare has it
+    version-hash: 16da4b8ec22a
+  schema:
+    secret_ref:
+      type: string
+      description: Secret holding the Cloudflare API token (default cloudflare-api-token)
+    account_id:
+      type: string
+      description: Account ID; if left out, read from the cloudflare-account-id secret, or the token's only account
+    adopt:
+      type: boolean
+      description: 'Use a resource someone else made, as it is: Monk never changes or deletes it'
+    bucket:
+      type: string
+      description: Bucket the domain serves (e.g. a cloudflare-r2-bucket's state.id)
+    jurisdiction:
+      type: string
+      enum:
+        - default
+        - eu
+        - fedramp
+      description: Jurisdiction the bucket lives in
+    domain:
+      type: string
+      description: 'Hostname that serves the bucket: a full name like files.example.com, or a label of the zone'
+    zone_id:
+      type: string
+      description: Zone the hostname is in; alternatively give zone_name
+    zone_name:
+      type: string
+      description: Zone name (e.g. example.com); looked up when zone_id is left out
+    enabled:
+      type: boolean
+      default: true
+      description: Whether the domain serves the bucket
+    min_tls:
+      type: string
+      enum:
+        - "1.0"
+        - "1.1"
+        - "1.2"
+        - "1.3"
+      description: Lowest TLS version the domain accepts
+    required:
+      - bucket
+      - domain
+  state-schema:
+    existing:
+      type: boolean
+      description: 'Someone else made it and the definition adopts it: Monk never changes or deletes it'
+    account_id:
+      type: string
+      description: Account the resource lives in
+    id:
+      type: string
+      description: The hostname
+    bucket:
+      type: string
+      description: Bucket it serves
+    zone_id:
+      type: string
+      description: Zone the hostname is in
+    enabled:
+      type: boolean
+      description: Whether the domain serves the bucket
+    ssl_status:
+      type: string
+      description: Certificate status (initializing, pending, active, ...)
+    ownership_status:
+      type: string
+      description: Hostname ownership status (pending, active, ...)
+    url:
+      type: string
+      description: https URL the bucket is served at
+  lifecycle:
+    sync: <<< r2-custom-domain.ts
+    get-info: ""
+  checks:
+    readiness:
+      period: 10
+      initialDelay: 5
+      attempts: 60
+  requires:
+    - monkec/base
+    - monkec-ts/resilience
+    - cli
+    - cloudflare/cloudflare-base

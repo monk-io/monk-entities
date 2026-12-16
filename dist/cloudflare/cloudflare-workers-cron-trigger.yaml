@@ -5,27 +5,36 @@ cloudflare-workers-cron-trigger:
     name: CloudflareWorkersCronTrigger
     description: |-
       Cloudflare Workers Cron Trigger entity.
-      Manages the cron schedule list for a Worker script via the
-      `PUT /schedules` endpoint (full-replace semantics — this entity owns
-      the entire list). Adoption: any pre-existing list with the same set of
-      cron strings is treated as adopted; otherwise a PUT is issued on create.
-      Delete clears the schedule list (PUT []) unless `state.existing` is true.
+      Manages the cron schedule list of a Worker script via `PUT /schedules`,
+      which replaces the whole list: this entity owns all of it.
+
+      Someone else's schedule: a script whose schedule list is not empty when
+      this entity first applies it (set by wrangler.toml `[triggers]`, the
+      dashboard or another tool) is refused unless `adopt: true`, even if it
+      holds the same crons; an adopted list is never changed or cleared. A
+      script with no crons is free to take. The list can't carry a marker, so
+      the entity knows its own by its state.
+
+      Delete clears the list (PUT []).
 
       ## Secrets
       - Reads: `secret_ref` (defaults to `cloudflare-api-token`) — needs
-        `Workers Scripts: Edit` scope on the account.
+        `Workers Scripts: Edit` on the account.
 
       ## Actions
       - `get-schedules` — list current schedules from Cloudflare
-      - `apply` — re-apply the configured cron list (useful after script swap)
-    version-hash: ec22f41cd276
+      - `apply` — re-apply the configured cron list (useful after a script swap)
+    version-hash: 16da4b8ec22a
   schema:
     secret_ref:
       type: string
-      description: Optional secret reference for API token; falls back to provider default
+      description: Secret holding the Cloudflare API token (default cloudflare-api-token)
     account_id:
       type: string
-      description: Cloudflare account ID
+      description: Account ID; if left out, read from the cloudflare-account-id secret, or the token's only account
+    adopt:
+      type: boolean
+      description: 'Use a resource someone else made, as it is: Monk never changes or deletes it'
     script_name:
       type: string
       description: Worker script name whose cron list this entity owns
@@ -37,25 +46,30 @@ cloudflare-workers-cron-trigger:
         List of cron expressions (standard 5-field UTC).
         An empty list disables all crons on the script.
     required:
-      - account_id
       - script_name
       - crons
   state-schema:
     existing:
       type: boolean
-      description: Resource existed before this entity created it
+      description: 'Someone else made it and the definition adopts it: Monk never changes or deletes it'
+    account_id:
+      type: string
+      description: Account the resource lives in
     id:
       type: string
       description: 'Synthetic id: "{account_id}/{script_name}"'
+    script_name:
+      type: string
+      description: Script whose schedules this entity set
     applied_crons:
       type: array
       items:
         type: string
       description: Most recently applied cron list
   lifecycle:
-    sync: <<< cloudflare-workers-cron-trigger-sync.js
-    get-schedules: ''
-    apply: ''
+    sync: <<< workers-cron-trigger.ts
+    get-schedules: ""
+    apply: ""
   checks:
     readiness:
       period: 5
@@ -63,5 +77,6 @@ cloudflare-workers-cron-trigger:
       attempts: 6
   requires:
     - monkec/base
+    - monkec-ts/resilience
     - cli
     - cloudflare/cloudflare-base

@@ -5,48 +5,71 @@ cloudflare-workers-route:
     name: CloudflareWorkersRoute
     description: |-
       Cloudflare Workers Route entity.
-      Binds a URL pattern on a zone to a Worker script. Adopts existing routes
-      by matching on (pattern, script_name). delete() removes the route — routes
-      are pure bindings with no persistent data, so destructive delete is safe by
-      default.
+      Binds a URL pattern on a zone to a Worker script.
+
+      A zone holds one route per pattern. A route with the definition's
+      pattern that this entity didn't make is refused unless `adopt: true`;
+      an adopted route is never changed or deleted. Routes can't carry a
+      marker, so the entity knows its own route by the ID in its state.
 
       ## Secrets
       - Reads: `secret_ref` (defaults to `cloudflare-api-token`) — needs
-        `Workers Routes: Edit` scope on the zone.
+        `Workers Routes: Edit` on the zone.
 
       ## State Fields for Composition
-      - `state.id` — route ID, used for update/delete
+      - `state.id` — route ID
+      - `state.zone_id` — zone the route is in
 
       ## Actions
       - `get-info` — fetch the route record
-    version-hash: ec22f41cd276
+    version-hash: 16da4b8ec22a
   schema:
     secret_ref:
       type: string
-      description: Optional secret reference for API token; falls back to provider default
+      description: Secret holding the Cloudflare API token (default cloudflare-api-token)
+    account_id:
+      type: string
+      description: Account ID; if left out, read from the cloudflare-account-id secret, or the token's only account
+    adopt:
+      type: boolean
+      description: 'Use a resource someone else made, as it is: Monk never changes or deletes it'
     zone_id:
       type: string
-      description: Cloudflare zone ID that owns this route
+      description: Zone ID that owns this route; alternatively give zone_name
+    zone_name:
+      type: string
+      description: Zone name (e.g. example.com); looked up when zone_id is left out
     route_pattern:
       type: string
-      description: 'URL pattern (e.g., "example.com/api/*")'
+      description: URL pattern (e.g., "example.com/api/*"); a zone has one route per pattern
     script_name:
       type: string
       description: Worker script name to bind to the pattern
     required:
-      - zone_id
       - route_pattern
       - script_name
   state-schema:
     existing:
       type: boolean
-      description: Resource existed before this entity created it
+      description: 'Someone else made it and the definition adopts it: Monk never changes or deletes it'
+    account_id:
+      type: string
+      description: Account the resource lives in
     id:
       type: string
       description: Route ID assigned by Cloudflare
+    zone_id:
+      type: string
+      description: Zone the route is in
+    pattern:
+      type: string
+      description: Route pattern
+    script:
+      type: string
+      description: Worker script the route sends requests to
   lifecycle:
-    sync: <<< cloudflare-workers-route-sync.js
-    get-info: ''
+    sync: <<< workers-route.ts
+    get-info: ""
   checks:
     readiness:
       period: 5
@@ -54,5 +77,6 @@ cloudflare-workers-route:
       attempts: 6
   requires:
     - monkec/base
+    - monkec-ts/resilience
     - cli
     - cloudflare/cloudflare-base

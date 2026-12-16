@@ -5,51 +5,66 @@ cloudflare-tunnel:
     name: CloudflareTunnel
     description: |-
       Cloudflare Tunnel entity.
-      Creates and manages Cloudflare Tunnels for secure connectivity.
-      Stores the tunnel token in a Monk secret for use with cloudflared.
+      Creates and manages a Cloudflare Tunnel (cfd_tunnel) and keeps its
+      connector token in a Monk secret, which the `cloudflare/cloudflared`
+      runnable reads.
+
+      A tunnel of the same name that someone else made is refused unless
+      `adopt: true`; an adopted tunnel is never changed or deleted (its token
+      is still written to the secret, so cloudflared can run it). Tunnels Monk
+      makes carry `{"monk.io/owner": "<entity path>"}` in their metadata.
+
+      Deleting a tunnel first removes its connections (connectors still
+      attached), which Cloudflare requires.
 
       ## Secrets
-      - Reads: secret name from `secret_ref` property - Cloudflare API token (defaults to `cloudflare-api-token`)
-      - Writes: secret name from `token_secret_ref` property - Tunnel token (defaults to `cloudflare-tunnel-token`)
+      - Reads: `secret_ref` (default `cloudflare-api-token`) - needs Cloudflare Tunnel:Edit on the account
+      - Writes: `token_secret_ref` (default `cloudflare-tunnel-token`) - the tunnel's connector token
 
       ## State Fields for Composition
       - `state.id` - Tunnel ID for routing and config updates
       - `state.tunnel_domain` - CNAME target (<tunnel-id>.cfargotunnel.com)
-      - `state.token_secret_ref` - Secret name where token is stored
+      - `state.token_secret_ref` - Secret name where the token is stored
 
       ## Composing with Other Entities
       Works with:
       - `cloudflare/cloudflare-tunnel-application` - Publish applications through the tunnel
-    version-hash: ec22f41cd276
+      - `cloudflare/cloudflared` - Runs the connector with the token secret
+    version-hash: 16da4b8ec22a
   schema:
     secret_ref:
       type: string
-      description: Optional secret reference for API token; falls back to provider default
+      description: Secret holding the Cloudflare API token (default cloudflare-api-token)
     account_id:
       type: string
-      description: Cloudflare account ID that owns the tunnel
+      description: Account ID; if left out, read from the cloudflare-account-id secret, or the token's only account
+    adopt:
+      type: boolean
+      description: 'Use a resource someone else made, as it is: Monk never changes or deletes it'
     name:
       type: string
-      description: Human-readable tunnel name
+      description: Tunnel name, unique among the account's tunnels
     config_src:
       type: string
       enum:
         - cloudflare
         - local
-      description: Config source for the tunnel ("cloudflare" or "local")
       default: cloudflare
+      description: Config source for the tunnel ("cloudflare" or "local")
     token_secret_ref:
       type: string
       minLength: 1
       maxLength: 64
       description: Secret name to store the tunnel token; defaults to cloudflare-tunnel-token
     required:
-      - account_id
       - name
   state-schema:
     existing:
       type: boolean
-      description: Resource existed before this entity created it
+      description: 'Someone else made it and the definition adopts it: Monk never changes or deletes it'
+    account_id:
+      type: string
+      description: Account the resource lives in
     id:
       type: string
       description: Tunnel ID
@@ -58,10 +73,7 @@ cloudflare-tunnel:
       description: Tunnel name
     status:
       type: string
-      description: 'Current tunnel status (inactive, healthy, etc.)'
-    account_id:
-      type: string
-      description: Account ID that owns the tunnel
+      description: Current tunnel status (inactive, healthy, degraded, down)
     token_secret_ref:
       type: string
       description: Secret name where the tunnel token is stored
@@ -69,8 +81,8 @@ cloudflare-tunnel:
       type: string
       description: Tunnel domain for CNAME records (<tunnel-id>.cfargotunnel.com)
   lifecycle:
-    sync: <<< cloudflare-tunnel-sync.js
-    get-info: ''
+    sync: <<< tunnel.ts
+    get-info: ""
   checks:
     readiness:
       period: 10
@@ -78,6 +90,7 @@ cloudflare-tunnel:
       attempts: 30
   requires:
     - monkec/base
+    - monkec-ts/resilience
     - cli
     - secret
     - cloudflare/cloudflare-base

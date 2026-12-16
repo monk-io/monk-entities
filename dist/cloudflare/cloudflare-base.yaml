@@ -1,7 +1,6 @@
 namespace: cloudflare
-
 cloudflare-base:
   defines: module
   metadata:
-    version-hash: ec22f41cd276
-  source: <<< cloudflare-base.js
+    version-hash: 16da4b8ec22a
+  source: <<< cloudflare-base.ts

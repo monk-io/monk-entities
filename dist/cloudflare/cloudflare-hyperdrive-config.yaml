@@ -1,0 +1,133 @@
+namespace: cloudflare
+cloudflare-hyperdrive-config:
+  defines: entity
+  metadata:
+    name: CloudflareHyperdriveConfig
+    description: |-
+      Cloudflare Hyperdrive config.
+      Creates a Hyperdrive config that pools and caches connections from
+      Workers to a Postgres or MySQL database, keeps its name, origin, caching
+      and connection limit as the definition says, and deletes it when the
+      entity is deleted. Cloudflare connects to the database when the config is
+      created or its origin changes, and refuses the change if it can't.
+
+      The password is read from the Monk secret `password_secret` names and sent
+      to Cloudflare only; it is never kept in state or printed. Cloudflare
+      doesn't return it, so a changed password can't be seen: after changing
+      the secret, run the `update-password` action.
+
+      A config with the same name that this entity didn't make is refused
+      unless `adopt: true`; an adopted config is never changed or deleted.
+      Hyperdrive configs carry no tags, so Monk knows its own by the ID it
+      recorded.
+
+      ## Secrets
+      - Reads: `secret_ref` (default `cloudflare-api-token`) — needs Hyperdrive:Edit
+      - Reads: `password_secret` — the database password
+      - Reads: `cloudflare-account-id` when `account_id` is left out (optional)
+
+      ## State Fields for Composition
+      - `state.id` - Hyperdrive config ID
+      - `state.name` - Config name
+
+      ## Binding it to a Worker
+      A Worker binds Hyperdrive with `[[hyperdrive]] binding, id` in
+      wrangler.toml; `cloudflare/wrangler-deploy` writes it from `bindings-json`:
+      `{"hyperdrive": [{"name": "DB", "id": "<state.id>"}]}`.
+
+      ## Composing with Other Entities
+      Works with:
+      - `cloudflare/wrangler-deploy` - Workers that query through the config
+    version-hash: 16da4b8ec22a
+  schema:
+    secret_ref:
+      type: string
+      description: Secret holding the Cloudflare API token (default cloudflare-api-token)
+    account_id:
+      type: string
+      description: Account ID; if left out, read from the cloudflare-account-id secret, or the token's only account
+    adopt:
+      type: boolean
+      description: 'Use a resource someone else made, as it is: Monk never changes or deletes it'
+    name:
+      type: string
+      description: Config name, unique in the account; changing it renames the config
+    origin_host:
+      type: string
+      description: Database host Hyperdrive connects to (must be reachable from Cloudflare)
+    origin_port:
+      type: number
+      description: Database port (default 5432, or 3306 for mysql)
+    origin_database:
+      type: string
+      description: Database name
+    origin_user:
+      type: string
+      description: Database user
+    origin_scheme:
+      type: string
+      default: postgres
+      description: 'Protocol: postgres, postgresql or mysql'
+    password_secret:
+      type: string
+      description: Monk secret holding the database password (the instance needs it in permissions.secrets)
+    origin_connection_limit:
+      type: number
+      description: Most connections Hyperdrive opens to the database (Cloudflare's default when left out)
+    caching_disabled:
+      type: boolean
+      description: Turn query caching off
+    caching_max_age:
+      type: number
+      description: Seconds a cached query result is served (Cloudflare's default 60 when left out)
+    caching_stale_while_revalidate:
+      type: number
+      description: Seconds a stale result may be served while it is refreshed (Cloudflare's default 15 when left out)
+    required:
+      - name
+      - origin_host
+      - origin_database
+      - origin_user
+      - password_secret
+  state-schema:
+    existing:
+      type: boolean
+      description: 'Someone else made it and the definition adopts it: Monk never changes or deletes it'
+    account_id:
+      type: string
+      description: Account the resource lives in
+    id:
+      type: string
+      description: Hyperdrive config ID (what a Worker's Hyperdrive binding takes)
+    name:
+      type: string
+      description: Config name
+    origin_host:
+      type: string
+      description: Database host
+    origin_port:
+      type: number
+      description: Database port
+    origin_database:
+      type: string
+      description: Database name
+    origin_user:
+      type: string
+      description: Database user
+  lifecycle:
+    sync: <<< hyperdrive-config.ts
+    get-info: ""
+    update-password: ""
+    get-cost-estimate: ""
+    costs: ""
+  checks:
+    readiness:
+      period: 5
+      initialDelay: 1
+      attempts: 20
+  requires:
+    - monkec/base
+    - monkec-ts/resilience
+    - cli
+    - secret
+    - cloudflare/cloudflare-base

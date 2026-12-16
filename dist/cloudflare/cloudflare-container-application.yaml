@@ -1,0 +1,140 @@
+namespace: cloudflare
+cloudflare-container-application:
+  defines: entity
+  metadata:
+    name: CloudflareContainerApplication
+    description: |-
+      Cloudflare Container Application entity.
+      Watches the container application a Worker deploy made (the
+      `cloudflare/wrangler-deploy` runnable with `containers-json`, or any
+      `wrangler deploy`), and reports its size, image, rollout and instances.
+
+      It never creates, changes or deletes the application: `wrangler deploy`
+      makes and updates it together with the Worker's Durable Object namespace.
+      Cloudflare does not delete it with the Worker (it keeps running and
+      billing), but deleting a Worker Monk owns does: `cloudflare-workers-deployment`
+      and `cloudflare-workers-script` delete the script's container applications
+      with it. For a Worker deployed some other way, remove it with
+      `npx wrangler containers delete <id>` (`state.id`). Find it by `name`, or by `worker_name`
+      and `class_name` (Cloudflare's default name is
+      `<worker>-<class>[-<environment>]`, lower case). Ready once the
+      application exists, no rollout is in progress and no instance is starting
+      or failed.
+
+      ## Secrets
+      - Reads: `secret_ref` (default `cloudflare-api-token`) — needs Containers:Read
+      - Reads: `cloudflare-account-id` when `account_id` is left out
+
+      ## State Fields for Composition
+      - `state.id` - Application ID
+      - `state.name` - Application name
+      - `state.image` - Image the application runs
+      - `state.rollout_status` - Latest rollout's status
+
+      ## Composing with Other Entities
+      Works with:
+      - `cloudflare/cloudflare-workers-deployment` - Deploys the Worker and its containers, and deletes them with it
+      - `cloudflare/wrangler-deploy` - Deploys the Worker and its containers
+    version-hash: 16da4b8ec22a
+  schema:
+    secret_ref:
+      type: string
+      description: Secret holding the Cloudflare API token (default cloudflare-api-token)
+    account_id:
+      type: string
+      description: Account ID; if left out, read from the cloudflare-account-id secret, or the token's only account
+    adopt:
+      type: boolean
+      description: 'Use a resource someone else made, as it is: Monk never changes or deletes it'
+    name:
+      type: string
+      description: Application name; alternatively give worker_name and class_name
+    worker_name:
+      type: string
+      description: Name of the Worker whose deploy made the application
+    class_name:
+      type: string
+      description: Durable Object class the container runs behind
+    environment:
+      type: string
+      description: Wrangler environment the Worker was deployed with, if any (added to the default name)
+    active_hours_per_month:
+      type: number
+      default: 730
+      description: 'Cost estimate: hours a month each instance is awake (instances sleep to zero and are billed only while running)'
+    active_instances:
+      type: number
+      default: 1
+      description: 'Cost estimate: instances awake at the same time'
+    cpu_utilization:
+      type: number
+      default: 1
+      description: 'Cost estimate: share of the instance''s vCPU in use while awake, 0 to 1 (CPU is billed by use)'
+    subtract_included_usage:
+      type: boolean
+      default: true
+      description: 'Cost estimate: take the Workers Paid plan''s included container usage off (it is shared by every application in the account)'
+  state-schema:
+    existing:
+      type: boolean
+      description: 'Someone else made it and the definition adopts it: Monk never changes or deletes it'
+    account_id:
+      type: string
+      description: Account the resource lives in
+    id:
+      type: string
+      description: Application ID
+    name:
+      type: string
+      description: Application name
+    instance_type:
+      type: string
+      description: 'Instance type: lite, basic, standard-1..4, or custom'
+    vcpu:
+      type: number
+      description: vCPUs per instance
+    memory_mib:
+      type: number
+      description: Memory per instance, MiB
+    disk_mb:
+      type: number
+      description: Disk per instance, MB
+    max_instances:
+      type: number
+      description: Most instances the application may run
+    image:
+      type: string
+      description: Image the application runs
+    version:
+      type: number
+      description: Application version (goes up with each rollout)
+    rollout_status:
+      type: string
+      description: Status of the latest rollout (pending, progressing, completed, reverted, replaced), or none
+    instances_active:
+      type: number
+      description: Instances running with a Durable Object connected
+    instances_healthy:
+      type: number
+      description: Instances started and healthy, waiting for a Durable Object
+    instances_starting:
+      type: number
+      description: Instances being placed or started
+    instances_failed:
+      type: number
+      description: Instances that failed
+  lifecycle:
+    sync: <<< container-application.ts
+    get-info: ""
+    list-instances: ""
+    get-cost-estimate: ""
+    costs: ""
+  checks:
+    readiness:
+      period: 15
+      initialDelay: 5
+      attempts: 80
+  requires:
+    - monkec/base
+    - cli
+    - cloudflare/cloudflare-base

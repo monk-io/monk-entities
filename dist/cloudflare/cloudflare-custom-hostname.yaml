@@ -4,44 +4,63 @@ cloudflare-custom-hostname:
   metadata:
     name: CloudflareCustomHostname
     description: |-
-      Cloudflare for SaaS / Custom Hostname entity.
-      Manages a tenant-facing vanity hostname on a fallback zone. Adoption-safe:
-      existing hostnames are picked up by matching on `hostname`. Delete removes
-      the hostname (tenant-scoped lifecycle), but skips adopted records.
+      Cloudflare for SaaS custom hostname.
+      A tenant's vanity hostname on your SaaS zone, with a certificate
+      Cloudflare issues once the tenant's DNS points at the zone.
 
-      Readiness intentionally returns true once `state.id` is set — ACME issuance
-      depends on the tenant's CNAME being in place, which is outside Monk's
-      control. Use the `get-info` action to inspect `ssl_status` and the
-      `trigger-revalidation` action to force a recheck after DNS changes.
+      A hostname that exists already and that this entity didn't create is
+      refused unless `adopt: true`; an adopted hostname is never changed or
+      deleted. Monk knows its own hostnames from its state only (Cloudflare's
+      custom_metadata, the only place for a marker, needs an Enterprise plan).
+
+      Readiness means the hostname exists: certificate issuance waits on the
+      tenant's DNS, which Monk doesn't control. `get-info` shows `ssl_status`,
+      and `trigger-revalidation` asks Cloudflare to check again.
 
       ## Secrets
-      - Reads: `secret_ref` (defaults to `cloudflare-api-token`) — needs
-        `SSL and Certificates: Edit` on the fallback zone.
+      - Reads: `secret_ref` (default `cloudflare-api-token`) — SSL and Certificates:Edit on the zone
 
-      ## Actions
-      - `get-info` — fetch current hostname + SSL state from Cloudflare
-      - `trigger-revalidation` — force the SaaS layer to re-check DNS/ACME
-    version-hash: ec22f41cd276
+      ## State Fields for Composition
+      - `state.id` - Custom hostname ID
+      - `state.hostname` - The hostname
+      - `state.ssl_status` - Certificate status
+
+      ## Composing with Other Entities
+      Works with:
+      - `cloudflare/cloudflare-dns-zone` - The SaaS zone
+      - `cloudflare/cloudflare-custom-hostname-fallback-origin` - Where hostnames without a custom origin go
+    version-hash: 16da4b8ec22a
   schema:
     secret_ref:
       type: string
-      description: Optional secret reference for API token; falls back to provider default
+      description: Secret holding the Cloudflare API token (default cloudflare-api-token)
+    account_id:
+      type: string
+      description: Account ID; if left out, read from the cloudflare-account-id secret, or the token's only account
+    adopt:
+      type: boolean
+      description: 'Use a resource someone else made, as it is: Monk never changes or deletes it'
     zone_id:
       type: string
-      description: Fallback zone ID owning the SaaS configuration
+      description: SaaS zone ID; alternatively give zone_name
+    zone_name:
+      type: string
+      description: SaaS zone name (e.g. example.com); looked up when zone_id is left out
     hostname:
       type: string
-      description: 'Tenant''s vanity hostname (e.g., carbon.acme.com)'
+      description: Tenant's vanity hostname (e.g. shop.customer.com)
     ssl_method:
       type: string
       enum:
         - http
         - txt
         - email
-      description: ACME validation method; default http
+      default: http
+      description: Certificate validation method
     ssl_type:
       type: string
       const: dv
+      default: dv
       description: Certificate type; only DV is supported
     ssl_settings:
       type: object
@@ -49,59 +68,69 @@ cloudflare-custom-hostname:
         min_tls_version:
           type: string
           enum:
-            - '1.0'
-            - '1.1'
-            - '1.2'
-            - '1.3'
+            - "1.0"
+            - "1.1"
+            - "1.2"
+            - "1.3"
         http2:
           type: string
           enum:
-            - 'on'
-            - 'off'
+            - "on"
+            - "off"
         early_hints:
           type: string
           enum:
-            - 'on'
-            - 'off'
+            - "on"
+            - "off"
       additionalProperties: false
-      description: Optional SSL settings overrides
+      description: SSL settings
     custom_origin_server:
       type: string
-      description: Custom origin to route requests to (overrides fallback origin)
+      description: Origin to send this hostname's traffic to, instead of the zone's fallback origin
     custom_origin_sni:
       type: string
       description: SNI to send to the custom origin
     required:
-      - zone_id
       - hostname
   state-schema:
     existing:
       type: boolean
-      description: Resource existed before this entity created it
+      description: 'Someone else made it and the definition adopts it: Monk never changes or deletes it'
+    account_id:
+      type: string
+      description: Account the resource lives in
     id:
       type: string
-      description: Cloudflare custom hostname ID
+      description: Custom hostname ID
+    zone_id:
+      type: string
+      description: Zone the hostname is on
+    hostname:
+      type: string
+      description: The hostname
     status:
       type: string
-      description: Hostname-level status (pending|active|blocked|moved)
+      description: Hostname status (pending, active, blocked, moved, ...)
     ssl_status:
       type: string
-      description: SSL provisioning status
+      description: Certificate status
     ssl_id:
       type: string
-      description: Cloudflare-side SSL record ID
+      description: Certificate ID
     verification_errors:
       type: array
       items:
         type: string
-      description: Most recent verification errors surfaced by the API
+      description: Verification errors Cloudflare reports
     applied_custom_origin:
       type: string
-      description: Applied custom origin (used for change detection)
+      description: Custom origin in use
   lifecycle:
-    sync: <<< cloudflare-custom-hostname-sync.js
-    get-info: ''
-    trigger-revalidation: ''
+    sync: <<< custom-hostname.ts
+    get-info: ""
+    trigger-revalidation: ""
+    get-cost-estimate: ""
+    costs: ""
   checks:
     readiness:
       period: 5
@@ -109,5 +138,6 @@ cloudflare-custom-hostname:
       attempts: 6
   requires:
     - monkec/base
+    - monkec-ts/resilience
     - cli
     - cloudflare/cloudflare-base

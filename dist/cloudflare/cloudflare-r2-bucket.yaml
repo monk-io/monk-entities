@@ -5,40 +5,52 @@ cloudflare-r2-bucket:
     name: CloudflareR2Bucket
     description: |-
       Cloudflare R2 Bucket entity.
-      Detects-then-creates an R2 bucket in the given account. Adopts pre-existing
-      buckets by name. delete() destroys the bucket by default; set
-      `allow_destructive_delete: false` to make delete a no-op.
+      Creates and manages an R2 bucket, its CORS and lifecycle rules and its
+      public r2.dev access. A bucket with the definition's name that this entity
+      didn't create is refused unless `adopt: true`; an adopted bucket is never
+      changed or deleted.
 
-      `jurisdiction` must match the bucket's actual jurisdiction (fixed permanently at
-      creation) — Cloudflare scopes bucket names per jurisdiction, not just per account,
-      so pointing this at the wrong jurisdiction won't error, it'll silently miss the
-      real bucket and create an empty duplicate under the same name instead.
+      `cors_rules` and `lifecycle_rules` replace the bucket's rules; left out,
+      the bucket's own are kept. Monk passes an empty list on as no list, so
+      `clear_cors_rules: true` / `clear_lifecycle_rules: true` say "no rules":
+      the entity removes them all and keeps them removed. Setting a list and its
+      clear flag together is an error.
+
+      Cloudflare deletes only empty buckets: deleting the entity fails, saying
+      so, while the bucket holds objects. `allow_destructive_delete: false`
+      makes delete fail on purpose; the `force-delete` action deletes anyway.
 
       ## Secrets
-      - Reads: `secret_ref` (defaults to `cloudflare-api-token`) — needs
-        `Workers R2 Storage:Edit` permission.
-      - Writes: none.
+      - Reads: `secret_ref` (default `cloudflare-api-token`) — needs Workers R2 Storage:Edit on the account
+      - Reads: `cloudflare-account-id` when `account_id` is left out (optional)
 
       ## State Fields for Composition
-      - `state.id` - Bucket name; pass to S3 SDK consumers as the bucket key
-      - `state.endpoint` - `https://{account_id}.r2.cloudflarestorage.com`, or
-        `https://{account_id}.{jurisdiction}.r2.cloudflarestorage.com` when `jurisdiction`
-        is set to anything other than "default"
+      - `state.id` - Bucket name
+      - `state.endpoint` - S3-compatible endpoint (jurisdiction-specific for eu and fedramp)
+      - `state.r2_dev_domain` - Public r2.dev domain, when `r2_dev_access` is on
+
+      ## Composing with Other Entities
+      Works with:
+      - `cloudflare/cloudflare-r2-custom-domain` - Serves the bucket on a hostname of a zone
 
       ## Actions
-      - `get-info` - Fetch bucket metadata
-      - `force-delete` - Explicit destructive delete (refuses if state.existing)
-    version-hash: ec22f41cd276
+      - `get-info` - The bucket and its settings as Cloudflare has them
+      - `force-delete` - Delete the bucket (not an adopted one) even with allow_destructive_delete: false
+      - `get-cost-estimate` / `costs` - Monthly cost from stored data and the last 30 days' operations
+    version-hash: 16da4b8ec22a
   schema:
     secret_ref:
       type: string
-      description: Optional secret reference for API token; falls back to provider default
+      description: Secret holding the Cloudflare API token (default cloudflare-api-token)
     account_id:
       type: string
-      description: Cloudflare account ID that owns the bucket
+      description: Account ID; if left out, read from the cloudflare-account-id secret, or the token's only account
+    adopt:
+      type: boolean
+      description: 'Use a resource someone else made, as it is: Monk never changes or deletes it'
     name:
       type: string
-      description: 'Bucket name (3-63 chars, S3-compatible). Canonical R2 identifier.'
+      description: 'Bucket name (3-63 characters: lowercase letters, digits and hyphens)'
     location_hint:
       type: string
       enum:
@@ -47,65 +59,214 @@ cloudflare-r2-bucket:
         - weur
         - eeur
         - apac
-      description: Optional region hint at create time
+        - oc
+      description: Where the bucket's data is kept (asked for at creation only)
     storage_class:
       type: string
       enum:
         - Standard
         - InfrequentAccess
-      description: Storage class; defaults to Standard
+      description: Storage class new objects get (default Standard)
     jurisdiction:
       type: string
       enum:
         - default
         - eu
         - fedramp
-      description: |-
-        Data-residency jurisdiction, fixed permanently at bucket creation.
-        Cloudflare scopes bucket names per jurisdiction, not just per account — a bucket
-        created under "eu" is invisible to (and name-independent from) a same-named
-        bucket under "default", so this must match the jurisdiction the bucket actually
-        lives in or every call here will silently miss it and create a duplicate instead.
       default: default
+      description: |-
+        Data-residency jurisdiction, fixed when the bucket is created. Bucket
+        names are scoped per jurisdiction, so this must be the one the bucket lives in, or
+        the entity won't see it.
+    cors_rules:
+      type: array
+      items:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Rule name
+          allowed:
+            type: object
+            properties:
+              origins:
+                type: array
+                items:
+                  type: string
+                description: Origins allowed, e.g. https://example.com, or *
+              methods:
+                type: array
+                items:
+                  type: string
+                description: 'Methods allowed: GET, PUT, POST, DELETE, HEAD'
+              headers:
+                type: array
+                items:
+                  type: string
+                description: Request headers allowed
+            required:
+              - origins
+              - methods
+            additionalProperties: false
+            description: What the rule allows
+          exposeHeaders:
+            type: array
+            items:
+              type: string
+            description: Response headers browsers may read
+          maxAgeSeconds:
+            type: number
+            description: Seconds a browser may cache the preflight answer
+        required:
+          - allowed
+        additionalProperties: false
+      description: CORS rules, replacing the bucket's; left out, the bucket's are kept (to remove them all, use clear_cors_rules)
+    clear_cors_rules:
+      type: boolean
+      description: |-
+        Remove every CORS rule from the bucket, and keep it without any. Monk passes an
+        empty cors_rules list on as no list at all, which keeps the bucket's rules, so removing them
+        needs this. Can't be set together with cors_rules
+    lifecycle_rules:
+      type: array
+      items:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Rule name, unique in the bucket
+          enabled:
+            type: boolean
+            description: Whether the rule applies
+          conditions:
+            type: object
+            properties:
+              prefix:
+                type: string
+                description: Key prefix; empty for every object
+            additionalProperties: false
+            description: Which objects the rule applies to
+          deleteObjectsTransition:
+            type: object
+            properties:
+              condition:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  maxAge:
+                    type: number
+                  date:
+                    type: string
+                required:
+                  - type
+                additionalProperties: false
+            required:
+              - condition
+            additionalProperties: false
+            description: 'Delete objects: after maxAge seconds ({type: Age, maxAge}) or on a date ({type: Date, date})'
+          abortMultipartUploadsTransition:
+            type: object
+            properties:
+              condition:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  maxAge:
+                    type: number
+                required:
+                  - type
+                additionalProperties: false
+            required:
+              - condition
+            additionalProperties: false
+            description: 'Abort unfinished multipart uploads after maxAge seconds ({type: Age, maxAge})'
+          storageClassTransitions:
+            type: array
+            items:
+              type: object
+              properties:
+                condition:
+                  type: object
+                  properties:
+                    type:
+                      type: string
+                    maxAge:
+                      type: number
+                    date:
+                      type: string
+                  required:
+                    - type
+                  additionalProperties: false
+                storageClass:
+                  type: string
+              required:
+                - condition
+                - storageClass
+              additionalProperties: false
+            description: 'Move objects to another storage class, e.g. [{condition: {type: Age, maxAge}, storageClass: InfrequentAccess}]'
+        required:
+          - id
+          - enabled
+        additionalProperties: false
+      description: Lifecycle rules (replacing the bucket's, including the default multipart-abort rule); left out the bucket's are kept (to remove them all, use clear_lifecycle_rules)
+    clear_lifecycle_rules:
+      type: boolean
+      description: |-
+        Remove every lifecycle rule from the bucket, the default multipart-abort rule
+        included, and keep it without any. Needed because an empty lifecycle_rules list reaches the
+        entity as no list. Can't be set together with lifecycle_rules
+    r2_dev_access:
+      type: boolean
+      description: Serve the bucket publicly at its r2.dev URL; left out it is kept as it is
     allow_destructive_delete:
       type: boolean
-      description: 'If true, delete() will destroy the bucket. Defaults to true.'
       default: true
+      description: Delete the bucket when the entity is deleted; false makes delete fail until it is set
     required:
-      - account_id
       - name
   state-schema:
     existing:
       type: boolean
-      description: Resource existed before this entity created it
+      description: 'Someone else made it and the definition adopts it: Monk never changes or deletes it'
+    account_id:
+      type: string
+      description: Account the resource lives in
     id:
       type: string
-      description: Bucket name; canonical R2 identifier
+      description: Bucket name
     endpoint:
       type: string
-      description: S3-compatible endpoint URL for SDK consumers
+      description: S3-compatible endpoint
     created_on:
       type: string
-      description: ISO-8601 timestamp the bucket was created
+      description: When the bucket was created
     location:
       type: string
-      description: Active location echoed back by Cloudflare
+      description: Where the bucket's data is kept
     storage_class:
       type: string
-      description: Active storage class
+      description: Storage class new objects get
     jurisdiction:
       type: string
-      description: 'Active jurisdiction, echoed back by Cloudflare'
+      description: Jurisdiction the bucket lives in
+    r2_dev_domain:
+      type: string
+      description: The bucket's public r2.dev domain, while r2.dev access is on
   lifecycle:
-    sync: <<< cloudflare-r2-bucket-sync.js
-    get-info: ''
-    force-delete: ''
+    sync: <<< r2-bucket.ts
+    get-info: ""
+    force-delete: ""
+    get-cost-estimate: ""
+    costs: ""
   checks:
     readiness:
       period: 5
       initialDelay: 1
-      attempts: 6
+      attempts: 12
   requires:
     - monkec/base
+    - monkec-ts/resilience
     - cli
     - cloudflare/cloudflare-base

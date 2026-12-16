@@ -3,5 +3,5 @@ VERSION_HASH cc9ba5e32ce0
 DESCRIPTION Serverless compute functions on AWS.
 HOSTING managed
 TAGS aws,serverless,lambda,functions
-LOAD invocation.yaml permission.yaml common.yaml lambda-base.yaml lambda-api.yaml lambda-function.yaml
-RESOURCES lambda-api.js lambda-function-sync.js invocation-sync.js lambda-base.js permission-sync.js common.js
+LOAD permission.yaml lambda-function.yaml invocation.yaml common.yaml lambda-base.yaml lambda-api.yaml
+RESOURCES common.js lambda-base.js lambda-api.js invocation-sync.js permission-sync.js lambda-function-sync.js

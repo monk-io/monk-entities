@@ -5,91 +5,115 @@ cloudflare-queue-consumer:
     name: CloudflareQueueConsumer
     description: |-
       Cloudflare Queue Consumer entity.
-      Binds a Worker script as the consumer for a queue. Adopts existing
-      consumers by matching `(queue_id, script_name)`. Delete removes the
-      binding (the script and queue are untouched). Adopted consumers
-      (`state.existing = true`) are skipped on delete.
+      Makes a Worker script (`consumer_type: worker`) or the pull API
+      (`consumer_type: http_pull`) the consumer of a queue. A consumer of the
+      same kind (and script) on the queue that this entity didn't create is
+      refused unless `adopt: true`; an adopted consumer is never changed or
+      deleted. A queue has one consumer.
+
+      Deleting the entity removes the consumer; the queue and the script stay.
 
       ## Secrets
-      - Reads: `secret_ref` (defaults to `cloudflare-api-token`) — needs
-        `Workers Queues: Edit` scope on the account.
+      - Reads: `secret_ref` (default `cloudflare-api-token`) — needs Queues:Edit on the account
+      - Reads: `cloudflare-account-id` when `account_id` is left out (optional)
+
+      ## State Fields for Composition
+      - `state.id` - Consumer ID
+      - `state.queue_name` - Queue name
+
+      ## Composing with Other Entities
+      Works with:
+      - `cloudflare/cloudflare-queue` - The queue it reads (`queue_id` from its state.id)
+      - `cloudflare/cloudflare-workers-script` - The script a worker consumer delivers to
 
       ## Actions
-      - `get-info` — print the consumer record
-      - `list-consumers` — list all consumers on the bound queue (debugging)
-    version-hash: ec22f41cd276
+      - `get-info` - The consumer as Cloudflare has it
+      - `list-consumers` - Every consumer of the queue
+    version-hash: 16da4b8ec22a
   schema:
     secret_ref:
       type: string
-      description: Optional secret reference for API token; falls back to provider default
+      description: Secret holding the Cloudflare API token (default cloudflare-api-token)
     account_id:
       type: string
-      description: Cloudflare account ID
+      description: Account ID; if left out, read from the cloudflare-account-id secret, or the token's only account
+    adopt:
+      type: boolean
+      description: 'Use a resource someone else made, as it is: Monk never changes or deletes it'
     queue_id:
       type: string
-      description: Cloudflare queue ID (typically wired via connection-target)
+      description: Queue ID (e.g. a cloudflare-queue's state.id)
     consumer_type:
       type: string
       enum:
         - worker
         - http_pull
-      description: |-
-        Consumer type. "worker" binds a script; "http_pull" enables
-        the REST pull API on the queue. Default: "worker".
+      default: worker
+      description: '"worker" delivers messages to a Worker script; "http_pull" lets clients pull them over the API'
     script_name:
       type: string
-      description: |-
-        Worker script name that will receive messages. Required
-        for `consumer_type: "worker"`; ignored for `"http_pull"`.
+      description: Worker script that receives the messages (worker consumers)
     settings:
       type: object
       properties:
         batch_size:
           type: number
-          description: Max messages per batch
+          description: Most messages delivered at once
         max_concurrency:
           type: number
-          description: Max concurrent invocations
+          description: Most concurrent Worker invocations (worker consumers)
         max_retries:
           type: number
-          description: Retries before dead-letter / drop
+          description: Deliveries of a message before it goes to the dead-letter queue or is dropped
         max_wait_time_ms:
           type: number
-          description: Max wait (ms) before delivering a partial batch
+          description: Longest wait in ms before a partial batch is delivered (worker consumers)
         retry_delay:
           type: number
-          description: Delay (s) before retrying a failed message
+          description: Seconds before a failed message is delivered again
+        visibility_timeout_ms:
+          type: number
+          description: Milliseconds a pulled message stays hidden before it is delivered again (http_pull consumers)
       additionalProperties: false
-      description: Optional consumer delivery settings
+      description: Delivery settings; settings left out keep what the consumer has
     dead_letter_queue:
       type: string
-      description: Optional dead-letter queue name
+      description: Name of the queue that messages go to after max_retries
     required:
-      - account_id
       - queue_id
   state-schema:
     existing:
       type: boolean
-      description: Resource existed before this entity created it
+      description: 'Someone else made it and the definition adopts it: Monk never changes or deletes it'
+    account_id:
+      type: string
+      description: Account the resource lives in
     id:
       type: string
-      description: Cloudflare consumer ID
+      description: Consumer ID
     queue_id:
       type: string
-      description: Queue ID this consumer is bound to
+      description: Queue the consumer reads
+    queue_name:
+      type: string
+      description: Queue name
+    consumer_type:
+      type: string
+      description: worker or http_pull
     script_name:
       type: string
-      description: Worker script name (mirror for diagnostics)
+      description: Worker script the consumer delivers to
   lifecycle:
-    sync: <<< cloudflare-queue-consumer-sync.js
-    get-info: ''
-    list-consumers: ''
+    sync: <<< queue-consumer.ts
+    get-info: ""
+    list-consumers: ""
   checks:
     readiness:
       period: 5
       initialDelay: 1
-      attempts: 6
+      attempts: 12
   requires:
     - monkec/base
+    - monkec-ts/resilience
     - cli
     - cloudflare/cloudflare-base

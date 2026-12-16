@@ -1,0 +1,351 @@
+namespace: cloudflare
+cloudflare-workers-deployment:
+  defines: entity
+  metadata:
+    name: CloudflareWorkersDeployment
+    description: |-
+      Cloudflare Workers Deployment entity.
+      Deploys a Worker with `wrangler deploy`, run by Monk in a container (the
+      `tasks` module): the Worker's source comes from a Monk blob, and the
+      wrangler.toml is generated from the definition (bindings, routes,
+      containers, Durable Object classes), replacing any in the source. It does
+      what the `cloudflare/wrangler-deploy` runnable does, as an entity: it
+      deploys again only when the definition or the blob changes, and Worker
+      secrets go through the Cloudflare API, never through wrangler or state.
+
+      Before the first deploy the script is reserved with a stub carrying the
+      tag `monk.io/owner=<entity path>` (wrangler deploys keep it). A script of
+      that name someone else made is refused unless `adopt: true`; an adopted
+      script is only watched: never deployed to, changed or deleted.
+
+      Containers use registry images only: the deploy task has no Docker daemon,
+      so a Dockerfile is refused. Both scheduling policies are supported:
+      `default` (image, instance_type or vcpu/memory_mib/disk_mb, max_instances)
+      and `durable_object` (images pinned by digest in registry.cloudflare.com).
+      Private registry credentials are not configured by this entity (use
+      `npx wrangler containers registries configure`, or the runnable).
+
+      Needs `permissions: tasks: {max: 1}` (and `blobs: [<blob name>]` for the
+      source blob, as the cluster requires). A deploy starts on create, or on an
+      update that changes the inputs, and is waited for by the readiness check;
+      a failed deploy fails readiness with the end of wrangler's output, and the
+      next update tries again. On every update the entity puts back a script
+      deleted outside Monk, deploys again when a version other than its own was
+      deployed outside Monk, and keeps the secrets in step.
+
+      ## Secrets
+      - Reads: `secret_ref` (default `cloudflare-api-token`) — needs Workers
+        Scripts: Edit (plus the permissions of what the Worker binds: Containers:
+        Edit for containers, Zone Workers Routes: Edit for routes)
+      - Reads: `cloudflare-account-id` when `account_id` is left out
+      - Reads: each Monk secret named in `secrets`
+
+      ## State Fields for Composition
+      - `state.id` — script name, for workers-route, workers-cron-trigger,
+        workers-custom-domain, queue-consumer and container-application
+      - `state.url` — the Worker's address
+      - `state.version_id` — the deployed version
+
+      ## Delete
+      delete() deletes the script and its container applications (Cloudflare
+      keeps those, running and billing, when only the Worker is deleted).
+      Adopted scripts, and scripts carrying another owner's marker, are left.
+
+      ## Actions
+      - `get-info` — the script, its deployments and the deploy task
+      - `get-cost-estimate` / `costs` — usage over the last 30 days at Workers Paid rates
+    version-hash: 16da4b8ec22a
+  schema:
+    secret_ref:
+      type: string
+      description: Secret holding the Cloudflare API token (default cloudflare-api-token)
+    account_id:
+      type: string
+      description: Account ID; if left out, read from the cloudflare-account-id secret, or the token's only account
+    adopt:
+      type: boolean
+      description: 'Use a resource someone else made, as it is: Monk never changes or deletes it'
+    script_name:
+      type: string
+      description: Worker script name
+    source_blob:
+      type: string
+      description: 'Blob with the Worker''s source or built bundle, as a MANIFEST''s BLOBS line loads it: blobs://worker'
+    deploy_dir:
+      type: string
+      default: .
+      description: Directory inside the blob to deploy from
+    main:
+      type: string
+      description: Entry module, relative to deploy_dir (e.g. src/index.js)
+    compatibility_date:
+      type: string
+      description: Compatibility date (e.g. 2025-04-01)
+    compatibility_flags:
+      type: array
+      items:
+        type: string
+      description: Compatibility flags (e.g. [nodejs_compat])
+    workers_dev:
+      type: boolean
+      description: Serve on workers.dev; defaults to true without routes, false with them
+    vars:
+      type: object
+      additionalProperties:
+        type: string
+      description: Plain-text variables (env.<NAME>)
+    r2:
+      type: array
+      items:
+        type: object
+        properties:
+          name:
+            type: string
+            description: Binding name the Worker reads it as (env.<name>)
+          bucket_name:
+            type: string
+            description: Bucket name (cloudflare-r2-bucket's state.id)
+        required:
+          - name
+          - bucket_name
+        additionalProperties: false
+      description: R2 bucket bindings
+    kv:
+      type: array
+      items:
+        type: object
+        properties:
+          name:
+            type: string
+            description: Binding name
+          namespace_id:
+            type: string
+            description: Namespace ID (cloudflare-kv-namespace's state.id)
+        required:
+          - name
+          - namespace_id
+        additionalProperties: false
+      description: KV namespace bindings
+    d1:
+      type: array
+      items:
+        type: object
+        properties:
+          name:
+            type: string
+            description: Binding name
+          database_name:
+            type: string
+            description: Database name (cloudflare-d1-database's state.name)
+          database_id:
+            type: string
+            description: Database ID (cloudflare-d1-database's state.id)
+        required:
+          - name
+          - database_name
+          - database_id
+        additionalProperties: false
+      description: D1 database bindings
+    hyperdrive:
+      type: array
+      items:
+        type: object
+        properties:
+          name:
+            type: string
+            description: Binding name
+          id:
+            type: string
+            description: Hyperdrive config ID (cloudflare-hyperdrive-config's state.id)
+        required:
+          - name
+          - id
+        additionalProperties: false
+      description: Hyperdrive config bindings
+    queues:
+      type: array
+      items:
+        type: object
+        properties:
+          name:
+            type: string
+            description: Binding name
+          queue_name:
+            type: string
+            description: Queue name
+        required:
+          - name
+          - queue_name
+        additionalProperties: false
+      description: Queue producer bindings
+    durable_objects:
+      type: array
+      items:
+        type: object
+        properties:
+          name:
+            type: string
+            description: Binding name
+          class_name:
+            type: string
+            description: Durable Object class
+          script_name:
+            type: string
+            description: Worker that defines the class, when it is another Worker
+        required:
+          - name
+          - class_name
+        additionalProperties: false
+      description: Durable Object bindings
+    routes:
+      type: array
+      items:
+        type: object
+        properties:
+          pattern:
+            type: string
+            description: Route pattern (e.g. api.example.com/*), or the hostname for a custom domain
+          zone_name:
+            type: string
+            description: Zone the route is in, by name
+          zone_id:
+            type: string
+            description: Zone the route is in, by ID
+          custom_domain:
+            type: boolean
+            description: The pattern is a hostname the Worker serves as a custom domain
+        required:
+          - pattern
+        additionalProperties: false
+      description: Routes; without any, the Worker is served on workers.dev
+    containers:
+      type: array
+      items:
+        type: object
+        properties:
+          class_name:
+            type: string
+            description: Durable Object class the container runs behind; the Worker's main module exports it
+          scheduling_policy:
+            type: string
+            default: default
+            description: default (Cloudflare schedules instances; give image, instance_type, max_instances) or durable_object (the Durable Object manages its container; give images)
+          image:
+            type: string
+            description: 'default policy: registry image reference (registry.cloudflare.com/..., docker.io/..., ECR, Artifact Registry); not a Dockerfile'
+          images:
+            type: object
+            additionalProperties:
+              type: string
+            description: 'durable_object policy: named images, each pinned by digest in the managed registry (registry.cloudflare.com/<account>/<repo>@sha256:...)'
+          instance_type:
+            type: string
+            description: 'default policy: lite, basic, standard-1..4; or give vcpu, memory_mib and disk_mb'
+          vcpu:
+            type: number
+            description: 'default policy: custom instance vCPUs'
+          memory_mib:
+            type: number
+            description: 'default policy: custom instance memory, MiB'
+          disk_mb:
+            type: number
+            description: 'default policy: custom instance disk, MB'
+          max_instances:
+            type: number
+            description: 'default policy: most instances the application may run'
+          name:
+            type: string
+            description: Application name (default <script>-<class_name>, lower case)
+          binding:
+            type: string
+            description: Durable Object binding to add for the class (env.<binding>)
+        required:
+          - class_name
+        additionalProperties: false
+      description: 'Cloudflare Containers the Worker runs (registry images only: the deploy task has no Docker daemon)'
+    durable_object_classes:
+      type: array
+      items:
+        type: string
+      description: Durable Object classes (SQLite storage) the Worker declares; default every container's class
+    durable_object_declaration:
+      type: string
+      default: exports
+      description: 'How the classes are declared: exports, migrations (one [[migrations]] entry with new_sqlite_classes), or none'
+    durable_object_migration_tag:
+      type: string
+      default: v1
+      description: 'Migration tag for durable_object_declaration: migrations'
+    secrets:
+      type: object
+      additionalProperties:
+        type: string
+      description: 'Worker secrets: binding name -> Monk secret holding the value (each in permissions.secrets). Set through the API, never stored in state'
+    build_command:
+      type: string
+      description: Shell command run in deploy_dir before wrangler deploy (e.g. npm ci && npm run build)
+    wrangler_version:
+      type: string
+      default: 4.173.1
+      description: wrangler version the task runs
+    image:
+      type: string
+      default: node:22-slim
+      description: Image the deploy task runs in (needs node and npx)
+    required:
+      - script_name
+      - source_blob
+      - main
+      - compatibility_date
+  state-schema:
+    existing:
+      type: boolean
+      description: 'Someone else made it and the definition adopts it: Monk never changes or deletes it'
+    account_id:
+      type: string
+      description: Account the resource lives in
+    id:
+      type: string
+      description: Worker script name
+    url:
+      type: string
+      description: 'URL the Worker answers on: its first route or workers.dev address'
+    targets:
+      type: array
+      items:
+        type: string
+      description: Where wrangler deployed it (workers.dev address, routes, custom domains)
+    version_id:
+      type: string
+      description: Version ID of the last deploy
+    deployed_at:
+      type: string
+      description: When the last deploy finished
+    inputs:
+      type: string
+      description: Hash of the inputs of the last deploy
+    secret_hashes:
+      type: object
+      additionalProperties:
+        type: string
+      description: Keyed hash of each secret's value last sent (never the value)
+  lifecycle:
+    sync: <<< workers-deployment.ts
+    get-info: ""
+    get-cost-estimate: ""
+    costs: ""
+  checks:
+    readiness:
+      period: 5
+      initialDelay: 2
+      attempts: 240
+  requires:
+    - monkec/base
+    - monkec-ts/resilience
+    - tasks
+    - blobs
+    - cli
+    - crypto
+    - secret
+    - cloudflare/cloudflare-base
+    - cloudflare/workers-deploy

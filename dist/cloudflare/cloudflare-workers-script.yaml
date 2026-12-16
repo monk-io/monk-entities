@@ -5,59 +5,75 @@ cloudflare-workers-script:
     name: CloudflareWorkersScript
     description: |-
       Cloudflare Worker Script entity.
-      Reserves a Worker name as a Cloudflare resource. Detects-then-stubs: if a
-      script with the given name exists, it is adopted; if not, a tiny stub is
-      uploaded so the resource exists and other entities/runnables can depend on
-      it. Code is then deployed via the `cloudflare/wrangler-deploy` runnable,
-      which overwrites the stub.
+      Reserves a Worker name as a Cloudflare resource: uploads a tiny stub so
+      the resource exists and other entities and runnables can depend on it.
+      Code is then deployed by the `cloudflare/wrangler-deploy` runnable, which
+      overwrites the stub; this entity never uploads over a script that exists.
+
+      A script of that name someone else made is refused unless `adopt: true`;
+      an adopted script is never changed or deleted. Scripts Monk makes carry
+      the tag `monk.io/owner=<entity path>`.
 
       ## Secrets
       - Reads: `secret_ref` (defaults to `cloudflare-api-token`) — needs
-        `Workers Scripts: Edit` scope on the account.
+        `Workers Scripts: Edit` on the account (and Account Analytics: Read for usage in cost estimates).
 
       ## State Fields for Composition
       - `state.id` — script name, pass to wrangler-deploy as `script-name`
-        and to `workers-route` as `script_name`.
+        and to `workers-route`, `workers-cron-trigger`, `workers-custom-domain`
+        and `workers-secret` as `script_name`/`service`.
 
       ## Delete posture
       delete() destroys the script by default. Set `allow_destructive_delete: false`
-      to make delete a no-op, or use the `force-delete` action for an explicit
-      one-shot removal. Adopted scripts (`state.existing = true`) are never deleted.
+      to make delete refuse, and use the `force-delete` action for an explicit
+      one-shot removal. Adopted scripts are never deleted.
+
+      Cloudflare keeps a Worker's container applications (running and billing)
+      when the Worker is deleted, so deleting a script Monk owns deletes its
+      container applications first: those whose Durable Object namespace is one
+      of the script's. That needs `Containers: Edit` on the token when the
+      script has containers.
 
       ## Actions
-      - `get-info` — fetch script metadata from Cloudflare
+      - `get-info` — script metadata from Cloudflare
       - `force-delete` — explicit destructive delete; refuses adopted scripts
-    version-hash: ec22f41cd276
+      - `get-cost-estimate` / `costs` — usage over the last 30 days at Workers Paid rates
+    version-hash: 16da4b8ec22a
   schema:
     secret_ref:
       type: string
-      description: Optional secret reference for API token; falls back to provider default
+      description: Secret holding the Cloudflare API token (default cloudflare-api-token)
     account_id:
       type: string
-      description: Cloudflare account ID that owns the Worker
+      description: Account ID; if left out, read from the cloudflare-account-id secret, or the token's only account
+    adopt:
+      type: boolean
+      description: 'Use a resource someone else made, as it is: Monk never changes or deletes it'
     name:
       type: string
       description: Worker script name; canonical identifier
     compatibility_date:
       type: string
-      description: Optional ISO date for the initial stub (e.g. "2025-04-01")
+      description: Compatibility date of the initial stub (e.g. "2025-04-01")
     allow_destructive_delete:
       type: boolean
-      description: 'If true, delete() destroys the script. Defaults to true.'
       default: true
+      description: If false, delete() refuses to destroy the script (use the force-delete action). Defaults to true.
     required:
-      - account_id
       - name
   state-schema:
     existing:
       type: boolean
-      description: Resource existed before this entity created it
+      description: 'Someone else made it and the definition adopts it: Monk never changes or deletes it'
+    account_id:
+      type: string
+      description: Account the resource lives in
     id:
       type: string
       description: Worker name; canonical identifier (mirrors definition.name)
     url:
       type: string
-      description: 'Full workers.dev URL: https://{name}.{account-subdomain}.workers.dev'
+      description: 'workers.dev URL: https://{name}.{account-subdomain}.workers.dev (when the account has a workers.dev subdomain)'
     created_on:
       type: string
       description: ISO-8601 timestamp the script was created
@@ -66,11 +82,16 @@ cloudflare-workers-script:
       description: ISO-8601 timestamp of last modification
     etag:
       type: string
-      description: Worker's etag from the most recent operation
+      description: Worker's etag from the most recent read
+    has_durable_objects:
+      type: boolean
+      description: Whether the script exports Durable Object classes (a deploy may have given it containers), as last read
   lifecycle:
-    sync: <<< cloudflare-workers-script-sync.js
-    get-info: ''
-    force-delete: ''
+    sync: <<< workers-script.ts
+    get-info: ""
+    force-delete: ""
+    get-cost-estimate: ""
+    costs: ""
   checks:
     readiness:
       period: 5
@@ -78,5 +99,6 @@ cloudflare-workers-script:
       attempts: 6
   requires:
     - monkec/base
+    - monkec-ts/resilience
     - cli
     - cloudflare/cloudflare-base

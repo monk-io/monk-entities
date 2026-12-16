@@ -3,5 +3,5 @@ VERSION_HASH a26479507704
 DESCRIPTION Object storage on AWS: buckets, bucket policies and static site deployments.
 HOSTING managed
 TAGS aws,storage,s3,object-storage,static-site
-LOAD site.yaml s3-objects.yaml common.yaml bucket-policy.yaml s3-bucket.yaml site-deployment.yaml s3-base.yaml
-RESOURCES site.js site-deployment-sync.js s3-bucket-sync.js s3-objects.js s3-base.js bucket-policy-sync.js common.js
+LOAD bucket-policy.yaml site-deployment.yaml common.yaml s3-bucket.yaml s3-base.yaml s3-objects.yaml site.yaml
+RESOURCES common.js site-deployment-sync.js s3-base.js s3-objects.js s3-bucket-sync.js site.js bucket-policy-sync.js

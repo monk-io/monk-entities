@@ -5,57 +5,86 @@ cloudflare-dns-zone:
     name: CloudflareDNSZone
     description: |-
       Cloudflare DNS Zone entity.
-      Detects and manages Cloudflare DNS zones for domain configuration.
-      Adopts existing zones by name for DNS record management.
+      A zone that DNS records and other zone-scoped entities connect to.
+
+      - A zone you already have: set `adopt: true`. Monk reads it (ID, status,
+        name servers) but never changes or deletes it.
+      - A zone Monk should make: set `create: true`. Monk creates it when the
+        account has none by this name, and deletes it when the entity is
+        deleted.
+
+      A zone that exists but that this entity didn't create is refused unless
+      `adopt: true`; a zone that doesn't exist is an error unless `create: true`.
+      Cloudflare zones carry no tags, so Monk knows a zone is its own from its
+      state only.
 
       ## Secrets
-      - Reads: secret name from `secret_ref` property - Cloudflare API token (defaults to `cloudflare-api-token`)
-      - Writes: none
+      - Reads: `secret_ref` (default `cloudflare-api-token`) — Zone:Read; Zone:Edit to create or delete zones
+      - Reads: `cloudflare-account-id`, if set, when `account_id` is left out (create only); without either, the token's only account is used
 
       ## State Fields for Composition
       - `state.id` - Zone ID for DNS record operations
       - `state.name` - Domain name (e.g., example.com)
       - `state.status` - Zone status (active, pending)
+      - `state.name_servers` - Cloudflare name servers for the domain
 
       ## Composing with Other Entities
       Works with:
-      - `cloudflare/dns-record` - Create DNS records in this zone
-    version-hash: ec22f41cd276
+      - `cloudflare/cloudflare-dns-record` - Create DNS records in this zone
+      - `cloudflare/cloudflare-custom-hostname` - Cloudflare for SaaS hostnames on this zone
+    version-hash: 16da4b8ec22a
   schema:
     secret_ref:
       type: string
-      description: Optional secret reference for API token; falls back to provider default
+      description: Secret holding the Cloudflare API token (default cloudflare-api-token)
+    account_id:
+      type: string
+      description: Account ID; if left out, read from the cloudflare-account-id secret, or the token's only account
+    adopt:
+      type: boolean
+      description: 'Use a resource someone else made, as it is: Monk never changes or deletes it'
     name:
       type: string
-      description: 'Zone name (e.g., example.com)'
+      description: Zone name (e.g. example.com)
     zone_type:
       type: string
       enum:
         - full
         - partial
-      description: Zone type (full or partial)
-    account_id:
-      type: string
-      description: Account ID if required for zone creation
+      default: full
+      description: Zone type when Monk creates the zone (full or partial)
+    create:
+      type: boolean
+      description: 'Create the zone if the account has none by this name (Monk then deletes it with the entity). To use a zone you already have, set adopt: true instead'
     required:
       - name
   state-schema:
     existing:
       type: boolean
-      description: Resource existed before this entity created it
+      description: 'Someone else made it and the definition adopts it: Monk never changes or deletes it'
+    account_id:
+      type: string
+      description: Account the resource lives in
     id:
       type: string
-      description: Cloudflare Zone ID
+      description: Cloudflare zone ID
     status:
       type: string
-      description: 'Current status (e.g., pending, active)'
+      description: Zone status (pending until the domain's name servers point at Cloudflare, then active)
     name:
       type: string
-      description: Zone name for consumers via connections
+      description: Zone name
+    name_servers:
+      type: array
+      items:
+        type: string
+      description: Name servers Cloudflare assigned; point the domain's registrar at these
   lifecycle:
-    sync: <<< cloudflare-dns-zone-sync.js
-    get-info: ''
-    list-zones: ''
+    sync: <<< dns-zone.ts
+    get-info: ""
+    list-zones: ""
+    get-cost-estimate: ""
+    costs: ""
   checks:
     readiness:
       period: 10
@@ -63,5 +92,6 @@ cloudflare-dns-zone:
       attempts: 30
   requires:
     - monkec/base
+    - monkec-ts/resilience
     - cli
     - cloudflare/cloudflare-base

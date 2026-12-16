@@ -4,56 +4,84 @@ cloudflare-custom-hostname-fallback-origin:
   metadata:
     name: CloudflareCustomHostnameFallbackOrigin
     description: |-
-      Cloudflare for SaaS Fallback Origin entity.
-      Configures the single per-zone fallback origin that all custom hostnames
-      route to by default. Detects an existing setting and adopts it when the
-      configured `origin` matches. Delete clears the fallback origin only for
-      non-adopted state (BlocCarbon-style: set once per environment).
+      Cloudflare for SaaS fallback origin.
+      The one origin per zone that custom hostnames without a custom origin
+      send their traffic to.
+
+      A zone has one fallback origin, so a fallback origin that is already set
+      (by someone else, whatever its value) is refused unless `adopt: true`;
+      an adopted one is never changed or cleared. Monk knows the setting is its
+      own from its state only. Deleting the entity clears the fallback origin
+      it set.
 
       ## Secrets
-      - Reads: `secret_ref` (defaults to `cloudflare-api-token`) — needs
-        `SSL and Certificates: Edit` on the fallback zone.
+      - Reads: `secret_ref` (default `cloudflare-api-token`) — SSL and Certificates:Edit on the zone
 
-      ## Actions
-      - `get-info` — fetch current fallback origin record
-    version-hash: ec22f41cd276
+      ## State Fields for Composition
+      - `state.origin` - The fallback origin
+      - `state.status` - Its status
+
+      ## Composing with Other Entities
+      Works with:
+      - `cloudflare/cloudflare-dns-zone` - The SaaS zone
+      - `cloudflare/cloudflare-dns-record` - The proxied record the origin names
+      - `cloudflare/cloudflare-custom-hostname` - Hostnames that use it
+    version-hash: 16da4b8ec22a
   schema:
     secret_ref:
       type: string
-      description: Optional secret reference for API token; falls back to provider default
+      description: Secret holding the Cloudflare API token (default cloudflare-api-token)
+    account_id:
+      type: string
+      description: Account ID; if left out, read from the cloudflare-account-id secret, or the token's only account
+    adopt:
+      type: boolean
+      description: 'Use a resource someone else made, as it is: Monk never changes or deletes it'
     zone_id:
       type: string
-      description: Fallback zone ID owning the SaaS configuration
+      description: SaaS zone ID; alternatively give zone_name
+    zone_name:
+      type: string
+      description: SaaS zone name (e.g. example.com); looked up when zone_id is left out
     origin:
       type: string
-      description: 'Fallback origin hostname (e.g., proxy.bloccarbon.com)'
+      description: Fallback origin hostname, a proxied A, AAAA or CNAME record in the zone (e.g. proxy.example.com)
     required:
-      - zone_id
       - origin
   state-schema:
     existing:
       type: boolean
-      description: Resource existed before this entity created it
+      description: 'Someone else made it and the definition adopts it: Monk never changes or deletes it'
+    account_id:
+      type: string
+      description: Account the resource lives in
+    zone_id:
+      type: string
+      description: Zone the fallback origin is set on
     origin:
       type: string
-      description: Origin currently configured (echoes definition on success)
+      description: Fallback origin in use
     status:
       type: string
-      description: Provisioning status reported by Cloudflare
+      description: Status Cloudflare reports (initializing, pending_deployment, active, ...)
     errors:
       type: array
       items:
         type: string
-      description: Errors reported during fallback origin provisioning
+      description: Errors Cloudflare reports for the fallback origin
   lifecycle:
-    sync: <<< cloudflare-custom-hostname-fallback-origin-sync.js
-    get-info: ''
+    sync: <<< custom-hostname-fallback-origin.ts
+    get-info: ""
   checks:
     readiness:
       period: 5
       initialDelay: 1
       attempts: 6
+    deletion:
+      period: 5
+      attempts: 24
   requires:
     - monkec/base
+    - monkec-ts/resilience
     - cli
     - cloudflare/cloudflare-base

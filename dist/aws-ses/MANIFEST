@@ -3,5 +3,5 @@ VERSION_HASH 5e9b086dc12a
 DESCRIPTION Email sending with Amazon SES: email and domain identities, configuration sets.
 HOSTING managed
 TAGS aws,email,ses,smtp,dkim
-LOAD ses-email-identity.yaml common.yaml identity-base.yaml ses-domain-identity.yaml ses-configuration-set.yaml ses-pricing.yaml ses-base.yaml
-RESOURCES identity-base.js ses-pricing.js ses-domain-identity-sync.js ses-email-identity-sync.js ses-configuration-set-sync.js ses-base.js common.js
+LOAD identity-base.yaml ses-base.yaml common.yaml ses-email-identity.yaml ses-domain-identity.yaml ses-pricing.yaml ses-configuration-set.yaml
+RESOURCES common.js ses-base.js ses-email-identity-sync.js ses-configuration-set-sync.js ses-pricing.js identity-base.js ses-domain-identity-sync.js

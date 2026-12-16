@@ -1,5 +1,5 @@
 REPO aws-route53
 VERSION_HASH b8623dd803bf
 FILES route53-base.yaml common.yaml hosted-zone.yaml record.yaml health-check.yaml
-LOAD common.yaml health-check.yaml route53-base.yaml hosted-zone.yaml record.yaml
-RESOURCES health-check-sync.js record-sync.js hosted-zone-sync.js common.js route53-base.js
+LOAD route53-base.yaml hosted-zone.yaml common.yaml health-check.yaml record.yaml
+RESOURCES common.js health-check-sync.js hosted-zone-sync.js record-sync.js route53-base.js

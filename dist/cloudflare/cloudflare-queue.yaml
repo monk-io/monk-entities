@@ -5,85 +5,103 @@ cloudflare-queue:
     name: CloudflareQueue
     description: |-
       Cloudflare Queue entity.
-      Manages an account-scoped Queue. Adopts existing queues by name. Delete is
-      disabled by default (queues may hold messages); set
-      `allow_destructive_delete: true` or invoke `force-delete` to remove.
+      Creates and manages a queue in a Cloudflare account. A queue with the
+      definition's name that this entity didn't create is refused unless
+      `adopt: true`; an adopted queue is never changed or deleted.
+
+      Deleting the entity keeps the queue (it may hold messages) unless
+      `allow_destructive_delete: true`; the `force-delete` action deletes a
+      queue the entity made.
 
       ## Secrets
-      - Reads: `secret_ref` (defaults to `cloudflare-api-token`) — needs
-        `Workers Queues: Edit` scope on the account.
+      - Reads: `secret_ref` (default `cloudflare-api-token`) — needs Queues:Edit on the account
+      - Reads: `cloudflare-account-id` when `account_id` is left out (optional)
 
       ## State Fields for Composition
-      - `state.id` — queue ID, used in consumer bindings.
-      - `state.name` — queue name, used by Worker producer/consumer bindings.
+      - `state.id` - Queue ID (consumers' `queue_id`)
+      - `state.name` - Queue name (Worker producer and consumer bindings)
+
+      ## Composing with Other Entities
+      Works with:
+      - `cloudflare/cloudflare-queue-consumer` - What reads the queue
+      - `cloudflare/cloudflare-workers-script` - Producers and consumers
 
       ## Actions
-      - `get-info` — fetch the queue record
-      - `send-message` — push a single message (body via `message` arg)
-      - `pull-messages` — pull up to 25 messages and print their bodies
-      - `drain-messages` — pull-and-ack all messages until empty (test cleanup helper)
-      - `force-delete` — explicit destructive delete; refuses adopted queues
-    version-hash: ec22f41cd276
+      - `get-info` - The queue as Cloudflare has it
+      - `send-message` - Send one message (`message` arg)
+      - `pull-messages` - Pull messages without acknowledging them (needs an http_pull consumer)
+      - `drain-messages` - Pull and acknowledge messages until the queue is empty (needs an http_pull consumer)
+      - `force-delete` - Delete the queue (not an adopted one)
+      - `get-cost-estimate` / `costs` - Monthly cost from the last 30 days' operations
+    version-hash: 16da4b8ec22a
   schema:
     secret_ref:
       type: string
-      description: Optional secret reference for API token; falls back to provider default
+      description: Secret holding the Cloudflare API token (default cloudflare-api-token)
     account_id:
       type: string
-      description: Cloudflare account ID that owns the queue
+      description: Account ID; if left out, read from the cloudflare-account-id secret, or the token's only account
+    adopt:
+      type: boolean
+      description: 'Use a resource someone else made, as it is: Monk never changes or deletes it'
     name:
       type: string
-      description: Queue name; canonical identifier within the account
+      description: Queue name, unique in the account
     settings:
       type: object
       properties:
         delivery_delay:
           type: number
-          description: Seconds to delay before delivery; 0–42300
+          description: Seconds to delay delivery of new messages (0-43200)
         delivery_paused:
           type: boolean
-          description: Pause/resume delivery to consumers
+          description: Pause delivery to consumers
         message_retention_period:
           type: number
-          description: Retention seconds; 60–1209600 (14 days max)
+          description: Seconds a message is kept (60-1209600, 14 days)
       additionalProperties: false
-      description: Optional queue-level settings
+      description: Queue settings; settings left out keep what the queue has
     allow_destructive_delete:
       type: boolean
-      description: 'If true, delete() destroys the queue. Default false (no-op).'
       default: false
+      description: Delete the queue when the entity is deleted; left false, the queue (and its messages) is kept
     required:
-      - account_id
       - name
   state-schema:
     existing:
       type: boolean
-      description: Resource existed before this entity created it
+      description: 'Someone else made it and the definition adopts it: Monk never changes or deletes it'
+    account_id:
+      type: string
+      description: Account the resource lives in
     id:
       type: string
-      description: Cloudflare queue id (canonical identifier)
+      description: Queue ID
     name:
       type: string
-      description: Queue name mirror (handy for downstream composition)
+      description: Queue name
     created_on:
       type: string
-      description: ISO-8601 timestamp the queue was created
+      description: When the queue was created
     modified_on:
       type: string
-      description: ISO-8601 timestamp of last modification
+      description: When the queue was last changed
   lifecycle:
-    sync: <<< cloudflare-queue-sync.js
-    get-info: ''
-    send-message: ''
-    pull-messages: ''
-    drain-messages: ''
-    force-delete: ''
+    sync: <<< queue.ts
+    get-info: ""
+    send-message: ""
+    pull-messages: ""
+    drain-messages: ""
+    force-delete: ""
+    get-cost-estimate: ""
+    costs: ""
   checks:
     readiness:
       period: 5
       initialDelay: 1
-      attempts: 6
+      attempts: 12
   requires:
     - monkec/base
+    - monkec-ts/resilience
     - cli
     - cloudflare/cloudflare-base

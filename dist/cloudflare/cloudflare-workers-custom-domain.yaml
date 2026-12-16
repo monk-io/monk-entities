@@ -1,0 +1,92 @@
+namespace: cloudflare
+cloudflare-workers-custom-domain:
+  defines: entity
+  metadata:
+    name: CloudflareWorkersCustomDomain
+    description: |-
+      Cloudflare Workers Custom Domain entity.
+      Attaches a Worker script to a hostname (`PUT /accounts/:account/workers/domains`).
+      Cloudflare makes the hostname's DNS record and certificate itself, and
+      removes them when the domain is detached.
+
+      A hostname already attached to a Worker by someone else is refused
+      unless `adopt: true` (attaching would take it over); an adopted domain
+      is never changed or detached. Custom domains can't carry a marker, so
+      the entity knows its own by the ID in its state.
+
+      ## Secrets
+      - Reads: `secret_ref` (defaults to `cloudflare-api-token`) — needs
+        `Workers Scripts: Edit` on the account and `Workers Routes: Edit` / DNS on the zone.
+
+      ## State Fields for Composition
+      - `state.id` — custom domain ID
+      - `state.hostname` — the hostname
+      - `state.zone_id` — the hostname's zone
+
+      ## Composing with Other Entities
+      - `cloudflare/cloudflare-workers-script` — pass its `state.id` as `service`
+
+      ## Actions
+      - `get-info` — the custom domain record
+    version-hash: 16da4b8ec22a
+  schema:
+    secret_ref:
+      type: string
+      description: Secret holding the Cloudflare API token (default cloudflare-api-token)
+    account_id:
+      type: string
+      description: Account ID; if left out, read from the cloudflare-account-id secret, or the token's only account
+    adopt:
+      type: boolean
+      description: 'Use a resource someone else made, as it is: Monk never changes or deletes it'
+    hostname:
+      type: string
+      description: Hostname to attach the Worker to (e.g. api.example.com); must be in a zone of the account
+    service:
+      type: string
+      description: Worker script (service) name that serves the hostname
+    zone_id:
+      type: string
+      description: Zone ID of the hostname; alternatively give zone_name, or neither to let Cloudflare pick the zone from the hostname
+    zone_name:
+      type: string
+      description: Zone name of the hostname (e.g. example.com)
+    environment:
+      type: string
+      default: production
+      description: Worker environment
+    required:
+      - hostname
+      - service
+  state-schema:
+    existing:
+      type: boolean
+      description: 'Someone else made it and the definition adopts it: Monk never changes or deletes it'
+    account_id:
+      type: string
+      description: Account the resource lives in
+    id:
+      type: string
+      description: Custom domain ID
+    hostname:
+      type: string
+      description: Hostname
+    zone_id:
+      type: string
+      description: Zone the hostname is in
+    service:
+      type: string
+      description: Worker serving the hostname
+  lifecycle:
+    sync: <<< workers-custom-domain.ts
+    get-info: ""
+  checks:
+    readiness:
+      period: 5
+      initialDelay: 1
+      attempts: 12
+  requires:
+    - monkec/base
+    - monkec-ts/resilience
+    - cli
+    - cloudflare/cloudflare-base

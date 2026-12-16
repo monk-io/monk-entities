@@ -5,72 +5,101 @@ cloudflare-dns-record:
     name: CloudflareDNSRecord
     description: |-
       Cloudflare DNS Record entity.
-      Creates and manages DNS records within a Cloudflare DNS zone.
-      Supports A, AAAA, CNAME, TXT, MX, and other record types.
+      Creates and manages a DNS record in a Cloudflare zone.
+
+      A record someone else made (same type and name, and same content, or any
+      CNAME of that name) is refused unless `adopt: true`; an adopted record is
+      never changed or deleted. Records Monk makes carry
+      `monk.io/owner=<entity path>` in their comment.
 
       ## Secrets
-      - Reads: secret name from `secret_ref` property - Cloudflare API token (defaults to `cloudflare-api-token`)
-      - Writes: none
+      - Reads: `secret_ref` (default `cloudflare-api-token`) — needs DNS:Edit on the zone
 
       ## State Fields for Composition
       - `state.id` - DNS record ID
-      - `state.name` - Full record name (e.g., subdomain.example.com)
-      - `state.type` - Record type (A, CNAME, etc.)
-      - `state.content` - Record value
+      - `state.name` - Full record name (e.g. www.example.com)
+      - `state.zone_id` - Zone the record is in
 
       ## Composing with Other Entities
       Works with:
-      - `cloudflare/dns-zone` - The parent zone containing this record
-    version-hash: ec22f41cd276
+      - `cloudflare/cloudflare-dns-zone` - The zone the record is in
+    version-hash: 16da4b8ec22a
   schema:
     secret_ref:
       type: string
-      description: Optional secret reference for API token; falls back to provider default
+      description: Secret holding the Cloudflare API token (default cloudflare-api-token)
+    account_id:
+      type: string
+      description: Account ID; if left out, read from the cloudflare-account-id secret, or the token's only account
+    adopt:
+      type: boolean
+      description: 'Use a resource someone else made, as it is: Monk never changes or deletes it'
     zone_id:
       type: string
-      description: Zone ID; alternatively provide zone_name
+      description: Zone ID; alternatively give zone_name
     zone_name:
       type: string
-      description: Zone name; used to resolve zone_id if zone_id not provided
+      description: Zone name (e.g. example.com); looked up when zone_id is left out
     record_type:
       type: string
-      description: 'DNS record type (A, AAAA, CNAME, TXT, MX, NS, SRV, CAA, etc.)'
+      description: DNS record type (A, AAAA, CNAME, TXT, MX, NS, SRV, CAA, ...)
     name:
       type: string
-      description: 'Record name (e.g., www or full name like www.example.com)'
+      description: 'Record name: "@", a label like "www", or a full name like www.example.com'
     content:
       type: string
-      description: 'Record content (IP address, target, text, etc.)'
+      description: Record content (IP address, target, text, ...)
     ttl:
       type: number
-      description: TTL in seconds (1 for auto)
+      default: 1
+      description: TTL in seconds (1 for automatic)
     proxied:
       type: boolean
-      description: Whether the record is proxied by Cloudflare (A/AAAA/CNAME only)
+      description: Whether Cloudflare proxies the record (A, AAAA and CNAME only)
     priority:
       type: number
-      description: Record priority (for MX/SRV)
+      description: Priority (MX, SRV, URI)
     data:
-      description: Additional data for complex types (SRV/CAA)
+      type: object
+      additionalProperties: {}
+      description: Structured data for SRV, CAA, CERT, ... records
+    comment:
+      type: string
+      description: A note kept on the record next to Monk's owner marker
     required:
       - record_type
       - name
   state-schema:
     existing:
       type: boolean
-      description: Resource existed before this entity created it
+      description: 'Someone else made it and the definition adopts it: Monk never changes or deletes it'
+    account_id:
+      type: string
+      description: Account the resource lives in
+    id:
+      type: string
+      description: Record ID
     record_id:
       type: string
-      description: Record identifier in Cloudflare
+      description: Record ID as entities before Monk 4 recorded it (read once, then id)
     zone_id:
       type: string
-      description: Zone id resolved for this record
-    applied_zone_name:
+      description: Zone the record is in
+    name:
       type: string
-      description: Zone name applied on last successful operation (for change detection)
+      description: Full record name as Cloudflare stores it
+    record_type:
+      type: string
+      description: Record type
+    content:
+      type: string
+      description: Record content
+    proxied:
+      type: boolean
+      description: Whether Cloudflare proxies the record
   lifecycle:
-    sync: <<< cloudflare-dns-record-sync.js
-    get-info: ''
+    sync: <<< dns-record.ts
+    get-info: ""
   checks:
     readiness:
       period: 5
@@ -78,5 +107,6 @@ cloudflare-dns-record:
       attempts: 20
   requires:
     - monkec/base
+    - monkec-ts/resilience
     - cli
     - cloudflare/cloudflare-base

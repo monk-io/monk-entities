@@ -5,97 +5,132 @@ cloudflare-tunnel-application:
     name: CloudflareTunnelApplication
     description: |-
       Cloudflare Tunnel Application entity.
-      Publishes a service through a Cloudflare Tunnel and creates a DNS record.
-      Updates the tunnel ingress configuration for the target hostname.
+      Publishes a service through a Cloudflare Tunnel: adds an ingress rule for
+      its hostname to the tunnel's configuration, and a proxied CNAME record
+      pointing the hostname at the tunnel.
+
+      The tunnel's ingress list is shared: the entity adds and removes only its
+      own hostname's rule and keeps every other rule and setting. A rule for
+      the hostname that the entity didn't put there, or a CNAME record of the
+      hostname without Monk's marker, is refused unless `adopt: true`; adopted
+      ones are never changed or deleted. CNAME records Monk makes carry
+      `monk.io/owner=<entity path>` in their comment.
+
+      ## Concurrent writers
+      Cloudflare keeps the whole ingress list as one document, written with a
+      PUT of all of it, and offers no precondition: the configuration's
+      `version` comes back from GET and PUT, but PUT ignores a version in the
+      body and If-Match headers (checked December 2026). Two writers that read
+      the list at the same time and both write it lose one change. So the
+      entity reads the list right before each write, writes once (a failed
+      write is not resent with what it read before; the list is read again),
+      waits a few seconds and reads it back: if its own change is gone, it
+      merges it into the list as it is now and writes again, up to five times.
+      Readiness checks put a missing rule of its own back too. Two of these
+      entities on one tunnel therefore both end up with their rules, as long as
+      the overwriting write lands within the few seconds the other one waits.
+
+      What remains: a write that overwrote someone else's is told only by the
+      version jumping by more than one, and the lost rule can't be read back
+      from anywhere; the entity says so, and leaves the rule to its owner (a
+      tunnel application puts its own back on its next readiness check or
+      update). Rules of other hostnames that vanish are reported, never put
+      back: that can't be told apart from their owner removing them. Rules
+      written by hand or by other tools are not watched over.
 
       ## Secrets
-      - Reads: secret name from `secret_ref` property - Cloudflare API token (defaults to `cloudflare-api-token`)
-      - Writes: none
+      - Reads: `secret_ref` (default `cloudflare-api-token`) - needs Cloudflare Tunnel:Edit on the account and DNS:Edit on the zone
 
       ## State Fields for Composition
       - `state.hostname` - Public hostname for consumers
-      - `state.dns_record_id` - DNS record ID for reference
+      - `state.dns_record_id` - DNS record ID
 
       ## Composing with Other Entities
       Works with:
-      - `cloudflare/cloudflare-tunnel` - Provides tunnel ID and token
-      - `cloudflare/cloudflare-dns-record` - Alternative DNS management
-    version-hash: ec22f41cd276
+      - `cloudflare/cloudflare-tunnel` - Provides the tunnel ID (and the token cloudflared runs with)
+    version-hash: 16da4b8ec22a
   schema:
     secret_ref:
       type: string
-      description: Optional secret reference for API token; falls back to provider default
+      description: Secret holding the Cloudflare API token (default cloudflare-api-token)
     account_id:
       type: string
-      description: Cloudflare account ID that owns the tunnel
+      description: Account ID; if left out, read from the cloudflare-account-id secret, or the token's only account
+    adopt:
+      type: boolean
+      description: 'Use a resource someone else made, as it is: Monk never changes or deletes it'
     tunnel_id:
       type: string
-      description: Tunnel ID to attach the application to
+      description: Tunnel ID to attach the application to (wire from cloudflare-tunnel's state.id)
     hostname:
       type: string
-      description: 'Public hostname for the application (e.g., app.example.com)'
+      description: Public hostname for the application (e.g., app.example.com)
     service:
       type: string
-      description: 'Origin service URL for the application (e.g., http://localhost:8001)'
+      description: Origin service URL for the application (e.g., http://localhost:8001)
     zone_id:
       type: string
-      description: Zone ID for DNS record creation; alternatively provide zone_name
+      description: Zone ID for the CNAME record; alternatively give zone_name. Without either, no DNS record is made
     zone_name:
       type: string
-      description: Zone name for DNS record creation; used to resolve zone_id
+      description: Zone name for the CNAME record; looked up when zone_id is left out
     proxied:
       type: boolean
-      description: Whether the DNS record is proxied by Cloudflare
       default: true
+      description: Whether the DNS record is proxied by Cloudflare
     origin_request:
       type: object
-      additionalProperties:
-        description: Optional origin request settings for Cloudflare Tunnel
-      description: Optional origin request settings for Cloudflare Tunnel
+      additionalProperties: {}
+      description: Optional origin request settings for this hostname's ingress rule
     catch_all_service:
       type: string
-      description: Catch-all ingress service for unmatched requests
-      default: 'http_status:404'
+      default: http_status:404
+      description: Catch-all ingress service for unmatched requests, used when the tunnel has no catch-all rule yet
     required:
-      - account_id
       - tunnel_id
       - hostname
       - service
   state-schema:
     existing:
       type: boolean
-      description: Resource existed before this entity created it
+      description: 'Someone else made it and the definition adopts it: Monk never changes or deletes it'
+    account_id:
+      type: string
+      description: Account the resource lives in
     tunnel_id:
       type: string
-      description: Tunnel ID for the application
+      description: Tunnel whose ingress holds this application's rule
     hostname:
       type: string
       description: Application hostname
     zone_id:
       type: string
-      description: Zone ID for DNS record
+      description: Zone ID of the DNS record
     dns_record_id:
       type: string
       description: DNS record ID
     dns_record_existing:
       type: boolean
-      description: Whether the DNS record existed before creation
+      description: 'The DNS record was someone else''s and adopted: Monk never changes or deletes it'
     applied_hostname:
       type: string
-      description: Last applied hostname
+      description: Hostname of the ingress rule this entity put on the tunnel
     applied_zone_id:
       type: string
-      description: Last applied zone ID
+      description: Zone of the DNS record this entity made
     tunnel_domain:
       type: string
-      description: Tunnel domain for DNS content
+      description: Tunnel domain the CNAME points to
   lifecycle:
-    sync: <<< cloudflare-tunnel-application-sync.js
+    sync: <<< tunnel-application.ts
+    get-info: ""
   checks:
     readiness:
       period: 10
       initialDelay: 2
       attempts: 20
   requires:
+    - monkec/base
+    - monkec-ts/resilience
     - cli
     - cloudflare/cloudflare-base
