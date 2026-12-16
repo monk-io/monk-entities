@@ -1,8 +1,8 @@
 // R2 in the fake Cloudflare API: /accounts/:account/r2/buckets, their CORS
 // and lifecycle rules, r2.dev access, custom domains and usage. Buckets are
 // kept per jurisdiction (the cf-r2-jurisdiction header). See ../fake-cloudflare.ts.
-import { Request, json } from "monk/test";
-import { CFState, Route, store, newId, ok, fail } from "./core.ts";
+import { Request, Test, json, withJson } from "monk/test";
+import { API, CFState, Route, store, newId, ok, fail } from "./core.ts";
 
 export interface FakeBucket {
   name: string;
@@ -197,6 +197,61 @@ export function routes(st: CFState): Record<string, Route> {
       return ok({ domain: req.params.domain });
     },
   };
+}
+
+/**
+ * For tests replaying an R2 recording. A recording answers lookups by name
+ * (a bucket, a custom domain) in the order they were made, not by what
+ * exists: one made after a failed create would find what the recorded run
+ * had made by then. This answers them from what this run did: not found
+ * until a create went through (even one whose answer was lost), what it made
+ * after that, and a storage class change shows in later bucket lookups.
+ */
+export function trackR2Lookups(t: Test): void {
+  const env = (result: unknown) => json(200, { success: true, errors: [], messages: [], result });
+  const missing = (code: number, message: string) => json(404, { success: false, errors: [{ code, message }], messages: [], result: null });
+  const remember = (route: string, keep: (r: any) => void) =>
+    t.http.use(route, (req, next) => {
+      const resp = next();
+      try {
+        const r = JSON.parse(resp.body ?? "").result;
+        if (r) keep(r);
+      } catch (_e) {
+        // not a create answer
+      }
+      return resp;
+    });
+
+  let bucketMade: any;
+  let storageClass: string | undefined;
+  remember(`POST ${API}/accounts/:account/r2/buckets`, (r) => {
+    if (r.name) bucketMade = r;
+  });
+  t.http.use(`PATCH ${API}/accounts/:account/r2/buckets/:bucket`, (req, next) => {
+    storageClass = header(req, "cf-r2-storage-class") ?? storageClass;
+    return next();
+  });
+  t.http.use(`GET ${API}/accounts/:account/r2/buckets/:bucket`, (req, next) => {
+    if (!bucketMade) return missing(10006, "The specified bucket does not exist.");
+    const resp = next();
+    return withJson(resp.status === 404 ? env(bucketMade) : resp, (b) => {
+      if (storageClass && b?.result) b.result.storage_class = storageClass;
+    });
+  });
+
+  let domainMade: any;
+  remember(`POST ${API}/accounts/:account/r2/buckets/:bucket/domains/custom`, (r) => {
+    if (r.domain) domainMade = r;
+  });
+  t.http.use(`DELETE ${API}/accounts/:account/r2/buckets/:bucket/domains/custom/:domain`, (req, next) => {
+    domainMade = undefined;
+    return next();
+  });
+  t.http.use(`GET ${API}/accounts/:account/r2/buckets/:bucket/domains/custom/:domain`, (req, next) => {
+    if (!domainMade) return missing(10053, "Domain not found.");
+    const resp = next();
+    return resp.status === 404 ? env(domainMade) : resp;
+  });
 }
 
 function header(req: Request, name: string): string | undefined {
