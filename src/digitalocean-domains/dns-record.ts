@@ -46,8 +46,8 @@ export interface DnsRecordDefinition {
 
 export interface DnsRecordState extends PendingCreate {
     /**
-     * @description Whether the record is someone else's, adopted (adopt:
-     * true) (true, or unset). Such a record is not changed, and is left in
+     * @description True for a record someone else made, adopted (adopt:
+     * true); unset otherwise. Such a record is not changed, and is left in
      * place on delete.
      */
     existing?: boolean;
