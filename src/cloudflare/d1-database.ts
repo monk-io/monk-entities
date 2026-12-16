@@ -93,10 +93,8 @@ interface D1Usage {
  *
  * ## Binding it to a Worker
  * A Worker binds D1 with `[[d1_databases]] binding, database_name,
- * database_id` in wrangler.toml. `cloudflare/wrangler-deploy`'s
- * `bindings-json` has no D1 entry yet (it writes vars, r2, kv, queues and
- * durable_objects only), so bind it in a wrangler.toml the bundle carries,
- * or extend the runnable with
+ * database_id` in wrangler.toml; `cloudflare/wrangler-deploy` writes it from
+ * `bindings-json`:
  * `{"d1": [{"name": "DB", "database_name": "<state.name>", "database_id": "<state.id>"}]}`.
  *
  * ## Composing with Other Entities

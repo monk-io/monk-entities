@@ -8,12 +8,9 @@ namespace: cloudflare-d1-example
 #   monk do cloudflare-d1-example/db/get-info
 #   monk do cloudflare-d1-example/db/get-cost-estimate
 #
-# Binding it to a Worker: cloudflare/wrangler-deploy's bindings-json has no
-# D1 entry yet, so add to the wrangler.toml your bundle carries
-#   [[d1_databases]]
-#   binding = "DB"
-#   database_name = "my-app-db"
-#   database_id = "<state.id of this entity: monk describe cloudflare-d1-example/db>"
+# Binding it to a Worker: give cloudflare/wrangler-deploy
+#   bindings-json: '{"d1": [{"name": "DB", "database_name": "my-app-db", "database_id": "<state.id>"}]}'
+# with the ID from this entity's state (monk describe cloudflare-d1-example/db).
 
 db:
   defines: cloudflare/cloudflare-d1-database
