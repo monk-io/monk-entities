@@ -67,6 +67,7 @@ Use these skills for the full integration development pipeline:
 - **Offline tests**: every package should have `test/*.test.ts` (see `doc/entity-test.md`). Prefer a recorded live run (`t.recorded`) plus failure cases built on it with handlers; commit `test/faults.snap` from `--explore --update`. Pull requests type-check every package and run these tests.
 - **API failures**: use `monkec/resilience`, or `monkec-ts/resilience` in a `monk4_modules` package (`doc/resilience.md`). `HttpClient` throws on every non-2xx; read `httpFailure(e)?.status` instead of checking `response.ok`. Never retry a POST that may have gone through; create with `ensureCreated`, delete with `deleteIfExists`, retry with `retry` + `isRetryable`, and set `expectJson: true` for JSON APIs.
 - **Resources that exist already**: an entity refuses a resource it didn't create unless the definition sets `adopt: true`, and never changes or deletes an adopted one. Create with `ensureOwned` and the `OWNER_TAG` marker, guard `update()`/`delete()` with `leaveAdopted`, and register `adoptionContract` tests (`doc/resilience.md`). `CHECK_ONLY=1 ./build.sh` enforces it; packages not converted yet are in `scripts/adoption-pending.txt`, and a conversion removes its package.
+- **Monk 4 template syntax**: grant secrets with `permissions: {secrets: [...]}`, not the deprecated `permitted-secrets`, and read connections with `@name.state.field` / `@name.ip`, not `connection-target(...) entity-state get-member(...)`. `scripts/monk4-template-syntax.py` rewrites both; see `doc/monk4-templates.md`.
 - **Cloud grant on every instance**: Monk 4 gives an entity only the cloud access its own instance grants, so every example, README snippet and test stack instance of a cloud entity carries `permissions: {cloud: [aws]}` (a type's `permissions` is only a ceiling, and `defines:` copies nothing). `CHECK_ONLY=1 ./build.sh` checks the AWS packages.
 - **Cloud builtins** (aws/azure/gcp): use `aws.get()`/`.post()`/etc., NOT `.do()` — `.do()` throws on errors losing the response body
 - **Monk commands need `sudo` on Linux**; `monk run` needs `-l` flag
@@ -86,3 +87,4 @@ Use these skills for the full integration development pipeline:
 - `doc/testing.md` — YAML scenario tests against a Monk daemon
 - `doc/http-client.md` — HttpClient API
 - `doc/cost-estimation.md` — pricing API patterns per provider
+- `doc/monk4-templates.md` — porting templates to Monk 4: `permissions.secrets`, `@conn.state.x` ArrowScript, running test stacks
