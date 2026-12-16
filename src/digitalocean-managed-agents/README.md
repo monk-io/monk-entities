@@ -21,8 +21,14 @@ secret an entity reads or writes in its `permitted-secrets`.
 Every entity works the same way with what is already there and with failures:
 
 - A resource with the same name (or `server_ref`, or provider + display name)
-  that existed before is used, never changed (no PATCH/PUT), and left in place
-  on delete; `state.existing` is `true` for it.
+  that someone else made is refused, with an error that says to set
+  `adopt: true` or choose another name. With `adopt: true` it is used as it
+  is: never changed (no PATCH/PUT), and left in place on delete;
+  `state.existing` is `true` for it. None of these resources can carry an
+  owner marker (no tags, and their names, display names and descriptions are
+  the definition's), so ownership is told from state: a resource is the
+  entity's own only if its state records it, or a create whose answer was
+  lost made it (see the next point).
 - A create whose response is lost doesn't create twice: the entity looks the
   name up again and takes only one created since the create was sent. When
   the lists answer it isn't there, the create is sent once more, within the
@@ -36,8 +42,8 @@ Every entity works the same way with what is already there and with failures:
   meanwhile is applied by the next update. It is never taken for someone
   else's (but see "Assumptions to check").
 - An update finds a resource deleted outside Monk and creates it again. One
-  that was adopted is then forgotten: what the create makes is the entity's
-  own (and deleted with it), and what it finds is adopted again.
+  that was adopted is not: it was never the entity's, so the update leaves
+  it, and the readiness check says it is gone.
 - Changes the API can't apply are refused with an error that says what to do,
   rather than ignored.
 - Updates compare what they would send with what is there (or what was last
@@ -92,6 +98,7 @@ support-agent:
 | `manifest_yaml` | yes | Environment spec (YAML, flat or `v1alpha1` envelope). `${secret:<name>}` is replaced by that Monk secret's value, as a double-quoted YAML string, when sent. It must be a whole value on its own (`key: ${secret:x}` or `- ${secret:x}`); one in a quoted string, a block scalar, a flow collection or with other text is refused |
 | `insights_logs`, `insights_traces`, `insights_metrics` | no | Insights telemetry opt-in, sent beside the manifest |
 | `digest_key_secret_ref` | no | Secret holding the key secret digests are hashed with, so state holds no key; list it in `permitted-secrets` (see above). Without it the key is kept in state |
+| `adopt` | no | Use an active config of this name that someone else made, as it is (never revised or deleted); without it, such a config is refused |
 
 State: `config_id`, `config_name`, `content_hash`, `agentspec_schema_version`,
 `region`, `manifest_digest`, `digest_key`, `digest_key_secret`, `retired_config_ids`,
@@ -163,6 +170,7 @@ nightly-check:
 | `paused` | no | Pause the trigger (default `false`) |
 | `webhook_secret_ref` | no | Secret the webhook secret goes to (default `<name>-trigger-webhook-secret`) |
 | `digest_key_secret_ref` | no | Secret holding the key secret digests are hashed with, so state holds no key; list it in `permitted-secrets` (see above). Without it the key is kept in state |
+| `adopt` | no | Use a trigger of this name that someone else made, as it is (never changed or deleted; its webhook secret stays its owner's); without it, such a trigger is refused |
 
 State: `trigger_id`, `name`, `kind`, `status`, `session_mode`, `webhook_url`
 (the Payload URL for the external system), `webhook_provider`, `next_run_at`,
@@ -217,6 +225,7 @@ agent-base:
 | `name` | yes | Template name; can't change |
 | `base_template` | yes | `coding-base`, `coding-claude-code`, `coding-codex`, `coding-hermes`, `coding-opencode` or `langgraph` |
 | `source_oci_ref` | yes | The image to build from |
+| `adopt` | no | Use a template of this name that someone else made, as it is (never rebuilt or deleted); without it, such a template is refused |
 
 State: `template_id`, `name`, `status`, `base_template`, `source_oci_ref`,
 `create_sent`, `existing`.
@@ -259,6 +268,7 @@ docs-mcp:
 | `server_description` | no | Shown on the catalog card; can change |
 | `enabled_tools` | no | Tools to enable (names or slugs); all others are disabled. Unset leaves tools as they are |
 | `digest_key_secret_ref` | no | Secret holding the key secret digests are hashed with, so state holds no key; list it in `permitted-secrets` (see above). Without it the key is kept in state |
+| `adopt` | no | Use a server registered under this `server_ref` by someone else, as it is (never changed or deleted); without it, such a server is refused |
 
 State: `server_ref`, `endpoint`, `auth`, `sync_status`, `last_synced_at`,
 `tool_count`, `enabled_tools` (slugs), `resync_sent`, `setup_pending`,
@@ -305,6 +315,7 @@ support-tools:
 | `display_name` | no | Label; set at create, can't change |
 | `toolbelt_description` | no | Description; set at create, can't change |
 | `tools` | no | Catalog tool slugs, optionally pinned as `<slug>@<version>`; the toolbelt holds exactly these |
+| `adopt` | no | Use a toolbelt of this name that someone else made, as it is (never changed or deleted); without it, such a toolbelt is refused |
 
 State: `name`, `version`, `reference` (`toolbelt:<name>@<version>`, what a
 session's tools name), `tools`, `create_sent`, `existing`.
@@ -348,6 +359,7 @@ refused by DigitalOcean when the credential is created.
 | `reusable_by_team` | no | Share with the team; can't be undone |
 | `redirect_url` | no | OAuth redirect URI; can't change |
 | `digest_key_secret_ref` | no | Secret holding the key secret digests are hashed with, so state holds no key; list it in `permitted-secrets` (see above). Without it the key is kept in state |
+| `adopt` | no | Use a credential with this provider and display name that someone else made, as it is (never changed or deleted); without it, such a credential is refused |
 
 State: `id` (for a connection's `credential.team_credential.credential_id`),
 `provider`, `display_name`, `kind`, `status`, `scope`, `base_url`,
@@ -427,7 +439,9 @@ monk entity test --explore src/digitalocean-managed-agents
 
 `test/<entity>.test.ts` run against a fake of both APIs
 (`test/fake-do-managed-agents.ts`), answered in the spec's shapes, with
-helpers in `test/harness.ts` and `test/gateway.ts`. There is no recording
+helpers in `test/harness.ts` and `test/gateway.ts`; `test/adoption.test.ts`
+runs the adoption contract (`src/monkec/test/adoption.ts`) for every entity.
+There is no recording
 against real DigitalOcean yet. A failing secret write (a rotated webhook
 secret that can't be stored) can't be injected in the test harness, so that
 path has no test.
