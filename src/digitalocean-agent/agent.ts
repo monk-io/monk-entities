@@ -1,7 +1,7 @@
 import cli from "cli";
 import secret from "secret";
 import { action, Args, MonkEntity } from "monkec/base";
-import { ensureCreated, deleteIfExists, httpFailure } from "monkec/resilience";
+import { ensureCreated, ensureOwned, leaveAdopted, deleteIfExists, httpFailure } from "monkec/resilience";
 import { request, field, listAll, createOnce, findPending, clearPending, removeSecret, FindCreated, PendingCreate } from "monkec/digitalocean";
 import { byMarker, defaultProject, markerTag, resolveModel, short } from "./gen-ai.ts";
 
@@ -64,6 +64,11 @@ export interface DOAgentDefinition {
     wait_timeout_sec?: number;
     /** @description Deprecated and ignored */
     wait_interval_sec?: number;
+    /**
+     * @description Use an agent someone else made, as it is: the one agent
+     * with this name, never changed or deleted, and no API key made for it
+     */
+    adopt?: boolean;
 }
 
 export interface DOAgentState extends PendingCreate {
@@ -89,6 +94,8 @@ export interface DOAgentState extends PendingCreate {
     create_sent?: number;
     /** @description Unused here: the agent's settings are sent again by every update (part of the shared lost-create state) */
     pending_digest?: string;
+    /** @description Whether the agent was adopted (adopt: true): someone else's, never changed or deleted */
+    existing?: boolean;
     /** @description Whether create left settings, guardrails or the API key for the readiness check to finish */
     setup_pending?: boolean;
     /**
@@ -99,6 +106,13 @@ export interface DOAgentState extends PendingCreate {
 }
 
 const AGENTS = "/v2/gen-ai/agents";
+
+// Ownership: the agent's tags carry the marker tag monk:<path>:<random>
+// (markerTag in gen-ai.ts), not OWNER_TAG: DigitalOcean's tags are plain
+// strings of letters, numbers, colons, dashes and underscores. Agent names
+// aren't unique on DigitalOcean, so another agent with the same name is no
+// conflict: without adopt the entity makes its own, and finds only agents
+// with its marker; with adopt: true it uses the one agent with the name.
 
 function retrievalMethod(m: string): string {
     const v = m.trim().toUpperCase().replace(/-/g, "_");
@@ -333,20 +347,57 @@ export class Agent extends MonkEntity<DOAgentDefinition, DOAgentState> {
         return body;
     }
 
+    /**
+     * The agent adopt: true names: the one agent with the definition's name.
+     * Nothing without adopt (another agent with the same name is no
+     * conflict), or while a create whose answer was lost is unresolved
+     * (createOnce looks for that one by its marker).
+     */
+    private adoptable(): any {
+        if (!this.definition.adopt || this.state.create_sent != null) return undefined;
+        const name = this.definition.name;
+        const named = listAll(AGENTS, "agents").filter((a: any) => a.name === name);
+        if (named.length > 1) {
+            throw new Error(`${named.length} agents are named ${name}; adopt: true can't tell which one to use`);
+        }
+        return named[0];
+    }
+
     override create(): void {
-        const body = this.createBody();
-        // Found by the marker tag, an agent is this instance's own: nothing
-        // is adopted.
-        const made = createOnce(this.state, {
-            what: `agent ${this.definition.name}`,
-            ...this.lookup(),
-            adopt: false,
-            post: () => field(request("POST", AGENTS, body), "agent", "POST", AGENTS),
+        const what = `agent ${this.definition.name}`;
+        let pending = false;
+        const { resource, existing } = ensureOwned<any>({
+            what,
+            find: () => this.adoptable(),
+            create: () => {
+                const body = this.createBody();
+                // Found by the marker tag, an agent is this instance's own.
+                const made = createOnce(this.state, {
+                    what,
+                    ...this.lookup(),
+                    adopt: false,
+                    post: () => field(request("POST", AGENTS, body), "agent", "POST", AGENTS),
+                });
+                pending = made.pending;
+                return made.resource ?? {};
+            },
+            owner: this.marker(),
+            ownerOf: (a) => (Array.isArray(a.tags) ? a.tags : []).find((g: string) => g === this.marker()),
+            adopt: this.definition.adopt,
+            ownedBefore: !!this.state.id && !this.state.existing,
         });
         // Unknown yet whether a create whose answer was lost made the
         // agent: the readiness check looks for it.
-        if (made.pending) return;
-        this.created(made.resource);
+        if (pending) return;
+        if (existing) {
+            this.state.existing = true;
+            this.state.marker = undefined; // its tags are its owner's
+            this.remember(resource);
+            cli.output(`Adopted agent ${this.definition.name} (${this.state.id}); Monk won't change or delete it`);
+            return;
+        }
+        this.state.existing = undefined;
+        this.created(resource);
     }
 
     /** What follows once the agent exists. It doesn't throw: the state must be kept. */
@@ -379,6 +430,7 @@ export class Agent extends MonkEntity<DOAgentDefinition, DOAgentState> {
     }
 
     override update(): void {
+        if (leaveAdopted(this.state.existing, `agent ${this.definition.name}`, "update")) return;
         if (!this.state.id) {
             this.create();
             return;
@@ -482,7 +534,7 @@ export class Agent extends MonkEntity<DOAgentDefinition, DOAgentState> {
         }
         const name = this.secretName();
         const keys = `${AGENTS}/${this.state.id}/api_keys`;
-        const { resource, adopted } = ensureCreated({
+        const { resource, adopted } = ensureCreated({ // adoption: ok, a key on the entity's own agent, named for its secret
             find: () => listAll(keys, "api_key_infos").find((k: any) => k.name === name && !k.deleted_at),
             create: () => {
                 // Checked only when no key has the secret's name: one on this
@@ -599,6 +651,14 @@ export class Agent extends MonkEntity<DOAgentDefinition, DOAgentState> {
     }
 
     override delete(): void {
+        if (leaveAdopted(this.state.existing, `agent ${this.state.name ?? this.definition.name}`, "delete")) {
+            // Forgotten, not deleted, so checkDeleted is done.
+            this.state.id = undefined;
+            this.state.status = undefined;
+            this.state.endpoint = undefined;
+            this.state.existing = undefined;
+            return;
+        }
         const all = this.ownAgents();
         clearPending(this.state);
         if (!this.state.id && all.length > 0) {
@@ -661,7 +721,7 @@ export class Agent extends MonkEntity<DOAgentDefinition, DOAgentState> {
             clearPending(this.state);
         }
         if (!this.state.id) return false;
-        this.migrate();
+        if (!this.state.existing) this.migrate();
         let agent = this.getAgent(this.state.id);
         if (!agent) throw new Error(`agent ${this.state.id} not found`);
         this.remember(agent);
@@ -673,6 +733,8 @@ export class Agent extends MonkEntity<DOAgentDefinition, DOAgentState> {
             cli.output(`Agent ${this.state.id} is ${short(status, "STATUS_") ?? "not deployed yet"}`);
             return false;
         }
+        // An adopted agent is only read: its visibility, settings and keys are its owner's.
+        if (this.state.existing) return !!this.state.endpoint;
         const want = this.desiredVisibility();
         if (want && agent.deployment.visibility !== want) {
             const path = `${AGENTS}/${this.state.id}/deployment_visibility`;

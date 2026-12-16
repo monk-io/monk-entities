@@ -51,13 +51,15 @@ agent:
 | `visibility` | no | `public` or `private` (default: as DigitalOcean deploys it) |
 | `create_api_key` | no | Whether to make an endpoint API key (default `true`) |
 | `api_key_secret_ref` | no | Secret the API key is written to (default `<name>-agent-api-key`); list it in `permitted-secrets` |
+| `adopt` | no | Use an agent someone else made, as it is: the one agent with this `name` (default `false`) |
 
 `public_endpoint` and `publish` still work and mean `visibility: public`.
 `wait_ready`, `wait_timeout_sec` and `wait_interval_sec` are ignored: the
 readiness check waits for the deployment.
 
 State: `id`, `name`, `status` (e.g. `deploying`, `running`), `endpoint`,
-`visibility`, `model_uuid`, `api_key_uuid`, `api_key_secret`.
+`visibility`, `model_uuid`, `api_key_uuid`, `api_key_secret`, `existing`,
+and `endpoint_api_key` while `api_key_secret_ref` isn't set.
 
 The agent is ready when its deployment is running; the readiness check then
 sets the endpoint visibility, and finishes what create couldn't (settings,
@@ -74,8 +76,18 @@ sent again, with the same tag. When they can't answer, create doesn't fail
 (that would lose the tag): it keeps the tag, and the readiness check looks for
 the agent by it. The readiness check never sends a create; an update sends it
 again if the agent is never listed. Delete deletes every agent with the tag
-(a create sent again while the listings lag may have made two). Another agent
-with the same name is left alone.
+(a create sent again while the listings lag may have made two).
+
+The tag is the agent's owner marker. DigitalOcean doesn't keep agent names
+unique, so another agent with the same name is no conflict: without `adopt`
+it is left alone, and the entity makes its own. With `adopt: true` the entity
+uses the one agent with its `name` (it fails if there are several, and makes
+its own if there is none): `existing` is true in state, the readiness check
+only reads it (status and endpoint), and create, update and delete never
+change, tag or delete it; no API key is made for it, so `endpoint_api_key`
+and `api_key_secret` stay empty. Agents made by older versions of the entity
+(no tag, `existing: false` in state) stay the entity's own; the next update
+adds the tag.
 
 An update of an agent that was deleted outside Monk creates it again, with a
 new API key written to the same secret.

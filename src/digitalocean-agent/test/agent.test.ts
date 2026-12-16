@@ -500,3 +500,60 @@ test("an agent on a model DigitalOcean no longer offers is updated, keeping its 
     a.redefine({ ...a.definition, model_id: "no-such-model" });
     expect(() => a.update()).toThrow(/no agent model no-such-model/);
 }, { explore: false }); // the lifecycle test explores update
+
+/** The requests that change something on DigitalOcean. */
+function writes(t: Test): string[] {
+    return t.http.requests().filter((r) => !r.startsWith("GET "));
+}
+
+test("adoption: an agent someone else made is used as it is with adopt: true", (t) => {
+    const api = fake(t);
+    const other = addAgent(api.state, { name: "weather-agent", instruction: "theirs", tags: ["their-tag"] });
+    const a = agent(t, { adopt: true, visibility: "public", temperature: 0.1, guardrail_uuids: ["g-1"] });
+    a.create();
+    expect(a.state.existing).toBe(true);
+    expect(a.state.id).toBe(other.uuid);
+    a.waitReady();
+    expect(a.state.endpoint).toContain("agents.do-ai.run");
+    a.redefine({ ...a.definition, instruction: "be brief" });
+    a.update();
+    a.waitDeleted();
+    expect(writes(t)).toEqual([]);
+    expect(live(api.state).map((x) => x.uuid)).toEqual([other.uuid]);
+    expect(other.instruction).toBe("theirs");
+    expect(other.tags).toEqual(["their-tag"]);
+    expect(other.deployment.visibility).toBe("VISIBILITY_PRIVATE");
+    expect(api.state.keys.get(other.uuid)).toHaveLength(0);
+    expect(a.state.endpoint_api_key ?? undefined).toBe(undefined);
+}, { explore: false }); // pins down that nothing is written; the lifecycle test explores create
+
+test("adoption: adopt: true with no agent of that name makes the entity's own", (t) => {
+    const api = fake(t);
+    const a = agent(t, { adopt: true });
+    a.create();
+    expect(a.state.existing ?? false).toBe(false);
+    a.waitReady();
+    expect(api.state.keys.get(a.state.id!)).toHaveLength(1);
+    a.waitDeleted();
+    expect(api.state.agents.size).toBe(0);
+}, { explore: false }); // same requests as the lifecycle test, which is explored
+
+test("adoption: adopt: true refuses to pick among agents with the same name", (t) => {
+    const api = fake(t);
+    addAgent(api.state, { name: "weather-agent" });
+    addAgent(api.state, { name: "weather-agent" });
+    expect(() => agent(t, { adopt: true }).create()).toThrow(/2 agents are named weather-agent/);
+    expect(writes(t)).toEqual([]);
+}, { explore: false }); // checks an error message, which faults change
+
+test("adoption: an agent whose create answer was lost is the entity's, not adopted", (t) => {
+    const api = fake(t);
+    api.fault("POST /gen-ai/agents", "lost", { times: 1 });
+    const a = agent(t, { adopt: true });
+    a.create();
+    a.waitReady();
+    expect(a.state.existing ?? false).toBe(false);
+    expect(live(api.state)).toHaveLength(1);
+    a.waitDeleted();
+    expect(api.state.agents.size).toBe(0);
+}, { explore: false }); // the test makes its own fault
