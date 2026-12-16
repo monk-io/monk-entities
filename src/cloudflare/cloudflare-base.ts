@@ -277,20 +277,6 @@ export abstract class CloudflareEntity<
     return zone.id;
   }
 
-  // LEGACY (removed once every entity is converted): the old base's API.
-  /** @deprecated use call() */
-  protected request<T = any>(method: Method, path: string, body?: any, headers?: Record<string, string>): T {
-    return this.envelope<any>(method, path, body, { headers }) as unknown as T;
-  }
-  /** @deprecated use findZone() */
-  protected findZoneByName(name: string): { id: string; status?: string } | null {
-    return this.findZone(name) ?? null;
-  }
-  /** @deprecated use fullName() */
-  protected canonicalizeHostname(raw: string, zoneName?: string): string {
-    return this.fullName(raw, zoneName);
-  }
-
   /** A record or hostname name as Cloudflare stores it: "@" and bare labels made full. */
   protected fullName(raw: string, zoneName?: string): string {
     if (raw === "@" && zoneName) return zoneName;
