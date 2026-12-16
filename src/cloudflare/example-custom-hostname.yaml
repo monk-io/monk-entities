@@ -1,29 +1,35 @@
 namespace: cloudflare-saas-example
 
-# Cloudflare for SaaS / Custom Hostnames example.
+# Cloudflare for SaaS / custom hostnames example.
 #
 # Prerequisites:
-#   - The fallback zone (e.g. cf.bloccarbon.com) is registered in your CF
-#     account and the "SSL for SaaS" feature is enabled on it.
-#   - Your API token has `SSL and Certificates: Edit` on the zone.
-#   - Tenant DNS (carbon.acme.com) CNAMEs to your fallback zone so ACME
-#     validation can complete after Monk has provisioned the hostname.
+#   - The SaaS zone (e.g. saas.example.com) is in your Cloudflare account,
+#     with Cloudflare for SaaS available on it (the first 100 custom
+#     hostnames per zone are free; $0.10 a month each after that).
+#   - Your API token has SSL and Certificates:Edit (and DNS:Edit for the
+#     origin record) on the zone.
+#   - Tenant DNS (shop.customer.com) CNAMEs to your SaaS zone, so certificate
+#     validation can complete after Monk has added the hostname.
 
+# A zone you already have: adopt: true uses it as it is.
 zone:
   defines: cloudflare/cloudflare-dns-zone
-  name: cf.bloccarbon.com
+  name: saas.example.com
+  adopt: true
   permitted-secrets:
     cloudflare-api-token: true
   services:
     data:
       protocol: custom
 
-# Set once per environment. All custom hostnames default-route to this
-# origin unless they override with custom_origin_server.
-fallback-origin:
-  defines: cloudflare/cloudflare-custom-hostname-fallback-origin
+# The fallback origin must be a proxied A, AAAA or CNAME record in the zone.
+origin-record:
+  defines: cloudflare/cloudflare-dns-record
   zone_id: <- connection-target("zone") entity-state get-member("id")
-  origin: proxy.bloccarbon.com
+  name: proxy
+  record_type: A
+  content: 192.0.2.10
+  proxied: true
   permitted-secrets:
     cloudflare-api-token: true
   connections:
@@ -36,14 +42,32 @@ fallback-origin:
         - cloudflare-saas-example/zone
       timeout: 60
 
-# Per-tenant vanity hostname. ssl_status will sit at pending_validation
-# until the tenant's CNAME is in place, at which point Cloudflare drives
-# ACME issuance to completion. Use the `trigger-revalidation` action to
-# force a recheck after the tenant updates DNS.
+# One per zone: where every custom hostname without its own origin goes.
+# A fallback origin already set by someone else is refused unless adopt: true.
+fallback-origin:
+  defines: cloudflare/cloudflare-custom-hostname-fallback-origin
+  zone_id: <- connection-target("zone") entity-state get-member("id")
+  origin: proxy.saas.example.com
+  permitted-secrets:
+    cloudflare-api-token: true
+  connections:
+    zone:
+      runnable: cloudflare-saas-example/zone
+      service: data
+  depends:
+    wait-for:
+      runnables:
+        - cloudflare-saas-example/origin-record
+      timeout: 60
+
+# A tenant's vanity hostname. ssl_status stays pending_validation until the
+# tenant's CNAME is in place; then Cloudflare issues the certificate. Run
+# the trigger-revalidation action to make it check again after the tenant
+# changes DNS.
 tenant-hostname:
   defines: cloudflare/cloudflare-custom-hostname
   zone_id: <- connection-target("zone") entity-state get-member("id")
-  hostname: carbon.acme.com
+  hostname: shop.customer.com
   ssl_method: http
   ssl_type: dv
   ssl_settings:
@@ -60,3 +84,11 @@ tenant-hostname:
       runnables:
         - cloudflare-saas-example/fallback-origin
       timeout: 60
+
+stack:
+  defines: group
+  members:
+    - cloudflare-saas-example/zone
+    - cloudflare-saas-example/origin-record
+    - cloudflare-saas-example/fallback-origin
+    - cloudflare-saas-example/tenant-hostname
