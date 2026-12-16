@@ -1,7 +1,6 @@
 // Workers KV in the fake Cloudflare API (see ../fake-cloudflare.ts):
-// /accounts/:account/storage/kv/namespaces and their keys. Also the GraphQL
-// analytics endpoint the cost actions read (KV and D1 share it): it answers
-// with what setAnalytics() planted, nothing used by default.
+// /accounts/:account/storage/kv/namespaces and their keys. Analytics for
+// cost actions are in analytics.ts (setAnalytics is re-exported here).
 import { Request, json, text } from "monk/test";
 import { CFState, Route, store, newId, ok, fail, paged } from "./core.ts";
 
@@ -24,10 +23,7 @@ export function addNamespace(st: CFState, title: string): FakeNamespace {
   return ns;
 }
 
-/** What the GraphQL analytics API answers for the account (its viewer.accounts[0]). */
-export function setAnalytics(st: CFState, account: Record<string, unknown>): void {
-  store(st, "graphql").set("account", account);
-}
+export { setAnalytics } from "./analytics.ts";
 
 /** The key a values/<key> request names: the rest of the path, URL-encoded (it may hold "/"). */
 function keyOf(req: Request): string {
@@ -106,10 +102,6 @@ export function routes(st: CFState): Record<string, Route> {
       ns.keys.delete(keyOf(req));
       st.changes.push(`DELETE kv_value ${ns.title}`);
       return ok(null);
-    },
-    "POST /graphql": (_req: Request) => {
-      const account = store(st, "graphql").get("account") ?? {};
-      return json(200, { data: { viewer: { accounts: [account] } }, errors: null });
     },
   };
 }

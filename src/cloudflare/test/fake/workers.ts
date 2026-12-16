@@ -1,7 +1,7 @@
 // Workers in the fake Cloudflare API (see ../fake-cloudflare.ts): scripts
 // (multipart upload, settings, tags), their schedules and secrets, the
-// account's workers.dev subdomain, zone routes, custom domains, and the
-// analytics (GraphQL) query cost estimates send.
+// account's workers.dev subdomain, zone routes and custom domains. Per-script
+// usage for cost estimates is planted in usage() and served by analytics.ts.
 import { Request, json, text } from "monk/test";
 import { CFState, Route, store, newId, ok, fail, paged, zoneOf } from "./core.ts";
 
@@ -261,13 +261,6 @@ export function routes(st: CFState): Record<string, Route> {
       domains(st).delete(d.id);
       st.changes.push(`DELETE domain ${d.hostname}`);
       return text(204, "");
-    },
-
-    "POST /graphql": (req) => {
-      const b = req.json() as { variables?: { s?: string } };
-      const u = usage(st).get(b.variables?.s ?? "");
-      const rows = u ? [{ sum: u }] : [];
-      return json(200, { data: { viewer: { accounts: [{ workersInvocationsAdaptive: rows }] } }, errors: null });
     },
   };
 }

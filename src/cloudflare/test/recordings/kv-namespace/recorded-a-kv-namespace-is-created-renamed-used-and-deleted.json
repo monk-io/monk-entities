@@ -8,13 +8,7 @@
       "response": {
         "errors": [],
         "messages": [],
-        "result": [
-          {
-            "id": "f2692f4679014e8d8f08169386249191",
-            "supports_url_encoding": true,
-            "title": "platform_uptime"
-          }
-        ],
+        "result": [],
         "result_info": {
           "count": 1,
           "page": 1,
@@ -26,7 +20,7 @@
       },
       "status": 200,
       "step": "cloudflare-kv-namespace-1 create",
-      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/storage/kv/namespaces?per_page=100\u0026page=1"
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/storage/kv/namespaces?per_page=100&page=1"
     },
     {
       "body": {

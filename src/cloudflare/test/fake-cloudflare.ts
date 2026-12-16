@@ -18,6 +18,7 @@ import { routes as tunnelsRoutes } from "./fake/tunnels.ts";
 import { routes as kvRoutes } from "./fake/kv.ts";
 import { routes as d1Routes } from "./fake/d1.ts";
 import { routes as hyperdriveRoutes } from "./fake/hyperdrive.ts";
+import { routes as analyticsRoutes } from "./fake/analytics.ts";
 
 export * from "./fake/core.ts";
 
@@ -32,6 +33,7 @@ const AREAS: Array<(st: CFState) => Record<string, Route>> = [
   kvRoutes,
   d1Routes,
   hyperdriveRoutes,
+  analyticsRoutes,
 ];
 
 export const cloudflare = fakeApi<CFState>(API, () => {
