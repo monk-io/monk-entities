@@ -106,13 +106,6 @@ export function isAdopted(state: { created?: boolean | null }): boolean {
     return state.created === false;
 }
 
-/** What createOwned found or made. */
-export interface OwnedCreate<T> {
-    made: Created<T>;
-    /** Someone else's, adopted (adopt: true): never changed or deleted. */
-    existing: boolean;
-}
-
 /**
  * createOnce under the adoption rule (ensureOwned): a resource found before
  * any create is sent is someone else's, refused unless rule.adopt (or
@@ -123,7 +116,10 @@ export function createOwned<T>(
     state: PendingCreate,
     spec: CreateOnce<T>,
     rule: { owner: string; adopt?: boolean; ownedBefore?: boolean },
-): OwnedCreate<T> {
+): { made: Created<T>; existing: boolean } {
+    // The result's type is written out here: monkec refuses generic
+    // interfaces and type aliases in an entity's file. existing: someone
+    // else's resource, adopted (adopt: true), never changed or deleted.
     const create = () => createOnce(state, { ...spec, adopt: false });
     if (state.create_sent != null) return { made: create(), existing: false };
     const { resource, existing } = ensureOwned<Created<T>>({
@@ -268,10 +264,10 @@ export class SpacesBucket extends DOSpacesS3Entity<SpacesBucketDefinition, Space
             this.create();
             return;
         }
-        if (this.state.bucket_name !== this.getBucketName()) {
+        if (this.state.bucket_name !== bucketName) {
             // Settings would go to a Space this entity didn't make, and the
             // old one would be left behind.
-            throw new Error(`A Space can't be renamed (${this.state.bucket_name} to ${this.getBucketName()}); ` +
+            throw new Error(`A Space can't be renamed (${this.state.bucket_name} to ${bucketName}); ` +
                 `delete this entity and make a new one`);
         }
         if (this.state.region && this.state.region !== this.definition.region) {
