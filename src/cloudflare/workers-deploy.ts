@@ -20,6 +20,12 @@ export const WORK_DIR = "/tmp/monk-work";
 export const TOML_PATH = "/tmp/monk-config/wrangler.toml";
 /** wrangler's ND-JSON output file (WRANGLER_OUTPUT_FILE_PATH), read back when the task ends. */
 export const OUTPUT_PATH = "/tmp/monk-out/wrangler-output.ndjson";
+/**
+ * The API token, as a file the script reads and deletes before anything
+ * else runs: never in the task's environment, which build_command (npm ci,
+ * a dependency's install script) could read from its own or /proc/1/environ.
+ */
+export const TOKEN_PATH = "/tmp/monk-secret/cloudflare-api-token";
 
 /** Task names: deploy-<hash of the inputs>, so a run says which inputs it deploys. */
 export const TASK_PREFIX = "deploy-";
@@ -254,6 +260,12 @@ export function wranglerToml(c: WranglerConfig): string {
  */
 const SCRIPT = `set -eu
 export HOME=/tmp/monk-home npm_config_cache=/tmp/monk-npm npm_config_update_notifier=false npm_config_fund=false WRANGLER_SEND_METRICS=false WRANGLER_HIDE_BANNER=true
+token="$(cat "${TOKEN_PATH}")"
+rm -f "${TOKEN_PATH}" 2>/dev/null || true
+if [ -e "${TOKEN_PATH}" ] && [ -n "\${BUILD_COMMAND:-}" ]; then
+  echo "the API token file can't be removed, so build_command would see it; not running it" >&2
+  exit 1
+fi
 mkdir -p "$HOME" /tmp/monk-out "${WORK_DIR}"
 cp -R "${SRC_DIR}/." "${WORK_DIR}/"
 cd "${WORK_DIR}"
@@ -265,7 +277,7 @@ if [ -n "\${BUILD_COMMAND:-}" ]; then
   sh -c "$BUILD_COMMAND"
 fi
 echo "deploying $WORKER_NAME with wrangler $WRANGLER_VERSION"
-WRANGLER_OUTPUT_FILE_PATH="${OUTPUT_PATH}" npx --yes "wrangler@$WRANGLER_VERSION" deploy
+CLOUDFLARE_API_TOKEN="$token" WRANGLER_OUTPUT_FILE_PATH="${OUTPUT_PATH}" npx --yes "wrangler@$WRANGLER_VERSION" deploy
 `;
 
 export interface SpecInput {
@@ -298,7 +310,6 @@ export function deploySpec(i: SpecInput): any {
   const ref = blobRef(i.source_blob);
   if (!ref) throw new Error("source_blob is required: the blob with the Worker's source or bundle");
   const env: Record<string, string> = {
-    CLOUDFLARE_API_TOKEN: i.token,
     CLOUDFLARE_ACCOUNT_ID: i.account_id,
     WORKER_NAME: i.config.script_name,
     DEPLOY_DIR: deployDir(i.deploy_dir),
@@ -310,7 +321,7 @@ export function deploySpec(i: SpecInput): any {
     entrypoint: ["sh", "-c"],
     command: [SCRIPT],
     env,
-    files: { [TOML_PATH]: wranglerToml(i.config) },
+    files: { [TOML_PATH]: wranglerToml(i.config), [TOKEN_PATH]: i.token },
     blobs: { [SRC_DIR]: ref },
     outputs: [OUTPUT_PATH],
     timeout: 1200,
