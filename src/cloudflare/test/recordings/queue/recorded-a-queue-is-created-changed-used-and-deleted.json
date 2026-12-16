@@ -1,0 +1,325 @@
+{
+  "interactions": [
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": null,
+        "messages": null,
+        "result": [
+          {
+            "consumers": [
+              {
+                "consumer_id": "a1dbd09c14ec42c395c60a777cafebb2",
+                "dead_letter_queue": "grove-events-dlq",
+                "script": "grove",
+                "settings": {
+                  "batch_size": 10,
+                  "max_retries": 5,
+                  "max_wait_time_ms": 1000,
+                  "retry_delay": 0
+                },
+                "type": "worker"
+              }
+            ],
+            "consumers_total_count": 1,
+            "created_on": "2026-11-28T16:38:39.102807Z",
+            "modified_on": "2026-11-28T16:38:39.102807Z",
+            "producers": [
+              {
+                "script": "grove",
+                "type": "worker"
+              }
+            ],
+            "producers_total_count": 1,
+            "queue_id": "e60705a2b8c1450689c710eee4fa4df0",
+            "queue_name": "grove-events",
+            "settings": {
+              "delivery_delay": 0,
+              "message_retention_period": 345600
+            }
+          },
+          {
+            "consumers": [],
+            "consumers_total_count": 0,
+            "created_on": "2026-11-28T16:38:41.672721Z",
+            "modified_on": "2026-11-28T16:38:41.672721Z",
+            "producers": [],
+            "producers_total_count": 0,
+            "queue_id": "8d24a806801643e6bbd1742396d00ddf",
+            "queue_name": "grove-events-dlq",
+            "settings": {
+              "delivery_delay": 0,
+              "message_retention_period": 345600
+            }
+          }
+        ],
+        "result_info": {
+          "count": 2,
+          "page": 1,
+          "per_page": 50,
+          "total_count": 2,
+          "total_pages": 1
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-queue-1 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/queues?per_page=50\u0026page=1"
+    },
+    {
+      "body": {
+        "queue_name": "monk-test-queue",
+        "settings": {
+          "message_retention_period": 86400
+        }
+      },
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "POST",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "created_on": "2026-12-16T01:21:16.844829Z",
+          "modified_on": "2026-12-16T01:21:16.844829Z",
+          "queue_id": "e7e3851e857b4c85b62dc67dce96b6b7",
+          "queue_name": "monk-test-queue",
+          "settings": {
+            "delivery_delay": 0,
+            "message_retention_period": 86400
+          }
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-queue-1 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/queues"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "consumers": [],
+          "consumers_total_count": 0,
+          "created_on": "2026-12-16T01:21:16.844829Z",
+          "modified_on": "2026-12-16T01:21:16.844829Z",
+          "producers": [],
+          "producers_total_count": 0,
+          "queue_id": "e7e3851e857b4c85b62dc67dce96b6b7",
+          "queue_name": "monk-test-queue",
+          "settings": {
+            "delivery_delay": 0,
+            "message_retention_period": 86400
+          }
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-queue-1 check-readiness",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/queues/e7e3851e857b4c85b62dc67dce96b6b7"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "consumers": [],
+          "consumers_total_count": 0,
+          "created_on": "2026-12-16T01:21:16.844829Z",
+          "modified_on": "2026-12-16T01:21:16.844829Z",
+          "producers": [],
+          "producers_total_count": 0,
+          "queue_id": "e7e3851e857b4c85b62dc67dce96b6b7",
+          "queue_name": "monk-test-queue",
+          "settings": {
+            "delivery_delay": 0,
+            "message_retention_period": 86400
+          }
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-queue-1 update",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/queues/e7e3851e857b4c85b62dc67dce96b6b7"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "consumers": [],
+          "consumers_total_count": 0,
+          "created_on": "2026-12-16T01:21:16.844829Z",
+          "modified_on": "2026-12-16T01:21:16.844829Z",
+          "producers": [],
+          "producers_total_count": 0,
+          "queue_id": "e7e3851e857b4c85b62dc67dce96b6b7",
+          "queue_name": "monk-test-queue",
+          "settings": {
+            "delivery_delay": 0,
+            "message_retention_period": 86400
+          }
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-queue-1 update",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/queues/e7e3851e857b4c85b62dc67dce96b6b7"
+    },
+    {
+      "body": {
+        "queue_name": "monk-test-queue",
+        "settings": {
+          "delivery_delay": 5,
+          "delivery_paused": false,
+          "message_retention_period": 7200
+        }
+      },
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "PUT",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "created_on": "2026-12-16T01:21:16.844829Z",
+          "modified_on": "2026-12-16T01:21:19.992434Z",
+          "queue_id": "e7e3851e857b4c85b62dc67dce96b6b7",
+          "queue_name": "monk-test-queue",
+          "settings": {
+            "delivery_delay": 5,
+            "delivery_paused": false,
+            "message_retention_period": 7200
+          }
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-queue-1 update",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/queues/e7e3851e857b4c85b62dc67dce96b6b7"
+    },
+    {
+      "body": {
+        "body": "hello from monk",
+        "content_type": "text"
+      },
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "POST",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "metadata": {
+            "metrics": {
+              "backlog_bytes": 15,
+              "backlog_count": 1,
+              "oldest_message_timestamp_ms": 0
+            }
+          }
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-queue-1 send-message",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/queues/e7e3851e857b4c85b62dc67dce96b6b7/messages"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "consumers": [],
+          "consumers_total_count": 0,
+          "created_on": "2026-12-16T01:21:16.844829Z",
+          "modified_on": "2026-12-16T01:21:19.992434Z",
+          "producers": [],
+          "producers_total_count": 0,
+          "queue_id": "e7e3851e857b4c85b62dc67dce96b6b7",
+          "queue_name": "monk-test-queue",
+          "settings": {
+            "delivery_delay": 5,
+            "delivery_paused": false,
+            "message_retention_period": 7200
+          }
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-queue-1 get-info",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/queues/e7e3851e857b4c85b62dc67dce96b6b7"
+    },
+    {
+      "body": {
+        "query": "query($a:String!,$q:String!,$s:Time!,$e:Time!){viewer{accounts(filter:{accountTag:$a}){queueMessageOperationsAdaptiveGroups(limit:100,filter:{queueId:$q,datetime_geq:$s,datetime_leq:$e}){sum{billableOperations} dimensions{actionType}}}}}",
+        "variables": {
+          "a": "0123456789abcdef0123456789abcdef",
+          "e": "2026-12-16T01:21:21.076Z",
+          "q": "e7e3851e857b4c85b62dc67dce96b6b7",
+          "s": "2026-11-16T01:21:21.076Z"
+        }
+      },
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "POST",
+      "response": {
+        "data": {
+          "viewer": {
+            "accounts": [
+              {
+                "queueMessageOperationsAdaptiveGroups": []
+              }
+            ]
+          }
+        },
+        "errors": null
+      },
+      "status": 200,
+      "step": "cloudflare-queue-1 costs",
+      "url": "https://api.cloudflare.com/client/v4/graphql"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "DELETE",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": null,
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-queue-1 purge",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/queues/e7e3851e857b4c85b62dc67dce96b6b7"
+    }
+  ],
+  "recorded": "2026-12-16T01:21:15Z",
+  "vars": {
+    "CLOUDFLARE_ACCOUNT_ID": "0123456789abcdef0123456789abcdef"
+  }
+}
