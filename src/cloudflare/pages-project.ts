@@ -1,42 +1,35 @@
 import { action } from "monkec/base";
+import { ensureOwned, leaveAdopted } from "monkec-ts/resilience";
 import cli from "cli";
-import {
-  CloudflareEntity,
-  type CloudflareEntityDefinition,
-  type CloudflareEntityState,
-} from "./cloudflare-base.ts";
+import { CloudflareEntity, type CloudflareEntityDefinition, type CloudflareEntityState } from "./cloudflare-base.ts";
+
+// ownership: state-only, Pages projects have no tags, metadata or free-text field to hold a marker
 
 /**
  * Definition interface for a Cloudflare Pages project (direct-upload type).
- * Reserves the project by name in the given account. Site code upload is
+ * Reserves the project by name in the account. Site code upload is
  * owned by the `cloudflare/wrangler-pages-deploy` runnable, not this entity.
  * @see https://developers.cloudflare.com/api/resources/pages/subresources/projects/methods/create/
  * @interface CloudflarePagesProjectDefinition
  */
 export interface CloudflarePagesProjectDefinition extends CloudflareEntityDefinition {
-  /** @description Cloudflare account ID that owns the project */
-  account_id: string;
-  /** @description Pages project name (3-58 chars, lowercase alphanumerics + dashes). Canonical identifier. */
+  /** @description Pages project name (lowercase letters, digits and dashes); its identifier */
   name: string;
   /**
-   * @description Production branch name; surfaces in the dashboard and
-   * controls which deploys are "production". Defaults to `main`.
+   * @description Production branch name; deploys to it are "production"
    * @default main
    */
   production_branch?: string;
   /**
-   * @description Plain (non-secret) environment variables to apply to the
-   * production deployment config. Map of name → value. Secrets should be
-   * pushed via wrangler at deploy time, not stored here.
+   * @description Plain (non-secret) environment variables of the production
+   * deployments, name to value. Secrets are pushed with wrangler at deploy
+   * time, not stored here.
    */
   production_env_vars?: Record<string, string>;
-  /**
-   * @description Plain (non-secret) environment variables to apply to the
-   * preview deployment config. Map of name → value.
-   */
+  /** @description Plain (non-secret) environment variables of the preview deployments, name to value */
   preview_env_vars?: Record<string, string>;
   /**
-   * @description If true, delete() destroys the project. Default false (no-op).
+   * @description If true, deleting the entity deletes the project (and its deployments); by default the project is left in place
    * @default false
    */
   allow_destructive_delete?: boolean;
@@ -47,132 +40,141 @@ export interface CloudflarePagesProjectDefinition extends CloudflareEntityDefini
  * @interface CloudflarePagesProjectState
  */
 export interface CloudflarePagesProjectState extends CloudflareEntityState {
-  /** @description Project name; canonical identifier (mirrors definition.name) */
+  /** @description Project name; its identifier (wrangler-pages-deploy's project-name) */
   id?: string;
   /** @description Cloudflare-assigned subdomain, e.g. `my-app.pages.dev` */
   subdomain?: string;
-  /** @description Active production branch reported by Cloudflare */
+  /** @description Production branch reported by Cloudflare */
   production_branch?: string;
-  /** @description ISO-8601 timestamp the project was created */
+  /** @description When the project was created (ISO-8601) */
   created_on?: string;
-  /** @description Custom domains currently bound to the project (managed separately by pages-domain) */
+  /** @description Custom domains bound to the project (managed by cloudflare-pages-domain) */
   domains?: string[];
   /** @description ID of the latest deployment, if any */
   latest_deployment_id?: string;
 }
 
+type EnvVars = Record<string, { type?: string; value?: string } | null>;
+
+interface PagesProject {
+  id?: string;
+  name: string;
+  subdomain?: string;
+  production_branch?: string;
+  created_on?: string;
+  domains?: string[];
+  latest_deployment?: { id?: string } | null;
+  deployment_configs?: {
+    production?: { env_vars?: EnvVars | null };
+    preview?: { env_vars?: EnvVars | null };
+  };
+}
+
 /**
  * @description Cloudflare Pages Project entity (direct-upload type).
  *
- * Reserves a Pages project as a Cloudflare resource. Detects-then-creates:
- * if a project with the given name exists, it is adopted; if not, a new
- * direct-upload project is created so other resources (custom domains,
- * deployments) can reference it. Site content is uploaded by the
- * `cloudflare/wrangler-pages-deploy` runnable.
+ * Makes a direct-upload Pages project that custom domains
+ * (`cloudflare-pages-domain`) and deployments refer to. Site content is
+ * uploaded by the `cloudflare/wrangler-pages-deploy` runnable. The
+ * definition's production branch and plain environment variables are put
+ * back when they're changed outside Monk; variables the definition doesn't
+ * name are left alone.
+ *
+ * A project of the same name that this entity didn't make is refused unless
+ * `adopt: true`; an adopted project is never changed or deleted.
  *
  * ## Secrets
- * - Reads: `secret_ref` (defaults to `cloudflare-api-token`) — needs
- *   `Cloudflare Pages: Edit` scope on the account.
+ * - Reads: `secret_ref` (default `cloudflare-api-token`) - needs Cloudflare Pages:Edit on the account
  *
  * ## State Fields for Composition
- * - `state.id` — project name; pass to wrangler-pages-deploy as `project-name`
- *   and to `pages-domain` as `project_name`.
- * - `state.subdomain` — the `<name>.pages.dev` URL.
+ * - `state.id` - project name; pass to wrangler-pages-deploy as `project-name`
+ *   and to `cloudflare-pages-domain` as `project_name`
+ * - `state.subdomain` - the `<name>.pages.dev` host
  *
  * ## Delete posture
- * Like `r2-bucket` and `workers-script`: delete is a no-op unless
- * `allow_destructive_delete: true` is set or the `force-delete` action is
- * invoked. Adopted projects (`state.existing = true`) are never deleted.
+ * Like `r2-bucket` and `workers-script`: deleting the entity leaves the
+ * project in place unless `allow_destructive_delete: true` is set or the
+ * `force-delete` action is run. A project left in place this way is no
+ * longer known to Monk: a new entity of the same name needs `adopt: true`.
+ * Adopted projects are never deleted.
  *
  * ## Actions
- * - `get-info` — fetch project record
- * - `list-deployments` — list recent deployments
- * - `force-delete` — explicit destructive delete; refuses adopted projects
+ * - `get-info` - the project as Cloudflare has it
+ * - `list-deployments` - recent deployments
+ * - `force-delete` - deletes the project (refuses adopted projects)
  */
-export class CloudflarePagesProject extends CloudflareEntity<
-  CloudflarePagesProjectDefinition,
-  CloudflarePagesProjectState
-> {
-  static readonly readiness = { period: 5, initialDelay: 1, attempts: 6 };
+export class CloudflarePagesProject extends CloudflareEntity<CloudflarePagesProjectDefinition, CloudflarePagesProjectState> {
+  static readonly readiness = { period: 5, initialDelay: 1, attempts: 12 };
 
   override create(): void {
-    const accountId = this.definition.account_id;
+    const account = this.accountId();
     const name = this.definition.name;
-
-    const existing = this.fetchProject(accountId, name);
-    if (existing) {
-      this.state = {
-        id: name,
-        subdomain: existing.subdomain,
-        production_branch: existing.production_branch,
-        created_on: existing.created_on,
-        domains: existing.domains || [],
-        latest_deployment_id: existing.latest_deployment?.id,
-        existing: true,
-      };
-      cli.output(`📄 Adopted existing Pages project ${name}`);
-      this.applyEnvVars();
-      return;
-    }
-
-    const body = {
-      name,
-      production_branch: this.definition.production_branch || "main",
-    };
-    const created = this.request<any>(
-      "POST",
-      `/accounts/${accountId}/pages/projects`,
-      body
-    );
-    const result = created?.result || {};
-    this.state = {
-      id: name,
-      subdomain: result.subdomain,
-      production_branch: result.production_branch || body.production_branch,
-      created_on: result.created_on,
-      domains: result.domains || [],
-      latest_deployment_id: result.latest_deployment?.id,
-      existing: false,
-    };
-    cli.output(`✅ Created Pages project ${name} (${this.state.subdomain || ""})`);
-    this.applyEnvVars();
+    const { resource, existing, created } = ensureOwned<PagesProject>({
+      find: () => this.getProject(account, name),
+      create: () =>
+        this.call<PagesProject>(
+          "POST",
+          `/accounts/${account}/pages/projects`,
+          { name, production_branch: this.branch(), ...this.deploymentConfigs(undefined) },
+          { once: true }
+        ),
+      owner: this.path,
+      adopt: this.definition.adopt,
+      ownedBefore: !!this.state.id && !this.state.existing,
+      what: `Pages project ${name}`,
+    });
+    this.state.existing = existing;
+    this.record(resource);
+    if (created) cli.output(`Created Pages project ${name} (${resource.subdomain ?? ""})`);
+    // Found again (a create that failed partway, or made before), or the
+    // create answer lacked the settings: bring it to the definition.
+    if (!existing) this.converge(account, resource);
   }
 
   override update(): void {
-    if (!this.state.id) {
+    const name = this.definition.name;
+    if (leaveAdopted(this.state.existing, `Pages project ${name}`, "update")) return;
+    const account = this.accountId();
+    if (this.state.id && this.state.id !== name) {
+      // A project can't be renamed: make the new one; the old one stays as the delete posture says.
+      cli.output(`Pages project name changed from ${this.state.id} to ${name}; making ${name}`);
+      this.state.id = undefined;
+    }
+    const current = this.state.id ? this.getProject(account, this.state.id) : undefined;
+    if (!current) {
+      // Gone (deleted outside Monk): make it again.
+      this.state.id = undefined;
       this.create();
       return;
     }
-    this.applyEnvVars();
-    const accountId = this.definition.account_id;
-    const meta = this.fetchProject(accountId, this.state.id);
-    if (meta) {
-      this.state.subdomain = meta.subdomain || this.state.subdomain;
-      this.state.production_branch = meta.production_branch || this.state.production_branch;
-      this.state.domains = meta.domains || this.state.domains;
-      this.state.latest_deployment_id =
-        meta.latest_deployment?.id || this.state.latest_deployment_id;
-    }
+    this.record(current);
+    this.converge(account, current);
   }
 
   override delete(): void {
-    if (!this.state.id) return;
-    if (this.state.existing) {
-      cli.output("Pages project existed before this entity; skipping delete");
+    const name = this.state.id ?? this.definition.name;
+    if (leaveAdopted(this.state.existing, `Pages project ${name}`, "delete")) return;
+    if (!this.state.id) {
+      cli.output("Pages project was never created; nothing to delete");
       return;
     }
     if (!this.definition.allow_destructive_delete) {
       cli.output(
-        `Pages project ${this.state.id} delete is disabled. Set allow_destructive_delete: true ` +
-          `or invoke the force-delete action to remove it.`
+        `Pages project ${name} is left in place (set allow_destructive_delete: true, or run force-delete, to delete it). ` +
+          `Monk no longer manages it: an entity of the same name needs adopt: true to use it.`
       );
+      this.state.id = undefined;
       return;
     }
-    this.destroyProject();
+    this.destroy(name);
   }
 
   override checkReadiness(): boolean {
-    return Boolean(this.state.id);
+    if (!this.state.id) return false;
+    const p = this.getProject(this.accountId(), this.state.id);
+    if (!p) return false;
+    this.record(p);
+    return true;
   }
 
   @action("get-info")
@@ -181,9 +183,8 @@ export class CloudflarePagesProject extends CloudflareEntity<
       cli.output("No Pages project yet");
       return;
     }
-    const accountId = this.definition.account_id;
-    const meta = this.fetchProject(accountId, this.state.id);
-    cli.output(JSON.stringify(meta || {}, null, 2));
+    const p = this.getProject(this.accountId(), this.state.id);
+    cli.output(JSON.stringify(p ?? { missing: true }, null, 2));
   }
 
   @action("list-deployments")
@@ -192,13 +193,8 @@ export class CloudflarePagesProject extends CloudflareEntity<
       cli.output("No Pages project yet");
       return;
     }
-    const accountId = this.definition.account_id;
-    const res = this.request<any>(
-      "GET",
-      `/accounts/${accountId}/pages/projects/${this.state.id}/deployments`
-    );
-    const deployments: any[] = res?.result || [];
-    cli.output(`📦 ${deployments.length} deployment(s)`);
+    const deployments = this.call<any[]>("GET", `/accounts/${this.accountId()}/pages/projects/${this.state.id}/deployments`) ?? [];
+    cli.output(`${deployments.length} deployment(s)`);
     for (const d of deployments.slice(0, 20)) {
       const stage = d?.latest_stage?.name || "?";
       const status = d?.latest_stage?.status || "?";
@@ -208,77 +204,72 @@ export class CloudflarePagesProject extends CloudflareEntity<
 
   @action("force-delete")
   forceDelete(): void {
+    const name = this.state.id ?? this.definition.name;
+    if (leaveAdopted(this.state.existing, `Pages project ${name}`, "delete")) return;
     if (!this.state.id) {
       cli.output("No Pages project to delete");
       return;
     }
-    if (this.state.existing) {
-      cli.output(
-        `Refusing force-delete: Pages project ${this.state.id} pre-existed and was adopted. ` +
-          `Delete manually if intentional.`
-      );
-      return;
-    }
-    this.destroyProject();
+    this.destroy(name);
   }
 
-  private applyEnvVars(): void {
-    const prod = this.definition.production_env_vars;
-    const preview = this.definition.preview_env_vars;
-    if (!prod && !preview) return;
-    if (!this.state.id) return;
-
-    const accountId = this.definition.account_id;
-    const envObj = (vars?: Record<string, string>) => {
-      if (!vars) return undefined;
-      const out: Record<string, { value: string }> = {};
-      for (const k of Object.keys(vars)) out[k] = { value: vars[k] };
-      return out;
-    };
-    const deploymentConfigs: Record<string, any> = {};
-    const prodEnv = envObj(prod);
-    const previewEnv = envObj(preview);
-    if (prodEnv) deploymentConfigs.production = { env_vars: prodEnv };
-    if (previewEnv) deploymentConfigs.preview = { env_vars: previewEnv };
-
-    try {
-      this.request<any>(
-        "PATCH",
-        `/accounts/${accountId}/pages/projects/${this.state.id}`,
-        { deployment_configs: deploymentConfigs }
-      );
-    } catch (e: any) {
-      cli.output(`Pages project env-var PATCH failed: ${e?.message || e}`);
+  private destroy(name: string): void {
+    if (this.remove(`/accounts/${this.accountId()}/pages/projects/${name}`)) {
+      cli.output(`Deleted Pages project ${name}`);
+    } else {
+      cli.output(`Pages project ${name} was already gone`);
     }
+    this.state.id = undefined;
   }
 
-  private destroyProject(): void {
-    const accountId = this.definition.account_id;
-    try {
-      this.request(
-        "DELETE",
-        `/accounts/${accountId}/pages/projects/${this.state.id}`
-      );
-      cli.output(`🗑️ Deleted Pages project ${this.state.id}`);
-    } catch (e: any) {
-      const msg = e?.message || String(e);
-      if (msg.includes("404") || msg.includes("8000007")) {
-        cli.output(`Pages project ${this.state.id} already gone`);
-        return;
+  private getProject(account: string, name: string): PagesProject | undefined {
+    return this.getOrUndefined<PagesProject>(`/accounts/${account}/pages/projects/${name}`);
+  }
+
+  private branch(): string {
+    return this.definition.production_branch || "main";
+  }
+
+  /**
+   * The deployment_configs the definition's variables need on top of what
+   * the project has: only variables that are missing or differ. Empty when
+   * nothing needs changing.
+   */
+  private deploymentConfigs(current: PagesProject | undefined): { deployment_configs?: Record<string, { env_vars: EnvVars }> } {
+    const out: Record<string, { env_vars: EnvVars }> = {};
+    const envs: Array<["production" | "preview", Record<string, string> | undefined]> = [
+      ["production", this.definition.production_env_vars],
+      ["preview", this.definition.preview_env_vars],
+    ];
+    for (const [env, want] of envs) {
+      if (!want) continue;
+      const have = current?.deployment_configs?.[env]?.env_vars ?? {};
+      const changed: EnvVars = {};
+      for (const [k, v] of Object.entries(want)) {
+        const h = have[k];
+        if (!h || h.type === "secret_text" || h.value !== String(v)) changed[k] = { type: "plain_text", value: String(v) };
       }
-      throw e;
+      if (Object.keys(changed).length) out[env] = { env_vars: changed };
     }
+    return Object.keys(out).length ? { deployment_configs: out } : {};
   }
 
-  private fetchProject(accountId: string, name: string): any | null {
-    try {
-      const res = this.request<any>(
-        "GET",
-        `/accounts/${accountId}/pages/projects/${name}`
-      );
-      return res?.result || null;
-    } catch {
-      return null;
-    }
+  /** Puts the definition's branch and variables on one of our projects, if they differ. */
+  private converge(account: string, current: PagesProject): void {
+    const patch: Record<string, unknown> = { ...this.deploymentConfigs(current) };
+    if ((current.production_branch ?? "") !== this.branch()) patch.production_branch = this.branch();
+    if (Object.keys(patch).length === 0) return;
+    const updated = this.call<PagesProject>("PATCH", `/accounts/${account}/pages/projects/${current.name}`, patch);
+    if (updated) this.record(updated);
+    cli.output(`Updated Pages project ${current.name}`);
+  }
+
+  private record(p: PagesProject): void {
+    this.state.id = p.name;
+    this.state.subdomain = p.subdomain;
+    this.state.production_branch = p.production_branch;
+    this.state.created_on = p.created_on;
+    this.state.domains = p.domains ?? [];
+    this.state.latest_deployment_id = p.latest_deployment?.id;
   }
 }
