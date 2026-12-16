@@ -1,0 +1,246 @@
+{
+  "interactions": [
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [],
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-workers-script-1 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/workers/scripts?per_page=50&page=1"
+    },
+    {
+      "body": "------monk-worker-stub\r\nContent-Disposition: form-data; name=\"metadata\"\r\nContent-Type: application/json\r\n\r\n{\"main_module\":\"script.js\",\"compatibility_date\":\"2025-04-01\",\"tags\":[\"monk.io/owner=templates/local/enttest/cloudflare-workers-script-1\"]}\r\n------monk-worker-stub\r\nContent-Disposition: form-data; name=\"script.js\"; filename=\"script.js\"\r\nContent-Type: application/javascript+module\r\n\r\nexport default {\n  async fetch() { return new Response(\"monk: pending wrangler-deploy\", { status: 503 }); },\n  async queue() { /* monk stub: drops messages until wrangler deploys real handler */ },\n  async scheduled() { /* monk stub: no-op cron handler */ }\n};\n\r\n------monk-worker-stub--\r\n",
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "PUT",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "compatibility_date": "2025-04-01",
+          "created_on": "2026-12-16T13:08:21.761172Z",
+          "deployment_id": "8ca8a9eafae840da9db64571598f1397",
+          "entry_point": "script.js",
+          "etag": "fdd2a39140ed1a97c973798374f1fa1d72ca1d07f41938d2edb2d4439aa372f4",
+          "handlers": [
+            "fetch",
+            "queue",
+            "scheduled"
+          ],
+          "has_assets": false,
+          "has_modules": true,
+          "id": "monk-test-workers-script",
+          "last_deployed_from": "api",
+          "logpush": false,
+          "modified_on": "2026-12-16T13:08:21.761172Z",
+          "startup_time_ms": 0,
+          "tag": "02ee3dcfe064470f836b3307de14a1b3",
+          "tags": [
+            "monk.io/owner=templates/local/enttest/cloudflare-workers-script-1"
+          ],
+          "tail_consumers": null,
+          "usage_model": "standard"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-workers-script-1 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/workers/scripts/monk-test-workers-script"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "subdomain": "monk-io"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-workers-script-1 create",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/workers/subdomain"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "annotations": {
+            "workers/triggered_by": "upload"
+          },
+          "bindings": [],
+          "compatibility_date": "2025-04-01",
+          "compatibility_flags": [],
+          "logpush": false,
+          "placement": {},
+          "tags": [
+            "monk.io/owner=templates/local/enttest/cloudflare-workers-script-1"
+          ],
+          "tail_consumers": [],
+          "usage_model": "standard"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-workers-script-1 check-readiness",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/workers/scripts/monk-test-workers-script/settings"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [
+          {
+            "compatibility_date": "2025-04-01",
+            "created_on": "2026-12-16T13:08:21.761172Z",
+            "deployment_id": "",
+            "etag": "fdd2a39140ed1a97c973798374f1fa1d72ca1d07f41938d2edb2d4439aa372f4",
+            "handlers": [
+              "fetch",
+              "queue",
+              "scheduled"
+            ],
+            "has_assets": false,
+            "has_modules": true,
+            "id": "monk-test-workers-script",
+            "last_deployed_from": "api",
+            "logpush": false,
+            "modified_on": "2026-12-16T13:08:21.761172Z",
+            "routes": null,
+            "tag": "02ee3dcfe064470f836b3307de14a1b3",
+            "tags": [
+              "monk.io/owner=templates/local/enttest/cloudflare-workers-script-1"
+            ],
+            "tail_consumers": null,
+            "usage_model": "standard"
+          }
+        ],
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-workers-script-1 update",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/workers/scripts?per_page=50&page=1"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [
+          {
+            "compatibility_date": "2025-04-01",
+            "created_on": "2026-12-16T13:08:21.761172Z",
+            "deployment_id": "",
+            "etag": "fdd2a39140ed1a97c973798374f1fa1d72ca1d07f41938d2edb2d4439aa372f4",
+            "handlers": [
+              "fetch",
+              "queue",
+              "scheduled"
+            ],
+            "has_assets": false,
+            "has_modules": true,
+            "id": "monk-test-workers-script",
+            "last_deployed_from": "api",
+            "logpush": false,
+            "modified_on": "2026-12-16T13:08:21.761172Z",
+            "routes": null,
+            "tag": "02ee3dcfe064470f836b3307de14a1b3",
+            "tags": [
+              "monk.io/owner=templates/local/enttest/cloudflare-workers-script-1"
+            ],
+            "tail_consumers": null,
+            "usage_model": "standard"
+          }
+        ],
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-workers-script-1 get-info",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/workers/scripts?per_page=50&page=1"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "GET",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": [
+          {
+            "compatibility_date": "2025-04-01",
+            "created_on": "2026-12-16T13:08:21.761172Z",
+            "deployment_id": "",
+            "etag": "fdd2a39140ed1a97c973798374f1fa1d72ca1d07f41938d2edb2d4439aa372f4",
+            "handlers": [
+              "fetch",
+              "queue",
+              "scheduled"
+            ],
+            "has_assets": false,
+            "has_modules": true,
+            "id": "monk-test-workers-script",
+            "last_deployed_from": "api",
+            "logpush": false,
+            "modified_on": "2026-12-16T13:08:21.761172Z",
+            "routes": null,
+            "tag": "02ee3dcfe064470f836b3307de14a1b3",
+            "tags": [
+              "monk.io/owner=templates/local/enttest/cloudflare-workers-script-1"
+            ],
+            "tail_consumers": null,
+            "usage_model": "standard"
+          }
+        ],
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-workers-script-1 purge",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/workers/scripts?per_page=50&page=1"
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json; charset=UTF-8"
+      },
+      "method": "DELETE",
+      "response": {
+        "errors": [],
+        "messages": [],
+        "result": {
+          "id": "02ee3dcfe064470f836b3307de14a1b3"
+        },
+        "success": true
+      },
+      "status": 200,
+      "step": "cloudflare-workers-script-1 purge",
+      "url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/workers/scripts/monk-test-workers-script"
+    }
+  ],
+  "recorded": "2026-12-16T13:08:20Z",
+  "vars": {
+    "CLOUDFLARE_ACCOUNT_ID": "0123456789abcdef0123456789abcdef"
+  }
+}

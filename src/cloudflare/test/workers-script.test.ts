@@ -8,7 +8,7 @@ import { scripts, addScript, addNamespace, namespaces, usage } from "./fake/work
 import { addApplication, applications } from "./fake/containers.ts";
 import { API, live, testAccount, token, rememberCreated } from "./recorded.ts";
 
-const RECORDED = "recorded: a Worker script is reserved, renamed, read and deleted";
+const RECORDED = "recorded: a Worker script is reserved, read, not renamed and deleted";
 
 function recordedDef(t: Test): CloudflareWorkersScriptDefinition {
   return { account_id: testAccount(t), name: "monk-test-workers-script", compatibility_date: "2025-04-01" };
@@ -35,10 +35,11 @@ test(RECORDED, (t) => {
   w.do("get-info");
   expect(w.output.join("\n")).toContain("monk.io/owner=");
 
-  // Renamed: a stub under the new name, and the old one removed.
+  // Renamed: refused, and the script it has is still its own.
   w.redefine({ ...def, name: "monk-test-workers-script-2" });
-  w.update();
-  if (!t.exploring) expect(w.state.id).toBe("monk-test-workers-script-2");
+  expect(() => w.update()).toThrow(/can't be renamed to monk-test-workers-script-2/);
+  expect(w.state.id).toBe("monk-test-workers-script");
+  w.redefine(def);
 
   w.waitDeleted();
   expect(w.state.id).toBeFalsy();
@@ -253,4 +254,18 @@ adoptionContract("a Worker script", {
   exists: (_t) => scripts(contractApi.state).has("my-worker"),
   writes: (_t) => contractApi.state.changes.length,
   loseCreate: (_t) => contractApi.fault("PUT /accounts/:account/workers/scripts/:name", "lost", { times: 1 }),
+});
+
+test("a Worker script renamed in its definition is refused, and the old script is still its own", (t) => {
+  const api = t.use(cloudflare);
+  const w = t.entity(CloudflareWorkersScript, { name: "shop" });
+  w.secret("cloudflare-api-token", "t");
+  w.create();
+  w.redefine({ name: "shop-2" });
+  expect(() => w.update()).toThrow(/Worker script shop can't be renamed to shop-2/);
+  expect(w.state.id).toBe("shop");
+  expect(scripts(api.state).has("shop-2")).toBe(false);
+  w.redefine({ name: "shop" });
+  w.delete();
+  expect(scripts(api.state).has("shop")).toBe(false);
 });

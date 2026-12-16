@@ -338,12 +338,13 @@ export class CloudflareWorkersDeployment extends CloudflareEntity<
     validate(this.config());
     const accountId = this.accountId();
     if (this.state.id && this.state.id !== name) {
-      // Renamed: deploy under the new name, then remove the old script.
-      const old = this.state.id;
-      this.forget();
-      this.create();
-      this.destroy(accountId, old, this.findScript(accountId, old));
-      return;
+      // A Worker can't be renamed, and deploying a new one and deleting the
+      // old would leave the old one running if the new one failed, and
+      // nothing serving until its deploy finished.
+      throw new Error(
+        `Worker ${this.state.id} can't be renamed to ${name}: Workers have no rename. ` +
+        `Delete the entity and create it again with the new name`,
+      );
     }
     const current = this.findScript(accountId, name);
     if (!current) {

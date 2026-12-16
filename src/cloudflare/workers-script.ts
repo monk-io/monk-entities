@@ -120,12 +120,12 @@ export class CloudflareWorkersScript extends CloudflareEntity<
     if (leaveAdopted(this.state.existing, `Worker script ${name}`, "update")) return;
     const accountId = this.accountId();
     if (this.state.id && this.state.id !== name) {
-      // Renamed: the new name gets its own stub; the old script is ours to remove.
-      const old = this.state.id;
-      this.state.id = undefined;
-      this.create();
-      this.destroy(accountId, old);
-      return;
+      // A Worker can't be renamed, and making a new one and deleting the old
+      // would leave the old one behind if the new name failed.
+      throw new Error(
+        `Worker script ${this.state.id} can't be renamed to ${name}: Workers have no rename. ` +
+        `Delete the entity and create it again with the new name`,
+      );
     }
     const current = this.findScript(accountId, name);
     if (!current) {

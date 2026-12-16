@@ -342,8 +342,9 @@ Workers Paid rates, $0.30 per million requests and $0.02 per million CPU ms;
 the plan's allowance is not subtracted).
 
 Ownership: scripts Monk makes carry the tag `monk.io/owner=<entity path>`. A
-script of that name without it is refused unless `adopt: true`. Renaming
-makes a stub under the new name and removes the old script. Deleting a script
+script of that name without it is refused unless `adopt: true`. Workers have
+no rename, so changing `name` is refused: delete the entity and create it
+again with the new name. Deleting a script
 that is still a queue consumer fails, and is retried, until the consumer is
 gone.
 
@@ -409,7 +410,7 @@ around the deploy.
 | `durable_object_declaration` | | `exports` (default), `migrations` or `none` |
 | `durable_object_migration_tag` | | Tag for `migrations`, default `v1` |
 | `secrets` | | `{BINDING: <Monk secret>}`; each Monk secret must be in the instance's `permissions.secrets` |
-| `build_command` | | Shell run in `deploy_dir` before the deploy, e.g. `npm ci && npm run build` |
+| `build_command` | | Shell run in `deploy_dir` before the deploy, e.g. `npm ci && npm run build`. It runs without the API token: the task gets it as a file the script reads and deletes first, and only the `wrangler deploy` line is given it |
 | `wrangler_version` | | Default `4.173.1` |
 | `image` | | Image the task runs in (needs node and npx), default `node:22-slim` |
 
@@ -454,7 +455,8 @@ Ownership: before the first deploy the script is reserved with a stub
 carrying the tag `monk.io/owner=<entity path>`, which wrangler deploys keep.
 A script of that name without it is refused unless `adopt: true`; an adopted
 script is only watched (ready while it exists) and never deployed to, changed
-or deleted. Renaming deploys under the new name, then deletes the old script.
+or deleted. Workers have no rename, so changing `script_name` is refused:
+delete the entity and create it again with the new name.
 Don't manage the same secret name with `cloudflare-workers-secret` as well.
 
 Delete removes the deploy tasks, the Worker's container applications and then
@@ -1375,6 +1377,8 @@ Monk's, ones it recorded as existing stay adopted.
   Pages project is refused (it used to make a new project and leave the old
   one).
 - `cloudflare-queue`: `settings` are kept as set; renaming is refused.
+- `cloudflare-workers-script`: renaming is refused (it used to make a stub
+  under the new name and delete the old script).
 - `cloudflare-queue-consumer`: `settings.visibility_timeout_ms` for http_pull
   consumers; changing the queue, kind or script replaces the consumer.
 - `cloudflare-workers-script`: `state.url` is empty when the account has no
