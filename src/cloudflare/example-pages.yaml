@@ -10,7 +10,9 @@ namespace: cloudflare-pages-example
 #
 # A project or domain someone else made is refused unless the entity sets
 # adopt: true (Monk then never changes or deletes it). Deleting the project
-# or domain entity leaves them in place unless allow_destructive_delete: true.
+# entity deletes the project and its deployments, and deleting the domain
+# entity detaches the domain; set allow_destructive_delete: false to make
+# delete fail on purpose instead (the force-delete action still deletes).
 #
 # Replace the placeholders and the blob name before use.
 
@@ -20,6 +22,8 @@ project:
   production_branch: main
   production_env_vars:
     PUBLIC_API_BASE: https://api.example.com
+  # Deleting the entity deletes the project (the default); false keeps it.
+  allow_destructive_delete: true
   permitted-secrets:
     cloudflare-api-token: true
     cloudflare-account-id: true

@@ -17,7 +17,6 @@ function recordedDef(t: Test): CloudflarePagesProjectDefinition {
     account_id: testAccount(t),
     name: "monk-test-pages-project",
     production_env_vars: { PUBLIC_GREETING: "hello" },
-    allow_destructive_delete: true,
   };
 }
 
@@ -124,22 +123,29 @@ test("a Pages project deleted outside Monk is made again", (t) => {
   expect(projects(api.state).has("site")).toBe(true);
 });
 
-test("a Pages project is left in place on delete unless allow_destructive_delete", (t) => {
+test("deleting a Pages project deletes it by default", (t) => {
   const api = t.use(cloudflare);
   const p = make(t);
   p.create();
   p.delete();
-  expect(projects(api.state).has("site")).toBe(true);
-  expect(p.output.join("\n")).toContain("left in place");
+  expect(projects(api.state).has("site")).toBe(false);
+  if (!t.exploring) expect(p.output.join("\n")).toContain("Deleted Pages project site");
   expect(p.state.id).toBeFalsy();
 });
 
-test("force-delete deletes a Pages project", (t) => {
+test("allow_destructive_delete: false keeps the Pages project, and the entity's claim on it, until force-delete", (t) => {
   const api = t.use(cloudflare);
-  const p = make(t);
+  const p = make(t, { ...DEF, allow_destructive_delete: false });
   p.create();
+  expect(() => p.delete()).toThrow(/allow_destructive_delete is false/);
+  expect(projects(api.state).has("site")).toBe(true);
+  // Still the entity's: running it again needs no adopt.
+  expect(p.state.id).toBe("site");
+  p.update();
+  expect(p.state.existing).toBe(false);
   p.do("force-delete");
   expect(projects(api.state).has("site")).toBe(false);
+  expect(p.state.id).toBeFalsy();
 });
 
 test("a Pages project lookup that fails is not taken for no project", (t) => {
@@ -152,7 +158,7 @@ test("a Pages project lookup that fails is not taken for no project", (t) => {
 
 test("a Pages project that is already gone counts as deleted", (t) => {
   const api = t.use(cloudflare);
-  const p = make(t, { ...DEF, allow_destructive_delete: true });
+  const p = make(t);
   p.create();
   projects(api.state).clear();
   p.delete();
@@ -174,7 +180,7 @@ let contractApi: any;
 adoptionContract("a Pages project", {
   entity: CloudflarePagesProject,
   // The contract makes its own instances; they read the token as a global secret.
-  definition: { ...DEF, allow_destructive_delete: true, "permitted-secrets": { "cloudflare-api-token": true } } as CloudflarePagesProjectDefinition,
+  definition: { ...DEF, "permitted-secrets": { "cloudflare-api-token": true } } as CloudflarePagesProjectDefinition,
   setup: (t) => {
     contractApi = t.use(cloudflare);
     t.secret("cloudflare-api-token", "t");
